@@ -362,6 +362,11 @@ const TOUCHES: Partial<Record<keyof DemoStore, DomainKey[]>> = {
   addUser: ["people"], addEmployee: ["people"],
 };
 
+// Writes routed to the API (see wrap) when all domains they touch are still API-backed:
+// liquidations, postPayment, addClient, addLead, moveLead, notifications read, bookUnit, createContract, postCash,
+// addExchangeRate, addAccount, addCategory.
+const CONTRACT_DOMAINS: DomainKey[] = ["contracts", "structure", "payments", "cash", "audit"];
+
 // Actions routed to the API when all domains they touch are still API-backed.
 const ROUTED = {
   liquidatePayment: { domains: [...D.contractEffects, "audit"] as DomainKey[], path: (id: string) => `/payments/${id}/liquidate` },
@@ -411,6 +416,49 @@ function wrap(store: DemoStore): DemoStore {
     routed(`liquidateInvoice:${id}`, ROUTED.liquidateInvoice.domains, () => apiPost(ROUTED.liquidateInvoice.path(id), { reason }), () => store.liquidateInvoice(id, reason));
   out.postPayment = (input: Parameters<DemoStore["postPayment"]>[0]) =>
     routed(`postPayment:${input.contractId}:${input.paidAt}:${input.amount}`, D.contractEffects, () => apiPost("/payments", input), () => store.postPayment(input));
+  const current = <K extends keyof DemoState>(key: K): DemoState[K] => (active?.[key] ?? store.getState()[key]) as DemoState[K];
+  const send = (key: string, domains: DomainKey[], path: string, body: unknown, local: () => void) =>
+    routed(key, domains, () => apiPost(path, body), local);
+
+  out.addClient = (input: Parameters<DemoStore["addClient"]>[0]) => {
+    if (!canRoute(["clients"])) {
+      markDirty(["clients"]);
+      return store.addClient(input);
+    }
+    const clients = current("clients");
+    const clash = clients.some((c) => c.phone === input.phone) || (input.passportSeries && clients.some((c) => c.passportSeries === input.passportSeries));
+    if (clash) return { ok: false as const, reason: "Клиент с таким телефоном или паспортом уже есть" };
+    send(`addClient:${input.phone}`, ["clients"], "/clients", input, () => void store.addClient(input));
+    return { ok: true as const };
+  };
+  out.addLead = (input: Parameters<DemoStore["addLead"]>[0]) =>
+    send(`addLead:${JSON.stringify(input)}`, ["leads"], "/leads", input, () => store.addLead(input));
+  out.moveLead = (id: string, stage: string) =>
+    send(`moveLead:${id}:${stage}`, ["leads"], `/leads/${id}/stage`, { stage }, () => store.moveLead(id, stage as Parameters<DemoStore["moveLead"]>[1]));
+  out.markNotificationRead = (id: string) =>
+    send(`markNotificationRead:${id}`, ["notifications"], `/notifications/${id}/read`, {}, () => store.markNotificationRead(id));
+  out.markAllRead = () => send("markAllRead", ["notifications"], "/notifications/read-all", {}, () => store.markAllRead());
+  out.bookUnit = (unitId: string) => send(`bookUnit:${unitId}`, ["structure"], `/units/${unitId}/book`, {}, () => store.bookUnit(unitId));
+  out.createContract = (input: Parameters<DemoStore["createContract"]>[0]) => {
+    if (!canRoute(CONTRACT_DOMAINS)) {
+      markDirty(CONTRACT_DOMAINS);
+      return store.createContract(input);
+    }
+    const unit = current("units").find((row) => row.id === input.unitId);
+    const client = current("clients").find((row) => row.id === input.clientId);
+    if (!unit || !client) return null;
+    // Same id the API (and demoStore) derive from the unit, so the caller can use it right away.
+    send(`createContract:${input.unitId}`, CONTRACT_DOMAINS, "/contracts", input, () => void store.createContract(input));
+    return `ct-new-${unit.id}`;
+  };
+  out.postCash = (input: Parameters<DemoStore["postCash"]>[0]) =>
+    send(`postCash:${JSON.stringify(input)}`, ["cash", "notifications"], "/cash", input, () => store.postCash(input));
+  out.addExchangeRate = (buyUsdToTjs: number) =>
+    send(`addExchangeRate:${buyUsdToTjs}`, ["cash", "audit"], "/cash/rates", { buyUsdToTjs }, () => store.addExchangeRate(buyUsdToTjs));
+  out.addAccount = (input: Parameters<DemoStore["addAccount"]>[0]) =>
+    send(`addAccount:${JSON.stringify(input)}`, ["cash"], "/cash/accounts", input, () => store.addAccount(input));
+  out.addCategory = (input: Parameters<DemoStore["addCategory"]>[0]) =>
+    send(`addCategory:${JSON.stringify(input)}`, ["cash"], "/cash/categories", input, () => store.addCategory(input));
   out.login = (email: string) => {
     const result = store.login(email);
     if (result.ok) {

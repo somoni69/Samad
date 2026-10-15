@@ -1,7 +1,7 @@
 import { ConflictException } from "@nestjs/common";
 import type { Prisma } from "@wedom/db";
 import { DEFAULT_USD_TO_TJS, TODAY, allocate } from "@wedom/shared";
-import { newId } from "./ids";
+import { newSeqId } from "./ids";
 
 /** Same timestamp format as demoStore (`${today}T12:00:00`). */
 export function stamp(): string {
@@ -22,7 +22,7 @@ export async function writeAudit(
   reason: string | null,
 ): Promise<void> {
   await tx.auditLog.create({
-    data: { id: newId("au"), tenantId, at: stamp(), actor, action, entity, entityId, reason },
+    data: { id: newSeqId("au"), tenantId, at: stamp(), actor, action, entity, entityId, reason },
   });
 }
 
@@ -35,7 +35,7 @@ export async function writeNotification(
   href: string,
 ): Promise<void> {
   await tx.notification.create({
-    data: { id: newId("nt"), tenantId, at: stamp(), author, title, body, href, critical: true, rule: true, read: false },
+    data: { id: newSeqId("nt"), tenantId, at: stamp(), author, title, body, href, critical: true, rule: true, read: false },
   });
 }
 
