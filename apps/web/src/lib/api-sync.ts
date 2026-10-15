@@ -252,8 +252,9 @@ function adaptAudit(r: Row): Of<"audit"> {
   };
 }
 
-export async function hydrate(): Promise<void> {
-  if (!getToken() || !(await apiHealthy())) {
+// healthChecked: the caller already pinged /health (login) or the slice is live (refetch after a write), so skip the extra round trip.
+export async function hydrate(healthChecked = false): Promise<void> {
+  if (!getToken() || !(healthChecked || slice || (await apiHealthy()))) {
     console.info("[wedom] data source: demo (API unavailable or not signed in)");
     return;
   }
@@ -342,7 +343,7 @@ async function connect(email: string): Promise<void> {
     }
     const session = await apiLogin(email);
     setToken(session.token);
-    await hydrate();
+    await hydrate(true);
   } catch {
     console.info("[wedom] data source: demo (API login failed)");
   }
