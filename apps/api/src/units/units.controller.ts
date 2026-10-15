@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Post } from "@nestjs/common";
+import { Body, Controller, Get, HttpCode, HttpStatus, Param, Post } from "@nestjs/common";
 import { ImportUnitsDto } from "./import-units.dto";
 import { UnitsService } from "./units.service";
 
@@ -9,6 +9,12 @@ export class UnitsController {
   @Get()
   list() {
     return this.units.list();
+  }
+
+  @Post(":id/book")
+  @HttpCode(HttpStatus.OK)
+  book(@Param("id") id: string) {
+    return this.units.book(id);
   }
 
   @Post("import")

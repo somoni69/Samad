@@ -1,6 +1,6 @@
 import { ConflictException } from "@nestjs/common";
 import type { Prisma } from "@wedom/db";
-import { TODAY, allocate } from "@wedom/shared";
+import { DEFAULT_USD_TO_TJS, TODAY, allocate } from "@wedom/shared";
 import { newId } from "./ids";
 
 /** Same timestamp format as demoStore (`${today}T12:00:00`). */
@@ -67,4 +67,14 @@ export async function reallocateContract(tx: Prisma.TransactionClient, contractI
   for (const item of items) {
     await tx.paymentScheduleItem.update({ where: { id: item.id }, data: { paidAmount: item.paidAmount } });
   }
+}
+
+/** Latest buy rate (ties on the same effectiveFrom are broken by id, newest last). Falls back to the shared default. */
+export async function latestRate(tx: Prisma.TransactionClient, tenantId: string): Promise<number> {
+  const row = await tx.exchangeRate.findFirst({
+    where: { tenantId },
+    orderBy: [{ effectiveFrom: "desc" }, { id: "desc" }],
+  });
+  const quoted = row ? Number(row.buyUsdToTjs) : 0;
+  return quoted > 0 ? quoted : DEFAULT_USD_TO_TJS;
 }

@@ -1,8 +1,8 @@
 import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
 import { prisma, type Prisma } from "@wedom/db";
-import { DEFAULT_USD_TO_TJS, add2, equivalents, mul2, round2, round3, type Currency } from "@wedom/shared";
+import { add2, equivalents, mul2, round2, round3, type Currency } from "@wedom/shared";
 import { newId } from "../common/ids";
-import { conflict, writeAudit, writeNotification } from "../common/ledger";
+import { conflict, latestRate, writeAudit, writeNotification } from "../common/ledger";
 import { toPlain } from "../common/plain";
 import { requireTenantId } from "../common/tenant";
 import type { CreateInvoiceDto, InvoiceLineDto } from "./create-invoice.dto";
@@ -24,12 +24,7 @@ export class InvoicesService {
     if (!counterparty) throw new NotFoundException("Counterparty not found");
 
     return prisma.$transaction(async (tx) => {
-      const rateRow = await tx.exchangeRate.findFirst({
-        where: { tenantId },
-        orderBy: { effectiveFrom: "desc" },
-      });
-      const quoted = rateRow ? Number(rateRow.buyUsdToTjs) : 0;
-      const rate = quoted > 0 ? quoted : DEFAULT_USD_TO_TJS;
+      const rate = await latestRate(tx, tenantId);
       const currency = body.currency;
       const amount = lines.reduce((sum, line) => add2(sum, mul2(line.quantity, line.price)), 0);
       const amounts = equivalents(amount, currency, rate);

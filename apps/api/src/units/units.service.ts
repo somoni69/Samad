@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from "@nestjs/common";
+import { ConflictException, Injectable, NotFoundException } from "@nestjs/common";
 import { prisma } from "@wedom/db";
 import { newId } from "../common/ids";
 import { toPlain } from "../common/plain";
@@ -6,6 +6,17 @@ import type { ImportUnitsDto } from "./import-units.dto";
 
 @Injectable()
 export class UnitsService {
+  /** demoStore.bookUnit: only a free unit can be reserved. */
+  async book(id: string): Promise<unknown> {
+    const claimed = await prisma.unit.updateMany({ where: { id, status: "available" }, data: { status: "reserved" } });
+    if (claimed.count === 0) {
+      const unit = await prisma.unit.findUnique({ where: { id }, select: { id: true } });
+      if (!unit) throw new NotFoundException("Unit not found");
+      throw new ConflictException("Unit is not available");
+    }
+    return toPlain(await prisma.unit.findUniqueOrThrow({ where: { id } }));
+  }
+
   async list(): Promise<unknown> {
     const rows = await prisma.unit.findMany({
       orderBy: [{ blockId: "asc" }, { entrance: "asc" }, { floor: "asc" }, { unitNumber: "asc" }],

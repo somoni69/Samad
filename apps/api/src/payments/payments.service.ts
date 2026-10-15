@@ -1,7 +1,7 @@
 import { ConflictException, Injectable, NotFoundException } from "@nestjs/common";
 import { prisma } from "@wedom/db";
-import { DEFAULT_USD_TO_TJS, equivalents, sum2, type Currency } from "@wedom/shared";
-import { conflict, reallocateContract, ruleActive, stamp, writeAudit, writeNotification } from "../common/ledger";
+import { equivalents, sum2, type Currency } from "@wedom/shared";
+import { conflict, latestRate, reallocateContract, ruleActive, stamp, writeAudit, writeNotification } from "../common/ledger";
 import { newId } from "../common/ids";
 import { toPlain } from "../common/plain";
 import type { CreatePaymentDto } from "./create-payment.dto";
@@ -23,12 +23,7 @@ export class PaymentsService {
       const contract = await tx.contract.findUnique({ where: { id: body.contractId } });
       if (!contract) throw new NotFoundException("Contract not found");
       if (contract.status === "terminated") throw new ConflictException("Contract is terminated");
-      const rateRow = await tx.exchangeRate.findFirst({
-        where: { tenantId: contract.tenantId },
-        orderBy: { effectiveFrom: "desc" },
-      });
-      const quoted = rateRow ? Number(rateRow.buyUsdToTjs) : 0;
-      const rate = quoted > 0 ? quoted : DEFAULT_USD_TO_TJS;
+      const rate = await latestRate(tx, contract.tenantId);
       const currency = contract.currency as Currency;
       const eq = equivalents(body.amount, currency, rate);
 
