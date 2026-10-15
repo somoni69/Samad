@@ -9,7 +9,7 @@ import { apiGet, apiHealthy, apiLogin, apiPost, getToken, setToken } from "@/lib
 
 type DomainKey =
   | "clients" | "leads" | "notifications" | "cash" | "payments" | "structure" | "contracts" | "warehouse"
-  | "housing" | "payroll" | "people" | "construction" | "assets" | "counterparties" | "tasks" | "audit";
+  | "housing" | "payroll" | "settings" | "people" | "construction" | "assets" | "counterparties" | "tasks" | "audit";
 
 const DOMAIN_KEYS: Record<DomainKey, (keyof DemoState)[]> = {
   clients: ["clients"],
@@ -22,6 +22,7 @@ const DOMAIN_KEYS: Record<DomainKey, (keyof DemoState)[]> = {
   warehouse: ["stocks", "invoices", "requisitions"],
   housing: ["housingCharges", "housingRequests"],
   payroll: ["payroll"],
+  settings: ["modules", "rules", "smsTemplates"],
   people: ["employees", "users"],
   construction: ["construction"],
   assets: ["assets"],
@@ -237,6 +238,13 @@ function adaptPayroll(r: Row): Of<"payroll"> {
   };
 }
 
+function adaptRule(r: Row): Of<"rules"> {
+  return {
+    id: text(r.id), eventType: r.eventType as Of<"rules">["eventType"], thresholdUsd: r.thresholdUsd === null || r.thresholdUsd === undefined ? null : num(r.thresholdUsd),
+    notifyInApp: r.notifyInApp === true, notifyWhatsapp: r.notifyWhatsapp === true, notifyTelegram: r.notifyTelegram === true, active: r.active === true,
+  };
+}
+
 function adaptAudit(r: Row): Of<"audit"> {
   return {
     id: text(r.id), at: text(r.at), actor: text(r.actor), action: text(r.action), entity: text(r.entity), entityId: text(r.entityId),
@@ -250,7 +258,7 @@ export async function hydrate(): Promise<void> {
     return;
   }
   try {
-    const [clients, leads, notifications, cash, payments, projects, units, contracts, schedule, warehouse, housing, users, employees, construction, assets, counterparties, tasks, audit, payroll] =
+    const [clients, leads, notifications, cash, payments, projects, units, contracts, schedule, warehouse, housing, users, employees, construction, assets, counterparties, tasks, audit, payroll, settings] =
       await Promise.all([
         apiGet<Row[]>("/clients"),
         apiGet<Row[]>("/leads"),
@@ -271,6 +279,7 @@ export async function hydrate(): Promise<void> {
         apiGet<Row[]>("/tasks"),
         apiGet<Row[]>("/audit-log"),
         apiGet<Row[]>("/payroll"),
+        apiGet<{ modules: Record<string, boolean>; rules: Row[]; smsTemplates: Row[] }>("/settings"),
       ]);
     const demoAccounts = demoStore.getState().accounts;
     slice = {
@@ -309,10 +318,13 @@ export async function hydrate(): Promise<void> {
       tasks: tasks.map(adaptTask),
       audit: audit.map(adaptAudit),
       payroll: payroll.map(adaptPayroll),
+      modules: settings.modules,
+      rules: settings.rules.map(adaptRule),
+      smsTemplates: settings.smsTemplates.map((x) => ({ id: text(x.id), name: text(x.name), channel: x.channel as "sms" | "whatsapp", body: text(x.body) })),
     };
     if (!announced) {
       announced = true;
-      console.info("[wedom] data source: api (16 read groups); writes: api for covered actions, demo fallback");
+      console.info("[wedom] data source: api (17 read groups); writes: api for covered actions, demo fallback");
     }
     bump();
   } catch {
@@ -370,12 +382,13 @@ const TOUCHES: Partial<Record<keyof DemoStore, DomainKey[]>> = {
   addAsset: ["assets"], addCounterparty: ["counterparties"],
   accrueHousing: ["housing"], payHousing: ["housing"], addHousingRequest: ["housing"], closeHousingRequest: ["housing"],
   addUser: ["people"], addEmployee: ["people"],
+  toggleModule: ["settings"], toggleRule: ["settings"], setRuleThreshold: ["settings"], addSmsTemplate: ["settings"],
 };
 
 // Writes routed to the API (see wrap) when all domains they touch are still API-backed:
 // liquidations, postPayment, addClient, addLead, moveLead, notifications read, bookUnit, createContract, postCash,
 // addExchangeRate, addAccount, addCategory, requisitions, postInvoice, counterparties, assets, housing, payroll,
-// addEmployee, addUser.
+// addEmployee, addUser, tasks, construction, projects/blocks/units, facade, settings (modules, rules, sms templates).
 const CONTRACT_DOMAINS: DomainKey[] = ["contracts", "structure", "payments", "cash", "audit"];
 
 // Actions routed to the API when all domains they touch are still API-backed.
@@ -504,6 +517,63 @@ function wrap(store: DemoStore): DemoStore {
     if (current("users").some((user) => user.email.toLowerCase() === email)) return { ok: false as const, reason: "Такая почта уже есть" };
     send(`addUser:${email}`, ["people"], "/users", input, () => void store.addUser(input));
     return { ok: true as const };
+  };
+  const encode = encodeURIComponent;
+  out.toggleTask = (id: string) => send(`toggleTask:${id}`, ["tasks"], `/tasks/${encode(id)}/toggle`, {}, () => store.toggleTask(id));
+  out.addTask = (input: Parameters<DemoStore["addTask"]>[0]) =>
+    send(`addTask:${JSON.stringify(input)}`, ["tasks"], "/tasks", input, () => store.addTask(input));
+  out.updateConstruction = (id: string, progressPct: number) =>
+    send(`updateConstruction:${id}:${progressPct}`, ["construction", "structure"], `/construction/${encode(id)}/progress`, { progressPct }, () => store.updateConstruction(id, progressPct));
+  out.verifyBlock = (blockId: string) =>
+    send(`verifyBlock:${blockId}`, ["structure", "notifications"], `/projects/blocks/${encode(blockId)}/verify`, {}, () => store.verifyBlock(blockId));
+  out.setShowProgress = (blockId: string, value: boolean) =>
+    send(`setShowProgress:${blockId}:${value}`, ["structure"], `/projects/blocks/${encode(blockId)}/show-progress`, { value }, () => store.setShowProgress(blockId, value));
+  out.setPlannedBudget = (blockId: string, plannedBudgetTjs: number) =>
+    send(`setPlannedBudget:${blockId}:${plannedBudgetTjs}`, ["structure"], `/projects/blocks/${encode(blockId)}/planned-budget`, { plannedBudgetTjs }, () => store.setPlannedBudget(blockId, plannedBudgetTjs));
+  out.addProject = (input: Parameters<DemoStore["addProject"]>[0]) =>
+    send(`addProject:${JSON.stringify(input)}`, ["structure"], "/projects", input, () => store.addProject(input));
+  out.addBlock = (input: Parameters<DemoStore["addBlock"]>[0]) =>
+    send(`addBlock:${JSON.stringify(input)}`, ["structure"], `/projects/${encode(input.projectId)}/blocks`, { name: input.name, floors: input.floors, entrances: input.entrances }, () => store.addBlock(input));
+  out.addUnit = (input: Parameters<DemoStore["addUnit"]>[0]) =>
+    send(`addUnit:${JSON.stringify(input)}`, ["structure"], "/units", input, () => store.addUnit(input));
+  out.toggleModule = (key: string, enabled: boolean) =>
+    send(`toggleModule:${key}:${enabled}`, ["settings"], `/settings/modules/${encode(key)}`, { enabled }, () => store.toggleModule(key, enabled));
+  out.toggleRule = (id: string, active: boolean) =>
+    send(`toggleRule:${id}:${active}`, ["settings"], `/settings/rules/${encode(id)}`, { active }, () => store.toggleRule(id, active));
+  out.setRuleThreshold = (id: string, thresholdUsd: number) =>
+    send(`setRuleThreshold:${id}:${thresholdUsd}`, ["settings"], `/settings/rules/${encode(id)}`, { thresholdUsd }, () => store.setRuleThreshold(id, thresholdUsd));
+  out.addSmsTemplate = (input: Parameters<DemoStore["addSmsTemplate"]>[0]) =>
+    send(`addSmsTemplate:${JSON.stringify(input)}`, ["settings"], "/settings/sms-templates", input, () => store.addSmsTemplate(input));
+  out.setFacadeImage = (blockId: string, dataUrl: string | null) => {
+    if (!canRoute(["structure"])) {
+      markDirty(["structure"]);
+      return store.setFacadeImage(blockId, dataUrl);
+    }
+    if (dataUrl && dataUrl.length > 1_500_000) return { ok: false as const, reason: "Файл больше 1,5 МБ. Сожмите рендер." };
+    if (!current("blocks").some((block) => block.id === blockId)) return { ok: false as const, reason: "Блок не найден" };
+    send(`setFacadeImage:${blockId}`, ["structure"], `/projects/blocks/${encode(blockId)}/facade`, { dataUrl }, () => void store.setFacadeImage(blockId, dataUrl));
+    return { ok: true as const };
+  };
+  out.importUnits = (input: Parameters<DemoStore["importUnits"]>[0]) => {
+    if (!canRoute(["structure"])) {
+      markDirty(["structure"]);
+      return store.importUnits(input);
+    }
+    const block = current("blocks").find((row) => row.id === input.blockId);
+    if (!block) return { added: 0, skipped: 0 };
+    const seen = new Set(current("units").filter((unit) => unit.blockId === block.id).map((unit) => unit.unitNumber.trim()));
+    let added = 0;
+    let skipped = 0;
+    for (const row of input.rows) {
+      const number = row.unitNumber.trim();
+      if (!number || row.areaSqm <= 0 || seen.has(number)) skipped += 1;
+      else {
+        seen.add(number);
+        added += 1;
+      }
+    }
+    send(`importUnits:${block.id}:${input.rows.length}`, ["structure"], "/units/import", input, () => void store.importUnits(input));
+    return { added, skipped };
   };
   out.login = (email: string) => {
     const result = store.login(email);
