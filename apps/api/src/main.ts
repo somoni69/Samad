@@ -1,10 +1,13 @@
 import "reflect-metadata";
 import { ValidationPipe } from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
+import type { NestExpressApplication } from "@nestjs/platform-express";
 import { AppModule } from "./app.module";
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create<NestExpressApplication>(AppModule);
+  // setFacadeImage sends a data URL of up to 1.5 MB (demo limit), the default 100 kb JSON limit is too small for it
+  app.useBodyParser("json", { limit: "2mb" });
   app.setGlobalPrefix("api");
   app.enableCors({ origin: (process.env.WEB_ORIGIN ?? "http://localhost:3000").split(",").map((o) => o.trim()) });
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true }));

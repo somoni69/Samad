@@ -2,7 +2,9 @@ import { ConflictException, Injectable, NotFoundException } from "@nestjs/common
 import { prisma } from "@wedom/db";
 import { newId } from "../common/ids";
 import { toPlain } from "../common/plain";
-import type { ImportUnitsDto } from "./import-units.dto";
+import type { ImportUnitsDto, ImportUnitRowDto } from "./import-units.dto";
+import { writeAudit } from "../common/ledger";
+import { requireTenantId } from "../common/tenant";
 
 @Injectable()
 export class UnitsService {
@@ -15,6 +17,24 @@ export class UnitsService {
       throw new ConflictException("Unit is not available");
     }
     return toPlain(await prisma.unit.findUniqueOrThrow({ where: { id } }));
+  }
+
+  /** demoStore.addUnit: one available unit in the block (no duplicate check, same as demo). */
+  async add(body: ImportUnitRowDto & { blockId: string }, actor: string): Promise<unknown> {
+    const tenantId = await requireTenantId();
+    return prisma.$transaction(async (tx) => {
+      const block = await tx.block.findUnique({ where: { id: body.blockId }, select: { id: true, projectId: true } });
+      if (!block) throw new NotFoundException("Block not found");
+      const row = await tx.unit.create({
+        data: {
+          id: newId(`unt-${block.id}`), blockId: block.id, projectId: block.projectId, entrance: body.entrance, floor: body.floor,
+          unitNumber: body.unitNumber.trim(), category: body.category, rooms: body.rooms, areaSqm: body.areaSqm,
+          pricePerSqm: body.pricePerSqm, currency: body.currency, status: "available",
+        },
+      });
+      await writeAudit(tx, tenantId, actor, "add_unit", "unit", row.id, row.unitNumber);
+      return toPlain(row);
+    });
   }
 
   async list(): Promise<unknown> {

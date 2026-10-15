@@ -1,5 +1,6 @@
 import { Body, Controller, Get, HttpCode, HttpStatus, Param, Post } from "@nestjs/common";
-import { ImportUnitsDto } from "./import-units.dto";
+import { CurrentUser, type AuthUser } from "../auth/auth-user";
+import { CreateUnitDto, ImportUnitsDto } from "./import-units.dto";
 import { UnitsService } from "./units.service";
 
 @Controller("units")
@@ -9,6 +10,11 @@ export class UnitsController {
   @Get()
   list() {
     return this.units.list();
+  }
+
+  @Post()
+  add(@Body() body: CreateUnitDto, @CurrentUser() user: AuthUser) {
+    return this.units.add(body, user.name);
   }
 
   @Post(":id/book")

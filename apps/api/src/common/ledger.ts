@@ -33,9 +33,10 @@ export async function writeNotification(
   title: string,
   body: string,
   href: string,
+  flags: { critical: boolean; rule: boolean } = { critical: true, rule: true },
 ): Promise<void> {
   await tx.notification.create({
-    data: { id: newSeqId("nt"), tenantId, at: stamp(), author, title, body, href, critical: true, rule: true, read: false },
+    data: { id: newSeqId("nt"), tenantId, at: stamp(), author, title, body, href, critical: flags.critical, rule: flags.rule, read: false },
   });
 }
 

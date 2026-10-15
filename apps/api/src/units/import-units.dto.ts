@@ -45,3 +45,8 @@ export class ImportUnitsDto {
   @Type(() => ImportUnitRowDto)
   rows!: ImportUnitRowDto[];
 }
+
+export class CreateUnitDto extends ImportUnitRowDto {
+  @IsString()
+  blockId!: string;
+}
