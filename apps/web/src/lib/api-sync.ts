@@ -9,7 +9,7 @@ import { apiGet, apiHealthy, apiLogin, apiPost, getToken, setToken } from "@/lib
 
 type DomainKey =
   | "clients" | "leads" | "notifications" | "cash" | "payments" | "structure" | "contracts" | "warehouse"
-  | "housing" | "people" | "construction" | "assets" | "counterparties" | "tasks" | "audit";
+  | "housing" | "payroll" | "people" | "construction" | "assets" | "counterparties" | "tasks" | "audit";
 
 const DOMAIN_KEYS: Record<DomainKey, (keyof DemoState)[]> = {
   clients: ["clients"],
@@ -21,6 +21,7 @@ const DOMAIN_KEYS: Record<DomainKey, (keyof DemoState)[]> = {
   contracts: ["contracts", "scheduleItems"],
   warehouse: ["stocks", "invoices", "requisitions"],
   housing: ["housingCharges", "housingRequests"],
+  payroll: ["payroll"],
   people: ["employees", "users"],
   construction: ["construction"],
   assets: ["assets"],
@@ -229,6 +230,13 @@ function adaptTask(r: Row): Of<"tasks"> {
   };
 }
 
+function adaptPayroll(r: Row): Of<"payroll"> {
+  return {
+    id: text(r.id), employeeId: text(r.employeeId), period: text(r.period), baseSalary: num(r.baseSalary), bonus: num(r.bonus),
+    advance: num(r.advance), deduction: num(r.deduction), paid: r.paid === true,
+  };
+}
+
 function adaptAudit(r: Row): Of<"audit"> {
   return {
     id: text(r.id), at: text(r.at), actor: text(r.actor), action: text(r.action), entity: text(r.entity), entityId: text(r.entityId),
@@ -242,7 +250,7 @@ export async function hydrate(): Promise<void> {
     return;
   }
   try {
-    const [clients, leads, notifications, cash, payments, projects, units, contracts, schedule, warehouse, housing, users, employees, construction, assets, counterparties, tasks, audit] =
+    const [clients, leads, notifications, cash, payments, projects, units, contracts, schedule, warehouse, housing, users, employees, construction, assets, counterparties, tasks, audit, payroll] =
       await Promise.all([
         apiGet<Row[]>("/clients"),
         apiGet<Row[]>("/leads"),
@@ -262,6 +270,7 @@ export async function hydrate(): Promise<void> {
         apiGet<Row[]>("/counterparties"),
         apiGet<Row[]>("/tasks"),
         apiGet<Row[]>("/audit-log"),
+        apiGet<Row[]>("/payroll"),
       ]);
     const demoAccounts = demoStore.getState().accounts;
     slice = {
@@ -299,10 +308,11 @@ export async function hydrate(): Promise<void> {
       counterparties: counterparties.map(adaptCounterparty),
       tasks: tasks.map(adaptTask),
       audit: audit.map(adaptAudit),
+      payroll: payroll.map(adaptPayroll),
     };
     if (!announced) {
       announced = true;
-      console.info("[wedom] data source: api (15 read groups); writes: demo, except liquidations and postPayment");
+      console.info("[wedom] data source: api (16 read groups); writes: api for covered actions, demo fallback");
     }
     bump();
   } catch {
@@ -355,7 +365,7 @@ const TOUCHES: Partial<Record<keyof DemoStore, DomainKey[]>> = {
   setPlannedBudget: ["structure"], setFacadeImage: ["structure"], setShowProgress: ["structure"],
   verifyBlock: ["structure", "notifications"], updateConstruction: ["construction", "structure"],
   createContract: ["contracts", "structure", "payments", "cash"],
-  postCash: D.cashEffects, payPayroll: ["cash"], addExchangeRate: ["cash", "audit"], addAccount: ["cash"], addCategory: ["cash"],
+  postCash: D.cashEffects, payPayroll: ["payroll", "cash"], addExchangeRate: ["cash", "audit"], addAccount: ["cash"], addCategory: ["cash"],
   addRequisition: ["warehouse"], issueRequisition: ["warehouse"], cancelRequisition: ["warehouse"], postInvoice: ["warehouse"],
   addAsset: ["assets"], addCounterparty: ["counterparties"],
   accrueHousing: ["housing"], payHousing: ["housing"], addHousingRequest: ["housing"], closeHousingRequest: ["housing"],
@@ -364,7 +374,8 @@ const TOUCHES: Partial<Record<keyof DemoStore, DomainKey[]>> = {
 
 // Writes routed to the API (see wrap) when all domains they touch are still API-backed:
 // liquidations, postPayment, addClient, addLead, moveLead, notifications read, bookUnit, createContract, postCash,
-// addExchangeRate, addAccount, addCategory.
+// addExchangeRate, addAccount, addCategory, requisitions, postInvoice, counterparties, assets, housing, payroll,
+// addEmployee, addUser.
 const CONTRACT_DOMAINS: DomainKey[] = ["contracts", "structure", "payments", "cash", "audit"];
 
 // Actions routed to the API when all domains they touch are still API-backed.
@@ -459,6 +470,41 @@ function wrap(store: DemoStore): DemoStore {
     send(`addAccount:${JSON.stringify(input)}`, ["cash"], "/cash/accounts", input, () => store.addAccount(input));
   out.addCategory = (input: Parameters<DemoStore["addCategory"]>[0]) =>
     send(`addCategory:${JSON.stringify(input)}`, ["cash"], "/cash/categories", input, () => store.addCategory(input));
+  out.addRequisition = (input: Parameters<DemoStore["addRequisition"]>[0]) =>
+    send(`addRequisition:${JSON.stringify(input)}`, ["warehouse"], "/warehouse/requisitions", input, () => store.addRequisition(input));
+  out.issueRequisition = (id: string) =>
+    send(`issueRequisition:${id}`, ["warehouse"], `/warehouse/requisitions/${id}/issue`, {}, () => store.issueRequisition(id));
+  out.cancelRequisition = (id: string) =>
+    send(`cancelRequisition:${id}`, ["warehouse"], `/warehouse/requisitions/${id}/cancel`, {}, () => store.cancelRequisition(id));
+  out.postInvoice = (input: Parameters<DemoStore["postInvoice"]>[0]) =>
+    send(`postInvoice:${JSON.stringify(input)}`, ["warehouse"], "/invoices", input, () => store.postInvoice(input));
+  out.addCounterparty = (input: Parameters<DemoStore["addCounterparty"]>[0]) =>
+    send(`addCounterparty:${JSON.stringify(input)}`, ["counterparties"], "/counterparties", input, () => store.addCounterparty(input));
+  out.addAsset = (input: Parameters<DemoStore["addAsset"]>[0]) =>
+    send(`addAsset:${JSON.stringify(input)}`, ["assets"], "/assets", input, () => store.addAsset(input));
+  out.accrueHousing = (period: string, tariff: number) =>
+    send(`accrueHousing:${period}`, ["housing"], "/housing/accrue", { period, tariff }, () => store.accrueHousing(period, tariff));
+  out.payHousing = (chargeId: string, amount: number) =>
+    send(`payHousing:${chargeId}:${amount}`, ["housing"], `/housing/charges/${chargeId}/pay`, { amount }, () => store.payHousing(chargeId, amount));
+  out.addHousingRequest = (input: Parameters<DemoStore["addHousingRequest"]>[0]) =>
+    send(`addHousingRequest:${JSON.stringify(input)}`, ["housing"], "/housing/requests", input, () => store.addHousingRequest(input));
+  out.closeHousingRequest = (id: string) =>
+    send(`closeHousingRequest:${id}`, ["housing"], `/housing/requests/${id}/close`, {}, () => store.closeHousingRequest(id));
+  out.payPayroll = (rowId: string) =>
+    send(`payPayroll:${rowId}`, ["payroll", "cash"], `/payroll/${rowId}/pay`, {}, () => store.payPayroll(rowId));
+  out.addEmployee = (input: Parameters<DemoStore["addEmployee"]>[0]) =>
+    send(`addEmployee:${JSON.stringify(input)}`, ["people"], "/employees", input, () => store.addEmployee(input));
+  out.addUser = (input: Parameters<DemoStore["addUser"]>[0]) => {
+    if (!canRoute(["people"])) {
+      markDirty(["people"]);
+      return store.addUser(input);
+    }
+    const email = input.email.trim().toLowerCase();
+    if (!input.fullName.trim() || !email.includes("@")) return { ok: false as const, reason: "Нужны ФИО и почта" };
+    if (current("users").some((user) => user.email.toLowerCase() === email)) return { ok: false as const, reason: "Такая почта уже есть" };
+    send(`addUser:${email}`, ["people"], "/users", input, () => void store.addUser(input));
+    return { ok: true as const };
+  };
   out.login = (email: string) => {
     const result = store.login(email);
     if (result.ok) {
