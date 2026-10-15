@@ -2,6 +2,7 @@
 
 import { Button, Panel, TextField } from "@wedom/ui";
 import { useState, type FormEvent } from "react";
+import { portalLogin } from "@/lib/portal-session";
 import { useDemoActions } from "@/lib/use-demo";
 
 export function PortalLogin() {
@@ -9,9 +10,9 @@ export function PortalLogin() {
   const [phone, setPhone] = useState("");
   const [reason, setReason] = useState<string | null>(null);
 
-  function onSubmit(event: FormEvent<HTMLFormElement>) {
+  async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const result = actions.loginPortal(phone);
+    const result = (await portalLogin(phone)) ?? actions.loginPortal(phone);
     setReason(result.ok ? null : result.reason);
   }
 

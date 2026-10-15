@@ -12,7 +12,7 @@ type DomainKey =
   | "housing" | "payroll" | "settings" | "people" | "construction" | "assets" | "counterparties" | "tasks" | "audit";
 
 const DOMAIN_KEYS: Record<DomainKey, (keyof DemoState)[]> = {
-  clients: ["clients"],
+  clients: ["clients", "portalSessions"],
   leads: ["leads"],
   notifications: ["notifications"],
   cash: ["accounts", "categories", "cashTx", "rates"],
@@ -259,7 +259,7 @@ export async function hydrate(healthChecked = false): Promise<void> {
     return;
   }
   try {
-    const [clients, leads, notifications, cash, payments, projects, units, contracts, schedule, warehouse, housing, users, employees, construction, assets, counterparties, tasks, audit, payroll, settings] =
+    const [clients, leads, notifications, cash, payments, projects, units, contracts, schedule, warehouse, housing, users, employees, construction, assets, counterparties, tasks, audit, payroll, settings, portalSessions] =
       await Promise.all([
         apiGet<Row[]>("/clients"),
         apiGet<Row[]>("/leads"),
@@ -281,6 +281,7 @@ export async function hydrate(healthChecked = false): Promise<void> {
         apiGet<Row[]>("/audit-log"),
         apiGet<Row[]>("/payroll"),
         apiGet<{ modules: Record<string, boolean>; rules: Row[]; smsTemplates: Row[] }>("/settings"),
+        apiGet<Row[]>("/portal/sessions"),
       ]);
     const demoAccounts = demoStore.getState().accounts;
     slice = {
@@ -319,13 +320,14 @@ export async function hydrate(healthChecked = false): Promise<void> {
       tasks: tasks.map(adaptTask),
       audit: audit.map(adaptAudit),
       payroll: payroll.map(adaptPayroll),
+      portalSessions: portalSessions.map((x) => ({ clientId: text(x.clientId), lastSeen: text(x.lastSeen), devices: num(x.devices) })),
       modules: settings.modules,
       rules: settings.rules.map(adaptRule),
       smsTemplates: settings.smsTemplates.map((x) => ({ id: text(x.id), name: text(x.name), channel: x.channel as "sms" | "whatsapp", body: text(x.body) })),
     };
     if (!announced) {
       announced = true;
-      console.info("[wedom] data source: api (17 read groups); writes: api for covered actions, demo fallback");
+      console.info("[wedom] data source: api (18 read groups); writes: api for covered actions, demo fallback");
     }
     bump();
   } catch {
@@ -576,6 +578,8 @@ function wrap(store: DemoStore): DemoStore {
     send(`importUnits:${block.id}:${input.rows.length}`, ["structure"], "/units/import", input, () => void store.importUnits(input));
     return { added, skipped };
   };
+  out.closePortalSession = (clientId: string) =>
+    send(`closePortalSession:${clientId}`, ["clients"], `/portal/sessions/${encodeURIComponent(clientId)}/close`, {}, () => store.closePortalSession(clientId));
   out.login = (email: string) => {
     const result = store.login(email);
     if (result.ok) {

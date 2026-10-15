@@ -20,6 +20,7 @@ import {
 } from "@wedom/shared";
 import { Badge, Button, DataTable, PageHeader, type BadgeTone, type DataColumn } from "@wedom/ui";
 import { useMemo } from "react";
+import { portalLogout } from "@/lib/portal-session";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
 
 const HOUSING_CURRENCY = "TJS" as const;
@@ -291,9 +292,14 @@ function ContractView({ state, contract }: { state: DemoState; contract: Contrac
   );
 }
 
-export function BuyerCabinet({ clientId }: { clientId: string }) {
-  const state = useDemo();
+export function BuyerCabinet({ clientId, portalState }: { clientId: string; portalState?: DemoState }) {
+  const demoState = useDemo();
+  const state = portalState ?? demoState;
   const actions = useDemoActions();
+  const logout = () => {
+    portalLogout();
+    actions.logoutPortal();
+  };
   const client = clientById(state, clientId);
   const contracts = useMemo(
     () =>
@@ -316,7 +322,7 @@ export function BuyerCabinet({ clientId }: { clientId: string }) {
     return (
       <section className="max-w-md border border-line px-4 py-5" style={{ borderRadius: 6 }}>
         <p className="text-[13px] leading-5 text-secondary">Карточка покупателя не найдена. Войдите снова.</p>
-        <Button className="mt-3" variant="secondary" onClick={() => actions.logoutPortal()}>
+        <Button className="mt-3" variant="secondary" onClick={logout}>
           Выйти
         </Button>
       </section>
@@ -329,7 +335,7 @@ export function BuyerCabinet({ clientId }: { clientId: string }) {
         title={client.fullName}
         description={`${client.phone} · ${contracts.length} ${contractsWord(contracts.length)}`}
         actions={
-          <Button variant="secondary" onClick={() => actions.logoutPortal()}>
+          <Button variant="secondary" onClick={logout}>
             Выйти
           </Button>
         }

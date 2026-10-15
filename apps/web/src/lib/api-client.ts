@@ -1,5 +1,5 @@
 // Thin client for the WeDom API (Stage B). Every call may fail: callers must fall back to demoStore.
-const API_URL = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000/api").replace(/\/+$/, "");
+export const API_URL = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000/api").replace(/\/+$/, "");
 const TOKEN_KEY = "wedom.token";
 
 let memoryToken: string | null = null;
