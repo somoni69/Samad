@@ -813,8 +813,11 @@ function addMonthsSigned(index: number) {
   return `2026-${String(month).padStart(2, "0")}-12`;
 }
 
-function allocate(items: ScheduleItem[], payments: ClientPayment[]) {
-  const byContract = new Map<string, ScheduleItem[]>();
+export function allocate<
+  I extends Pick<ScheduleItem, "contractId" | "plannedAmount" | "paidAmount">,
+  P extends Pick<ClientPayment, "contractId" | "status" | "paymentType" | "paidAt" | "amount">,
+>(items: I[], payments: P[]) {
+  const byContract = new Map<string, I[]>();
   for (const item of items) {
     const list = byContract.get(item.contractId) ?? [];
     list.push(item);

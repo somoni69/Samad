@@ -1,0 +1,70 @@
+import { ConflictException } from "@nestjs/common";
+import type { Prisma } from "@wedom/db";
+import { TODAY, allocate } from "@wedom/shared";
+import { newId } from "./ids";
+
+export const ACTOR = "api";
+
+/** Same timestamp format as demoStore (`${today}T12:00:00`). */
+export function stamp(): string {
+  return `${TODAY}T12:00:00`;
+}
+
+export function conflict(what: string): never {
+  throw new ConflictException(`${what} already liquidated`);
+}
+
+export async function writeAudit(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  action: string,
+  entity: string,
+  entityId: string,
+  reason: string,
+): Promise<void> {
+  await tx.auditLog.create({
+    data: { id: newId("au"), tenantId, at: stamp(), actor: ACTOR, action, entity, entityId, reason },
+  });
+}
+
+export async function writeNotification(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  title: string,
+  body: string,
+  href: string,
+): Promise<void> {
+  await tx.notification.create({
+    data: { id: newId("nt"), tenantId, at: stamp(), author: ACTOR, title, body, href, critical: true, rule: true, read: false },
+  });
+}
+
+export async function ruleActive(tx: Prisma.TransactionClient, tenantId: string, eventType: string): Promise<boolean> {
+  const rule = await tx.alertRule.findFirst({ where: { tenantId, eventType, active: true } });
+  return Boolean(rule);
+}
+
+/** Port of demo reallocate() for one contract: installment payments fill the schedule in order. */
+export async function reallocateContract(tx: Prisma.TransactionClient, contractId: string): Promise<void> {
+  const rows = await tx.paymentScheduleItem.findMany({ where: { contractId }, orderBy: { installmentNumber: "asc" } });
+  const payments = await tx.clientPayment.findMany({ where: { contractId, status: "posted", paymentType: "installment" } });
+  const items = rows.map((row) => ({
+    id: row.id,
+    contractId: row.contractId,
+    plannedAmount: Number(row.plannedAmount),
+    paidAmount: 0,
+  }));
+  allocate(
+    items,
+    payments.map((p) => ({
+      contractId: p.contractId as string,
+      status: p.status as "posted",
+      paymentType: p.paymentType as "installment",
+      paidAt: p.paidAt,
+      amount: Number(p.amount),
+    })),
+  );
+  for (const item of items) {
+    await tx.paymentScheduleItem.update({ where: { id: item.id }, data: { paidAmount: item.paidAmount } });
+  }
+}

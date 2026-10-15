@@ -2,6 +2,8 @@ import { BadRequestException, Injectable, NotFoundException } from "@nestjs/comm
 import { prisma, type Prisma } from "@wedom/db";
 import { DEFAULT_USD_TO_TJS, add2, equivalents, mul2, round2, round3, type Currency } from "@wedom/shared";
 import { newId } from "../common/ids";
+import { conflict, writeAudit, writeNotification } from "../common/ledger";
+import { toPlain } from "../common/plain";
 import { requireTenantId } from "../common/tenant";
 import type { CreateInvoiceDto, InvoiceLineDto } from "./create-invoice.dto";
 
@@ -68,8 +70,35 @@ export class InvoicesService {
         await applyStock(tx, tenantId, body.projectId, currency, rate, line);
       }
 
-      return invoice;
+      return toPlain(invoice);
     });
+  }
+
+  async liquidate(id: string, reason: string): Promise<unknown> {
+    const text = reason.trim();
+    const result = await prisma.$transaction(async (tx) => {
+      const invoice = await tx.supplierInvoice.findUnique({ where: { id }, include: { lines: true } });
+      if (!invoice) throw new NotFoundException("Invoice not found");
+      const claimed = await tx.supplierInvoice.updateMany({
+        where: { id, status: { not: "liquidated" } },
+        data: { status: "liquidated", liquidationReason: text },
+      });
+      if (claimed.count === 0) conflict("Invoice");
+
+      for (const line of invoice.lines) {
+        const stock = await tx.warehouseStock.findFirst({
+          where: { tenantId: invoice.tenantId, projectId: invoice.projectId, material: line.material },
+        });
+        if (!stock) continue;
+        const next = round3(Math.max(0, Number(stock.quantity) - Number(line.quantity)));
+        await tx.warehouseStock.update({ where: { id: stock.id }, data: { quantity: next } });
+      }
+
+      await writeAudit(tx, invoice.tenantId, "liquidate_invoice", "invoice", id, text);
+      await writeNotification(tx, invoice.tenantId, "Ликвидирована накладная", text, "/app/invoices");
+      return tx.supplierInvoice.findUniqueOrThrow({ where: { id }, include: { lines: true } });
+    });
+    return toPlain(result);
   }
 }
 

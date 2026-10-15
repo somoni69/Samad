@@ -6,7 +6,7 @@ export * from "./schedule";
 export * from "./modules";
 export * from "./billing";
 export * from "./selectors";
-export { createInitialState, rateOn, reallocate } from "./demo/generate";
+export { allocate, createInitialState, rateOn, reallocate } from "./demo/generate";
 export { demoStore } from "./demo/actions";
 export type { DemoStore } from "./demo/actions";
 
