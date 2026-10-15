@@ -1,7 +1,7 @@
 import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
 import { prisma, type Prisma } from "@wedom/db";
 import { add2, equivalents, mul2, round2, round3, type Currency } from "@wedom/shared";
-import { newId } from "../common/ids";
+import { newId, newSeqId } from "../common/ids";
 import { conflict, latestRate, writeAudit, writeNotification } from "../common/ledger";
 import { toPlain } from "../common/plain";
 import { requireTenantId } from "../common/tenant";
@@ -33,7 +33,7 @@ export class InvoicesService {
 
       const invoice = await tx.supplierInvoice.create({
         data: {
-          id: newId("inv"),
+          id: newSeqId("inv"),
           tenantId,
           number: `ПН-${String(seq).padStart(3, "0")}`,
           date: body.date,
