@@ -1,7 +1,10 @@
-import { Injectable, NotFoundException } from "@nestjs/common";
+import { ConflictException, Injectable, NotFoundException } from "@nestjs/common";
 import { prisma } from "@wedom/db";
+import { DEFAULT_USD_TO_TJS, equivalents, sum2, type Currency } from "@wedom/shared";
 import { ACTOR, conflict, reallocateContract, ruleActive, stamp, writeAudit, writeNotification } from "../common/ledger";
+import { newId } from "../common/ids";
 import { toPlain } from "../common/plain";
+import type { CreatePaymentDto } from "./create-payment.dto";
 
 @Injectable()
 export class PaymentsService {
@@ -13,6 +16,70 @@ export class PaymentsService {
       },
     });
     return toPlain(rows);
+  }
+
+  async create(body: CreatePaymentDto): Promise<unknown> {
+    const result = await prisma.$transaction(async (tx) => {
+      const contract = await tx.contract.findUnique({ where: { id: body.contractId } });
+      if (!contract) throw new NotFoundException("Contract not found");
+      if (contract.status === "terminated") throw new ConflictException("Contract is terminated");
+      const rateRow = await tx.exchangeRate.findFirst({
+        where: { tenantId: contract.tenantId },
+        orderBy: { effectiveFrom: "desc" },
+      });
+      const quoted = rateRow ? Number(rateRow.buyUsdToTjs) : 0;
+      const rate = quoted > 0 ? quoted : DEFAULT_USD_TO_TJS;
+      const currency = contract.currency as Currency;
+      const eq = equivalents(body.amount, currency, rate);
+
+      const payment = await tx.clientPayment.create({
+        data: {
+          id: newId("pay"),
+          tenantId: contract.tenantId,
+          contractId: contract.id,
+          unitId: contract.unitId,
+          clientId: contract.clientId,
+          paidAt: body.paidAt,
+          paymentType: body.paymentType,
+          currency,
+          amount: body.amount,
+          exchangeRate: rate,
+          amountUsd: eq.usd,
+          amountTjs: eq.tjs,
+          purpose: body.purpose.trim(),
+          status: "posted",
+        },
+      });
+
+      const account = await tx.account.findFirst({
+        where: { tenantId: contract.tenantId, currency, type: "cash" },
+        orderBy: { id: "asc" },
+      });
+      if (account) {
+        await tx.account.update({ where: { id: account.id }, data: { balance: { increment: body.amount } } });
+      }
+
+      await reallocateContract(tx, contract.id);
+
+      const posted = await tx.clientPayment.findMany({
+        where: { contractId: contract.id, status: "posted" },
+        select: { amount: true },
+      });
+      const paid = sum2(posted.map((row) => Number(row.amount)));
+      if (paid >= Number(contract.totalAmount) - 0.001) {
+        await tx.contract.update({ where: { id: contract.id }, data: { status: "completed" } });
+        await tx.unit.updateMany({ where: { id: contract.unitId }, data: { status: "sold" } });
+      }
+
+      const rule = await tx.alertRule.findFirst({
+        where: { tenantId: contract.tenantId, eventType: "large_income", active: true },
+      });
+      if (rule?.thresholdUsd != null && eq.usd >= Number(rule.thresholdUsd)) {
+        await writeNotification(tx, contract.tenantId, "Крупный приход", `Платёж ${eq.usd.toFixed(2)} USD выше порога.`, "/app/income");
+      }
+      return payment;
+    });
+    return toPlain(result);
   }
 
   async liquidate(id: string, reason: string): Promise<unknown> {

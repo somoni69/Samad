@@ -66,7 +66,23 @@ NestJS API (`apps/api`) и Prisma (`packages/db`) существуют, но в�
 
 ## Этап B — следующий. База вместо памяти браузера
 
-Не начинай, пока на машине нет Docker. В прошлый раз `docker` не был установлен, порт 5432 не слушал.
+**Статус этапа B (15.10.2026).** Docker не нужен: локально стоит портативный PostgreSQL 16 (см. заметку «Без Docker» ниже), миграция `init` применена, сид залит, API на порту 4000 отвечает с `db:true`. Экраны веба пока на `demoStore`.
+
+Сделано в API (все денежные поля отдаются числами через `common/plain.ts`):
+- Ликвидация в одной транзакции `prisma.$transaction`, повтор даёт 409, пустая причина 400, неизвестный id 404 (`common/ledger.ts`):
+  - `POST /api/payments/:id/liquidate`: сторно кассы, договор completed -> active и помещение -> installment, пересчёт графика (общая `allocate` из `@wedom/shared`), AuditLog, уведомление по правилу `payment_liquidated`.
+  - `POST /api/cash/:id/liquidate`: сторно счёта и встречного счёта для transfer/exchange, AuditLog, уведомление по правилу `cash_order_liquidated`.
+  - `POST /api/invoices/:id/liquidate`: возврат остатков склада по строкам (не ниже 0, как в демо), AuditLog, уведомление.
+- `POST /api/payments` (проведение платежа по договору): касса, график, авто-завершение договора (помещение sold), уведомление по правилу `large_income`.
+- Чтение: `GET /api/clients`, `/api/leads` (с заметками), `/api/notifications`.
+- Проверено на копии базы (`pg_dump` + `pg_restore` в `wedom_test`): балансы до и после, статусы договора и помещения, график, аудит, повтор -> 409.
+
+Осталось до переключения экранов:
+- Нет в API (есть в `demoStore`): создание клиентов, лидов, договоров, `postCash`, зарплата, ЖКХ, заявки на склад, правила, курсы, портал и др.
+- Нет авторизации и актора: в аудите и `liquidatedBy` пишется `api`, а не пользователь. Нужны вход и JWT.
+- Уведомления пока без пометки «прочитано» (нет POST).
+- Сид стирает всю базу: перед ним всегда делать `pg_dump`.
+- Переключать экраны по одному, начиная с чтения: клиенты, лиды, уведомления, касса, платежи.
 
 1. Поставить Docker и из корня репозитория выполнить `docker compose up -d`. Поднимутся PostgreSQL 16, Redis 7 и MinIO. Учётные данные локальные, они в `docker-compose.yml` и `.env.example`: `postgresql://wedom:wedom@localhost:5432/wedom`.
 2. Применить схему. В `packages/db/prisma/schema.prisma` уже есть `Block.plannedBudgetTjs` и `Block.facadeImageUrl`. Команды: `pnpm --filter @wedom/db generate`, затем миграция Prisma (`migrate dev` или `db push`). Не переименовывай существующие колонки.

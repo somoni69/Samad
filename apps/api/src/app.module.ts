@@ -1,10 +1,13 @@
 import { Module } from "@nestjs/common";
 import { AssetsModule } from "./assets/assets.module";
 import { CashModule } from "./cash/cash.module";
+import { ClientsModule } from "./clients/clients.module";
 import { ContractsModule } from "./contracts/contracts.module";
 import { HealthController } from "./health.controller";
 import { HousingModule } from "./housing/housing.module";
 import { InvoicesModule } from "./invoices/invoices.module";
+import { LeadsModule } from "./leads/leads.module";
+import { NotificationsModule } from "./notifications/notifications.module";
 import { PaymentsModule } from "./payments/payments.module";
 import { PrismaModule } from "./prisma/prisma.module";
 import { ProjectsModule } from "./projects/projects.module";
@@ -27,6 +30,9 @@ import { WarehouseModule } from "./warehouse/warehouse.module";
     AssetsModule,
     UnitsModule,
     InvoicesModule,
+    ClientsModule,
+    LeadsModule,
+    NotificationsModule,
   ],
   controllers: [HealthController],
 })

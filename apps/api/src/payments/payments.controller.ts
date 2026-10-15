@@ -1,5 +1,6 @@
 import { Body, Controller, Get, HttpCode, HttpStatus, Param, Post } from "@nestjs/common";
 import { LiquidateDto } from "../common/liquidate.dto";
+import { CreatePaymentDto } from "./create-payment.dto";
 import { PaymentsService } from "./payments.service";
 
 @Controller("payments")
@@ -9,6 +10,11 @@ export class PaymentsController {
   @Get()
   list() {
     return this.payments.list();
+  }
+
+  @Post()
+  create(@Body() body: CreatePaymentDto) {
+    return this.payments.create(body);
   }
 
   @Post(":id/liquidate")
