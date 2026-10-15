@@ -21,6 +21,7 @@ import { TasksModule } from "./tasks/tasks.module";
 import { AuditLogModule } from "./audit-log/audit-log.module";
 import { ScheduleItemsModule } from "./schedule-items/schedule-items.module";
 import { SettingsModule } from "./settings/settings.module";
+import { PortalModule } from "./portal/portal.module";
 import { UnitsModule } from "./units/units.module";
 import { UsersModule } from "./users/users.module";
 import { WarehouseModule } from "./warehouse/warehouse.module";
@@ -51,6 +52,7 @@ import { WarehouseModule } from "./warehouse/warehouse.module";
     CounterpartiesModule,
     EmployeesModule,
     SettingsModule,
+    PortalModule,
   ],
   controllers: [HealthController],
 })

@@ -5,7 +5,7 @@ import { AuthController } from "./auth.controller";
 import { AuthService } from "./auth.service";
 import { JwtAuthGuard } from "./jwt-auth.guard";
 
-function jwtSecret(): string {
+export function jwtSecret(): string {
   const secret = process.env.JWT_SECRET;
   if (secret) return secret;
   if (process.env.NODE_ENV === "production") throw new Error("JWT_SECRET is required in production");

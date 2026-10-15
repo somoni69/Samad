@@ -1,0 +1,35 @@
+import { CanActivate, ExecutionContext, Injectable, UnauthorizedException } from "@nestjs/common";
+import { JwtService } from "@nestjs/jwt";
+import { prisma } from "@wedom/db";
+import { jwtSecret } from "../auth/auth.module";
+
+/** Buyer tokens are signed with a different secret than staff JWTs, so neither kind is accepted on the other's routes. */
+export function portalSecret(): string {
+  return `${jwtSecret()}:portal`;
+}
+
+export interface PortalBuyer {
+  clientId: string;
+}
+
+@Injectable()
+export class PortalGuard implements CanActivate {
+  constructor(private readonly jwt: JwtService) {}
+
+  async canActivate(context: ExecutionContext): Promise<boolean> {
+    const request = context.switchToHttp().getRequest<{ headers: Record<string, string | undefined>; portal?: PortalBuyer }>();
+    const [scheme, token] = (request.headers.authorization ?? "").split(" ");
+    if (scheme !== "Bearer" || !token) throw new UnauthorizedException("Missing bearer token");
+    let payload: { sub: string; typ?: string };
+    try {
+      payload = await this.jwt.verifyAsync<{ sub: string; typ?: string }>(token, { secret: portalSecret() });
+    } catch {
+      throw new UnauthorizedException("Invalid or expired token");
+    }
+    if (payload.typ !== "portal") throw new UnauthorizedException("Invalid token");
+    const client = await prisma.client.findUnique({ where: { id: payload.sub }, select: { id: true, portalActive: true } });
+    if (!client || !client.portalActive) throw new UnauthorizedException("Cabinet is closed");
+    request.portal = { clientId: client.id };
+    return true;
+  }
+}
