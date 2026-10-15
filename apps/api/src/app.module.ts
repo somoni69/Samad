@@ -9,6 +9,7 @@ import { HousingModule } from "./housing/housing.module";
 import { InvoicesModule } from "./invoices/invoices.module";
 import { LeadsModule } from "./leads/leads.module";
 import { NotificationsModule } from "./notifications/notifications.module";
+import { PayrollModule } from "./payroll/payroll.module";
 import { PaymentsModule } from "./payments/payments.module";
 import { PrismaModule } from "./prisma/prisma.module";
 import { ProjectsModule } from "./projects/projects.module";
@@ -41,6 +42,7 @@ import { WarehouseModule } from "./warehouse/warehouse.module";
     ClientsModule,
     LeadsModule,
     NotificationsModule,
+    PayrollModule,
     ScheduleItemsModule,
     AuditLogModule,
     TasksModule,
