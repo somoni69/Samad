@@ -3,8 +3,6 @@ import type { Prisma } from "@wedom/db";
 import { TODAY, allocate } from "@wedom/shared";
 import { newId } from "./ids";
 
-export const ACTOR = "api";
-
 /** Same timestamp format as demoStore (`${today}T12:00:00`). */
 export function stamp(): string {
   return `${TODAY}T12:00:00`;
@@ -17,25 +15,27 @@ export function conflict(what: string): never {
 export async function writeAudit(
   tx: Prisma.TransactionClient,
   tenantId: string,
+  actor: string,
   action: string,
   entity: string,
   entityId: string,
   reason: string,
 ): Promise<void> {
   await tx.auditLog.create({
-    data: { id: newId("au"), tenantId, at: stamp(), actor: ACTOR, action, entity, entityId, reason },
+    data: { id: newId("au"), tenantId, at: stamp(), actor, action, entity, entityId, reason },
   });
 }
 
 export async function writeNotification(
   tx: Prisma.TransactionClient,
   tenantId: string,
+  author: string,
   title: string,
   body: string,
   href: string,
 ): Promise<void> {
   await tx.notification.create({
-    data: { id: newId("nt"), tenantId, at: stamp(), author: ACTOR, title, body, href, critical: true, rule: true, read: false },
+    data: { id: newId("nt"), tenantId, at: stamp(), author, title, body, href, critical: true, rule: true, read: false },
   });
 }
 

@@ -1,4 +1,5 @@
 import { Module } from "@nestjs/common";
+import { AuthModule } from "./auth/auth.module";
 import { AssetsModule } from "./assets/assets.module";
 import { CashModule } from "./cash/cash.module";
 import { ClientsModule } from "./clients/clients.module";
@@ -19,6 +20,7 @@ import { WarehouseModule } from "./warehouse/warehouse.module";
 @Module({
   imports: [
     PrismaModule,
+    AuthModule,
     ProjectsModule,
     ContractsModule,
     PaymentsModule,

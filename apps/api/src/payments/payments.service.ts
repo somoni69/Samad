@@ -1,7 +1,7 @@
 import { ConflictException, Injectable, NotFoundException } from "@nestjs/common";
 import { prisma } from "@wedom/db";
 import { DEFAULT_USD_TO_TJS, equivalents, sum2, type Currency } from "@wedom/shared";
-import { ACTOR, conflict, reallocateContract, ruleActive, stamp, writeAudit, writeNotification } from "../common/ledger";
+import { conflict, reallocateContract, ruleActive, stamp, writeAudit, writeNotification } from "../common/ledger";
 import { newId } from "../common/ids";
 import { toPlain } from "../common/plain";
 import type { CreatePaymentDto } from "./create-payment.dto";
@@ -18,7 +18,7 @@ export class PaymentsService {
     return toPlain(rows);
   }
 
-  async create(body: CreatePaymentDto): Promise<unknown> {
+  async create(body: CreatePaymentDto, actor: string): Promise<unknown> {
     const result = await prisma.$transaction(async (tx) => {
       const contract = await tx.contract.findUnique({ where: { id: body.contractId } });
       if (!contract) throw new NotFoundException("Contract not found");
@@ -75,21 +75,21 @@ export class PaymentsService {
         where: { tenantId: contract.tenantId, eventType: "large_income", active: true },
       });
       if (rule?.thresholdUsd != null && eq.usd >= Number(rule.thresholdUsd)) {
-        await writeNotification(tx, contract.tenantId, "Крупный приход", `Платёж ${eq.usd.toFixed(2)} USD выше порога.`, "/app/income");
+        await writeNotification(tx, contract.tenantId, actor, "Крупный приход", `Платёж ${eq.usd.toFixed(2)} USD выше порога.`, "/app/income");
       }
       return payment;
     });
     return toPlain(result);
   }
 
-  async liquidate(id: string, reason: string): Promise<unknown> {
+  async liquidate(id: string, reason: string, actor: string): Promise<unknown> {
     const text = reason.trim();
     const result = await prisma.$transaction(async (tx) => {
       const payment = await tx.clientPayment.findUnique({ where: { id } });
       if (!payment) throw new NotFoundException("Payment not found");
       const claimed = await tx.clientPayment.updateMany({
         where: { id, status: { not: "liquidated" } },
-        data: { status: "liquidated", liquidationReason: text, liquidatedBy: ACTOR, liquidatedAt: stamp() },
+        data: { status: "liquidated", liquidationReason: text, liquidatedBy: actor, liquidatedAt: stamp() },
       });
       if (claimed.count === 0) conflict("Payment");
 
@@ -110,9 +110,9 @@ export class PaymentsService {
         await reallocateContract(tx, payment.contractId);
       }
 
-      await writeAudit(tx, payment.tenantId, "liquidate_payment", "payment", id, text);
+      await writeAudit(tx, payment.tenantId, actor, "liquidate_payment", "payment", id, text);
       if (await ruleActive(tx, payment.tenantId, "payment_liquidated")) {
-        await writeNotification(tx, payment.tenantId, "Ликвидирован платёж", text, "/app/income");
+        await writeNotification(tx, payment.tenantId, actor, "Ликвидирован платёж", text, "/app/income");
       }
       return tx.clientPayment.findUniqueOrThrow({ where: { id } });
     });

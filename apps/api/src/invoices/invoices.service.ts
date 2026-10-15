@@ -74,7 +74,7 @@ export class InvoicesService {
     });
   }
 
-  async liquidate(id: string, reason: string): Promise<unknown> {
+  async liquidate(id: string, reason: string, actor: string): Promise<unknown> {
     const text = reason.trim();
     const result = await prisma.$transaction(async (tx) => {
       const invoice = await tx.supplierInvoice.findUnique({ where: { id }, include: { lines: true } });
@@ -94,8 +94,8 @@ export class InvoicesService {
         await tx.warehouseStock.update({ where: { id: stock.id }, data: { quantity: next } });
       }
 
-      await writeAudit(tx, invoice.tenantId, "liquidate_invoice", "invoice", id, text);
-      await writeNotification(tx, invoice.tenantId, "Ликвидирована накладная", text, "/app/invoices");
+      await writeAudit(tx, invoice.tenantId, actor, "liquidate_invoice", "invoice", id, text);
+      await writeNotification(tx, invoice.tenantId, actor, "Ликвидирована накладная", text, "/app/invoices");
       return tx.supplierInvoice.findUniqueOrThrow({ where: { id }, include: { lines: true } });
     });
     return toPlain(result);

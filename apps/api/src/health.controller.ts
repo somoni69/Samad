@@ -1,8 +1,10 @@
 import { Controller, Get } from "@nestjs/common";
 import { prisma } from "@wedom/db";
+import { Public } from "./auth/public.decorator";
 
 @Controller("health")
 export class HealthController {
+  @Public()
   @Get()
   async status() {
     let db = false;

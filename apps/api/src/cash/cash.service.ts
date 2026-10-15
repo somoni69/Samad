@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException } from "@nestjs/common";
 import { prisma } from "@wedom/db";
-import { ACTOR, conflict, ruleActive, writeAudit, writeNotification } from "../common/ledger";
+import { conflict, ruleActive, writeAudit, writeNotification } from "../common/ledger";
 import { toPlain } from "../common/plain";
 
 @Injectable()
@@ -17,14 +17,14 @@ export class CashService {
     return toPlain({ accounts, categories, transactions, rates });
   }
 
-  async liquidate(id: string, reason: string): Promise<unknown> {
+  async liquidate(id: string, reason: string, actor: string): Promise<unknown> {
     const text = reason.trim();
     const result = await prisma.$transaction(async (tx) => {
       const row = await tx.cashTransaction.findUnique({ where: { id } });
       if (!row) throw new NotFoundException("Cash transaction not found");
       const claimed = await tx.cashTransaction.updateMany({
         where: { id, status: { not: "liquidated" } },
-        data: { status: "liquidated", liquidationReason: text, liquidatedBy: ACTOR },
+        data: { status: "liquidated", liquidationReason: text, liquidatedBy: actor },
       });
       if (claimed.count === 0) conflict("Cash transaction");
 
@@ -40,9 +40,9 @@ export class CashService {
         await tx.account.updateMany({ where: { id: row.counterAccountId }, data: { balance: { decrement: incoming } } });
       }
 
-      await writeAudit(tx, row.tenantId, "liquidate_cash", "cash", id, text);
+      await writeAudit(tx, row.tenantId, actor, "liquidate_cash", "cash", id, text);
       if (await ruleActive(tx, row.tenantId, "cash_order_liquidated")) {
-        await writeNotification(tx, row.tenantId, "Ликвидирован кассовый ордер", `${row.number}: ${text}`, "/app/cashbox");
+        await writeNotification(tx, row.tenantId, actor, "Ликвидирован кассовый ордер", `${row.number}: ${text}`, "/app/cashbox");
       }
       return tx.cashTransaction.findUniqueOrThrow({ where: { id } });
     });
