@@ -19,7 +19,7 @@ export async function writeAudit(
   action: string,
   entity: string,
   entityId: string,
-  reason: string,
+  reason: string | null,
 ): Promise<void> {
   await tx.auditLog.create({
     data: { id: newId("au"), tenantId, at: stamp(), actor, action, entity, entityId, reason },
