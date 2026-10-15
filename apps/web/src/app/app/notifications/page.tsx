@@ -1,0 +1,129 @@
+"use client";
+
+import Link from "next/link";
+import { useMemo, useState } from "react";
+import { formatDateTime, type AppNotification } from "@wedom/shared";
+import { Badge, Button, DataTable, KpiGrid, PageHeader, Tabs, type DataColumn } from "@wedom/ui";
+import { useDemo, useDemoActions } from "@/lib/use-demo";
+
+type FilterId = "all" | "unread" | "critical" | "tasks";
+
+const FILTERS: { id: FilterId; label: string }[] = [
+  { id: "all", label: "Все" },
+  { id: "unread", label: "Непрочитанные" },
+  { id: "critical", label: "Критические" },
+  { id: "tasks", label: "Задачи" },
+];
+
+function matches(row: AppNotification, filter: FilterId) {
+  if (filter === "unread") return !row.read;
+  if (filter === "critical") return row.critical;
+  if (filter === "tasks") return row.rule === false && row.critical === false;
+  return true;
+}
+
+export default function NotificationsPage() {
+  const state = useDemo();
+  const actions = useDemoActions();
+  const [filter, setFilter] = useState<FilterId>("all");
+
+  const rows = useMemo(
+    () => [...state.notifications].sort((a, b) => b.at.localeCompare(a.at)).filter((row) => matches(row, filter)),
+    [state.notifications, filter],
+  );
+
+  const columns = useMemo<DataColumn<AppNotification>[]>(
+    () => [
+      {
+        id: "at",
+        header: "Время",
+        numeric: true,
+        width: "148px",
+        sortValue: (row) => row.at,
+        cell: (row) => formatDateTime(row.at),
+      },
+      {
+        id: "author",
+        header: "Автор",
+        width: "220px",
+        sortValue: (row) => row.author,
+        cell: (row) => <span className="whitespace-nowrap">{row.author}</span>,
+      },
+      {
+        id: "title",
+        header: "Заголовок",
+        sortValue: (row) => row.title,
+        cell: (row) => (
+          <span className="inline-flex items-center gap-2 whitespace-nowrap">
+            {row.critical ? <Badge tone="overdue">Критическое</Badge> : null}
+            {!row.read ? <Badge>Новое</Badge> : null}
+            <span className={row.read ? "text-secondary" : "font-medium"}>{row.title}</span>
+          </span>
+        ),
+      },
+      {
+        id: "body",
+        header: "Текст",
+        sortValue: (row) => row.body,
+        cell: (row) => <span className={row.read ? "text-secondary" : "text-ink"}>{row.body}</span>,
+      },
+      {
+        id: "href",
+        header: "Ссылка",
+        width: "168px",
+        sortValue: (row) => row.href,
+        cell: (row) => (
+          <Link href={row.href} className="whitespace-nowrap text-navy">
+            {row.href}
+          </Link>
+        ),
+      },
+      {
+        id: "read",
+        header: "Чтение",
+        width: "124px",
+        cell: (row) => (
+          <Button
+            variant="ghost"
+            disabled={row.read}
+            onClick={(event) => {
+              event.stopPropagation();
+              actions.markNotificationRead(row.id);
+            }}
+          >
+            Прочитано
+          </Button>
+        ),
+      },
+    ],
+    [actions],
+  );
+
+  const unread = state.notifications.filter((row) => !row.read).length;
+  const critical = state.notifications.filter((row) => row.critical).length;
+  const tasks = state.notifications.filter((row) => row.rule === false && row.critical === false).length;
+
+  return (
+    <>
+      <PageHeader
+        title="Уведомления"
+        description="События правил, задачи и операционные сообщения."
+        actions={
+          <Button variant="primary" disabled={unread === 0} onClick={() => actions.markAllRead()}>
+            Прочитать все
+          </Button>
+        }
+      />
+      <KpiGrid
+        items={[
+          { label: "Всего", value: String(state.notifications.length) },
+          { label: "Непрочитанные", value: String(unread) },
+          { label: "Критические", value: String(critical) },
+          { label: "Задачи", value: String(tasks) },
+        ]}
+      />
+      <Tabs tabs={FILTERS} value={filter} onChange={(id) => setFilter(id as FilterId)} />
+      <DataTable rows={rows} columns={columns} getRowId={(row) => row.id} empty="Нет уведомлений" />
+    </>
+  );
+}

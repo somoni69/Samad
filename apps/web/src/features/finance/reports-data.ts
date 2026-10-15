@@ -1,0 +1,419 @@
+import {
+  add2,
+  cashflow,
+  debtRows,
+  formatArea,
+  formatDate,
+  formatMoney,
+  formatQty,
+  moneyForecast,
+  mul2,
+  payableRows,
+  projectSummary,
+  round2,
+  stockValue,
+  sub2,
+  sum2,
+  type Currency,
+  type DemoState,
+} from "@wedom/shared";
+import { toCurrency } from "./convert";
+import { formatCount, percentText, periodLabel } from "./labels";
+import { employeeLabel, projectLabel } from "./lookup";
+
+export interface ProjectLine {
+  id: string;
+  label: string;
+  fundCount: number;
+  fundArea: number;
+  soldCount: number;
+  soldArea: number;
+  soldPercent: number;
+  freeCount: number;
+  freeArea: number;
+  contractSum: number;
+  paidSum: number;
+  revenuePercent: number;
+  debtSum: number;
+  contractSumUsd: number;
+  paidUsd: number;
+}
+
+export interface ProjectModel {
+  rows: ProjectLine[];
+  totals: {
+    fundCount: number;
+    fundArea: number;
+    soldCount: number;
+    soldArea: number;
+    soldPercent: number;
+    freeCount: number;
+    freeArea: number;
+    contractSum: number;
+    paidSum: number;
+    revenuePercent: number;
+    debtSum: number;
+  };
+}
+
+export function projectModel(state: DemoState, view: Currency, rate: number): ProjectModel {
+  const rows = projectSummary(state).map((row) => ({
+    id: row.id,
+    label: row.label,
+    fundCount: row.fundCount,
+    fundArea: row.fundArea,
+    soldCount: row.soldCount,
+    soldArea: row.soldArea,
+    soldPercent: row.soldPercent,
+    freeCount: row.freeCount,
+    freeArea: row.freeArea,
+    contractSum: toCurrency(row.contractSumUsd, "USD", view, rate),
+    paidSum: toCurrency(row.paidUsd, "USD", view, rate),
+    revenuePercent: row.revenuePercent,
+    debtSum: toCurrency(row.debtUsd, "USD", view, rate),
+    contractSumUsd: row.contractSumUsd,
+    paidUsd: row.paidUsd,
+  }));
+  const fundCount = rows.reduce((acc, row) => acc + row.fundCount, 0);
+  const soldCount = rows.reduce((acc, row) => acc + row.soldCount, 0);
+  const freeCount = rows.reduce((acc, row) => acc + row.freeCount, 0);
+  const contractUsd = sum2(rows.map((row) => row.contractSumUsd));
+  const paidUsd = sum2(rows.map((row) => row.paidUsd));
+  return {
+    rows,
+    totals: {
+      fundCount,
+      fundArea: sum2(rows.map((row) => row.fundArea)),
+      soldCount,
+      soldArea: sum2(rows.map((row) => row.soldArea)),
+      soldPercent: fundCount ? round2((soldCount / fundCount) * 100) : 0,
+      freeCount,
+      freeArea: sum2(rows.map((row) => row.freeArea)),
+      contractSum: sum2(rows.map((row) => row.contractSum)),
+      paidSum: sum2(rows.map((row) => row.paidSum)),
+      revenuePercent: contractUsd ? round2((paidUsd / contractUsd) * 100) : 0,
+      debtSum: sum2(rows.map((row) => row.debtSum)),
+    },
+  };
+}
+
+export function projectCsv(model: ProjectModel, view: Currency) {
+  const headers = [
+    "Объект",
+    "Фонд, шт",
+    "Фонд, м²",
+    "Продано, шт",
+    "Продано, м²",
+    "Продано, %",
+    "Свободно, шт",
+    "Свободно, м²",
+    `Договоры, ${view}`,
+    `Оплачено, ${view}`,
+    "Оплата, %",
+    `Долг, ${view}`,
+  ];
+  return [
+    headers,
+    ...model.rows.map((row) => [
+      row.label,
+      formatCount(row.fundCount),
+      formatArea(row.fundArea),
+      formatCount(row.soldCount),
+      formatArea(row.soldArea),
+      percentText(row.soldPercent),
+      formatCount(row.freeCount),
+      formatArea(row.freeArea),
+      formatMoney(row.contractSum, view),
+      formatMoney(row.paidSum, view),
+      percentText(row.revenuePercent),
+      formatMoney(row.debtSum, view),
+    ]),
+    [
+      "Итого",
+      formatCount(model.totals.fundCount),
+      formatArea(model.totals.fundArea),
+      formatCount(model.totals.soldCount),
+      formatArea(model.totals.soldArea),
+      percentText(model.totals.soldPercent),
+      formatCount(model.totals.freeCount),
+      formatArea(model.totals.freeArea),
+      formatMoney(model.totals.contractSum, view),
+      formatMoney(model.totals.paidSum, view),
+      percentText(model.totals.revenuePercent),
+      formatMoney(model.totals.debtSum, view),
+    ],
+  ];
+}
+
+export interface FlowLine {
+  id: string;
+  month: string;
+  income: number;
+  expense: number;
+  net: number;
+}
+
+export function cashflowModel(state: DemoState, view: Currency) {
+  const rows: FlowLine[] = cashflow(state).map((row) => {
+    const income = view === "USD" ? row.incomeUsd : row.incomeTjs;
+    const expense = view === "USD" ? row.expenseUsd : row.expenseTjs;
+    return { id: row.month, month: row.month, income, expense, net: sub2(income, expense) };
+  });
+  const income = sum2(rows.map((row) => row.income));
+  const expense = sum2(rows.map((row) => row.expense));
+  return { rows, totals: { income, expense, net: sub2(income, expense) } };
+}
+
+export function cashflowCsv(model: ReturnType<typeof cashflowModel>, view: Currency) {
+  return [
+    ["Месяц", `Приход, ${view}`, `Расход, ${view}`, `Сальдо, ${view}`],
+    ...model.rows.map((row) => [periodLabel(row.month), formatMoney(row.income, view), formatMoney(row.expense, view), formatMoney(row.net, view)]),
+    ["Итого", formatMoney(model.totals.income, view), formatMoney(model.totals.expense, view), formatMoney(model.totals.net, view)],
+  ];
+}
+
+const KIND_ORDER = ["дольщик", "поставщик", "сотрудник", "прочий долг"] as const;
+
+export interface SettlementModel {
+  debtTotal: number;
+  payableTotal: number;
+  delta: number;
+  kinds: { id: string; kind: string; count: number; amount: number }[];
+  payables: {
+    id: string;
+    supplier: string;
+    projectName: string;
+    date: string;
+    doc: string;
+    currency: Currency;
+    amount: number;
+    viewAmount: number;
+  }[];
+}
+
+export function settlementModel(state: DemoState, view: Currency, rate: number): SettlementModel {
+  const debts = debtRows(state);
+  const payables = payableRows(state)
+    .slice()
+    .sort((a, b) => b.date.localeCompare(a.date));
+  const debtTotal = sum2(debts.map((row) => toCurrency(row.remaining, row.currency, view, rate)));
+  const payableTotal = sum2(payables.map((row) => toCurrency(row.amount, row.currency, view, rate)));
+  return {
+    debtTotal,
+    payableTotal,
+    delta: sub2(debtTotal, payableTotal),
+    kinds: KIND_ORDER.map((kind) => {
+      const items = debts.filter((row) => row.kind === kind);
+      return {
+        id: kind,
+        kind,
+        count: items.length,
+        amount: sum2(items.map((row) => toCurrency(row.remaining, row.currency, view, rate))),
+      };
+    }).filter((row) => row.count > 0),
+    payables: payables.map((row) => ({
+      id: row.id,
+      supplier: row.supplier,
+      projectName: row.projectName,
+      date: row.date,
+      doc: `${row.number} · ${row.supplierDoc}`,
+      currency: row.currency,
+      amount: row.amount,
+      viewAmount: toCurrency(row.amount, row.currency, view, rate),
+    })),
+  };
+}
+
+export function settlementCsv(model: SettlementModel, view: Currency) {
+  return [
+    ["Показатель", `Сумма, ${view}`],
+    ["Дебиторка, остаток", formatMoney(model.debtTotal, view)],
+    ["Кредиторка", formatMoney(model.payableTotal, view)],
+    ["Дебиторка минус кредиторка", formatMoney(model.delta, view)],
+    [],
+    ["Тип", "Документов", `Остаток, ${view}`],
+    ...model.kinds.map((row) => [row.kind, formatCount(row.count), formatMoney(row.amount, view)]),
+    [],
+    ["Поставщик", "Объект", "Дата", "Документ", "Валюта", "Сумма", `В валюте отчёта, ${view}`],
+    ...model.payables.map((row) => [
+      row.supplier,
+      row.projectName,
+      formatDate(row.date),
+      row.doc,
+      row.currency,
+      formatMoney(row.amount, row.currency),
+      formatMoney(row.viewAmount, view),
+    ]),
+  ];
+}
+
+export interface StockLine {
+  id: string;
+  project: string;
+  material: string;
+  unit: string;
+  quantity: number;
+  price: number;
+  value: number;
+}
+
+export interface AssetLine {
+  id: string;
+  name: string;
+  inventoryNo: string;
+  mol: string;
+  location: string;
+  project: string;
+  book: number;
+  depreciation: number;
+  residual: number;
+}
+
+export function stockModel(state: DemoState, view: Currency, rate: number) {
+  const stock = stockValue(state);
+  const stocks: StockLine[] = state.stocks
+    .map((row) => {
+      const price = view === "USD" ? row.avgPriceUsd : row.avgPriceTjs;
+      return {
+        id: row.id,
+        project: projectLabel(state, row.projectId) || "—",
+        material: row.material,
+        unit: row.unit,
+        quantity: row.quantity,
+        price,
+        value: mul2(row.quantity, price),
+      };
+    })
+    .sort((a, b) => a.project.localeCompare(b.project, "ru") || a.material.localeCompare(b.material, "ru"));
+  const assets: AssetLine[] = state.assets
+    .map((asset) => {
+      const book = toCurrency(asset.bookValueTjs, "TJS", view, rate);
+      const depreciation = toCurrency(asset.depreciationTjs, "TJS", view, rate);
+      return {
+        id: asset.id,
+        name: asset.name,
+        inventoryNo: asset.inventoryNo,
+        mol: employeeLabel(state, asset.molId) || "—",
+        location: asset.location,
+        project: projectLabel(state, asset.projectId) || "—",
+        book,
+        depreciation,
+        residual: sub2(book, depreciation),
+      };
+    })
+    .sort((a, b) => a.inventoryNo.localeCompare(b.inventoryNo, "ru", { numeric: true }));
+  const bookTotal = sum2(assets.map((row) => row.book));
+  const stockTotal = view === "USD" ? stock.usd : stock.tjs;
+  return {
+    stockTotal,
+    bookTotal,
+    depreciationTotal: sum2(assets.map((row) => row.depreciation)),
+    residualTotal: sum2(assets.map((row) => row.residual)),
+    combined: add2(stockTotal, bookTotal),
+    stocks,
+    assets,
+  };
+}
+
+export function stockCsv(model: ReturnType<typeof stockModel>, view: Currency) {
+  return [
+    ["Склад"],
+    ["Объект", "Материал", "Ед.", "Количество", `Цена, ${view}`, `Стоимость, ${view}`],
+    ...model.stocks.map((row) => [row.project, row.material, row.unit, formatQty(row.quantity), formatMoney(row.price, view), formatMoney(row.value, view)]),
+    ["Итого", "", "", "", "", formatMoney(sum2(model.stocks.map((row) => row.value)), view)],
+    [],
+    ["Имущество"],
+    ["Наименование", "Инв. номер", "МОЛ", "Место", "Объект", `Баланс, ${view}`, `Износ, ${view}`, `Остаток, ${view}`],
+    ...model.assets.map((row) => [
+      row.name,
+      row.inventoryNo,
+      row.mol,
+      row.location,
+      row.project,
+      formatMoney(row.book, view),
+      formatMoney(row.depreciation, view),
+      formatMoney(row.residual, view),
+    ]),
+    ["Итого", "", "", "", "", formatMoney(model.bookTotal, view), formatMoney(model.depreciationTotal, view), formatMoney(model.residualTotal, view)],
+  ];
+}
+
+export interface FactLine {
+  id: string;
+  label: string;
+  plan: number;
+  fact: number;
+  variance: number;
+}
+
+export interface FactModel {
+  rows: FactLine[];
+  totals: {
+    plan: number;
+    fact: number;
+    variance: number;
+  };
+}
+
+export function factModel(state: DemoState): FactModel {
+  const factTjs = new Map<string, number>();
+  for (const tx of state.cashTx) {
+    if (tx.type !== "expense" || tx.status !== "posted" || !tx.projectId) continue;
+    factTjs.set(tx.projectId, add2(factTjs.get(tx.projectId) ?? 0, tx.amountTjs));
+  }
+
+  const drafted = state.blocks
+    .map((block) => {
+      const project = projectLabel(state, block.projectId) || "—";
+      const plan = block.plannedBudgetTjs;
+      const fact = factTjs.get(block.projectId) ?? 0;
+      return {
+        id: block.id,
+        projectId: block.projectId,
+        label: `${project} · ${block.name}`,
+        plan,
+        fact,
+        variance: sub2(fact, plan),
+      };
+    })
+    .sort((a, b) => a.label.localeCompare(b.label, "ru"));
+
+  const plan = sum2(drafted.map((row) => row.plan));
+  const seen = new Set<string>();
+  const distinctFacts: number[] = [];
+  for (const row of drafted) {
+    if (seen.has(row.projectId)) continue;
+    seen.add(row.projectId);
+    distinctFacts.push(row.fact);
+  }
+  const fact = sum2(distinctFacts);
+  return {
+    rows: drafted.map((row) => ({ id: row.id, label: row.label, plan: row.plan, fact: row.fact, variance: row.variance })),
+    totals: { plan, fact, variance: sub2(fact, plan) },
+  };
+}
+
+export function factCsv(model: FactModel) {
+  return [
+    ["ЖК · блок", "План, TJS", "Факт, TJS", "Отклонение, TJS"],
+    ...model.rows.map((row) => [row.label, formatMoney(row.plan, "TJS"), formatMoney(row.fact, "TJS"), formatMoney(row.variance, "TJS")]),
+    ["Итого", formatMoney(model.totals.plan, "TJS"), formatMoney(model.totals.fact, "TJS"), formatMoney(model.totals.variance, "TJS")],
+  ];
+}
+
+export function forecastModel(state: DemoState, view: Currency) {
+  const rows = moneyForecast(state).map((row) => ({
+    id: row.month,
+    month: row.month,
+    amount: view === "USD" ? row.usd : row.tjs,
+  }));
+  return { rows, total: sum2(rows.map((row) => row.amount)) };
+}
+
+export function forecastCsv(model: ReturnType<typeof forecastModel>, view: Currency) {
+  return [
+    ["Месяц", `Ожидаемые поступления, ${view}`],
+    ...model.rows.map((row) => [periodLabel(row.month), formatMoney(row.amount, view)]),
+    ["Итого", formatMoney(model.total, view)],
+  ];
+}

@@ -1,0 +1,208 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import {
+  blockById,
+  clientById,
+  contractFacts,
+  employeeById,
+  formatDate,
+  formatMoney,
+  projectById,
+  unitById,
+  type Contract,
+  type ContractFacts,
+} from "@wedom/shared";
+import { Badge, Button, DataTable, FilterBar, PageHeader, TextField, type BadgeTone, type DataColumn } from "@wedom/ui";
+import { useDemo } from "@/lib/use-demo";
+import { escapeHtml, openPrint } from "@/features/print/open-print";
+import { ContractDialog } from "@/features/sales/contract-dialog";
+import { CATEGORY_LABEL, CONTRACT_LABEL } from "@/features/sales/labels";
+import { PhoneActions } from "@/features/sales/phone-actions";
+
+type ContractRow = {
+  id: string;
+  contract: Contract;
+  facts: ContractFacts;
+  projectName: string;
+  blockName: string;
+  entrance: number | null;
+  floor: number | null;
+  category: string;
+  unitNumber: string;
+  clientName: string;
+  phone: string;
+  managerName: string;
+};
+
+export default function ContractsPage() {
+  const state = useDemo();
+  const [search, setSearch] = useState("");
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const needle = search.trim().toLocaleLowerCase("ru");
+
+  const rows = useMemo<ContractRow[]>(() => {
+    return state.contracts
+      .map((contract) => {
+        const unit = unitById(state, contract.unitId);
+        const block = blockById(state, unit?.blockId);
+        const project = projectById(state, unit?.projectId);
+        const client = clientById(state, contract.clientId);
+        const manager = employeeById(state, contract.managerId);
+        return {
+          id: contract.id,
+          contract,
+          facts: contractFacts(state, contract, state.today),
+          projectName: project?.name ?? "",
+          blockName: block?.name ?? "",
+          entrance: unit?.entrance ?? null,
+          floor: unit?.floor ?? null,
+          category: unit ? CATEGORY_LABEL[unit.category] : "",
+          unitNumber: unit?.unitNumber ?? "",
+          clientName: client?.fullName ?? "",
+          phone: client?.phone ?? "",
+          managerName: manager?.fullName ?? "",
+        };
+      })
+      .filter((row) => {
+        if (!needle) return true;
+        return `${row.contract.number} ${row.clientName} ${row.phone} ${row.unitNumber} ${row.projectName} ${row.blockName} ${row.managerName}`
+          .toLocaleLowerCase("ru")
+          .includes(needle);
+      })
+      .sort((a, b) => b.contract.signedDate.localeCompare(a.contract.signedDate) || a.contract.number.localeCompare(b.contract.number, "ru"));
+  }, [state, needle]);
+
+  function printContract(row: ContractRow) {
+    const currency = row.contract.currency;
+    const facts = row.facts;
+    const schedule = state.scheduleItems
+      .filter((item) => item.contractId === row.contract.id)
+      .sort((a, b) => a.installmentNumber - b.installmentNumber || a.dueDate.localeCompare(b.dueDate));
+    const premise = [row.blockName, row.entrance != null ? `подъезд ${row.entrance}` : "", row.floor != null ? `этаж ${row.floor}` : "", row.category, row.unitNumber ? `№ ${row.unitNumber}` : ""]
+      .filter(Boolean)
+      .join(", ");
+    const scheduleHtml = schedule.length
+      ? schedule
+          .map(
+            (item) =>
+              `<tr><td class="num">${escapeHtml(formatDate(item.dueDate))}</td><td class="num right">${escapeHtml(formatMoney(item.plannedAmount, currency))}</td><td class="num right">${escapeHtml(formatMoney(item.paidAmount, currency))}</td></tr>`,
+          )
+          .join("")
+      : `<tr><td colspan="3">График не сформирован</td></tr>`;
+    openPrint(
+      `ДДУ ${row.contract.number}`,
+      `<h1>Договор долевого участия</h1>
+<table><tbody>
+<tr><th>Номер</th><td class="num">${escapeHtml(row.contract.number)}</td></tr>
+<tr><th>Дата</th><td class="num">${escapeHtml(formatDate(row.contract.signedDate))}</td></tr>
+<tr><th>ФИО</th><td>${escapeHtml(row.clientName)}</td></tr>
+<tr><th>Телефон</th><td class="num">${escapeHtml(row.phone)}</td></tr>
+<tr><th>Объект</th><td>${escapeHtml(row.projectName)}</td></tr>
+<tr><th>Помещение</th><td>${escapeHtml(premise)}</td></tr>
+<tr><th>Сумма</th><td class="num right">${escapeHtml(formatMoney(row.contract.totalAmount, currency))}</td></tr>
+<tr><th>Взнос</th><td class="num right">${escapeHtml(formatMoney(row.contract.downPayment, currency))}</td></tr>
+<tr><th>Выплачено</th><td class="num right">${escapeHtml(formatMoney(facts.paid, currency))}</td></tr>
+</tbody></table>
+<table>
+<thead><tr><th>Дата</th><th class="right">План</th><th class="right">Оплачено</th></tr></thead>
+<tbody>${scheduleHtml}</tbody>
+</table>`,
+    );
+  }
+
+  const columns: DataColumn<ContractRow>[] = [
+    {
+      id: "status",
+      header: "Статус",
+      sortValue: (row) => row.contract.status,
+      cell: (row) => (
+        <div className="flex flex-col items-start gap-1">
+          <Badge tone={statusTone(row)}>{statusLabel(row)}</Badge>
+          <span className="num text-[12px]">{row.contract.number}</span>
+        </div>
+      ),
+    },
+    { id: "project", header: "ЖК", sortValue: (row) => row.projectName, cell: (row) => row.projectName || "—" },
+    { id: "block", header: "Блок", sortValue: (row) => row.blockName, cell: (row) => row.blockName || "—" },
+    { id: "entrance", header: "Подъезд", numeric: true, sortValue: (row) => row.entrance ?? 0, cell: (row) => row.entrance ?? "—" },
+    { id: "floor", header: "Этаж", numeric: true, sortValue: (row) => row.floor ?? 0, cell: (row) => row.floor ?? "—" },
+    { id: "category", header: "Тип помещения", sortValue: (row) => row.category, cell: (row) => row.category || "—" },
+    { id: "number", header: "№", numeric: true, sortValue: (row) => row.unitNumber, cell: (row) => row.unitNumber || "—" },
+    { id: "name", header: "ФИО", sortValue: (row) => row.clientName, cell: (row) => row.clientName || "—" },
+    { id: "phone", header: "Телефон", sortValue: (row) => row.phone, cell: (row) => <PhoneActions phone={row.phone} /> },
+    { id: "manager", header: "Менеджер", sortValue: (row) => row.managerName, cell: (row) => row.managerName || "—" },
+    { id: "currency", header: "Валюта", sortValue: (row) => row.contract.currency, cell: (row) => row.contract.currency },
+    moneyColumn("total", "Сумма договора", (row) => row.contract.totalAmount),
+    moneyColumn("paid", "Выплачено", (row) => row.facts.paid),
+    moneyColumn("down", "Первоначальный взнос", (row) => row.contract.downPayment),
+    moneyColumn("deviation", "Отклонение", (row) => row.facts.deviation),
+    {
+      id: "debt",
+      header: "Долг",
+      numeric: true,
+      sortValue: (row) => row.facts.overdue,
+      cell: (row) =>
+        row.facts.overdue > 0 ? (
+          <Badge tone="overdue">
+            <span className="num">{formatMoney(row.facts.overdue, row.contract.currency)}</span>
+          </Badge>
+        ) : (
+          formatMoney(0, row.contract.currency)
+        ),
+    },
+    moneyColumn("next", "К оплате", (row) => row.facts.nextAmount),
+    moneyColumn("left", "Остаток", (row) => row.facts.remaining),
+    {
+      id: "print",
+      header: "Печать",
+      width: "104px",
+      cell: (row) => (
+        <Button
+          variant="secondary"
+          className="h-7 px-2"
+          onClick={(event) => {
+            event.stopPropagation();
+            printContract(row);
+          }}
+        >
+          Печать
+        </Button>
+      ),
+    },
+  ];
+
+  return (
+    <div>
+      <PageHeader title="Договоры" description="Сумма, выплаты и график. Строка открывает платежи по договору." />
+      <FilterBar>
+        <TextField className="w-80" label="Поиск" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="ФИО, телефон, договор, помещение" />
+      </FilterBar>
+      <DataTable rows={rows} columns={columns} getRowId={(row) => row.id} empty="Нет договоров" onRowClick={(row) => setSelectedId(row.id)} />
+      <ContractDialog contractId={selectedId} onClose={() => setSelectedId(null)} />
+    </div>
+  );
+}
+
+function moneyColumn(id: string, header: string, read: (row: ContractRow) => number): DataColumn<ContractRow> {
+  return {
+    id,
+    header,
+    numeric: true,
+    sortValue: (row) => read(row),
+    cell: (row) => formatMoney(read(row), row.contract.currency),
+  };
+}
+
+function statusTone(row: ContractRow): BadgeTone {
+  if (row.contract.status === "terminated" || row.facts.overdue > 0) return "overdue";
+  if (row.contract.status === "completed") return "sold";
+  return "installment";
+}
+
+function statusLabel(row: ContractRow) {
+  if (row.contract.status === "terminated") return CONTRACT_LABEL.terminated;
+  if (row.contract.status === "completed") return CONTRACT_LABEL.completed;
+  if (row.facts.overdue > 0) return "Просрочен";
+  return CONTRACT_LABEL.active;
+}

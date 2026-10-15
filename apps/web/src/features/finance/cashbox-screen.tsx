@@ -1,0 +1,538 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import {
+  accountById,
+  formatDate,
+  formatMoney,
+  type CashTransaction,
+  type CashType,
+  type Currency,
+} from "@wedom/shared";
+import { Badge, Button, DataTable, FilterBar, KpiGrid, Modal, NumberField, PageHeader, SelectField, TextField, type DataColumn } from "@wedom/ui";
+import { useDemo, useDemoActions } from "@/lib/use-demo";
+import { escapeHtml, openPrint } from "@/features/print/open-print";
+import { parseAmount } from "./convert";
+import { downloadCsv } from "./csv";
+import { Money } from "./display";
+import { ACCOUNT_TYPE_LABEL, CASH_TYPE_LABEL } from "./labels";
+import { accountLabel, projectLabel, txParty } from "./lookup";
+
+interface CashDraft {
+  accountId: string;
+  counterAccountId: string;
+  projectId: string;
+  categoryId: string;
+  counterpartyId: string;
+  amount: string;
+  currency: Currency;
+  purpose: string;
+  txDate: string;
+}
+
+const EMPTY_DRAFT: CashDraft = {
+  accountId: "",
+  counterAccountId: "",
+  projectId: "",
+  categoryId: "",
+  counterpartyId: "",
+  amount: "",
+  currency: "TJS",
+  purpose: "",
+  txDate: "",
+};
+
+const MODE_TITLE: Record<CashType, string> = {
+  income: "Приход",
+  expense: "Расход",
+  exchange: "Обмен",
+  transfer: "Перевод",
+};
+
+export function CashboxScreen() {
+  const state = useDemo();
+  const actions = useDemoActions();
+  const [mode, setMode] = useState<CashType | null>(null);
+  const [draft, setDraft] = useState<CashDraft>(EMPTY_DRAFT);
+  const [formError, setFormError] = useState("");
+  const [liquidateId, setLiquidateId] = useState<string | null>(null);
+  const [reason, setReason] = useState("");
+  const [liquidateError, setLiquidateError] = useState("");
+  const [accountFilter, setAccountFilter] = useState("");
+  const [typeFilter, setTypeFilter] = useState<"" | CashType>("");
+  const [projectFilter, setProjectFilter] = useState("");
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+
+  const rows = useMemo(() => {
+    return state.cashTx
+      .filter((tx) => (accountFilter ? tx.accountId === accountFilter : true))
+      .filter((tx) => (typeFilter ? tx.type === typeFilter : true))
+      .filter((tx) => (projectFilter ? tx.projectId === projectFilter : true))
+      .sort((a, b) => b.txDate.localeCompare(a.txDate) || b.number.localeCompare(a.number));
+  }, [state.cashTx, accountFilter, typeFilter, projectFilter]);
+
+  const selected = rows.find((tx) => tx.id === selectedId) ?? null;
+  const printDisabled = selected ? selected.status !== "posted" : rows.length === 0;
+  const needsCounter = mode === "exchange" || mode === "transfer";
+  const target = state.cashTx.find((tx) => tx.id === liquidateId);
+  const categories = state.categories.filter((category) => {
+    if (mode === "income") return category.kind === "income";
+    if (mode === "expense") return category.kind === "expense";
+    return true;
+  });
+
+  function patchDraft(partial: Partial<CashDraft>) {
+    setDraft((prev) => ({ ...prev, ...partial }));
+  }
+
+  function openMode(next: CashType) {
+    const account = state.accounts[0];
+    setMode(next);
+    setFormError("");
+    setDraft({
+      accountId: account?.id ?? "",
+      counterAccountId: "",
+      projectId: "",
+      categoryId: "",
+      counterpartyId: "",
+      amount: "",
+      currency: account?.currency ?? "TJS",
+      purpose: "",
+      txDate: state.today,
+    });
+  }
+
+  function setAccount(accountId: string) {
+    const account = accountById(state, accountId);
+    setDraft((prev) => ({
+      ...prev,
+      accountId,
+      currency: account?.currency ?? prev.currency,
+      counterAccountId: prev.counterAccountId === accountId ? "" : prev.counterAccountId,
+    }));
+  }
+
+  function submitCash() {
+    if (!mode) return;
+    const amount = parseAmount(draft.amount);
+    if (!draft.txDate) {
+      setFormError("Укажите дату");
+      return;
+    }
+    if (!draft.accountId) {
+      setFormError("Выберите счёт");
+      return;
+    }
+    if (!(amount > 0)) {
+      setFormError("Укажите сумму больше нуля");
+      return;
+    }
+    if (!draft.purpose.trim()) {
+      setFormError("Укажите назначение");
+      return;
+    }
+    if (needsCounter && !draft.counterAccountId) {
+      setFormError("Выберите второй счёт");
+      return;
+    }
+    if (needsCounter && draft.counterAccountId === draft.accountId) {
+      setFormError("Второй счёт должен отличаться от первого");
+      return;
+    }
+    actions.postCash({
+      type: mode,
+      accountId: draft.accountId,
+      counterAccountId: needsCounter ? draft.counterAccountId : undefined,
+      projectId: draft.projectId || undefined,
+      categoryId: draft.categoryId || undefined,
+      counterpartyId: draft.counterpartyId || undefined,
+      amount,
+      currency: draft.currency,
+      purpose: draft.purpose.trim(),
+      txDate: draft.txDate,
+    });
+    setMode(null);
+  }
+
+  function submitLiquidation() {
+    if (!liquidateId) return;
+    if (!reason.trim()) {
+      setLiquidateError("Укажите причину ликвидации");
+      return;
+    }
+    actions.liquidateCash(liquidateId, reason.trim());
+    setLiquidateId(null);
+    setReason("");
+    setLiquidateError("");
+  }
+
+  function orderHeading(type: CashType) {
+    if (type === "income") return "ПКО";
+    if (type === "expense") return "РКО";
+    return CASH_TYPE_LABEL[type];
+  }
+
+  function printOrder(tx: CashTransaction) {
+    const heading = orderHeading(tx.type);
+    openPrint(
+      `${heading} ${tx.number}`,
+      `<h1>${escapeHtml(heading)}</h1>
+<table><tbody>
+<tr><th>Номер</th><td class="num">${escapeHtml(tx.number)}</td></tr>
+<tr><th>Дата</th><td class="num">${escapeHtml(formatDate(tx.txDate))}</td></tr>
+<tr><th>Тип</th><td>${escapeHtml(CASH_TYPE_LABEL[tx.type])}</td></tr>
+<tr><th>Счёт</th><td>${escapeHtml(accountLabel(state, tx.accountId) || "—")}</td></tr>
+<tr><th>Сумма</th><td class="num right">${escapeHtml(formatMoney(tx.amount, tx.currency))}</td></tr>
+<tr><th>Назначение</th><td>${escapeHtml(tx.purpose)}</td></tr>
+</tbody></table>`,
+    );
+  }
+
+  function printJournal() {
+    const body = rows
+      .map(
+        (tx) =>
+          `<tr><td class="num">${escapeHtml(tx.number)}</td><td class="num">${escapeHtml(formatDate(tx.txDate))}</td><td>${escapeHtml(CASH_TYPE_LABEL[tx.type])}</td><td>${escapeHtml(accountLabel(state, tx.accountId) || "—")}</td><td class="num right">${escapeHtml(formatMoney(tx.amount, tx.currency))}</td><td>${escapeHtml(tx.purpose)}</td></tr>`,
+      )
+      .join("");
+    openPrint(
+      "Журнал кассы",
+      `<h1>Журнал кассы</h1>
+<table>
+<thead><tr><th>Номер</th><th>Дата</th><th>Тип</th><th>Счёт</th><th class="right">Сумма</th><th>Назначение</th></tr></thead>
+<tbody>${body}</tbody>
+</table>`,
+    );
+  }
+
+  function printCash() {
+    if (selected?.status === "posted") {
+      printOrder(selected);
+      return;
+    }
+    if (!selected) printJournal();
+  }
+
+  function exportCsv() {
+    downloadCsv("касса.csv", [
+      ["Дата", "Номер", "Тип", "Статус", "Счёт", "Объект", "Статья / контрагент", "Сумма", "Валюта", "Остаток после", "Назначение", "Причина"],
+      ...rows.map((tx) => {
+        const account = accountById(state, tx.accountId);
+        return [
+          formatDate(tx.txDate),
+          tx.number,
+          CASH_TYPE_LABEL[tx.type],
+          tx.status === "liquidated" ? "Ликвидирован" : "Проведён",
+          account?.name ?? "",
+          projectLabel(state, tx.projectId),
+          txParty(state, tx),
+          formatMoney(tx.amount, tx.currency),
+          tx.currency,
+          formatMoney(tx.balanceAfter, account?.currency ?? tx.currency),
+          tx.purpose,
+          tx.liquidationReason ?? "",
+        ];
+      }),
+    ]);
+  }
+
+  const columns: DataColumn<CashTransaction>[] = [
+    {
+      id: "date",
+      header: "Дата",
+      width: "104px",
+      sortValue: (row) => row.txDate,
+      cell: (row) => <span className="num whitespace-nowrap">{formatDate(row.txDate)}</span>,
+    },
+    {
+      id: "type",
+      header: "Тип",
+      width: "168px",
+      sortValue: (row) => row.type,
+      cell: (row) => (
+        <span className="inline-flex items-center gap-2 whitespace-nowrap">
+          {CASH_TYPE_LABEL[row.type]}
+          {row.id === selectedId ? <Badge tone="neutral">Выбран</Badge> : null}
+          {row.status === "liquidated" ? (
+            <span title={row.liquidationReason ?? undefined}>
+              <Badge tone="overdue">Ликвидирован</Badge>
+            </span>
+          ) : null}
+        </span>
+      ),
+    },
+    {
+      id: "account",
+      header: "Счёт",
+      sortValue: (row) => accountLabel(state, row.accountId),
+      cell: (row) => accountLabel(state, row.accountId) || "—",
+    },
+    {
+      id: "project",
+      header: "Объект",
+      sortValue: (row) => projectLabel(state, row.projectId),
+      cell: (row) => projectLabel(state, row.projectId) || "—",
+    },
+    {
+      id: "party",
+      header: "Статья / контрагент",
+      sortValue: (row) => txParty(state, row),
+      cell: (row) => <span title={row.purpose}>{txParty(state, row) || "—"}</span>,
+    },
+    {
+      id: "amount",
+      header: "Сумма",
+      numeric: true,
+      width: "132px",
+      sortValue: (row) => row.amount,
+      cell: (row) => <Money value={row.amount} currency={row.currency} />,
+    },
+    {
+      id: "balance",
+      header: "Остаток после",
+      numeric: true,
+      width: "140px",
+      sortValue: (row) => row.balanceAfter,
+      cell: (row) => {
+        const account = accountById(state, row.accountId);
+        return <Money value={row.balanceAfter} currency={account?.currency ?? row.currency} />;
+      },
+    },
+    {
+      id: "action",
+      header: "Ликвидация",
+      width: "140px",
+      cell: (row) =>
+        row.status === "posted" ? (
+          <Button
+            variant="danger"
+            className="h-7 px-2"
+            onClick={(event) => {
+              event.stopPropagation();
+              setLiquidateId(row.id);
+              setReason("");
+              setLiquidateError("");
+            }}
+          >
+            Ликвидировать
+          </Button>
+        ) : (
+          "—"
+        ),
+    },
+  ];
+
+  return (
+    <>
+      <PageHeader
+        title="Касса"
+        description="Ордера прихода, расхода, обмена и перевода. Остатки показаны по каждому счёту. Ликвидация требует причину и оставляет ордер в журнале."
+        actions={
+          <>
+            <Button variant="primary" onClick={() => openMode("income")}>+ Приход</Button>
+            <Button onClick={() => openMode("expense")}>- Расход</Button>
+            <Button onClick={() => openMode("exchange")}>Обмен</Button>
+            <Button onClick={() => openMode("transfer")}>Перевод</Button>
+            <Button variant="secondary" onClick={printCash} disabled={printDisabled}>
+              Печать
+            </Button>
+            <Button onClick={exportCsv}>CSV</Button>
+          </>
+        }
+      />
+      <KpiGrid
+        items={state.accounts.map((account) => ({
+          label: account.name,
+          value: formatMoney(account.balance, account.currency),
+          hint: ACCOUNT_TYPE_LABEL[account.type],
+        }))}
+      />
+      <FilterBar>
+        <SelectField label="Счёт" className="w-64" value={accountFilter} onChange={(event) => setAccountFilter(event.currentTarget.value)}>
+          <option value="">Все счета</option>
+          {state.accounts.map((account) => (
+            <option key={account.id} value={account.id}>
+              {account.name}
+            </option>
+          ))}
+        </SelectField>
+        <SelectField label="Тип" className="w-40" value={typeFilter} onChange={(event) => setTypeFilter(event.currentTarget.value as "" | CashType)}>
+          <option value="">Все типы</option>
+          {(Object.keys(CASH_TYPE_LABEL) as CashType[]).map((type) => (
+            <option key={type} value={type}>
+              {CASH_TYPE_LABEL[type]}
+            </option>
+          ))}
+        </SelectField>
+        <SelectField label="Объект" className="w-52" value={projectFilter} onChange={(event) => setProjectFilter(event.currentTarget.value)}>
+          <option value="">Все объекты</option>
+          {state.projects.map((project) => (
+            <option key={project.id} value={project.id}>
+              {project.name}
+            </option>
+          ))}
+        </SelectField>
+      </FilterBar>
+      <DataTable
+        rows={rows}
+        columns={columns}
+        getRowId={(row) => row.id}
+        empty="Нет ордеров"
+        onRowClick={(row) => setSelectedId((current) => (current === row.id ? null : row.id))}
+      />
+
+      <Modal
+        open={mode !== null}
+        title={mode ? MODE_TITLE[mode] : "Ордер"}
+        onClose={() => setMode(null)}
+        footer={
+          <>
+            <Button onClick={() => setMode(null)}>Отмена</Button>
+            <Button variant="primary" type="submit" form="cash-form" disabled={!state.accounts.length}>
+              Провести
+            </Button>
+          </>
+        }
+      >
+        <form
+          id="cash-form"
+          className="grid grid-cols-2 gap-3"
+          onSubmit={(event) => {
+            event.preventDefault();
+            submitCash();
+          }}
+        >
+          <TextField label="Дата" type="date" value={draft.txDate} onChange={(event) => patchDraft({ txDate: event.currentTarget.value })} />
+          <SelectField label="Счёт" value={draft.accountId} onChange={(event) => setAccount(event.currentTarget.value)}>
+            {state.accounts.map((account) => (
+              <option key={account.id} value={account.id}>
+                {account.name}
+              </option>
+            ))}
+          </SelectField>
+          <SelectField
+            label="Валюта ордера"
+            value={draft.currency}
+            onChange={(event) => {
+              const value = event.currentTarget.value;
+              if (value === "USD" || value === "TJS") patchDraft({ currency: value });
+            }}
+          >
+            <option value="USD">USD</option>
+            <option value="TJS">TJS</option>
+          </SelectField>
+          <NumberField label="Сумма" value={draft.amount} onChange={(event) => patchDraft({ amount: event.currentTarget.value })} autoFocus />
+          {needsCounter ? (
+            <SelectField
+              label="Второй счёт"
+              className="col-span-2"
+              value={draft.counterAccountId}
+              onChange={(event) => patchDraft({ counterAccountId: event.currentTarget.value })}
+            >
+              <option value="">Выберите счёт</option>
+              {state.accounts
+                .filter((account) => account.id !== draft.accountId)
+                .map((account) => (
+                  <option key={account.id} value={account.id}>
+                    {account.name} · {account.currency}
+                  </option>
+                ))}
+            </SelectField>
+          ) : null}
+          {needsCounter ? (
+            <p className="col-span-2 text-[12px] leading-4 text-secondary">
+              {mode === "exchange"
+                ? "Сумма списывается с первого счёта. На второй зачисляется эквивалент по текущему курсу: из долларов в сомони или наоборот."
+                : "Сумма списывается с первого счёта и зачисляется на второй тем же числом."}
+            </p>
+          ) : null}
+          <SelectField label="Объект" value={draft.projectId} onChange={(event) => patchDraft({ projectId: event.currentTarget.value })}>
+            <option value="">Без объекта</option>
+            {state.projects.map((project) => (
+              <option key={project.id} value={project.id}>
+                {project.name}
+              </option>
+            ))}
+          </SelectField>
+          <SelectField label="Статья" value={draft.categoryId} onChange={(event) => patchDraft({ categoryId: event.currentTarget.value })}>
+            <option value="">Без статьи</option>
+            {categories.map((category) => (
+              <option key={category.id} value={category.id}>
+                {category.name}
+              </option>
+            ))}
+          </SelectField>
+          <SelectField
+            label="Контрагент"
+            className="col-span-2"
+            value={draft.counterpartyId}
+            onChange={(event) => patchDraft({ counterpartyId: event.currentTarget.value })}
+          >
+            <option value="">Без контрагента</option>
+            {state.counterparties.map((row) => (
+              <option key={row.id} value={row.id}>
+                {row.name}
+              </option>
+            ))}
+          </SelectField>
+          <TextField
+            label="Назначение"
+            className="col-span-2"
+            value={draft.purpose}
+            onChange={(event) => patchDraft({ purpose: event.currentTarget.value })}
+          />
+          {formError ? <p className="col-span-2 text-[12px] text-[#7F1D1D]">{formError}</p> : null}
+        </form>
+      </Modal>
+
+      <Modal
+        open={Boolean(target)}
+        title={target ? `Ликвидировать ${target.number}` : "Ликвидация"}
+        onClose={() => {
+          setLiquidateId(null);
+          setReason("");
+          setLiquidateError("");
+        }}
+        footer={
+          <>
+            <Button
+              onClick={() => {
+                setLiquidateId(null);
+                setReason("");
+                setLiquidateError("");
+              }}
+            >
+              Отмена
+            </Button>
+            <Button variant="danger" type="submit" form="liquidate-form">
+              Ликвидировать
+            </Button>
+          </>
+        }
+      >
+        {target ? (
+          <form
+            id="liquidate-form"
+            className="flex flex-col gap-3"
+            onSubmit={(event) => {
+              event.preventDefault();
+              submitLiquidation();
+            }}
+          >
+            <div className="text-[13px] text-secondary">
+              <div>
+                {formatDate(target.txDate)} · {CASH_TYPE_LABEL[target.type]} · {accountLabel(state, target.accountId) || "—"}
+              </div>
+              <div className="mt-1 text-ink">
+                <Money value={target.amount} currency={target.currency} />
+              </div>
+              <div className="mt-1">{target.purpose}</div>
+            </div>
+            <TextField label="Причина" value={reason} onChange={(event) => setReason(event.currentTarget.value)} autoFocus />
+            {liquidateError ? <p className="text-[12px] text-[#7F1D1D]">{liquidateError}</p> : null}
+          </form>
+        ) : null}
+      </Modal>
+    </>
+  );
+}

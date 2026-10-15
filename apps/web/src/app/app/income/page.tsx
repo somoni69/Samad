@@ -1,0 +1,262 @@
+"use client";
+
+import { useMemo, useState, type FormEvent } from "react";
+import {
+  blockById,
+  clientById,
+  formatDate,
+  formatMoney,
+  formatRate,
+  projectById,
+  sum2,
+  toCsv,
+  unitById,
+  type Currency,
+  type DemoState,
+  type DocStatus,
+  type PaymentType,
+} from "@wedom/shared";
+import { Badge, Button, DataTable, FilterBar, KpiGrid, Modal, PageHeader, SelectField, TextField, type DataColumn } from "@wedom/ui";
+import { useDemo, useDemoActions } from "@/lib/use-demo";
+import { DOC_LABEL, PAYMENT_LABEL } from "@/features/sales/labels";
+
+type IncomeRow = {
+  id: string;
+  n: number;
+  paidAt: string;
+  projectName: string;
+  blockName: string;
+  unitNumber: string;
+  clientName: string;
+  paymentType: PaymentType;
+  currency: Currency;
+  amount: number;
+  exchangeRate: number;
+  amountUsd: number;
+  amountTjs: number;
+  purpose: string;
+  status: DocStatus;
+  reason: string | null;
+};
+
+export default function IncomePage() {
+  const state = useDemo();
+  const actions = useDemoActions();
+  const [search, setSearch] = useState("");
+  const [status, setStatus] = useState<"" | DocStatus>("");
+  const [paymentType, setPaymentType] = useState<"" | PaymentType>("");
+  const [target, setTarget] = useState<IncomeRow | null>(null);
+  const [reason, setReason] = useState("");
+
+  const journal = useMemo(() => buildJournal(state), [state]);
+  const rows = useMemo(() => {
+    const needle = search.trim().toLocaleLowerCase("ru");
+    const filtered = journal.filter((row) => {
+      if (status && row.status !== status) return false;
+      if (paymentType && row.paymentType !== paymentType) return false;
+      if (!needle) return true;
+      return `${row.clientName} ${row.unitNumber} ${row.purpose} ${row.projectName} ${row.blockName}`.toLocaleLowerCase("ru").includes(needle);
+    });
+    return filtered.map((row, index) => ({ ...row, n: index + 1 }));
+  }, [journal, search, status, paymentType]);
+
+  const postedUsd = sum2(journal.filter((row) => row.status === "posted").map((row) => row.amountUsd));
+  const postedTjs = sum2(journal.filter((row) => row.status === "posted").map((row) => row.amountTjs));
+  const liquidated = journal.filter((row) => row.status === "liquidated").length;
+
+  const columns: DataColumn<IncomeRow>[] = [
+    { id: "n", header: "N", numeric: true, width: "56px", sortValue: (row) => row.n, cell: (row) => row.n },
+    { id: "date", header: "Дата", numeric: true, sortValue: (row) => row.paidAt, cell: (row) => formatDate(row.paidAt) },
+    { id: "project", header: "ЖК", sortValue: (row) => row.projectName, cell: (row) => row.projectName || "—", footer: () => "Проведённые" },
+    { id: "block", header: "Блок", sortValue: (row) => row.blockName, cell: (row) => row.blockName || "—" },
+    { id: "unit", header: "№ помещения", numeric: true, sortValue: (row) => row.unitNumber, cell: (row) => row.unitNumber || "—" },
+    { id: "client", header: "ФИО", sortValue: (row) => row.clientName, cell: (row) => row.clientName || "—" },
+    { id: "type", header: "Тип", sortValue: (row) => PAYMENT_LABEL[row.paymentType], cell: (row) => PAYMENT_LABEL[row.paymentType] },
+    { id: "currency", header: "Валюта", sortValue: (row) => row.currency, cell: (row) => row.currency },
+    {
+      id: "amount",
+      header: "Сумма",
+      numeric: true,
+      sortValue: (row) => row.amount,
+      cell: (row) => formatMoney(row.amount, row.currency),
+    },
+    { id: "rate", header: "Курс", numeric: true, sortValue: (row) => row.exchangeRate, cell: (row) => formatRate(row.exchangeRate) },
+    {
+      id: "usd",
+      header: "USD",
+      numeric: true,
+      sortValue: (row) => row.amountUsd,
+      cell: (row) => formatMoney(row.amountUsd, "USD"),
+      footer: (current) => formatMoney(sum2(current.filter((row) => row.status === "posted").map((row) => row.amountUsd)), "USD"),
+    },
+    {
+      id: "tjs",
+      header: "TJS",
+      numeric: true,
+      sortValue: (row) => row.amountTjs,
+      cell: (row) => formatMoney(row.amountTjs, "TJS"),
+      footer: (current) => formatMoney(sum2(current.filter((row) => row.status === "posted").map((row) => row.amountTjs)), "TJS"),
+    },
+    {
+      id: "purpose",
+      header: "Назначение",
+      sortValue: (row) => row.purpose,
+      cell: (row) => (
+        <span className="block max-w-[220px] truncate" title={row.purpose}>
+          {row.purpose}
+        </span>
+      ),
+    },
+    {
+      id: "status",
+      header: "Статус",
+      sortValue: (row) => row.status,
+      cell: (row) => (
+        <span className="inline-flex items-center gap-2" title={row.reason ?? undefined}>
+          <Badge tone={row.status === "liquidated" ? "overdue" : "sold"}>{DOC_LABEL[row.status]}</Badge>
+          {row.status === "posted" ? (
+            <Button
+              variant="danger"
+              className="h-6 px-2 text-[12px]"
+              onClick={() => {
+                setTarget(row);
+                setReason("");
+              }}
+            >
+              Ликвидировать
+            </Button>
+          ) : null}
+        </span>
+      ),
+    },
+  ];
+
+  function download() {
+    const header = ["N", "Дата", "ЖК", "Блок", "№ помещения", "ФИО", "Тип", "Валюта", "Сумма", "Курс", "USD", "TJS", "Назначение", "Статус"];
+    const body = rows.map((row) => [
+      String(row.n),
+      formatDate(row.paidAt),
+      row.projectName,
+      row.blockName,
+      row.unitNumber,
+      row.clientName,
+      PAYMENT_LABEL[row.paymentType],
+      row.currency,
+      formatMoney(row.amount, row.currency),
+      formatRate(row.exchangeRate),
+      formatMoney(row.amountUsd, "USD"),
+      formatMoney(row.amountTjs, "TJS"),
+      row.purpose,
+      DOC_LABEL[row.status],
+    ]);
+    const blob = new Blob([toCsv([header, ...body])], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `platezhi-${state.today}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+  }
+
+  function closeLiquidation() {
+    setTarget(null);
+    setReason("");
+  }
+
+  function confirmLiquidation(event?: FormEvent) {
+    event?.preventDefault();
+    if (!target || !reason.trim()) return;
+    actions.liquidatePayment(target.id, reason.trim());
+    closeLiquidation();
+  }
+
+  return (
+    <div>
+      <PageHeader
+        title="Платежи"
+        description="Журнал оплат покупателей. Ликвидация списывает проведённую сумму и требует причину."
+        actions={
+          <Button variant="secondary" onClick={download}>
+            CSV
+          </Button>
+        }
+      />
+      <KpiGrid
+        items={[
+          { label: "Проведено, USD", value: formatMoney(postedUsd, "USD") },
+          { label: "Проведено, TJS", value: formatMoney(postedTjs, "TJS") },
+          { label: "Ликвидировано", value: String(liquidated) },
+        ]}
+      />
+      <FilterBar>
+        <TextField className="w-64" label="Поиск" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="ФИО, помещение, назначение" />
+        <SelectField label="Статус" value={status} onChange={(event) => setStatus(event.target.value as "" | DocStatus)}>
+          <option value="">Все</option>
+          <option value="posted">Проведён</option>
+          <option value="liquidated">Ликвидирован</option>
+        </SelectField>
+        <SelectField label="Тип" value={paymentType} onChange={(event) => setPaymentType(event.target.value as "" | PaymentType)}>
+          <option value="">Все</option>
+          {(Object.keys(PAYMENT_LABEL) as PaymentType[]).map((item) => (
+            <option key={item} value={item}>
+              {PAYMENT_LABEL[item]}
+            </option>
+          ))}
+        </SelectField>
+      </FilterBar>
+      <DataTable rows={rows} columns={columns} getRowId={(row) => row.id} empty="Нет платежей" />
+      <Modal
+        open={Boolean(target)}
+        title="Ликвидация платежа"
+        onClose={closeLiquidation}
+        footer={
+          <>
+            <Button onClick={closeLiquidation}>Отмена</Button>
+            <Button variant="danger" type="submit" form="liquidate-payment" disabled={!reason.trim()}>
+              Ликвидировать
+            </Button>
+          </>
+        }
+      >
+        {target ? (
+          <form id="liquidate-payment" className="flex flex-col gap-3" onSubmit={confirmLiquidation}>
+            <p className="text-[13px] text-secondary">
+              {target.clientName || "Клиент"} · <span className="num text-ink">{formatDate(target.paidAt)}</span> ·{" "}
+              <span className="num text-ink">{formatMoney(target.amount, target.currency)}</span>
+            </p>
+            <TextField label="Причина" value={reason} onChange={(event) => setReason(event.target.value)} autoFocus />
+          </form>
+        ) : null}
+      </Modal>
+    </div>
+  );
+}
+
+function buildJournal(state: DemoState): IncomeRow[] {
+  return [...state.payments]
+    .sort((a, b) => b.paidAt.localeCompare(a.paidAt) || b.id.localeCompare(a.id))
+    .map((payment, index) => {
+      const unit = unitById(state, payment.unitId);
+      const block = blockById(state, unit?.blockId);
+      const project = projectById(state, unit?.projectId);
+      const client = clientById(state, payment.clientId);
+      return {
+        id: payment.id,
+        n: index + 1,
+        paidAt: payment.paidAt,
+        projectName: project?.name ?? "",
+        blockName: block?.name ?? "",
+        unitNumber: unit?.unitNumber ?? "",
+        clientName: client?.fullName ?? "",
+        paymentType: payment.paymentType,
+        currency: payment.currency,
+        amount: payment.amount,
+        exchangeRate: payment.exchangeRate,
+        amountUsd: payment.amountUsd,
+        amountTjs: payment.amountTjs,
+        purpose: payment.purpose,
+        status: payment.status,
+        reason: payment.liquidationReason,
+      };
+    });
+}

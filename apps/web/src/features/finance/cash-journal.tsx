@@ -1,0 +1,183 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import {
+  accountById,
+  formatDate,
+  formatMoney,
+  sum2,
+  type CashTransaction,
+  type CashType,
+} from "@wedom/shared";
+import { Badge, Button, DataTable, FilterBar, PageHeader, SelectField, type DataColumn } from "@wedom/ui";
+import { useDemo } from "@/lib/use-demo";
+import { downloadCsv } from "./csv";
+import { Money } from "./display";
+import { formatCurrencyTotals } from "./labels";
+import { accountLabel, categoryLabel, projectLabel } from "./lookup";
+
+export function CashJournal({
+  kind,
+  title,
+  description,
+}: {
+  kind: Extract<CashType, "income" | "expense">;
+  title: string;
+  description: string;
+}) {
+  const state = useDemo();
+  const [projectId, setProjectId] = useState("");
+  const [categoryId, setCategoryId] = useState("");
+  const categories = state.categories.filter((category) => category.kind === kind);
+
+  const filtered = useMemo(() => {
+    return state.cashTx
+      .filter((tx) => tx.type === kind)
+      .filter((tx) => (projectId ? tx.projectId === projectId : true))
+      .filter((tx) => (categoryId ? tx.categoryId === categoryId : true))
+      .sort((a, b) => b.txDate.localeCompare(a.txDate) || b.number.localeCompare(a.number));
+  }, [state.cashTx, kind, projectId, categoryId]);
+
+  const posted = filtered.filter((tx) => tx.status === "posted");
+  const liquidated = filtered.filter((tx) => tx.status === "liquidated");
+
+  const columns: DataColumn<CashTransaction>[] = [
+    {
+      id: "date",
+      header: "Дата",
+      width: "148px",
+      sortValue: (row) => row.txDate,
+      cell: (row) => (
+        <span className="inline-flex items-center gap-2 whitespace-nowrap">
+          <span className="num">{formatDate(row.txDate)}</span>
+          {row.status === "liquidated" ? (
+            <span title={row.liquidationReason ?? undefined}>
+              <Badge tone="overdue">Ликвидирован</Badge>
+            </span>
+          ) : null}
+        </span>
+      ),
+    },
+    {
+      id: "account",
+      header: "Счёт",
+      sortValue: (row) => accountLabel(state, row.accountId),
+      cell: (row) => accountLabel(state, row.accountId) || "—",
+    },
+    {
+      id: "project",
+      header: "Объект",
+      sortValue: (row) => projectLabel(state, row.projectId),
+      cell: (row) => projectLabel(state, row.projectId) || "—",
+    },
+    {
+      id: "category",
+      header: "Статья",
+      sortValue: (row) => categoryLabel(state, row.categoryId),
+      cell: (row) => categoryLabel(state, row.categoryId) || "—",
+    },
+    {
+      id: "amount",
+      header: "Сумма",
+      numeric: true,
+      sortValue: (row) => row.amount,
+      footer: (rows) => formatCurrencyTotals(rows.map((row) => ({ currency: row.currency, amount: row.amount }))),
+      cell: (row) => <Money value={row.amount} currency={row.currency} />,
+    },
+    {
+      id: "currency",
+      header: "Валюта",
+      width: "72px",
+      sortValue: (row) => row.currency,
+      cell: (row) => row.currency,
+    },
+    {
+      id: "usd",
+      header: "USD",
+      numeric: true,
+      sortValue: (row) => row.amountUsd,
+      footer: (rows) => formatMoney(sum2(rows.map((row) => row.amountUsd)), "USD"),
+      cell: (row) => <Money value={row.amountUsd} currency="USD" />,
+    },
+    {
+      id: "tjs",
+      header: "TJS",
+      numeric: true,
+      sortValue: (row) => row.amountTjs,
+      footer: (rows) => formatMoney(sum2(rows.map((row) => row.amountTjs)), "TJS"),
+      cell: (row) => <Money value={row.amountTjs} currency="TJS" />,
+    },
+    {
+      id: "purpose",
+      header: "Назначение",
+      sortValue: (row) => row.purpose,
+      cell: (row) => (
+        <span className="block max-w-[280px] truncate" title={row.purpose}>
+          {row.purpose || "—"}
+        </span>
+      ),
+    },
+  ];
+
+  function exportCsv() {
+    downloadCsv(kind === "income" ? "приходы.csv" : "расходы.csv", [
+      ["Дата", "Номер", "Статус", "Счёт", "Объект", "Статья", "Сумма", "Валюта", "USD", "TJS", "Назначение", "Причина"],
+      ...filtered.map((tx) => {
+        const account = accountById(state, tx.accountId);
+        return [
+          formatDate(tx.txDate),
+          tx.number,
+          tx.status === "liquidated" ? "Ликвидирован" : "Проведён",
+          account?.name ?? "",
+          projectLabel(state, tx.projectId),
+          categoryLabel(state, tx.categoryId),
+          formatMoney(tx.amount, tx.currency),
+          tx.currency,
+          formatMoney(tx.amountUsd, "USD"),
+          formatMoney(tx.amountTjs, "TJS"),
+          tx.purpose,
+          tx.liquidationReason ?? "",
+        ];
+      }),
+    ]);
+  }
+
+  return (
+    <>
+      <PageHeader title={title} description={description} actions={<Button onClick={exportCsv}>CSV</Button>} />
+      <FilterBar>
+        <SelectField label="Объект" className="w-56" value={projectId} onChange={(event) => setProjectId(event.currentTarget.value)}>
+          <option value="">Все объекты</option>
+          {state.projects.map((project) => (
+            <option key={project.id} value={project.id}>
+              {project.name}
+            </option>
+          ))}
+        </SelectField>
+        <SelectField label="Статья" className="w-56" value={categoryId} onChange={(event) => setCategoryId(event.currentTarget.value)}>
+          <option value="">Все статьи</option>
+          {categories.map((category) => (
+            <option key={category.id} value={category.id}>
+              {category.name}
+            </option>
+          ))}
+        </SelectField>
+      </FilterBar>
+      <DataTable
+        rows={posted}
+        columns={columns}
+        getRowId={(row) => row.id}
+        empty={kind === "income" ? "Нет проведённых приходов" : "Нет проведённых расходов"}
+      />
+      {liquidated.length > 0 ? (
+        <>
+          <h2 className="mb-2 mt-4 text-[13px] font-medium text-ink">
+            Ликвидированные <span className="num text-secondary">{liquidated.length}</span>
+          </h2>
+          <p className="mb-2 text-[12px] text-secondary">Эти ордера не входят в итог проведённых.</p>
+          <DataTable rows={liquidated} columns={columns} getRowId={(row) => row.id} empty="Нет ликвидированных" />
+        </>
+      ) : null}
+    </>
+  );
+}

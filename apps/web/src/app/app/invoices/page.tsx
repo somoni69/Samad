@@ -1,0 +1,392 @@
+"use client";
+
+import { useState, type FormEvent } from "react";
+import {
+  counterpartyById,
+  formatDate,
+  formatMoney,
+  formatQty,
+  formatRate,
+  mul2,
+  projectById,
+  type Currency,
+  type InvoiceSettlement,
+} from "@wedom/shared";
+import { Badge, Button, DataTable, Modal, NumberField, PageHeader, Panel, SelectField, TextArea, TextField, type DataColumn } from "@wedom/ui";
+import { useDemo, useDemoActions } from "@/lib/use-demo";
+
+interface InvoiceLineDraft {
+  key: string;
+  material: string;
+  unit: string;
+  quantity: string;
+  price: string;
+}
+
+interface InvoiceDraft {
+  projectId: string;
+  counterpartyId: string;
+  supplierDoc: string;
+  settlement: InvoiceSettlement;
+  currency: Currency;
+  date: string;
+  lines: InvoiceLineDraft[];
+}
+
+function parseDecimal(value: string) {
+  const parsed = Number(value.replace(/\s/g, "").replace(",", "."));
+  return Number.isFinite(parsed) ? parsed : Number.NaN;
+}
+
+let invoiceLineKey = 0;
+
+function blankLine(): InvoiceLineDraft {
+  invoiceLineKey += 1;
+  return { key: `ln-${invoiceLineKey}`, material: "", unit: "", quantity: "", price: "" };
+}
+
+function blankInvoice(today: string, projectId: string, counterpartyId: string): InvoiceDraft {
+  return {
+    projectId,
+    counterpartyId,
+    supplierDoc: "",
+    settlement: "debt",
+    currency: "USD",
+    date: today,
+    lines: [blankLine()],
+  };
+}
+
+export default function InvoicesPage() {
+  const state = useDemo();
+  const actions = useDemoActions();
+  const [creating, setCreating] = useState(false);
+  const [draft, setDraft] = useState<InvoiceDraft>(() => blankInvoice(state.today, state.projects[0]?.id ?? "", state.counterparties[0]?.id ?? ""));
+  const [formError, setFormError] = useState("");
+  const [openedId, setOpenedId] = useState<string | null>(null);
+  const [liquidateId, setLiquidateId] = useState<string | null>(null);
+  const [reason, setReason] = useState("");
+
+  const opened = state.invoices.find((row) => row.id === openedId) ?? null;
+  const liquidateTarget = state.invoices.find((row) => row.id === liquidateId) ?? null;
+
+  function patchDraft(partial: Partial<InvoiceDraft>) {
+    setDraft((current) => ({ ...current, ...partial }));
+  }
+
+  function patchLine(key: string, partial: Partial<InvoiceLineDraft>) {
+    setDraft((current) => ({
+      ...current,
+      lines: current.lines.map((line) => (line.key === key ? { ...line, ...partial } : line)),
+    }));
+  }
+
+  function addLine() {
+    setDraft((current) => ({ ...current, lines: [...current.lines, blankLine()] }));
+  }
+
+  function removeLine(key: string) {
+    setDraft((current) => ({
+      ...current,
+      lines: current.lines.length === 1 ? current.lines : current.lines.filter((line) => line.key !== key),
+    }));
+  }
+
+  const columns: DataColumn<(typeof state.invoices)[number]>[] = [
+    {
+      id: "number",
+      header: "N",
+      cell: (row) => (
+        <div className="py-1 leading-4">
+          <div>{row.number}</div>
+          <div className="max-w-[240px] truncate text-[12px] text-secondary">
+            {row.lines.map((line) => `${line.material} ${formatQty(line.quantity)} ${line.unit}`).join(" · ")}
+          </div>
+        </div>
+      ),
+      sortValue: (row) => row.number,
+    },
+    {
+      id: "date",
+      header: "Дата",
+      cell: (row) => <span className="num">{formatDate(row.date)}</span>,
+      sortValue: (row) => row.date,
+    },
+    {
+      id: "project",
+      header: "ЖК",
+      cell: (row) => projectById(state, row.projectId)?.name ?? "—",
+      sortValue: (row) => projectById(state, row.projectId)?.name ?? "",
+    },
+    {
+      id: "supplierDoc",
+      header: "Входящий номер",
+      cell: (row) => row.supplierDoc,
+      sortValue: (row) => row.supplierDoc,
+    },
+    {
+      id: "supplier",
+      header: "Поставщик",
+      cell: (row) => counterpartyById(state, row.counterpartyId)?.name ?? "—",
+      sortValue: (row) => counterpartyById(state, row.counterpartyId)?.name ?? "",
+    },
+    {
+      id: "settlement",
+      header: "Расчёт",
+      cell: (row) => <Badge tone={row.settlement === "paid" ? "sold" : "reserved"}>{row.settlement === "paid" ? "оплачено" : "в долг"}</Badge>,
+      sortValue: (row) => row.settlement,
+    },
+    {
+      id: "currency",
+      header: "Валюта",
+      cell: (row) => <span className="num">{row.currency}</span>,
+      sortValue: (row) => row.currency,
+      width: "72px",
+    },
+    {
+      id: "amount",
+      header: "Сумма",
+      numeric: true,
+      cell: (row) => <span className="num whitespace-nowrap">{formatMoney(row.amount, row.currency)}</span>,
+      sortValue: (row) => row.amount,
+    },
+    {
+      id: "rate",
+      header: "Курс",
+      numeric: true,
+      cell: (row) => <span className="num">{formatRate(row.exchangeRate)}</span>,
+      sortValue: (row) => row.exchangeRate,
+    },
+    {
+      id: "usd",
+      header: "USD",
+      numeric: true,
+      cell: (row) => <span className="num whitespace-nowrap">{formatMoney(row.amountUsd, "USD")}</span>,
+      sortValue: (row) => row.amountUsd,
+    },
+    {
+      id: "tjs",
+      header: "TJS",
+      numeric: true,
+      cell: (row) => <span className="num whitespace-nowrap">{formatMoney(row.amountTjs, "TJS")}</span>,
+      sortValue: (row) => row.amountTjs,
+    },
+    {
+      id: "note",
+      header: "Примечание",
+      cell: (row) => row.note || "—",
+      sortValue: (row) => row.note,
+    },
+    {
+      id: "status",
+      header: "Статус",
+      cell: (row) => (
+        <div className="flex flex-col items-start gap-1 py-1">
+          <div className="flex items-center gap-2">
+            <Badge tone={row.status === "posted" ? "sold" : "overdue"}>{row.status === "posted" ? "Проведена" : "Ликвидирована"}</Badge>
+            {row.status === "posted" ? (
+              <Button
+                variant="danger"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  setReason("");
+                  setLiquidateId(row.id);
+                }}
+              >
+                Ликвидировать
+              </Button>
+            ) : null}
+          </div>
+          {row.liquidationReason ? <div className="max-w-[240px] text-[12px] leading-4 text-secondary">{row.liquidationReason}</div> : null}
+        </div>
+      ),
+      sortValue: (row) => row.status,
+    },
+  ];
+
+  function submitInvoice(event: FormEvent) {
+    event.preventDefault();
+    const lines = draft.lines.map((line) => ({
+      material: line.material.trim(),
+      unit: line.unit.trim(),
+      quantity: parseDecimal(line.quantity),
+      price: parseDecimal(line.price),
+    }));
+    const headerOk = Boolean(draft.projectId && draft.counterpartyId && draft.supplierDoc.trim() && /^\d{4}-\d{2}-\d{2}$/.test(draft.date));
+    const linesOk = lines.length > 0 && lines.every((line) => line.material && line.unit && line.quantity > 0 && line.price >= 0);
+    if (!headerOk || !linesOk) {
+      setFormError("Укажите входящий номер и в каждой строке материал, единицу, количество больше нуля и цену.");
+      return;
+    }
+    const first = lines[0];
+    if (!first) return;
+    actions.postInvoice({
+      projectId: draft.projectId,
+      counterpartyId: draft.counterpartyId,
+      supplierDoc: draft.supplierDoc.trim(),
+      settlement: draft.settlement,
+      currency: draft.currency,
+      material: first.material,
+      unit: first.unit,
+      quantity: first.quantity,
+      price: first.price,
+      date: draft.date,
+      lines,
+    });
+    setOpenedId(actions.getState().invoices[0]?.id ?? null);
+    setDraft(blankInvoice(state.today, draft.projectId, draft.counterpartyId));
+    setFormError("");
+    setCreating(false);
+  }
+
+  function confirmLiquidate(event: FormEvent) {
+    event.preventDefault();
+    const text = reason.trim();
+    if (!liquidateId || !text) return;
+    actions.liquidateInvoice(liquidateId, text);
+    setLiquidateId(null);
+    setReason("");
+  }
+
+  return (
+    <>
+      <PageHeader
+        title="Накладные"
+        description="Приход от поставщика. Проведение само увеличивает склад, ликвидация списывает ту же строку."
+        actions={
+          <Button variant="primary" onClick={() => setCreating(true)}>
+            + Накладная
+          </Button>
+        }
+      />
+      <DataTable rows={state.invoices} columns={columns} getRowId={(row) => row.id} onRowClick={(row) => setOpenedId(row.id)} empty="Нет накладных" />
+      {opened ? (
+        <Panel className="mt-3 px-3 py-3">
+          <div className="text-[13px] font-medium text-ink">Строки {opened.number}</div>
+          <ul className="mt-2 flex flex-col gap-1">
+            {opened.lines.map((line, index) => (
+              <li key={`${opened.id}-${index}`} className="flex items-baseline justify-between gap-3 border-b border-line py-1 text-[13px] text-ink last:border-b-0">
+                <span>
+                  <span className="num text-secondary">{index + 1}. </span>
+                  {line.material}
+                </span>
+                <span className="num whitespace-nowrap">
+                  {formatQty(line.quantity)} {line.unit} · {formatMoney(line.price, line.currency)} · {formatMoney(mul2(line.quantity, line.price), line.currency)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </Panel>
+      ) : (
+        <p className="mt-2 text-[12px] text-secondary">Выберите накладную, чтобы увидеть строки.</p>
+      )}
+      <Modal
+        open={creating}
+        title="Приходная накладная"
+        onClose={() => {
+          setCreating(false);
+          setFormError("");
+        }}
+        footer={
+          <>
+            <Button
+              onClick={() => {
+                setCreating(false);
+                setFormError("");
+              }}
+            >
+              Отмена
+            </Button>
+            <Button type="submit" form="post-invoice" variant="primary">
+              Провести
+            </Button>
+          </>
+        }
+      >
+        <form id="post-invoice" className="grid grid-cols-2 gap-3" onSubmit={submitInvoice}>
+          <SelectField label="ЖК" value={draft.projectId} onChange={(event) => patchDraft({ projectId: event.target.value })}>
+            {state.projects.map((project) => (
+              <option key={project.id} value={project.id}>
+                {project.name}
+              </option>
+            ))}
+          </SelectField>
+          <SelectField label="Поставщик" value={draft.counterpartyId} onChange={(event) => patchDraft({ counterpartyId: event.target.value })}>
+            {state.counterparties.map((row) => (
+              <option key={row.id} value={row.id}>
+                {row.name}
+              </option>
+            ))}
+          </SelectField>
+          <TextField label="Входящий номер" value={draft.supplierDoc} onChange={(event) => patchDraft({ supplierDoc: event.target.value })} autoComplete="off" />
+          <TextField label="Дата" type="date" value={draft.date} onChange={(event) => patchDraft({ date: event.target.value })} />
+          <SelectField label="Расчёт" value={draft.settlement} onChange={(event) => patchDraft({ settlement: event.target.value as InvoiceSettlement })}>
+            <option value="debt">в долг</option>
+            <option value="paid">оплачено</option>
+          </SelectField>
+          <SelectField label="Валюта" value={draft.currency} onChange={(event) => patchDraft({ currency: event.target.value as Currency })}>
+            <option value="USD">USD</option>
+            <option value="TJS">TJS</option>
+          </SelectField>
+          <div className="col-span-2 flex flex-col gap-3">
+            {draft.lines.map((line, index) => (
+              <div key={line.key} className="grid grid-cols-2 gap-3 border border-line p-3" style={{ borderRadius: 6 }}>
+                <div className="col-span-2 flex items-center justify-between gap-2">
+                  <span className="text-[13px] font-medium text-ink">Строка {index + 1}</span>
+                  {draft.lines.length > 1 ? (
+                    <Button variant="ghost" onClick={() => removeLine(line.key)}>
+                      Убрать
+                    </Button>
+                  ) : null}
+                </div>
+                <TextField className="col-span-2" label="Материал" value={line.material} onChange={(event) => patchLine(line.key, { material: event.target.value })} autoComplete="off" />
+                <TextField label="Ед." value={line.unit} onChange={(event) => patchLine(line.key, { unit: event.target.value })} list="invoice-units" autoComplete="off" />
+                <NumberField label="Кол-во" value={line.quantity} onChange={(event) => patchLine(line.key, { quantity: event.target.value })} autoComplete="off" />
+                <NumberField className="col-span-2" label="Цена за единицу, в валюте накладной" value={line.price} onChange={(event) => patchLine(line.key, { price: event.target.value })} autoComplete="off" />
+              </div>
+            ))}
+            <div>
+              <Button onClick={addLine}>Добавить строку</Button>
+            </div>
+          </div>
+          <datalist id="invoice-units">
+            <option value="т" />
+            <option value="м³" />
+            <option value="шт" />
+            <option value="мешок" />
+            <option value="м" />
+          </datalist>
+          {formError ? <p className="col-span-2 text-[12px] text-[#7F1D1D]">{formError}</p> : null}
+        </form>
+      </Modal>
+      <Modal
+        open={liquidateTarget !== null}
+        title={liquidateTarget ? `Ликвидировать ${liquidateTarget.number}` : "Ликвидировать накладную"}
+        onClose={() => {
+          setLiquidateId(null);
+          setReason("");
+        }}
+        footer={
+          <>
+            <Button
+              onClick={() => {
+                setLiquidateId(null);
+                setReason("");
+              }}
+            >
+              Отмена
+            </Button>
+            <Button type="submit" form="liquidate-invoice" variant="danger" disabled={!reason.trim()}>
+              Ликвидировать
+            </Button>
+          </>
+        }
+      >
+        <form id="liquidate-invoice" onSubmit={confirmLiquidate}>
+          <TextArea label="Причина" value={reason} onChange={(event) => setReason(event.target.value)} placeholder="Почему накладная снимается" />
+          <p className="mt-2 text-[12px] text-secondary">Без причины документ не снимается. Склад уменьшится на строки этой накладной.</p>
+        </form>
+      </Modal>
+    </>
+  );
+}

@@ -1,0 +1,62 @@
+import { Injectable, NotFoundException } from "@nestjs/common";
+import { prisma } from "@wedom/db";
+import { newId } from "../common/ids";
+import type { ImportUnitsDto } from "./import-units.dto";
+
+@Injectable()
+export class UnitsService {
+  async importRows(body: ImportUnitsDto): Promise<{ added: number; skipped: number }> {
+    const block = await prisma.block.findUnique({
+      where: { id: body.blockId },
+      select: { id: true, projectId: true },
+    });
+    if (!block) throw new NotFoundException("Block not found");
+
+    const existing = await prisma.unit.findMany({
+      where: { blockId: block.id },
+      select: { unitNumber: true },
+    });
+    const seen = new Set(existing.map((row) => row.unitNumber.trim()));
+    const data: {
+      id: string;
+      blockId: string;
+      projectId: string;
+      entrance: number;
+      floor: number;
+      unitNumber: string;
+      category: string;
+      rooms: number;
+      areaSqm: number;
+      pricePerSqm: number;
+      currency: string;
+      status: string;
+    }[] = [];
+    let skipped = 0;
+
+    for (const row of body.rows) {
+      const unitNumber = row.unitNumber.trim();
+      if (!unitNumber || row.areaSqm <= 0 || seen.has(unitNumber)) {
+        skipped += 1;
+        continue;
+      }
+      seen.add(unitNumber);
+      data.push({
+        id: newId(`unt-${block.id}`),
+        blockId: block.id,
+        projectId: block.projectId,
+        entrance: row.entrance,
+        floor: row.floor,
+        unitNumber,
+        category: row.category,
+        rooms: row.rooms,
+        areaSqm: row.areaSqm,
+        pricePerSqm: row.pricePerSqm,
+        currency: row.currency,
+        status: "available",
+      });
+    }
+
+    if (data.length > 0) await prisma.unit.createMany({ data });
+    return { added: data.length, skipped };
+  }
+}

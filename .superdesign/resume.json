@@ -1,0 +1,429 @@
+{
+  "schemaVersion": 1,
+  "targets": {
+    "/app/today": {
+      "targetKind": "existing-ui",
+      "projectId": "f78eeece-9daf-4427-afbb-da1412d62cc5",
+      "baselineDraftId": "a3f3e9de-54a6-4249-be28-6390790a16f6",
+      "activeDraftId": "a3f3e9de-54a6-4249-be28-6390790a16f6",
+      "designSystemPath": ".superdesign/design-system.md",
+      "referenceIds": [
+        "apps-web-public-brand-wedom-wordmark.svg"
+      ],
+      "brandAssets": {
+        "logo": {
+          "assetKey": "apps-web-public-brand-wedom-wordmark.svg",
+          "url": "https://vgbujcuwptvheqijyjbe.supabase.co/storage/v1/object/public/hmac-uploads/projects/f78eeece-9daf-4427-afbb-da1412d62cc5/brand-assets/apps-web-public-brand-wedom-wordmark.svg/wedom-wordmark.svg",
+          "sourcePath": "apps/web/public/brand/wedom-wordmark.svg"
+        }
+      },
+      "contextFiles": [
+        ".superdesign/design-system.md",
+        "apps/web/src/app/globals.css",
+        "apps/web/src/components/shell/erp-shell.tsx",
+        "apps/web/src/components/brand/wordmark.tsx",
+        "apps/web/src/app/app/today/page.tsx",
+        "packages/ui/src/button.tsx",
+        "packages/ui/src/chrome.tsx"
+      ],
+      "fingerprints": {
+        ".superdesign/design-system.md": "00142fd9855d707683f09e5d87261616ea6a1ee1cc22fdee9f24382498cda126",
+        "apps/web/src/app/globals.css": "99e4c21c7f5141105a5af26d9944eb78798e3d2b40d056b8db3a81f0a0867a17",
+        "apps/web/src/components/shell/erp-shell.tsx": "7c32e0908d4d3e5c49e6a401a33230b464028c6f638f58b66ab7eed736429d65",
+        "apps/web/src/components/brand/wordmark.tsx": "844ee3379fdfeb7cc230abbc13beaf5d503f1d739f71625478de66837a02a143",
+        "apps/web/src/app/app/today/page.tsx": "2e7c2a643614846171185a28bd4122e895d2425585f8c8d0891a084334e23b78",
+        "packages/ui/src/button.tsx": "efad03bd0e3d74124d5c58f94e4bfb5e1112861fad4835edbfc4eda2a6609b28",
+        "packages/ui/src/chrome.tsx": "31cacd0750f224ebc272c9c624756546b95800b2ce98fd30d607865ddd234566"
+      },
+      "components": [],
+      "drafts": {
+        "a3f3e9de-54a6-4249-be28-6390790a16f6": {
+          "title": "WeDom — Дела",
+          "visualDirection": "light WeBrand operational, not LegoBPM dark tiles",
+          "currentVersion": 4
+        }
+      },
+      "updatedAt": "2026-10-15T10:50:00.000Z"
+    },
+    "/": {
+      "targetKind": "new-ui",
+      "projectId": "f78eeece-9daf-4427-afbb-da1412d62cc5",
+      "activeDraftId": "0cc55b2d-4aec-4a34-83a9-68124d907127",
+      "designSystemPath": ".superdesign/design-system.md",
+      "referenceIds": [
+        "apps-web-public-brand-wedom-wordmark.svg"
+      ],
+      "brandAssets": {
+        "logo": {
+          "assetKey": "apps-web-public-brand-wedom-wordmark.svg",
+          "url": "https://vgbujcuwptvheqijyjbe.supabase.co/storage/v1/object/public/hmac-uploads/projects/f78eeece-9daf-4427-afbb-da1412d62cc5/brand-assets/apps-web-public-brand-wedom-wordmark.svg/wedom-wordmark.svg",
+          "sourcePath": "apps/web/public/brand/wedom-wordmark.svg"
+        }
+      },
+      "contextFiles": [
+        ".superdesign/design-system.md",
+        "apps/web/src/app/globals.css",
+        "apps/web/src/components/shell/erp-shell.tsx"
+      ],
+      "fingerprints": {
+        ".superdesign/design-system.md": "00142fd9855d707683f09e5d87261616ea6a1ee1cc22fdee9f24382498cda126",
+        "apps/web/src/app/globals.css": "99e4c21c7f5141105a5af26d9944eb78798e3d2b40d056b8db3a81f0a0867a17",
+        "apps/web/src/components/shell/erp-shell.tsx": "7c32e0908d4d3e5c49e6a401a33230b464028c6f638f58b66ab7eed736429d65"
+      },
+      "components": [],
+      "sourceTarget": "/app/today",
+      "sourceDraftId": "a3f3e9de-54a6-4249-be28-6390790a16f6",
+      "drafts": {
+        "0cc55b2d-4aec-4a34-83a9-68124d907127": {
+          "title": "Витрина",
+          "visualDirection": "light WeBrand operational",
+          "parentDraftId": "a3f3e9de-54a6-4249-be28-6390790a16f6",
+          "currentVersion": 1
+        }
+      },
+      "updatedAt": "2026-10-15T10:55:36.004Z"
+    },
+    "/app/chess": {
+      "targetKind": "new-ui",
+      "projectId": "f78eeece-9daf-4427-afbb-da1412d62cc5",
+      "activeDraftId": "3f85afa7-0298-46df-bc23-1fd0d1feb23c",
+      "designSystemPath": ".superdesign/design-system.md",
+      "referenceIds": [
+        "apps-web-public-brand-wedom-wordmark.svg"
+      ],
+      "brandAssets": {
+        "logo": {
+          "assetKey": "apps-web-public-brand-wedom-wordmark.svg",
+          "url": "https://vgbujcuwptvheqijyjbe.supabase.co/storage/v1/object/public/hmac-uploads/projects/f78eeece-9daf-4427-afbb-da1412d62cc5/brand-assets/apps-web-public-brand-wedom-wordmark.svg/wedom-wordmark.svg",
+          "sourcePath": "apps/web/public/brand/wedom-wordmark.svg"
+        }
+      },
+      "contextFiles": [
+        ".superdesign/design-system.md",
+        "apps/web/src/app/globals.css",
+        "apps/web/src/components/shell/erp-shell.tsx"
+      ],
+      "fingerprints": {
+        ".superdesign/design-system.md": "00142fd9855d707683f09e5d87261616ea6a1ee1cc22fdee9f24382498cda126",
+        "apps/web/src/app/globals.css": "99e4c21c7f5141105a5af26d9944eb78798e3d2b40d056b8db3a81f0a0867a17",
+        "apps/web/src/components/shell/erp-shell.tsx": "7c32e0908d4d3e5c49e6a401a33230b464028c6f638f58b66ab7eed736429d65"
+      },
+      "components": [],
+      "sourceTarget": "/app/today",
+      "sourceDraftId": "a3f3e9de-54a6-4249-be28-6390790a16f6",
+      "drafts": {
+        "3f85afa7-0298-46df-bc23-1fd0d1feb23c": {
+          "title": "Шахматка",
+          "visualDirection": "light WeBrand operational",
+          "parentDraftId": "a3f3e9de-54a6-4249-be28-6390790a16f6",
+          "currentVersion": 1
+        }
+      },
+      "updatedAt": "2026-10-15T10:55:36.004Z"
+    },
+    "/app/contracts": {
+      "targetKind": "new-ui",
+      "projectId": "f78eeece-9daf-4427-afbb-da1412d62cc5",
+      "activeDraftId": "31ec5eb2-1f29-406f-b3c0-a146388aa0e6",
+      "designSystemPath": ".superdesign/design-system.md",
+      "referenceIds": [
+        "apps-web-public-brand-wedom-wordmark.svg"
+      ],
+      "brandAssets": {
+        "logo": {
+          "assetKey": "apps-web-public-brand-wedom-wordmark.svg",
+          "url": "https://vgbujcuwptvheqijyjbe.supabase.co/storage/v1/object/public/hmac-uploads/projects/f78eeece-9daf-4427-afbb-da1412d62cc5/brand-assets/apps-web-public-brand-wedom-wordmark.svg/wedom-wordmark.svg",
+          "sourcePath": "apps/web/public/brand/wedom-wordmark.svg"
+        }
+      },
+      "contextFiles": [
+        ".superdesign/design-system.md",
+        "apps/web/src/app/globals.css",
+        "apps/web/src/components/shell/erp-shell.tsx"
+      ],
+      "fingerprints": {
+        ".superdesign/design-system.md": "00142fd9855d707683f09e5d87261616ea6a1ee1cc22fdee9f24382498cda126",
+        "apps/web/src/app/globals.css": "99e4c21c7f5141105a5af26d9944eb78798e3d2b40d056b8db3a81f0a0867a17",
+        "apps/web/src/components/shell/erp-shell.tsx": "7c32e0908d4d3e5c49e6a401a33230b464028c6f638f58b66ab7eed736429d65"
+      },
+      "components": [],
+      "sourceTarget": "/app/today",
+      "sourceDraftId": "a3f3e9de-54a6-4249-be28-6390790a16f6",
+      "drafts": {
+        "31ec5eb2-1f29-406f-b3c0-a146388aa0e6": {
+          "title": "Договоры",
+          "visualDirection": "light WeBrand operational",
+          "parentDraftId": "a3f3e9de-54a6-4249-be28-6390790a16f6",
+          "currentVersion": 1
+        }
+      },
+      "updatedAt": "2026-10-15T10:55:36.004Z"
+    },
+    "/app/cashbox": {
+      "targetKind": "new-ui",
+      "projectId": "f78eeece-9daf-4427-afbb-da1412d62cc5",
+      "activeDraftId": "77748ca1-0bb2-4759-a12c-a514929ac394",
+      "designSystemPath": ".superdesign/design-system.md",
+      "referenceIds": [
+        "apps-web-public-brand-wedom-wordmark.svg"
+      ],
+      "brandAssets": {
+        "logo": {
+          "assetKey": "apps-web-public-brand-wedom-wordmark.svg",
+          "url": "https://vgbujcuwptvheqijyjbe.supabase.co/storage/v1/object/public/hmac-uploads/projects/f78eeece-9daf-4427-afbb-da1412d62cc5/brand-assets/apps-web-public-brand-wedom-wordmark.svg/wedom-wordmark.svg",
+          "sourcePath": "apps/web/public/brand/wedom-wordmark.svg"
+        }
+      },
+      "contextFiles": [
+        ".superdesign/design-system.md",
+        "apps/web/src/app/globals.css",
+        "apps/web/src/components/shell/erp-shell.tsx"
+      ],
+      "fingerprints": {
+        ".superdesign/design-system.md": "00142fd9855d707683f09e5d87261616ea6a1ee1cc22fdee9f24382498cda126",
+        "apps/web/src/app/globals.css": "99e4c21c7f5141105a5af26d9944eb78798e3d2b40d056b8db3a81f0a0867a17",
+        "apps/web/src/components/shell/erp-shell.tsx": "7c32e0908d4d3e5c49e6a401a33230b464028c6f638f58b66ab7eed736429d65"
+      },
+      "components": [],
+      "sourceTarget": "/app/today",
+      "sourceDraftId": "a3f3e9de-54a6-4249-be28-6390790a16f6",
+      "drafts": {
+        "77748ca1-0bb2-4759-a12c-a514929ac394": {
+          "title": "Касса",
+          "visualDirection": "light WeBrand operational",
+          "parentDraftId": "a3f3e9de-54a6-4249-be28-6390790a16f6",
+          "currentVersion": 1
+        }
+      },
+      "updatedAt": "2026-10-15T10:55:36.004Z"
+    },
+    "/app/schedule": {
+      "targetKind": "new-ui",
+      "projectId": "f78eeece-9daf-4427-afbb-da1412d62cc5",
+      "activeDraftId": "b16b0cb2-1033-4700-8be2-a0689e8c216a",
+      "designSystemPath": ".superdesign/design-system.md",
+      "referenceIds": [
+        "apps-web-public-brand-wedom-wordmark.svg"
+      ],
+      "brandAssets": {
+        "logo": {
+          "assetKey": "apps-web-public-brand-wedom-wordmark.svg",
+          "url": "https://vgbujcuwptvheqijyjbe.supabase.co/storage/v1/object/public/hmac-uploads/projects/f78eeece-9daf-4427-afbb-da1412d62cc5/brand-assets/apps-web-public-brand-wedom-wordmark.svg/wedom-wordmark.svg",
+          "sourcePath": "apps/web/public/brand/wedom-wordmark.svg"
+        }
+      },
+      "contextFiles": [
+        ".superdesign/design-system.md",
+        "apps/web/src/app/globals.css",
+        "apps/web/src/components/shell/erp-shell.tsx"
+      ],
+      "fingerprints": {
+        ".superdesign/design-system.md": "00142fd9855d707683f09e5d87261616ea6a1ee1cc22fdee9f24382498cda126",
+        "apps/web/src/app/globals.css": "99e4c21c7f5141105a5af26d9944eb78798e3d2b40d056b8db3a81f0a0867a17",
+        "apps/web/src/components/shell/erp-shell.tsx": "7c32e0908d4d3e5c49e6a401a33230b464028c6f638f58b66ab7eed736429d65"
+      },
+      "components": [],
+      "sourceTarget": "/app/today",
+      "sourceDraftId": "a3f3e9de-54a6-4249-be28-6390790a16f6",
+      "drafts": {
+        "b16b0cb2-1033-4700-8be2-a0689e8c216a": {
+          "title": "График стройки",
+          "visualDirection": "light WeBrand operational",
+          "parentDraftId": "a3f3e9de-54a6-4249-be28-6390790a16f6",
+          "currentVersion": 1
+        }
+      },
+      "updatedAt": "2026-10-15T10:55:36.004Z"
+    },
+    "/pricing": {
+      "targetKind": "new-ui",
+      "projectId": "f78eeece-9daf-4427-afbb-da1412d62cc5",
+      "activeDraftId": "788993c9-3a0a-40e7-8fee-c4eb7bc1d1e9",
+      "designSystemPath": ".superdesign/design-system.md",
+      "referenceIds": [
+        "apps-web-public-brand-wedom-wordmark.svg"
+      ],
+      "brandAssets": {
+        "logo": {
+          "assetKey": "apps-web-public-brand-wedom-wordmark.svg",
+          "url": "https://vgbujcuwptvheqijyjbe.supabase.co/storage/v1/object/public/hmac-uploads/projects/f78eeece-9daf-4427-afbb-da1412d62cc5/brand-assets/apps-web-public-brand-wedom-wordmark.svg/wedom-wordmark.svg",
+          "sourcePath": "apps/web/public/brand/wedom-wordmark.svg"
+        }
+      },
+      "contextFiles": [
+        ".superdesign/design-system.md",
+        "apps/web/src/app/globals.css",
+        "apps/web/src/components/shell/erp-shell.tsx"
+      ],
+      "fingerprints": {
+        ".superdesign/design-system.md": "00142fd9855d707683f09e5d87261616ea6a1ee1cc22fdee9f24382498cda126",
+        "apps/web/src/app/globals.css": "99e4c21c7f5141105a5af26d9944eb78798e3d2b40d056b8db3a81f0a0867a17",
+        "apps/web/src/components/shell/erp-shell.tsx": "7c32e0908d4d3e5c49e6a401a33230b464028c6f638f58b66ab7eed736429d65"
+      },
+      "components": [],
+      "sourceTarget": "/app/today",
+      "sourceDraftId": "a3f3e9de-54a6-4249-be28-6390790a16f6",
+      "drafts": {
+        "788993c9-3a0a-40e7-8fee-c4eb7bc1d1e9": {
+          "title": "Тариф",
+          "visualDirection": "light WeBrand operational",
+          "parentDraftId": "a3f3e9de-54a6-4249-be28-6390790a16f6",
+          "currentVersion": 1
+        }
+      },
+      "updatedAt": "2026-10-15T10:55:36.004Z"
+    },
+    "/lk": {
+      "targetKind": "new-ui",
+      "projectId": "f78eeece-9daf-4427-afbb-da1412d62cc5",
+      "activeDraftId": "2daacaf9-8fb0-40be-992f-21e95dd59b9c",
+      "designSystemPath": ".superdesign/design-system.md",
+      "referenceIds": [
+        "apps-web-public-brand-wedom-wordmark.svg"
+      ],
+      "brandAssets": {
+        "logo": {
+          "assetKey": "apps-web-public-brand-wedom-wordmark.svg",
+          "url": "https://vgbujcuwptvheqijyjbe.supabase.co/storage/v1/object/public/hmac-uploads/projects/f78eeece-9daf-4427-afbb-da1412d62cc5/brand-assets/apps-web-public-brand-wedom-wordmark.svg/wedom-wordmark.svg",
+          "sourcePath": "apps/web/public/brand/wedom-wordmark.svg"
+        }
+      },
+      "contextFiles": [
+        ".superdesign/design-system.md",
+        "apps/web/src/app/globals.css",
+        "apps/web/src/components/shell/erp-shell.tsx"
+      ],
+      "fingerprints": {
+        ".superdesign/design-system.md": "00142fd9855d707683f09e5d87261616ea6a1ee1cc22fdee9f24382498cda126",
+        "apps/web/src/app/globals.css": "99e4c21c7f5141105a5af26d9944eb78798e3d2b40d056b8db3a81f0a0867a17",
+        "apps/web/src/components/shell/erp-shell.tsx": "7c32e0908d4d3e5c49e6a401a33230b464028c6f638f58b66ab7eed736429d65"
+      },
+      "components": [],
+      "sourceTarget": "/app/today",
+      "sourceDraftId": "a3f3e9de-54a6-4249-be28-6390790a16f6",
+      "drafts": {
+        "2daacaf9-8fb0-40be-992f-21e95dd59b9c": {
+          "title": "Кабинет покупателя",
+          "visualDirection": "light WeBrand operational",
+          "parentDraftId": "a3f3e9de-54a6-4249-be28-6390790a16f6",
+          "currentVersion": 1
+        }
+      },
+      "updatedAt": "2026-10-15T10:55:36.004Z"
+    },
+    "/app/leads": {
+      "targetKind": "new-ui",
+      "projectId": "f78eeece-9daf-4427-afbb-da1412d62cc5",
+      "activeDraftId": "b68d6685-4fc2-4e7e-a955-933c463b392f",
+      "designSystemPath": ".superdesign/design-system.md",
+      "referenceIds": [
+        "apps-web-public-brand-wedom-wordmark.svg"
+      ],
+      "brandAssets": {
+        "logo": {
+          "assetKey": "apps-web-public-brand-wedom-wordmark.svg",
+          "url": "https://vgbujcuwptvheqijyjbe.supabase.co/storage/v1/object/public/hmac-uploads/projects/f78eeece-9daf-4427-afbb-da1412d62cc5/brand-assets/apps-web-public-brand-wedom-wordmark.svg/wedom-wordmark.svg",
+          "sourcePath": "apps/web/public/brand/wedom-wordmark.svg"
+        }
+      },
+      "contextFiles": [
+        ".superdesign/design-system.md",
+        "apps/web/src/app/globals.css",
+        "apps/web/src/components/shell/erp-shell.tsx"
+      ],
+      "fingerprints": {
+        ".superdesign/design-system.md": "00142fd9855d707683f09e5d87261616ea6a1ee1cc22fdee9f24382498cda126",
+        "apps/web/src/app/globals.css": "99e4c21c7f5141105a5af26d9944eb78798e3d2b40d056b8db3a81f0a0867a17",
+        "apps/web/src/components/shell/erp-shell.tsx": "7c32e0908d4d3e5c49e6a401a33230b464028c6f638f58b66ab7eed736429d65"
+      },
+      "components": [],
+      "sourceTarget": "/app/today",
+      "sourceDraftId": "a3f3e9de-54a6-4249-be28-6390790a16f6",
+      "drafts": {
+        "b68d6685-4fc2-4e7e-a955-933c463b392f": {
+          "title": "Лиды",
+          "visualDirection": "light WeBrand operational",
+          "parentDraftId": "a3f3e9de-54a6-4249-be28-6390790a16f6",
+          "currentVersion": 1
+        }
+      },
+      "updatedAt": "2026-10-15T10:55:36.004Z"
+    },
+    "/app/warehouse": {
+      "targetKind": "new-ui",
+      "projectId": "f78eeece-9daf-4427-afbb-da1412d62cc5",
+      "activeDraftId": "4e2340f7-ab55-4886-85ff-b3fef255e2f6",
+      "designSystemPath": ".superdesign/design-system.md",
+      "referenceIds": [
+        "apps-web-public-brand-wedom-wordmark.svg"
+      ],
+      "brandAssets": {
+        "logo": {
+          "assetKey": "apps-web-public-brand-wedom-wordmark.svg",
+          "url": "https://vgbujcuwptvheqijyjbe.supabase.co/storage/v1/object/public/hmac-uploads/projects/f78eeece-9daf-4427-afbb-da1412d62cc5/brand-assets/apps-web-public-brand-wedom-wordmark.svg/wedom-wordmark.svg",
+          "sourcePath": "apps/web/public/brand/wedom-wordmark.svg"
+        }
+      },
+      "contextFiles": [
+        ".superdesign/design-system.md",
+        "apps/web/src/app/globals.css",
+        "apps/web/src/components/shell/erp-shell.tsx"
+      ],
+      "fingerprints": {
+        ".superdesign/design-system.md": "00142fd9855d707683f09e5d87261616ea6a1ee1cc22fdee9f24382498cda126",
+        "apps/web/src/app/globals.css": "99e4c21c7f5141105a5af26d9944eb78798e3d2b40d056b8db3a81f0a0867a17",
+        "apps/web/src/components/shell/erp-shell.tsx": "7c32e0908d4d3e5c49e6a401a33230b464028c6f638f58b66ab7eed736429d65"
+      },
+      "components": [],
+      "sourceTarget": "/app/today",
+      "sourceDraftId": "a3f3e9de-54a6-4249-be28-6390790a16f6",
+      "drafts": {
+        "4e2340f7-ab55-4886-85ff-b3fef255e2f6": {
+          "title": "Склад",
+          "visualDirection": "light WeBrand operational",
+          "parentDraftId": "a3f3e9de-54a6-4249-be28-6390790a16f6",
+          "currentVersion": 1
+        }
+      },
+      "updatedAt": "2026-10-15T10:55:36.004Z"
+    },
+    "/app/reports": {
+      "targetKind": "new-ui",
+      "projectId": "f78eeece-9daf-4427-afbb-da1412d62cc5",
+      "activeDraftId": "dcfc457e-f675-40da-9972-cef6729b173d",
+      "designSystemPath": ".superdesign/design-system.md",
+      "referenceIds": [
+        "apps-web-public-brand-wedom-wordmark.svg"
+      ],
+      "brandAssets": {
+        "logo": {
+          "assetKey": "apps-web-public-brand-wedom-wordmark.svg",
+          "url": "https://vgbujcuwptvheqijyjbe.supabase.co/storage/v1/object/public/hmac-uploads/projects/f78eeece-9daf-4427-afbb-da1412d62cc5/brand-assets/apps-web-public-brand-wedom-wordmark.svg/wedom-wordmark.svg",
+          "sourcePath": "apps/web/public/brand/wedom-wordmark.svg"
+        }
+      },
+      "contextFiles": [
+        ".superdesign/design-system.md",
+        "apps/web/src/app/globals.css",
+        "apps/web/src/components/shell/erp-shell.tsx"
+      ],
+      "fingerprints": {
+        ".superdesign/design-system.md": "00142fd9855d707683f09e5d87261616ea6a1ee1cc22fdee9f24382498cda126",
+        "apps/web/src/app/globals.css": "99e4c21c7f5141105a5af26d9944eb78798e3d2b40d056b8db3a81f0a0867a17",
+        "apps/web/src/components/shell/erp-shell.tsx": "7c32e0908d4d3e5c49e6a401a33230b464028c6f638f58b66ab7eed736429d65"
+      },
+      "components": [],
+      "sourceTarget": "/app/today",
+      "sourceDraftId": "a3f3e9de-54a6-4249-be28-6390790a16f6",
+      "drafts": {
+        "dcfc457e-f675-40da-9972-cef6729b173d": {
+          "title": "Аналитика",
+          "visualDirection": "light WeBrand operational",
+          "parentDraftId": "a3f3e9de-54a6-4249-be28-6390790a16f6",
+          "currentVersion": 1
+        }
+      },
+      "updatedAt": "2026-10-15T10:55:36.004Z"
+    }
+  }
+}

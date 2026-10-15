@@ -1,0 +1,42 @@
+"use client";
+
+import Link from "next/link";
+import { ASSISTANT_STEPS } from "@wedom/shared";
+import { PageHeader, Panel } from "@wedom/ui";
+
+const STEP_HREFS = ["/app/projects", "/app/cashbox", "/app/chess", "/app/rules", "/app/client-portal"] as const;
+
+export default function AssistantPage() {
+  return (
+    <>
+      <PageHeader title="Помощник" description="Запуск учёта: объект, касса, договор, правила, кабинет." />
+      <ol className="grid gap-2">
+        {ASSISTANT_STEPS.map((step, index) => {
+          const href = STEP_HREFS[index];
+          return (
+            <li key={step.title}>
+              <Panel className="flex gap-3 p-3">
+                <div
+                  className="num flex h-7 w-7 shrink-0 items-center justify-center border border-line bg-subtle text-[13px] font-medium text-ink"
+                  style={{ borderRadius: 4 }}
+                >
+                  {index + 1}
+                </div>
+                <div className="min-w-0">
+                  <div className="text-[14px] font-medium text-ink">{step.title}</div>
+                  <p className="mt-1 text-[13px] leading-5 text-secondary">{step.text}</p>
+                  {href ? (
+                    <Link href={href} className="mt-2 inline-flex items-center gap-2 text-[13px] font-medium text-navy">
+                      Открыть раздел
+                      <span className="num font-normal text-muted">{href}</span>
+                    </Link>
+                  ) : null}
+                </div>
+              </Panel>
+            </li>
+          );
+        })}
+      </ol>
+    </>
+  );
+}

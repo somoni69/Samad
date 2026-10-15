@@ -1,0 +1,111 @@
+import Decimal from "decimal.js";
+import type { Currency } from "./types";
+
+Decimal.set({ precision: 28, rounding: Decimal.ROUND_HALF_UP });
+
+export function round2(value: Decimal.Value): number {
+  return new Decimal(value).toDecimalPlaces(2, Decimal.ROUND_HALF_UP).toNumber();
+}
+
+export function round3(value: Decimal.Value): number {
+  return new Decimal(value).toDecimalPlaces(3, Decimal.ROUND_HALF_UP).toNumber();
+}
+
+export function round4(value: Decimal.Value): number {
+  return new Decimal(value).toDecimalPlaces(4, Decimal.ROUND_HALF_UP).toNumber();
+}
+
+export function add2(a: number, b: number): number {
+  return round2(new Decimal(a).plus(b));
+}
+
+export function sub2(a: number, b: number): number {
+  return round2(new Decimal(a).minus(b));
+}
+
+export function mul2(a: number, b: number): number {
+  return round2(new Decimal(a).mul(b));
+}
+
+export function sum2(values: number[]): number {
+  return round2(values.reduce((acc, value) => acc.plus(value), new Decimal(0)));
+}
+
+export const DEFAULT_USD_TO_TJS = 10.85;
+
+export function equivalents(amount: number, currency: Currency, usdToTjs = DEFAULT_USD_TO_TJS) {
+  if (currency === "USD") {
+    return { usd: round2(amount), tjs: mul2(amount, usdToTjs), rate: usdToTjs };
+  }
+  const usd = round2(new Decimal(amount).div(usdToTjs));
+  return { usd, tjs: round2(amount), rate: usdToTjs };
+}
+
+export function formatMoney(value: number, currency?: Currency): string {
+  const formatted = new Intl.NumberFormat("ru-RU", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(round2(value));
+  if (currency === "USD") return `${formatted} $`;
+  if (currency === "TJS") return `${formatted} с.`;
+  return formatted;
+}
+
+export function formatArea(value: number): string {
+  const formatted = new Intl.NumberFormat("ru-RU", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(round2(value));
+  return `${formatted} м²`;
+}
+
+export function formatQty(value: number): string {
+  return new Intl.NumberFormat("ru-RU", {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 3,
+  }).format(round3(value));
+}
+
+export function formatRate(value: number): string {
+  return new Intl.NumberFormat("ru-RU", {
+    minimumFractionDigits: 4,
+    maximumFractionDigits: 4,
+  }).format(round4(value));
+}
+
+export function formatDate(iso: string): string {
+  const [year, month, day] = iso.slice(0, 10).split("-");
+  if (!year || !month || !day) return iso;
+  return `${day}.${month}.${year}`;
+}
+
+export function formatDateTime(iso: string): string {
+  const date = formatDate(iso);
+  const time = iso.slice(11, 16);
+  return time ? `${date} ${time}` : date;
+}
+
+export function phoneDigits(phone: string): string {
+  return phone.replace(/\D/g, "");
+}
+
+export function whatsappHref(phone: string): string {
+  return `https://wa.me/${phoneDigits(phone)}`;
+}
+
+export function telHref(phone: string): string {
+  return `tel:+${phoneDigits(phone)}`;
+}
+
+export function toCsv(rows: string[][]): string {
+  const lines = rows.map((row) =>
+    row
+      .map((cell) => {
+        const value = cell ?? "";
+        if (/[;"\n]/.test(value)) return `"${value.replace(/"/g, '""')}"`;
+        return value;
+      })
+      .join(";"),
+  );
+  return `\uFEFF${lines.join("\n")}`;
+}

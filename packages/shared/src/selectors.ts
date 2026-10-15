@@ -1,0 +1,373 @@
+import { licenseQuote } from "./billing";
+import { daysBetween, monthKey } from "./dates";
+import { add2, mul2, round2, sub2, sum2 } from "./money";
+import type {
+  CashTransaction,
+  Contract,
+  Currency,
+  DemoState,
+  ScheduleItem,
+  Unit,
+} from "./types";
+import { TODAY } from "./types";
+
+export function currentRate(state: DemoState) {
+  return [...state.rates].sort((a, b) => a.effectiveFrom.localeCompare(b.effectiveFrom)).at(-1);
+}
+
+export function projectById(state: DemoState, id: string | null | undefined) {
+  return state.projects.find((item) => item.id === id);
+}
+
+export function blockById(state: DemoState, id: string | null | undefined) {
+  return state.blocks.find((item) => item.id === id);
+}
+
+export function unitById(state: DemoState, id: string | null | undefined) {
+  return state.units.find((item) => item.id === id);
+}
+
+export function clientById(state: DemoState, id: string | null | undefined) {
+  return state.clients.find((item) => item.id === id);
+}
+
+export function employeeById(state: DemoState, id: string | null | undefined) {
+  return state.employees.find((item) => item.id === id);
+}
+
+export function accountById(state: DemoState, id: string | null | undefined) {
+  return state.accounts.find((item) => item.id === id);
+}
+
+export function categoryById(state: DemoState, id: string | null | undefined) {
+  return state.categories.find((item) => item.id === id);
+}
+
+export function counterpartyById(state: DemoState, id: string | null | undefined) {
+  return state.counterparties.find((item) => item.id === id);
+}
+
+export function unitTotal(unit: Pick<Unit, "areaSqm" | "pricePerSqm">) {
+  return mul2(unit.areaSqm, unit.pricePerSqm);
+}
+
+export function scheduleStatus(item: ScheduleItem, today = TODAY): "pending" | "partial" | "paid" | "overdue" {
+  if (item.paidAmount >= item.plannedAmount - 0.001) return "paid";
+  if (item.dueDate < today) return "overdue";
+  if (item.paidAmount > 0) return "partial";
+  return "pending";
+}
+
+export interface ContractFacts {
+  paid: number;
+  remaining: number;
+  shouldHavePaid: number;
+  deviation: number;
+  overdue: number;
+  nextAmount: number;
+  nextDate: string | null;
+  daysOverdue: number;
+  paidPercent: number;
+}
+
+export function contractFacts(state: DemoState, contract: Contract, today = TODAY): ContractFacts {
+  const posted = state.payments.filter((payment) => payment.contractId === contract.id && payment.status === "posted");
+  const paid = sum2(posted.map((payment) => payment.amount));
+  const items = state.scheduleItems
+    .filter((item) => item.contractId === contract.id)
+    .sort((a, b) => a.installmentNumber - b.installmentNumber);
+  const duePlanned = sum2(items.filter((item) => item.dueDate <= today).map((item) => item.plannedAmount));
+  const shouldHavePaid = add2(contract.downPayment, duePlanned);
+  const deviation = round2(sub2(paid, shouldHavePaid));
+  const overdue = deviation < 0 ? round2(Math.abs(deviation)) : 0;
+  const next = items.find((item) => item.paidAmount < item.plannedAmount - 0.001);
+  const overdueItems = items.filter((item) => scheduleStatus(item, today) === "overdue");
+  const earliest = overdueItems[0];
+  return {
+    paid,
+    remaining: round2(Math.max(0, sub2(contract.totalAmount, paid))),
+    shouldHavePaid,
+    deviation,
+    overdue,
+    nextAmount: next ? round2(sub2(next.plannedAmount, next.paidAmount)) : 0,
+    nextDate: next?.dueDate ?? null,
+    daysOverdue: earliest ? Math.max(0, daysBetween(earliest.dueDate, today)) : 0,
+    paidPercent: contract.totalAmount > 0 ? round2((paid / contract.totalAmount) * 100) : 0,
+  };
+}
+
+export function postedCash(state: DemoState) {
+  return state.cashTx.filter((tx) => tx.status === "posted");
+}
+
+export interface DebtRow {
+  id: string;
+  status: "overdue" | "open";
+  date: string;
+  projectName: string;
+  counterparty: string;
+  phone: string;
+  kind: "дольщик" | "поставщик" | "сотрудник" | "прочий долг";
+  currency: Currency;
+  amount: number;
+  paid: number;
+  paidPercent: number;
+  deviation: number;
+  days: number;
+  dueNow: number;
+  remaining: number;
+  href: string;
+}
+
+export function debtRows(state: DemoState): DebtRow[] {
+  const rows: DebtRow[] = [];
+  for (const contract of state.contracts) {
+    if (contract.status === "terminated") continue;
+    const facts = contractFacts(state, contract);
+    if (facts.remaining <= 0 && facts.overdue <= 0) continue;
+    const unit = unitById(state, contract.unitId);
+    const client = clientById(state, contract.clientId);
+    const project = projectById(state, unit?.projectId);
+    rows.push({
+      id: contract.id,
+      status: facts.overdue > 0 ? "overdue" : "open",
+      date: contract.signedDate,
+      projectName: project?.name ?? "",
+      counterparty: client?.fullName ?? "",
+      phone: client?.phone ?? "",
+      kind: "дольщик",
+      currency: contract.currency,
+      amount: contract.totalAmount,
+      paid: facts.paid,
+      paidPercent: facts.paidPercent,
+      deviation: facts.deviation,
+      days: facts.daysOverdue,
+      dueNow: facts.nextAmount,
+      remaining: facts.remaining,
+      href: "/app/contracts",
+    });
+  }
+  for (const invoice of state.invoices) {
+    if (invoice.status !== "posted" || invoice.settlement !== "debt") continue;
+    const supplier = counterpartyById(state, invoice.counterpartyId);
+    const project = projectById(state, invoice.projectId);
+    rows.push({
+      id: invoice.id,
+      status: "open",
+      date: invoice.date,
+      projectName: project?.name ?? "",
+      counterparty: supplier?.name ?? "",
+      phone: supplier?.phone ?? "",
+      kind: "поставщик",
+      currency: invoice.currency,
+      amount: invoice.amount,
+      paid: 0,
+      paidPercent: 0,
+      deviation: round2(-invoice.amount),
+      days: Math.max(0, daysBetween(invoice.date, state.today)),
+      dueNow: invoice.amount,
+      remaining: invoice.amount,
+      href: "/app/payables",
+    });
+  }
+  return rows.sort((a, b) => b.days - a.days);
+}
+
+export function payableRows(state: DemoState) {
+  return state.invoices
+    .filter((invoice) => invoice.status === "posted" && invoice.settlement === "debt")
+    .map((invoice) => ({
+      ...invoice,
+      supplier: counterpartyById(state, invoice.counterpartyId)?.name ?? "",
+      projectName: projectById(state, invoice.projectId)?.name ?? "",
+    }));
+}
+
+export interface ProjectSummaryRow {
+  id: string;
+  label: string;
+  fundCount: number;
+  fundArea: number;
+  soldCount: number;
+  soldArea: number;
+  soldPercent: number;
+  freeCount: number;
+  freeArea: number;
+  contractSumUsd: number;
+  paidUsd: number;
+  revenuePercent: number;
+  debtUsd: number;
+}
+
+function toUsd(amount: number, currency: Currency, rate: number) {
+  return currency === "USD" ? amount : round2(amount / rate);
+}
+
+export function projectSummary(state: DemoState): ProjectSummaryRow[] {
+  const rate = currentRate(state)?.buyUsdToTjs ?? 10.85;
+  return state.blocks.map((block) => {
+    const project = projectById(state, block.projectId);
+    const units = state.units.filter((unit) => unit.blockId === block.id && unit.category !== "parking");
+    const fundArea = sum2(units.map((unit) => unit.areaSqm));
+    const sold = units.filter((unit) => unit.status === "sold" || unit.status === "installment");
+    const free = units.filter((unit) => unit.status === "available" || unit.status === "reserved");
+    const contracts = state.contracts.filter((contract) => unitById(state, contract.unitId)?.blockId === block.id);
+    const contractSumUsd = sum2(contracts.map((contract) => toUsd(contract.totalAmount, contract.currency, rate)));
+    const paidUsd = sum2(contracts.map((contract) => toUsd(contractFacts(state, contract).paid, contract.currency, rate)));
+    const debtUsd = sum2(contracts.map((contract) => toUsd(contractFacts(state, contract).remaining, contract.currency, rate)));
+    return {
+      id: block.id,
+      label: `${project?.name ?? ""} · ${block.name}`,
+      fundCount: units.length,
+      fundArea,
+      soldCount: sold.length,
+      soldArea: sum2(sold.map((unit) => unit.areaSqm)),
+      soldPercent: units.length ? round2((sold.length / units.length) * 100) : 0,
+      freeCount: free.length,
+      freeArea: sum2(free.map((unit) => unit.areaSqm)),
+      contractSumUsd,
+      paidUsd,
+      revenuePercent: contractSumUsd ? round2((paidUsd / contractSumUsd) * 100) : 0,
+      debtUsd,
+    };
+  });
+}
+
+export function cashflow(state: DemoState) {
+  const map = new Map<string, { month: string; incomeUsd: number; expenseUsd: number; incomeTjs: number; expenseTjs: number }>();
+  for (const tx of postedCash(state)) {
+    if (tx.type !== "income" && tx.type !== "expense") continue;
+    const month = monthKey(tx.txDate);
+    const row = map.get(month) ?? { month, incomeUsd: 0, expenseUsd: 0, incomeTjs: 0, expenseTjs: 0 };
+    if (tx.type === "income") {
+      row.incomeUsd = add2(row.incomeUsd, tx.amountUsd);
+      row.incomeTjs = add2(row.incomeTjs, tx.amountTjs);
+    } else {
+      row.expenseUsd = add2(row.expenseUsd, tx.amountUsd);
+      row.expenseTjs = add2(row.expenseTjs, tx.amountTjs);
+    }
+    map.set(month, row);
+  }
+  return [...map.values()].sort((a, b) => a.month.localeCompare(b.month));
+}
+
+export function moneyForecast(state: DemoState) {
+  const rate = currentRate(state)?.buyUsdToTjs ?? 10.85;
+  const map = new Map<string, { month: string; usd: number; tjs: number }>();
+  for (const contract of state.contracts) {
+    if (contract.status !== "active") continue;
+    for (const item of state.scheduleItems) {
+      if (item.contractId !== contract.id || item.dueDate < state.today) continue;
+      const gap = round2(sub2(item.plannedAmount, item.paidAmount));
+      if (gap <= 0) continue;
+      const month = monthKey(item.dueDate);
+      const row = map.get(month) ?? { month, usd: 0, tjs: 0 };
+      if (contract.currency === "USD") {
+        row.usd = add2(row.usd, gap);
+        row.tjs = add2(row.tjs, mul2(gap, rate));
+      } else {
+        row.tjs = add2(row.tjs, gap);
+        row.usd = add2(row.usd, round2(gap / rate));
+      }
+      map.set(month, row);
+    }
+  }
+  return [...map.values()].sort((a, b) => a.month.localeCompare(b.month)).slice(0, 12);
+}
+
+export interface GanttRow {
+  id: string;
+  name: string;
+  start: string;
+  end: string;
+  progress: number;
+  delayDays: number;
+  leftPct: number;
+  widthPct: number;
+}
+
+export interface GanttModel {
+  start: string;
+  end: string;
+  todayPct: number;
+  readiness: number;
+  rows: GanttRow[];
+}
+
+export function ganttModel(state: DemoState, blockId: string): GanttModel | null {
+  const rows = state.construction.filter((task) => task.blockId === blockId);
+  if (!rows.length) return null;
+  const start = rows.map((row) => row.plannedStart).sort()[0];
+  const end = rows.map((row) => row.plannedEnd).sort().at(-1);
+  if (!start || !end) return null;
+  const span = Math.max(1, daysBetween(start, end));
+  const todayPct = Math.min(100, Math.max(0, (daysBetween(start, state.today) / span) * 100));
+  const readiness = round2(rows.reduce((acc, row) => acc + row.progressPct, 0) / rows.length);
+  return {
+    start,
+    end,
+    todayPct,
+    readiness,
+    rows: rows.map((row) => {
+      const width = Math.max(1.5, (daysBetween(row.plannedStart, row.plannedEnd) / span) * 100);
+      const left = (daysBetween(start, row.plannedStart) / span) * 100;
+      return {
+        id: row.id,
+        name: row.stageName,
+        start: row.plannedStart,
+        end: row.plannedEnd,
+        progress: row.progressPct,
+        delayDays: row.delayDays,
+        leftPct: left,
+        widthPct: Math.min(width, 100 - left),
+      };
+    }),
+  };
+}
+
+export function duplicatePhones(state: DemoState) {
+  const map = new Map<string, string[]>();
+  for (const client of state.clients) {
+    const list = map.get(client.phone) ?? [];
+    list.push(client.id);
+    map.set(client.phone, list);
+  }
+  return [...map.entries()].filter(([, ids]) => ids.length > 1).map(([phone, ids]) => ({ phone, ids }));
+}
+
+export function payrollNet(row: { baseSalary: number; bonus: number; advance: number; deduction: number }) {
+  return round2(row.baseSalary + row.bonus - row.advance - row.deduction);
+}
+
+export function stockValue(state: DemoState) {
+  const usd = sum2(state.stocks.map((row) => mul2(row.quantity, row.avgPriceUsd)));
+  const tjs = sum2(state.stocks.map((row) => mul2(row.quantity, row.avgPriceTjs)));
+  return { usd, tjs };
+}
+
+export function housingSummary(state: DemoState) {
+  const charged = sum2(state.housingCharges.map((row) => row.charged));
+  const collected = sum2(state.housingCharges.map((row) => row.paid));
+  const spent = sum2(
+    state.cashTx
+      .filter((tx) => tx.status === "posted" && tx.type === "expense" && tx.categoryId === "cat-house")
+      .map((tx) => tx.amountTjs),
+  );
+  return { charged, collected, spent, debt: round2(sub2(charged, collected)) };
+}
+
+export function licenseOf(state: DemoState) {
+  return licenseQuote(state.units, state.blocks, state.tenant.tariffPerUnit, state.tenant.minAnnualFee);
+}
+
+export function unreadCount(state: DemoState) {
+  return state.notifications.filter((item) => !item.read).length;
+}
+
+export function criticalCount(state: DemoState) {
+  return state.notifications.filter((item) => !item.read && item.critical).length;
+}
+
+export function accountBalance(tx: CashTransaction[]) {
+  return tx;
+}

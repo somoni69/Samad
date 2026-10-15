@@ -1,0 +1,110 @@
+# WeDom — передача следующему агенту
+
+Это инструкция для продолжения. Продуктовая спецификация лежит в `plan.md`. Этот файл говорит, что уже сделано и какой следующий шаг.
+
+Не меняй визуальный язык. Он сознательно отошёл от тёмного LegoBPM и от исходного сланцево-синего в `plan.md`.
+
+## Дизайн, который нельзя ломать
+
+- Холст `#F4F6FA`, поверхность `#FFFFFF`, линия `#E1E6EE`, текст `#0B0D12`, вторичный `#4B5565`.
+- Действие только `#2B5ED3`, наведение `#1E4BB5`, активный пункт меню `#E7EEFB` / `#1E4BB5`.
+- Знак: `apps/web/src/components/brand/wordmark.tsx`. «We» синее с точкой над e, «Dom» тёмное. Не заменяй его инициалами, иконкой или другим логотипом.
+- Цифры, деньги, даты, телефоны: класс `num` (JetBrains Mono). Текст интерфейса: Inter.
+- Радиус 6 у кнопок, полей и панелей. Ячейки таблиц без скругления.
+- Компоненты только из `@wedom/ui`: `PageHeader`, `DataTable`, `Button`, `Modal`, `TextField`, `SelectField`, `Tabs`, `KpiGrid`.
+- Запрещено: `backdrop-filter`, blur, `linear-gradient`, неон, фиолетовый, стекло, emoji, новые шрифты.
+- Токены: `apps/web/src/app/globals.css`. Оболочка ERP: `apps/web/src/components/shell/erp-shell.tsx`.
+
+## Как запустить
+
+```text
+pnpm --filter @wedom/shared build
+pnpm --filter @wedom/web dev
+```
+
+Сайт: http://localhost:3000. Демо-приложение: http://localhost:3000/app/today.
+
+Вход в демо без пароля, по почте. Пример: `director@wedom.demo`. Кнопка «Выйти» внизу меню. Сброс данных: «Сбросить демо».
+
+Порт 3000 часто уже занят этим же `next dev`. Не поднимай второй сервер, если первый жив.
+
+## Где правда о данных
+
+Рабочий стенд читает и пишет только память браузера:
+
+- Состояние и действия: `packages/shared/src/demo/actions.ts` (`demoStore`).
+- Начальные данные: `packages/shared/src/demo/generate.ts` (`createInitialState`).
+- Расчёты: `packages/shared/src/selectors.ts`.
+- Хук экранов: `apps/web/src/lib/use-demo.ts`.
+
+После правки `packages/shared` обязательно `pnpm --filter @wedom/shared build`. Веб импортирует собранный `dist`, не исходники.
+
+NestJS API (`apps/api`) и Prisma (`packages/db`) существуют, но веб к ним не подключён. Пока не переключай экраны на API: без запущенной PostgreSQL демо сломается.
+
+## Этап A — сделан
+
+Всё ниже работает в демо, без Docker.
+
+| Задача | Где смотреть |
+| --- | --- |
+| Вход по почте сотрудника | `erp-shell.tsx`, `actions.login` / `logout`. Старт сессии: `sessionUserId: usr-dir` |
+| Создание пользователя | `apps/web/src/app/app/users/page.tsx`, `actions.addUser` |
+| Импорт помещений CSV | `apps/web/src/app/app/projects/page.tsx`, `actions.importUnits`. Сначала выбрать один блок |
+| Печать договора | `apps/web/src/app/app/contracts/page.tsx` |
+| Печать ПКО/РКО или журнала кассы | `apps/web/src/features/finance/cashbox-screen.tsx` |
+| Печать квитанции ЖКХ | `apps/web/src/features/finance/housing-screen.tsx` |
+| Печать заявки на склад | `apps/web/src/app/app/requisitions/page.tsx` |
+| Общий вызов печати | `apps/web/src/features/print/open-print.ts` |
+| Несколько строк накладной | `apps/web/src/app/app/invoices/page.tsx`, `actions.postInvoice({ lines })` |
+| Отмена открытой заявки | `actions.cancelRequisition`. Отпущенную не отменяет |
+| Карточка имущества | `apps/web/src/app/app/assets/page.tsx`, `actions.addAsset` |
+| Рендер фасада и SVG-этажи | `apps/web/src/app/app/chess/page.tsx`, `chess-facade.tsx`, `actions.setFacadeImage`. Лимит 1,5 МБ |
+| «Потрачено» ЖКХ из кассы | `housingSummary` в `selectors.ts`. Статья `cat-house`, сид `cash-exp-house` = 18 640 TJS |
+| Бюджет стройки: план и факт | Вкладка в `reports-screen.tsx`. План: `block.plannedBudgetTjs`. Факт: проведённые расходы по `projectId`, в итоге один раз на ЖК |
+
+Также уже были до этапа A: 11 страниц витрины, калькулятор лицензии (`annualLicenseFee`, 70 TJS, минимум 9 900, сданные = 0), все маршруты `/app/*`, шахматка (сетка, фасад, полный экран), лиды, клиенты, договоры и график рассрочки, бивалютная касса, ликвидация платежа и ордера, склад со средней ценой, Гантт, кабинет `/lk`, шесть вкладок аналитики, центр модулей и правила внутри демо.
+
+## Этап B — следующий. База вместо памяти браузера
+
+Не начинай, пока на машине нет Docker. В прошлый раз `docker` не был установлен, порт 5432 не слушал.
+
+1. Поставить Docker и из корня репозитория выполнить `docker compose up -d`. Поднимутся PostgreSQL 16, Redis 7 и MinIO. Учётные данные локальные, они в `docker-compose.yml` и `.env.example`: `postgresql://wedom:wedom@localhost:5432/wedom`.
+2. Применить схему. В `packages/db/prisma/schema.prisma` уже есть `Block.plannedBudgetTjs` и `Block.facadeImageUrl`. Команды: `pnpm --filter @wedom/db generate`, затем миграция Prisma (`migrate dev` или `db push`). Не переименовывай существующие колонки.
+3. Прогнать сид: `pnpm --filter @wedom/db exec prisma db seed`. Сид читает `createInitialState()`. Поле `sessionUserId` в базу не пишется, это только сессия браузера. Если сид падает на новых полях, дополни маппинг в `packages/db/prisma/seed.ts`, не выкидывай уже записанные коллекции.
+**Без Docker (проверено на Windows):** портативный PostgreSQL 16.4 (zip с бинарниками EDB) распакован в `.pgdata-tools/pgsql` (в `.gitignore`). Первый раз: `initdb -D .pgdata-tools/data -U postgres -A scram-sha-256 -E UTF8 --locale=C --pwfile=<файл с паролем>`, затем запуск `pgsql/bin/pg_ctl -D .pgdata-tools/data -l .pgdata-tools/pg.log start`, затем в `psql -U postgres` создать роль и базу: `CREATE ROLE wedom LOGIN PASSWORD 'wedom' CREATEDB; CREATE DATABASE wedom OWNER wedom;`. Дальше всё как в шагах 2-4 (`prisma migrate dev --name init`, сид, API). Redis и MinIO на этапе B не нужны.
+4. Сначала собрать пакет БД: `pnpm --filter @wedom/db build` (иначе `apps/api` не найдёт `@wedom/db`; `pnpm dev:api` делает это сам). Нужен `packages/db/.env` с `DATABASE_URL` (копия `.env.example`), иначе Prisma CLI не увидит базу. Запустить API: `pnpm --filter @wedom/api dev`, порт 4000, префикс `/api`. Сборка уже проходила: `pnpm --filter @wedom/api build`.
+5. Только после живого `GET /api/health` переключать веб с `demoStore` на API. Делай это одним слоем доступа, например `apps/web/src/lib/use-demo.ts`, чтобы экраны не переписывать по одному. Пока API недоступен, оставляй память браузера.
+6. Сохрани демо-вход без пароля для стенда: почта из сида по-прежнему открывает сессию. Настоящий пароль и JWT можно добавить вторым шагом, не ломая «Открыть демо».
+
+Уже существующие ручки API, их не надо писать заново:
+
+- `GET /api/health`
+- `GET /api/projects`, `GET /api/projects/:id/units`
+- `GET /api/contracts`, `GET /api/contracts/:id`
+- `GET /api/payments`, `POST /api/payments/:id/liquidate` с `{ reason }`
+- `GET /api/cash`, `POST /api/cash/:id/liquidate`
+- `GET /api/warehouse`, `GET /api/housing`, `GET /api/reports/summary`
+- `GET /api/users`, `POST /api/users` (дубль почты = 409)
+- `POST /api/assets`
+- `POST /api/units/import` с `{ added, skipped }`
+- `POST /api/invoices` со строками `lines`
+
+Ликвидация в API помечает статус и не делает `DELETE`. На вебе то же правило: ордер остаётся в журнале.
+
+## Этап C — после базы. Не имитировать
+
+Пока Redis не запущен, не пиши код, который притворяется, что WhatsApp или Telegram уже ушли.
+
+- Очередь BullMQ на Redis для правил: ликвидация платежа, ликвидация ордера, крупный расход, крупный приход, просрочка рассрочки.
+- Доставка директору в приложение уже есть (`notifications`). Каналы WhatsApp, Telegram и SMS подключать только с реальным шлюзом. Шаблоны SMS уже в `/app/sms`, переменные `{client_name}`, `{amount}`, `{due_date}`, `{contract_num}`, `{lk_url}`.
+- Файлы фасада и сканы договоров: MinIO из compose, не огромные data URL в PostgreSQL. Сейчас рендер фасада хранится в памяти браузера и обрезается на 1,5 МБ.
+- Печатные формы ДДУ, ПКО/РКО и квитанций: DOCX/PDF по шаблону застройщика (ExcelJS, Docxtemplater, PDF). Сейчас печать это HTML через `window.print`.
+- Фасад остаётся картинкой плюс SVG. Отдельный 3D-движок не нужен и в план не входит.
+
+## Чего не делать
+
+- Не переписывать оболочку, токены и знак.
+- Не подключать экраны к API до живой базы.
+- Не удалять строки кассы, платежей и накладных. Только статус `liquidated` и сторно.
+- Не ставить второй `next dev`, если 3000 занят.
+- `plan.md` обрывается на полуфразе этапа 6. Калькулятор лицензии и 11 страниц витрины уже есть. Не дописывай выдуманный хвост плана как будто он был в файле.

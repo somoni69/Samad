@@ -1,0 +1,267 @@
+"use client";
+
+import { useState } from "react";
+import { currentRate, formatDate, formatMoney, formatRate, sum2, type Currency } from "@wedom/shared";
+import { Button, DataTable, FilterBar, KpiGrid, PageHeader, Tabs, type DataColumn } from "@wedom/ui";
+import { useDemo } from "@/lib/use-demo";
+import { downloadCsv } from "./csv";
+import { Area, Count, Money, Percent, Qty } from "./display";
+import { periodLabel } from "./labels";
+import {
+  cashflowCsv,
+  cashflowModel,
+  factCsv,
+  factModel,
+  forecastCsv,
+  forecastModel,
+  projectCsv,
+  projectModel,
+  settlementCsv,
+  settlementModel,
+  stockCsv,
+  stockModel,
+  type AssetLine,
+  type FactLine,
+  type FlowLine,
+  type ProjectLine,
+  type StockLine,
+} from "./reports-data";
+
+const TABS = [
+  { id: "projects", label: "Сводка по объектам" },
+  { id: "cashflow", label: "Финансы ДДС" },
+  { id: "settlements", label: "Взаиморасчёты" },
+  { id: "stock", label: "Склад и активы" },
+  { id: "fact", label: "Бюджет стройки" },
+  { id: "forecast", label: "Прогноз денег" },
+] as const;
+
+type ReportTab = (typeof TABS)[number]["id"];
+
+const NOTES: Record<ReportTab, string> = {
+  projects: "Суммы договоров, оплаты и долга в сводке хранятся в долларах. Для сомони они умножаются на текущий курс покупки. Проценты от валюты не зависят.",
+  cashflow: "Приход и расход взяты из проведённых ордеров: в долларах и сомони так, как они уже записаны. Переключатель выбирает эту пару, без повторного пересчёта.",
+  settlements: "Каждая строка переводится из валюты документа по текущему курсу покупки. Накладные поставщиков входят и в дебиторку, и в кредиторку, поэтому разница списков — не сальдо взаиморасчётов.",
+  stock: "Склад показан по учётной цене остатка в выбранной валюте. Имущество хранится в сомони; в доллары балансовая стоимость делится на текущий курс.",
+  fact: "План — бюджет блока в сомони, факт — сумма проведённых расходных ордеров этого ЖК в сомони. Отклонение равно факту минус план. В итоге план складывается по блокам, факт одного ЖК входит один раз.",
+  forecast: "Ожидаемые поступления по непогашенным взносам активных договоров. Обе валюты уже посчитаны по текущему курсу.",
+};
+
+export function ReportsScreen() {
+  const state = useDemo();
+  const [tab, setTab] = useState<ReportTab>("projects");
+  const [view, setView] = useState<Currency>("USD");
+  const ratePoint = currentRate(state);
+  const rate = ratePoint?.buyUsdToTjs ?? 0;
+
+  function exportCsv() {
+    if (tab === "projects") downloadCsv("сводка-объектов.csv", projectCsv(projectModel(state, view, rate), view));
+    if (tab === "cashflow") downloadCsv("ддс.csv", cashflowCsv(cashflowModel(state, view), view));
+    if (tab === "settlements") downloadCsv("взаиморасчёты.csv", settlementCsv(settlementModel(state, view, rate), view));
+    if (tab === "stock") downloadCsv("склад-и-активы.csv", stockCsv(stockModel(state, view, rate), view));
+    if (tab === "fact") downloadCsv("бюджет-стройки.csv", factCsv(factModel(state)));
+    if (tab === "forecast") downloadCsv("прогноз.csv", forecastCsv(forecastModel(state, view), view));
+  }
+
+  return (
+    <>
+      <PageHeader
+        title="Аналитика и отчёты"
+        description="Валюта отчёта меняет представление. Если сумма уже есть в этой валюте, показывается она. Иначе сумма умножается или делится на текущий курс покупки доллара."
+        actions={<Button onClick={exportCsv}>CSV</Button>}
+      />
+      <FilterBar>
+        <span className="pb-1 text-[12px] text-secondary">Валюта</span>
+        <Button variant={view === "USD" ? "primary" : "secondary"} onClick={() => setView("USD")}>
+          USD
+        </Button>
+        <Button variant={view === "TJS" ? "primary" : "secondary"} onClick={() => setView("TJS")} disabled={!ratePoint}>
+          TJS
+        </Button>
+        <span className="pb-1 text-[12px] text-secondary">
+          Курс покупки <span className="num text-ink">{ratePoint ? formatRate(ratePoint.buyUsdToTjs) : "—"}</span>
+        </span>
+      </FilterBar>
+      <Tabs tabs={[...TABS]} value={tab} onChange={(id) => setTab(isTab(id) ? id : "projects")} />
+      <p className="mb-3 text-[13px] leading-5 text-secondary">{NOTES[tab]}</p>
+      {tab === "projects" ? <ProjectReport view={view} rate={rate} /> : null}
+      {tab === "cashflow" ? <CashflowReport view={view} /> : null}
+      {tab === "settlements" ? <SettlementReport view={view} rate={rate} /> : null}
+      {tab === "stock" ? <StockReport view={view} rate={rate} /> : null}
+      {tab === "fact" ? <FactReport /> : null}
+      {tab === "forecast" ? <ForecastReport view={view} /> : null}
+    </>
+  );
+}
+
+function isTab(id: string): id is ReportTab {
+  return TABS.some((tab) => tab.id === id);
+}
+
+function ProjectReport({ view, rate }: { view: Currency; rate: number }) {
+  const model = projectModel(useDemo(), view, rate);
+  const columns: DataColumn<ProjectLine>[] = [
+    { id: "label", header: "Объект", footer: () => "Итого", cell: (row) => <span className="whitespace-nowrap">{row.label}</span> },
+    { id: "fundCount", header: "Фонд, шт", numeric: true, sortValue: (row) => row.fundCount, footer: () => <Count value={model.totals.fundCount} />, cell: (row) => <Count value={row.fundCount} /> },
+    { id: "fundArea", header: "Фонд, м²", numeric: true, sortValue: (row) => row.fundArea, footer: () => <Area value={model.totals.fundArea} />, cell: (row) => <Area value={row.fundArea} /> },
+    { id: "soldCount", header: "Продано, шт", numeric: true, sortValue: (row) => row.soldCount, footer: () => <Count value={model.totals.soldCount} />, cell: (row) => <Count value={row.soldCount} /> },
+    { id: "soldArea", header: "Продано, м²", numeric: true, sortValue: (row) => row.soldArea, footer: () => <Area value={model.totals.soldArea} />, cell: (row) => <Area value={row.soldArea} /> },
+    { id: "soldPercent", header: "Продано, %", numeric: true, sortValue: (row) => row.soldPercent, footer: () => <Percent value={model.totals.soldPercent} />, cell: (row) => <Percent value={row.soldPercent} /> },
+    { id: "freeCount", header: "Свободно, шт", numeric: true, sortValue: (row) => row.freeCount, footer: () => <Count value={model.totals.freeCount} />, cell: (row) => <Count value={row.freeCount} /> },
+    { id: "freeArea", header: "Свободно, м²", numeric: true, sortValue: (row) => row.freeArea, footer: () => <Area value={model.totals.freeArea} />, cell: (row) => <Area value={row.freeArea} /> },
+    { id: "contract", header: `Договоры, ${view}`, numeric: true, sortValue: (row) => row.contractSum, footer: () => <Money value={model.totals.contractSum} currency={view} />, cell: (row) => <Money value={row.contractSum} currency={view} /> },
+    { id: "paid", header: `Оплачено, ${view}`, numeric: true, sortValue: (row) => row.paidSum, footer: () => <Money value={model.totals.paidSum} currency={view} />, cell: (row) => <Money value={row.paidSum} currency={view} /> },
+    { id: "revenue", header: "Оплата, %", numeric: true, sortValue: (row) => row.revenuePercent, footer: () => <Percent value={model.totals.revenuePercent} />, cell: (row) => <Percent value={row.revenuePercent} /> },
+    { id: "debt", header: `Долг, ${view}`, numeric: true, sortValue: (row) => row.debtSum, footer: () => <Money value={model.totals.debtSum} currency={view} />, cell: (row) => <Money value={row.debtSum} currency={view} /> },
+  ];
+  return <DataTable rows={model.rows} columns={columns} getRowId={(row) => row.id} empty="Нет объектов" />;
+}
+
+function CashflowReport({ view }: { view: Currency }) {
+  const model = cashflowModel(useDemo(), view);
+  const columns: DataColumn<FlowLine>[] = [
+    { id: "month", header: "Месяц", sortValue: (row) => row.month, footer: () => "Итого", cell: (row) => periodLabel(row.month) },
+    { id: "income", header: `Приход, ${view}`, numeric: true, sortValue: (row) => row.income, footer: () => <Money value={model.totals.income} currency={view} />, cell: (row) => <Money value={row.income} currency={view} /> },
+    { id: "expense", header: `Расход, ${view}`, numeric: true, sortValue: (row) => row.expense, footer: () => <Money value={model.totals.expense} currency={view} />, cell: (row) => <Money value={row.expense} currency={view} /> },
+    { id: "net", header: `Сальдо, ${view}`, numeric: true, sortValue: (row) => row.net, footer: () => <Money value={model.totals.net} currency={view} />, cell: (row) => <Money value={row.net} currency={view} /> },
+  ];
+  return <DataTable rows={model.rows} columns={columns} getRowId={(row) => row.id} empty="Нет движений" />;
+}
+
+function SettlementReport({ view, rate }: { view: Currency; rate: number }) {
+  const model = settlementModel(useDemo(), view, rate);
+  const kindColumns: DataColumn<(typeof model.kinds)[number]>[] = [
+    { id: "kind", header: "Тип", footer: () => "Итого", cell: (row) => row.kind },
+    { id: "count", header: "Документов", numeric: true, footer: () => <Count value={model.kinds.reduce((acc, row) => acc + row.count, 0)} />, cell: (row) => <Count value={row.count} /> },
+    { id: "amount", header: `Остаток, ${view}`, numeric: true, footer: () => <Money value={model.debtTotal} currency={view} />, cell: (row) => <Money value={row.amount} currency={view} /> },
+  ];
+  const payableColumns: DataColumn<(typeof model.payables)[number]>[] = [
+    { id: "supplier", header: "Поставщик", footer: () => "Итого", cell: (row) => row.supplier || "—" },
+    { id: "project", header: "Объект", cell: (row) => row.projectName || "—" },
+    { id: "date", header: "Дата", cell: (row) => <span className="num whitespace-nowrap">{formatDate(row.date)}</span> },
+    { id: "doc", header: "Документ", cell: (row) => row.doc },
+    { id: "currency", header: "Валюта", cell: (row) => row.currency },
+    { id: "amount", header: "Сумма", numeric: true, cell: (row) => <Money value={row.amount} currency={row.currency} /> },
+    {
+      id: "view",
+      header: `В отчёте, ${view}`,
+      numeric: true,
+      footer: () => <Money value={model.payableTotal} currency={view} />,
+      cell: (row) => <Money value={row.viewAmount} currency={view} />,
+    },
+  ];
+  return (
+    <>
+      <KpiGrid
+        items={[
+          { label: "Дебиторка", value: formatMoney(model.debtTotal, view), hint: "остаток реестра долгов" },
+          { label: "Кредиторка", value: formatMoney(model.payableTotal, view), hint: "накладные со способом «долг»" },
+          { label: "Дебиторка минус кредиторка", value: formatMoney(model.delta, view) },
+        ]}
+      />
+      <h2 className="mb-2 text-[13px] font-medium text-ink">Дебиторка по типам</h2>
+      <DataTable rows={model.kinds} columns={kindColumns} getRowId={(row) => row.id} empty="Нет долгов" />
+      <h2 className="mb-2 mt-4 text-[13px] font-medium text-ink">Кредиторка</h2>
+      <DataTable rows={model.payables} columns={payableColumns} getRowId={(row) => row.id} empty="Нет накладных в долг" />
+    </>
+  );
+}
+
+function StockReport({ view, rate }: { view: Currency; rate: number }) {
+  const model = stockModel(useDemo(), view, rate);
+  const stockColumns: DataColumn<StockLine>[] = [
+    { id: "project", header: "Объект", footer: () => "Итого", cell: (row) => row.project },
+    { id: "material", header: "Материал", sortValue: (row) => row.material, cell: (row) => row.material },
+    { id: "unit", header: "Ед.", width: "72px", cell: (row) => row.unit },
+    { id: "qty", header: "Количество", numeric: true, sortValue: (row) => row.quantity, cell: (row) => <Qty value={row.quantity} /> },
+    { id: "price", header: `Цена, ${view}`, numeric: true, sortValue: (row) => row.price, cell: (row) => <Money value={row.price} currency={view} /> },
+    {
+      id: "value",
+      header: `Стоимость, ${view}`,
+      numeric: true,
+      sortValue: (row) => row.value,
+      footer: () => <Money value={sum2(model.stocks.map((row) => row.value))} currency={view} />,
+      cell: (row) => <Money value={row.value} currency={view} />,
+    },
+  ];
+  const assetColumns: DataColumn<AssetLine>[] = [
+    { id: "name", header: "Наименование", footer: () => "Итого", cell: (row) => row.name },
+    { id: "no", header: "Инв. номер", cell: (row) => <span className="num">{row.inventoryNo}</span> },
+    { id: "mol", header: "МОЛ", cell: (row) => row.mol },
+    { id: "location", header: "Место", cell: (row) => row.location },
+    { id: "project", header: "Объект", cell: (row) => row.project },
+    { id: "book", header: `Баланс, ${view}`, numeric: true, sortValue: (row) => row.book, footer: () => <Money value={model.bookTotal} currency={view} />, cell: (row) => <Money value={row.book} currency={view} /> },
+    { id: "dep", header: `Износ, ${view}`, numeric: true, sortValue: (row) => row.depreciation, footer: () => <Money value={model.depreciationTotal} currency={view} />, cell: (row) => <Money value={row.depreciation} currency={view} /> },
+    { id: "left", header: `Остаток, ${view}`, numeric: true, sortValue: (row) => row.residual, footer: () => <Money value={model.residualTotal} currency={view} />, cell: (row) => <Money value={row.residual} currency={view} /> },
+  ];
+  return (
+    <>
+      <KpiGrid
+        items={[
+          { label: "Склад", value: formatMoney(model.stockTotal, view) },
+          { label: "Имущество", value: formatMoney(model.bookTotal, view) },
+          { label: "Остаток имущества", value: formatMoney(model.residualTotal, view) },
+          { label: "Склад + имущество", value: formatMoney(model.combined, view), hint: "учётная цена склада и балансовая стоимость" },
+        ]}
+      />
+      <h2 className="mb-2 text-[13px] font-medium text-ink">Склад</h2>
+      <DataTable rows={model.stocks} columns={stockColumns} getRowId={(row) => row.id} empty="Нет остатков" />
+      <h2 className="mb-2 mt-4 text-[13px] font-medium text-ink">Имущество</h2>
+      <DataTable rows={model.assets} columns={assetColumns} getRowId={(row) => row.id} empty="Нет имущества" />
+    </>
+  );
+}
+
+function FactReport() {
+  const model = factModel(useDemo());
+  const columns: DataColumn<FactLine>[] = [
+    {
+      id: "label",
+      header: "ЖК · блок",
+      sortValue: (row) => row.label,
+      footer: () => "Итого",
+      cell: (row) => <span className="whitespace-nowrap">{row.label}</span>,
+    },
+    {
+      id: "plan",
+      header: "План, TJS",
+      numeric: true,
+      sortValue: (row) => row.plan,
+      footer: () => <Money value={model.totals.plan} currency="TJS" />,
+      cell: (row) => <Money value={row.plan} currency="TJS" />,
+    },
+    {
+      id: "fact",
+      header: "Факт, TJS",
+      numeric: true,
+      sortValue: (row) => row.fact,
+      footer: () => <Money value={model.totals.fact} currency="TJS" />,
+      cell: (row) => <Money value={row.fact} currency="TJS" />,
+    },
+    {
+      id: "variance",
+      header: "Отклонение, TJS",
+      numeric: true,
+      sortValue: (row) => row.variance,
+      footer: () => <Money value={model.totals.variance} currency="TJS" />,
+      cell: (row) => <Money value={row.variance} currency="TJS" />,
+    },
+  ];
+  return <DataTable rows={model.rows} columns={columns} getRowId={(row) => row.id} empty="Нет блоков" />;
+}
+
+function ForecastReport({ view }: { view: Currency }) {
+  const model = forecastModel(useDemo(), view);
+  const columns: DataColumn<(typeof model.rows)[number]>[] = [
+    { id: "month", header: "Месяц", sortValue: (row) => row.month, footer: () => "Итого", cell: (row) => periodLabel(row.month) },
+    {
+      id: "amount",
+      header: `Ожидаемые поступления, ${view}`,
+      numeric: true,
+      sortValue: (row) => row.amount,
+      footer: () => <Money value={model.total} currency={view} />,
+      cell: (row) => <Money value={row.amount} currency={view} />,
+    },
+  ];
+  return <DataTable rows={model.rows} columns={columns} getRowId={(row) => row.id} empty="Нет ожидаемых поступлений" />;
+}

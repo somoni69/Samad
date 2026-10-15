@@ -1,0 +1,38 @@
+import type { Metadata } from "next";
+import { Inter, JetBrains_Mono } from "next/font/google";
+import "./globals.css";
+
+const sans = Inter({
+  subsets: ["latin", "cyrillic"],
+  variable: "--font-inter",
+  display: "swap",
+});
+
+const mono = JetBrains_Mono({
+  subsets: ["latin", "cyrillic"],
+  variable: "--font-jetbrains",
+  display: "swap",
+});
+
+export const metadata: Metadata = {
+  title: { default: "WeDom", template: "%s · WeDom" },
+  description: "Система учёта для застройщика. Весь дом на одних цифрах.",
+  icons: { icon: "/icon.svg" },
+};
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <html lang="ru">
+      <body className={`${sans.variable} ${mono.variable} antialiased`}>
+        {children}
+        <script
+          dangerouslySetInnerHTML={{
+            // Static hosts serve exact paths, so a deep link such as /pricing only resolves
+            // when the home fallback document is redirected to the exported /pricing.html.
+            __html: `(function(){var p=location.pathname;if(p==="/"||/\\.html$/.test(p))return;if(!document.querySelector("[data-wedom-home]"))return;location.replace(p+".html"+location.search+location.hash)})();`,
+          }}
+        />
+      </body>
+    </html>
+  );
+}

@@ -1,0 +1,282 @@
+"use client";
+
+import { useState, type FormEvent } from "react";
+import {
+  formatDate,
+  formatMoney,
+  formatQty,
+  projectById,
+  type RequisitionStatus,
+  type RequisitionType,
+} from "@wedom/shared";
+import { Badge, Button, DataTable, Modal, NumberField, PageHeader, Panel, SelectField, TextField, type BadgeTone, type DataColumn } from "@wedom/ui";
+import { escapeHtml, openPrint } from "@/features/print/open-print";
+import { useDemo, useDemoActions } from "@/lib/use-demo";
+
+const TYPE_LABEL: Record<RequisitionType, string> = {
+  writeoff: "Списание",
+  transfer: "Перемещение",
+  purchase: "Закупка",
+};
+
+const STATUS_LABEL: Record<RequisitionStatus, string> = {
+  open: "В работе",
+  issued: "Отпущено",
+  cancelled: "Отменено",
+};
+
+const STATUS_TONE: Record<RequisitionStatus, BadgeTone> = {
+  open: "reserved",
+  issued: "sold",
+  cancelled: "neutral",
+};
+
+function parseDecimal(value: string) {
+  const parsed = Number(value.replace(/\s/g, "").replace(",", "."));
+  return Number.isFinite(parsed) ? parsed : Number.NaN;
+}
+
+export default function RequisitionsPage() {
+  const state = useDemo();
+  const actions = useDemoActions();
+  const [open, setOpen] = useState(false);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [error, setError] = useState("");
+  const [type, setType] = useState<RequisitionType>("writeoff");
+  const [fromProjectId, setFromProjectId] = useState(state.projects[0]?.id ?? "");
+  const [toLabel, setToLabel] = useState("");
+  const [material, setMaterial] = useState("");
+  const [unit, setUnit] = useState("");
+  const [quantity, setQuantity] = useState("");
+
+  const selected = state.requisitions.find((row) => row.id === selectedId) ?? state.requisitions[0] ?? null;
+
+  function printRequisition(row: (typeof state.requisitions)[number]) {
+    const fromName = projectById(state, row.fromProjectId)?.name ?? "—";
+    const body = row.lines
+      .map(
+        (line, index) =>
+          `<tr><td class="num">${index + 1}</td><td>${escapeHtml(line.material)}</td><td>${escapeHtml(line.unit)}</td><td class="num right">${escapeHtml(formatQty(line.quantity))}</td></tr>`,
+      )
+      .join("");
+    openPrint(
+      row.number,
+      `<h1>${escapeHtml(row.number)}</h1><p>Дата: ${escapeHtml(formatDate(row.date))}<br>Тип: ${escapeHtml(TYPE_LABEL[row.type])}<br>Откуда: ${escapeHtml(fromName)}<br>Куда: ${escapeHtml(row.toLabel)}</p><table><thead><tr><th>N</th><th>Материал</th><th>Ед.</th><th class="right">Кол-во</th></tr></thead><tbody>${body}</tbody></table>`,
+    );
+  }
+
+  const columns: DataColumn<(typeof state.requisitions)[number]>[] = [
+    {
+      id: "number",
+      header: "N",
+      cell: (row) => (
+        <div className="py-1 leading-4">
+          <div>{row.number}</div>
+          <div className="max-w-[280px] truncate text-[12px] text-secondary">
+            {row.lines.map((line) => `${line.material} ${formatQty(line.quantity)} ${line.unit}`).join(" · ")}
+          </div>
+        </div>
+      ),
+      sortValue: (row) => row.number,
+    },
+    {
+      id: "date",
+      header: "Дата",
+      cell: (row) => <span className="num">{formatDate(row.date)}</span>,
+      sortValue: (row) => row.date,
+    },
+    {
+      id: "type",
+      header: "Тип",
+      cell: (row) => TYPE_LABEL[row.type],
+      sortValue: (row) => TYPE_LABEL[row.type],
+    },
+    {
+      id: "from",
+      header: "Откуда",
+      cell: (row) => projectById(state, row.fromProjectId)?.name ?? "—",
+      sortValue: (row) => projectById(state, row.fromProjectId)?.name ?? "",
+    },
+    {
+      id: "to",
+      header: "Куда",
+      cell: (row) => row.toLabel,
+      sortValue: (row) => row.toLabel,
+    },
+    {
+      id: "usd",
+      header: "Сумма USD",
+      numeric: true,
+      cell: (row) => <span className="num whitespace-nowrap">{formatMoney(row.amountUsd, "USD")}</span>,
+      sortValue: (row) => row.amountUsd,
+    },
+    {
+      id: "tjs",
+      header: "Сумма TJS",
+      numeric: true,
+      cell: (row) => <span className="num whitespace-nowrap">{formatMoney(row.amountTjs, "TJS")}</span>,
+      sortValue: (row) => row.amountTjs,
+    },
+    {
+      id: "author",
+      header: "Создал",
+      cell: (row) => row.createdBy,
+      sortValue: (row) => row.createdBy,
+    },
+    {
+      id: "issuer",
+      header: "Отпустил",
+      cell: (row) => row.issuedBy ?? "—",
+      sortValue: (row) => row.issuedBy ?? "",
+    },
+    {
+      id: "status",
+      header: "Статус",
+      cell: (row) => (
+        <div className="flex items-center gap-2">
+          <Badge tone={STATUS_TONE[row.status]}>{STATUS_LABEL[row.status]}</Badge>
+          {row.status === "open" ? (
+            <>
+              <Button
+                onClick={(event) => {
+                  event.stopPropagation();
+                  actions.issueRequisition(row.id);
+                }}
+              >
+                Отпустить
+              </Button>
+              <Button
+                onClick={(event) => {
+                  event.stopPropagation();
+                  actions.cancelRequisition(row.id);
+                }}
+              >
+                Отменить
+              </Button>
+            </>
+          ) : null}
+          <Button
+            onClick={(event) => {
+              event.stopPropagation();
+              printRequisition(row);
+            }}
+          >
+            Печать
+          </Button>
+        </div>
+      ),
+      sortValue: (row) => STATUS_LABEL[row.status],
+    },
+  ];
+
+  function closeModal() {
+    setOpen(false);
+    setError("");
+  }
+
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    const qty = parseDecimal(quantity);
+    if (!fromProjectId || !toLabel.trim() || !material.trim() || !unit.trim() || !(qty > 0)) {
+      setError("Укажите объект, куда, материал, единицу и количество больше нуля.");
+      return;
+    }
+    actions.addRequisition({
+      type,
+      fromProjectId,
+      toLabel: toLabel.trim(),
+      material: material.trim(),
+      unit: unit.trim(),
+      quantity: qty,
+    });
+    setSelectedId(actions.getState().requisitions[0]?.id ?? null);
+    setToLabel("");
+    setMaterial("");
+    setUnit("");
+    setQuantity("");
+    setError("");
+    setOpen(false);
+  }
+
+  return (
+    <>
+      <PageHeader
+        title="Заявки на склад"
+        description="Списание, перемещение и закупка. Отпуск уменьшает остаток материала на объекте."
+        actions={
+          <Button variant="primary" onClick={() => setOpen(true)}>
+            + Заявка
+          </Button>
+        }
+      />
+      <DataTable
+        rows={state.requisitions}
+        columns={columns}
+        getRowId={(row) => row.id}
+        onRowClick={(row) => setSelectedId(row.id)}
+        empty="Нет заявок"
+      />
+      {selected ? (
+        <Panel className="mt-3 px-3 py-3">
+          <div className="flex items-center justify-between gap-3">
+            <div className="text-[13px] font-medium text-ink">
+              Строки {selected.number}
+              <span className="ml-2 font-normal text-secondary">{TYPE_LABEL[selected.type]}</span>
+            </div>
+            <Button onClick={() => printRequisition(selected)}>Печать</Button>
+          </div>
+          <ul className="mt-2 flex flex-col gap-1">
+            {selected.lines.map((line, index) => (
+              <li key={`${selected.id}-${index}`} className="flex items-baseline justify-between gap-3 text-[13px] text-ink">
+                <span>{line.material}</span>
+                <span className="num">
+                  {formatQty(line.quantity)} {line.unit}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </Panel>
+      ) : null}
+      <Modal
+        open={open}
+        title="Заявка на склад"
+        onClose={closeModal}
+        footer={
+          <>
+            <Button onClick={closeModal}>Отмена</Button>
+            <Button type="submit" form="new-requisition" variant="primary">
+              Создать
+            </Button>
+          </>
+        }
+      >
+        <form id="new-requisition" className="grid grid-cols-2 gap-3" onSubmit={submit}>
+          <SelectField label="Тип" value={type} onChange={(event) => setType(event.target.value as RequisitionType)}>
+            <option value="writeoff">Списание</option>
+            <option value="transfer">Перемещение</option>
+            <option value="purchase">Закупка</option>
+          </SelectField>
+          <SelectField label="Откуда" value={fromProjectId} onChange={(event) => setFromProjectId(event.target.value)}>
+            {state.projects.map((project) => (
+              <option key={project.id} value={project.id}>
+                {project.name}
+              </option>
+            ))}
+          </SelectField>
+          <TextField className="col-span-2" label="Куда" value={toLabel} onChange={(event) => setToLabel(event.target.value)} placeholder="Блок А, кладка 5 этаж" autoComplete="off" />
+          <TextField className="col-span-2" label="Материал" value={material} onChange={(event) => setMaterial(event.target.value)} placeholder="Цемент М400" autoComplete="off" />
+          <TextField label="Ед." value={unit} onChange={(event) => setUnit(event.target.value)} placeholder="мешок" list="requisition-units" autoComplete="off" />
+          <NumberField label="Кол-во" value={quantity} onChange={(event) => setQuantity(event.target.value)} autoComplete="off" />
+          <datalist id="requisition-units">
+            <option value="т" />
+            <option value="м³" />
+            <option value="шт" />
+            <option value="мешок" />
+            <option value="м" />
+          </datalist>
+          {error ? <p className="col-span-2 text-[12px] text-[#7F1D1D]">{error}</p> : null}
+        </form>
+      </Modal>
+    </>
+  );
+}
