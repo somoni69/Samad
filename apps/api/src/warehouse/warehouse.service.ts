@@ -1,5 +1,6 @@
 import { Injectable } from "@nestjs/common";
 import { prisma } from "@wedom/db";
+import { toPlain } from "../common/plain";
 
 function round2(value: number) {
   return Math.round(value * 100) / 100;
@@ -12,11 +13,11 @@ export class WarehouseService {
       prisma.warehouseStock.findMany({ orderBy: [{ projectId: "asc" }, { material: "asc" }] }),
       prisma.supplierInvoice.findMany({
         orderBy: { date: "desc" },
-        include: { lines: true },
+        include: { lines: { orderBy: { id: "asc" } } },
       }),
       prisma.requisition.findMany({
         orderBy: { date: "desc" },
-        include: { lines: true },
+        include: { lines: { orderBy: { id: "asc" } } },
       }),
     ]);
 
@@ -27,7 +28,7 @@ export class WarehouseService {
       valueTjs += Number(row.quantity) * Number(row.avgPriceTjs);
     }
 
-    return {
+    return toPlain({
       stocks,
       invoices,
       requisitions,
@@ -35,6 +36,6 @@ export class WarehouseService {
         stockValueUsd: round2(valueUsd),
         stockValueTjs: round2(valueTjs),
       },
-    };
+    });
   }
 }

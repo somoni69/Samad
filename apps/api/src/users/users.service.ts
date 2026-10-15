@@ -1,16 +1,18 @@
 import { BadRequestException, ConflictException, Injectable } from "@nestjs/common";
 import { prisma } from "@wedom/db";
 import { newId } from "../common/ids";
+import { toPlain } from "../common/plain";
 import { requireTenantId } from "../common/tenant";
 import type { CreateUserDto } from "./create-user.dto";
 
 @Injectable()
 export class UsersService {
-  list(): Promise<unknown> {
-    return prisma.user.findMany({
+  async list(): Promise<unknown> {
+    const rows = await prisma.user.findMany({
       orderBy: { email: "asc" },
       include: { employee: true },
     });
+    return toPlain(rows);
   }
 
   async create(body: CreateUserDto): Promise<unknown> {
@@ -55,7 +57,7 @@ export class UsersService {
         include: { employee: true },
       });
 
-      return { ok: true, user };
+      return toPlain({ ok: true, user });
     });
   }
 }

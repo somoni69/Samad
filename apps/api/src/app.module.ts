@@ -13,6 +13,12 @@ import { PaymentsModule } from "./payments/payments.module";
 import { PrismaModule } from "./prisma/prisma.module";
 import { ProjectsModule } from "./projects/projects.module";
 import { ReportsModule } from "./reports/reports.module";
+import { EmployeesModule } from "./employees/employees.module";
+import { CounterpartiesModule } from "./counterparties/counterparties.module";
+import { ConstructionModule } from "./construction/construction.module";
+import { TasksModule } from "./tasks/tasks.module";
+import { AuditLogModule } from "./audit-log/audit-log.module";
+import { ScheduleItemsModule } from "./schedule-items/schedule-items.module";
 import { UnitsModule } from "./units/units.module";
 import { UsersModule } from "./users/users.module";
 import { WarehouseModule } from "./warehouse/warehouse.module";
@@ -35,6 +41,12 @@ import { WarehouseModule } from "./warehouse/warehouse.module";
     ClientsModule,
     LeadsModule,
     NotificationsModule,
+    ScheduleItemsModule,
+    AuditLogModule,
+    TasksModule,
+    ConstructionModule,
+    CounterpartiesModule,
+    EmployeesModule,
   ],
   controllers: [HealthController],
 })

@@ -1,15 +1,17 @@
 import { Injectable, NotFoundException } from "@nestjs/common";
 import { prisma } from "@wedom/db";
+import { toPlain } from "../common/plain";
 
 @Injectable()
 export class ContractsService {
-  list(): Promise<unknown> {
-    return prisma.contract.findMany({
+  async list(): Promise<unknown> {
+    const rows = await prisma.contract.findMany({
       orderBy: [{ signedDate: "desc" }, { number: "asc" }],
       include: {
         client: { select: { id: true, fullName: true, phone: true } },
       },
     });
+    return toPlain(rows);
   }
 
   async get(id: string): Promise<unknown> {
@@ -22,6 +24,6 @@ export class ContractsService {
       },
     });
     if (!contract) throw new NotFoundException("Contract not found");
-    return contract;
+    return toPlain(contract);
   }
 }

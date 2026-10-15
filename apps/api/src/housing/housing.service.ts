@@ -1,5 +1,6 @@
 import { Injectable } from "@nestjs/common";
 import { prisma } from "@wedom/db";
+import { toPlain } from "../common/plain";
 
 function round2(value: number) {
   return Math.round(value * 100) / 100;
@@ -20,7 +21,7 @@ export class HousingService {
       paid += Number(row.paid);
     }
 
-    return {
+    return toPlain({
       charges,
       requests,
       totals: {
@@ -29,6 +30,6 @@ export class HousingService {
         debt: round2(charged - paid),
         openRequests: requests.filter((row) => row.status === "open").length,
       },
-    };
+    });
   }
 }

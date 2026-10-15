@@ -1,10 +1,18 @@
 import { Injectable, NotFoundException } from "@nestjs/common";
 import { prisma } from "@wedom/db";
 import { newId } from "../common/ids";
+import { toPlain } from "../common/plain";
 import type { ImportUnitsDto } from "./import-units.dto";
 
 @Injectable()
 export class UnitsService {
+  async list(): Promise<unknown> {
+    const rows = await prisma.unit.findMany({
+      orderBy: [{ blockId: "asc" }, { entrance: "asc" }, { floor: "asc" }, { unitNumber: "asc" }],
+    });
+    return toPlain(rows);
+  }
+
   async importRows(body: ImportUnitsDto): Promise<{ added: number; skipped: number }> {
     const block = await prisma.block.findUnique({
       where: { id: body.blockId },
