@@ -10,6 +10,7 @@ import {
   type TaskCategory,
 } from "@wedom/shared";
 import { Button, FilterBar, KpiGrid, Modal, PageHeader, Panel, SelectField, Tabs, TextField } from "@wedom/ui";
+import { TaskExtras, useTaskMeta } from "@/features/tasks/task-extras";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
 
 const BUCKETS: { id: TaskBucket; label: string }[] = [
@@ -43,6 +44,7 @@ export default function TodayPage() {
   const [scope, setScope] = useState<"mine" | "all">("all");
   const [showDone, setShowDone] = useState(true);
   const [open, setOpen] = useState(false);
+  const taskMeta = useTaskMeta();
   const [dragId, setDragId] = useState<string | null>(null);
   const [overBucket, setOverBucket] = useState<TaskBucket | null>(null);
 
@@ -173,6 +175,7 @@ export default function TodayPage() {
                               ) : null}
                             </div>
                           </div>
+                          <TaskExtras task={task} meta={taskMeta.byTask.get(task.id)?.data} save={taskMeta.save} />
                         </Panel>
                         </div>
                       );
