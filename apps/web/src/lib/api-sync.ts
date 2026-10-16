@@ -633,3 +633,10 @@ function wrap(store: DemoStore): DemoStore {
 }
 
 export const syncedStore: DemoStore = wrap(demoStore);
+
+// A reload keeps the tab's token (sessionStorage) but drops the in-memory slice: pick the API data up again once the page has loaded.
+if (typeof window !== "undefined" && getToken()) {
+  const restore = () => void hydrate();
+  if (document.readyState === "complete") setTimeout(restore, 0);
+  else window.addEventListener("load", restore, { once: true });
+}
