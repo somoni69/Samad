@@ -186,7 +186,7 @@ export default function ContractsPage() {
       cell: (row) => (
         <Button
           variant="secondary"
-          className="h-7 px-2"
+          className="h-11 px-2 md:h-7"
           onClick={(event) => {
             event.stopPropagation();
             setNoteText("");
@@ -204,7 +204,7 @@ export default function ContractsPage() {
       cell: (row) => (
         <Button
           variant="secondary"
-          className="h-7 px-2"
+          className="h-11 px-2 md:h-7"
           onClick={(event) => {
             event.stopPropagation();
             printContract(row);

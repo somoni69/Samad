@@ -85,10 +85,10 @@ export function PayablesScreen() {
       width: "150px",
       cell: (row) => (
         <span className="flex gap-1" onClick={(event) => event.stopPropagation()}>
-          <Button variant="secondary" className="h-7 px-2" onClick={() => openAct(row.counterpartyId, actMonth, "pdf", setActError)}>
+          <Button variant="secondary" className="h-11 px-2 md:h-7" onClick={() => openAct(row.counterpartyId, actMonth, "pdf", setActError)}>
             PDF
           </Button>
-          <Button variant="secondary" className="h-7 px-2" onClick={() => openAct(row.counterpartyId, actMonth, "docx", setActError)}>
+          <Button variant="secondary" className="h-11 px-2 md:h-7" onClick={() => openAct(row.counterpartyId, actMonth, "docx", setActError)}>
             DOCX
           </Button>
         </span>
@@ -127,11 +127,11 @@ export function PayablesScreen() {
         actions={<Button onClick={exportCsv}>CSV</Button>}
       />
       <div className="mb-3 flex flex-wrap items-center gap-1" role="group" aria-label="Месяц">
-        <Button variant="secondary" aria-label="Предыдущий месяц" onClick={() => setMonth(shiftMonth(actMonth, -1))}>
+        <Button variant="secondary" className="min-w-11" aria-label="Предыдущий месяц" onClick={() => setMonth(shiftMonth(actMonth, -1))}>
           ‹
         </Button>
         <span className="num min-w-36 px-2 text-center text-[13px] font-medium text-ink">{month ? `${MONTH_NAMES[Number(month.slice(5)) - 1]} ${month.slice(0, 4)}` : "Все месяцы"}</span>
-        <Button variant="secondary" aria-label="Следующий месяц" onClick={() => setMonth(shiftMonth(actMonth, 1))}>
+        <Button variant="secondary" className="min-w-11" aria-label="Следующий месяц" onClick={() => setMonth(shiftMonth(actMonth, 1))}>
           ›
         </Button>
         <Button variant={month ? "secondary" : "primary"} onClick={() => setMonth(null)}>

@@ -267,13 +267,13 @@ export default function ChessPage() {
             ]}
           />
           <div className="mb-2 flex items-center gap-1" role="group" aria-label="Масштаб шахматки">
-            <Button variant="secondary" aria-label="Уменьшить" disabled={zoom <= 60} onClick={() => setZoom((value) => Math.max(60, value - 10))}>
+            <Button variant="secondary" className="min-w-11" aria-label="Уменьшить" disabled={zoom <= 60} onClick={() => setZoom((value) => Math.max(60, value - 10))}>
               −
             </Button>
-            <button type="button" className="num h-9 min-w-14 border border-line bg-surface px-2 text-[13px] text-ink hover:bg-canvas md:h-8" style={{ borderRadius: 6 }} onClick={() => setZoom(100)} title="Сбросить масштаб">
+            <button type="button" className="num h-11 min-w-14 border border-line bg-surface px-2 text-[13px] text-ink hover:bg-canvas md:h-8" style={{ borderRadius: 6 }} onClick={() => setZoom(100)} title="Сбросить масштаб">
               {zoom}%
             </button>
-            <Button variant="secondary" aria-label="Увеличить" disabled={zoom >= 160} onClick={() => setZoom((value) => Math.min(160, value + 10))}>
+            <Button variant="secondary" className="min-w-11" aria-label="Увеличить" disabled={zoom >= 160} onClick={() => setZoom((value) => Math.min(160, value + 10))}>
               +
             </Button>
           </div>

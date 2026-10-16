@@ -54,7 +54,7 @@ export function TaskExtras({ task, meta, save }: { task: Task; meta?: TaskMeta; 
     }
   }
 
-  const small = "h-8 border border-line bg-surface px-2 text-[12px] text-ink hover:bg-canvas md:h-7";
+  const small = "h-11 min-w-11 border border-line bg-surface px-2 text-[12px] text-ink hover:bg-canvas md:h-7";
   return (
     <div className="mt-2 border-t border-line pt-2" onClick={(event) => event.stopPropagation()}>
       {current.started || task.done ? (
@@ -104,7 +104,7 @@ export function TaskExtras({ task, meta, save }: { task: Task; meta?: TaskMeta; 
           {current.repeat !== "none" ? <span className="text-muted">После «Готово 100%» создастся следующая задача.</span> : null}
           <label className="grid gap-0.5 text-secondary">
             Вложения (PDF, PNG, JPEG, WebP)
-            <input type="file" multiple accept="image/png,image/jpeg,image/webp,application/pdf" onChange={(event) => void attach(event.target.files)} className="text-[12px] file:mr-2 file:h-7 file:border file:border-line file:bg-surface file:px-2" />
+            <input type="file" multiple accept="image/png,image/jpeg,image/webp,application/pdf" onChange={(event) => void attach(event.target.files)} className="text-[12px] file:mr-2 file:h-9 md:file:h-7 file:border file:border-line file:bg-surface file:px-2" />
           </label>
           {current.files.length ? (
             <div className="flex flex-wrap gap-1">
@@ -112,7 +112,7 @@ export function TaskExtras({ task, meta, save }: { task: Task; meta?: TaskMeta; 
                 <Button
                   key={file.name}
                   variant="secondary"
-                  className="h-7 px-2"
+                  className="h-11 px-2 md:h-7"
                   onClick={async () => {
                     const url = await scanObjectUrl(file.name);
                     if (url) window.open(url, "_blank", "noopener");

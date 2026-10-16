@@ -246,7 +246,7 @@ export function DataTable<T>({
                       className={cn("border-b border-line bg-subtle px-2 text-[12px] font-medium text-secondary", height, source?.numeric && "num text-right")}
                     >
                       {header.column.getCanSort() ? (
-                        <button type="button" className={cn("inline-flex w-full items-center gap-1 hover:text-ink", source?.numeric && "justify-end")} onClick={header.column.getToggleSortingHandler()}>
+                        <button type="button" className={cn("inline-flex min-h-11 w-full items-center gap-1 hover:text-ink md:min-h-0", source?.numeric && "justify-end")} onClick={header.column.getToggleSortingHandler()}>
                           {flexRender(header.column.columnDef.header, header.getContext())}
                           <span aria-hidden className={cn("text-[10px] leading-none", dir ? "text-navy" : "text-strong")}>
                             {dir === "asc" ? "▲" : dir === "desc" ? "▼" : "↕"}

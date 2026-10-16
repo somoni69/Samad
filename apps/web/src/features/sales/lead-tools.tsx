@@ -62,14 +62,14 @@ export function CampaignsPanel() {
       header: "Действия",
       cell: (row) => (
         <span className="flex gap-1">
-          <Button variant="secondary" className="h-7 px-2" onClick={() => copy(audience(row.data.stage).map((lead) => lead.phone).join("\n"))}>
+          <Button variant="secondary" className="h-11 px-2 md:h-7" onClick={() => copy(audience(row.data.stage).map((lead) => lead.phone).join("\n"))}>
             Номера
           </Button>
-          <Button variant="secondary" className="h-7 px-2" onClick={() => copy(row.data.text)}>
+          <Button variant="secondary" className="h-11 px-2 md:h-7" onClick={() => copy(row.data.text)}>
             Текст
           </Button>
           {row.data.status === "draft" ? (
-            <Button variant="secondary" className="h-7 px-2" onClick={() => records.save({ ...row.data, status: "sent_manually" }, row.key)}>
+            <Button variant="secondary" className="h-11 px-2 md:h-7" onClick={() => records.save({ ...row.data, status: "sent_manually" }, row.key)}>
               Отправлена
             </Button>
           ) : null}
@@ -147,7 +147,7 @@ export function LinksPanel() {
       id: "copy",
       header: "",
       cell: (row) => (
-        <Button variant="secondary" className="h-7 px-2" onClick={() => copy(row.data.url)}>
+        <Button variant="secondary" className="h-11 px-2 md:h-7" onClick={() => copy(row.data.url)}>
           Копировать
         </Button>
       ),

@@ -58,7 +58,7 @@ export default function ClientsPage() {
               <button
                 key={file.name}
                 type="button"
-                className="h-7 border border-line px-2 text-[12px] text-navy hover:bg-canvas"
+                className="h-11 border border-line px-2 text-[12px] text-navy hover:bg-canvas md:h-7"
                 style={{ borderRadius: 4 }}
                 onClick={async () => {
                   const url = await scanObjectUrl(file.name);

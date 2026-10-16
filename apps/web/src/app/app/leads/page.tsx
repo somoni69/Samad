@@ -188,7 +188,7 @@ export default function LeadsPage() {
                           type="button"
                           aria-label={`Добавить лид в этап ${STAGE_LABEL[stage]}`}
                           title="Добавить лид"
-                          className="grid h-7 w-7 place-items-center border border-line text-[15px] leading-none text-navy hover:bg-canvas"
+                          className="grid h-11 w-11 place-items-center border border-line text-[15px] md:h-7 md:w-7 leading-none text-navy hover:bg-canvas"
                           style={{ borderRadius: 4 }}
                           onClick={() => {
                             setPresetStage(stage);
@@ -202,7 +202,7 @@ export default function LeadsPage() {
                             type="button"
                             aria-label={`Свернуть колонку ${STAGE_LABEL[stage]}`}
                             title="Свернуть"
-                            className="grid h-7 w-7 place-items-center border border-line text-[13px] leading-none text-secondary hover:bg-canvas"
+                            className="grid h-11 w-11 place-items-center border border-line text-[13px] md:h-7 md:w-7 leading-none text-secondary hover:bg-canvas"
                             style={{ borderRadius: 4 }}
                             onClick={() => toggleStage(stage)}
                           >
