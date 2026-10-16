@@ -33,17 +33,17 @@ export function Modal({
         aria-modal="true"
         aria-label={title}
         className="wedom-dialog w-full max-w-xl border border-line bg-surface"
-        style={{ borderRadius: 6, boxShadow: "0 2px 6px rgba(17, 19, 21, 0.08)" }}
+        style={{ borderRadius: 6, boxShadow: "0 12px 32px rgba(17, 19, 21, 0.14)" }}
         onMouseDown={(event) => event.stopPropagation()}
       >
-        <div className="flex items-center justify-between border-b border-line px-4 py-3">
-          <h2 className="text-[15px] font-semibold tracking-tight text-ink">{title}</h2>
+        <div className="flex items-center justify-between border-b border-line px-5 py-3">
+          <h2 className="text-[16px] font-semibold tracking-[-0.01em] text-ink">{title}</h2>
           <Button variant="ghost" onClick={onClose} aria-label="Закрыть">
             Закрыть
           </Button>
         </div>
-        <div className="px-4 py-4">{children}</div>
-        {footer ? <div className="flex justify-end gap-2 border-t border-line px-4 py-3">{footer}</div> : null}
+        <div className="px-5 py-5">{children}</div>
+        {footer ? <div className="flex justify-end gap-2 border-t border-line bg-canvas px-5 py-3">{footer}</div> : null}
       </div>
     </div>
   );

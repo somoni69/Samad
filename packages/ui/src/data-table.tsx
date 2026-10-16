@@ -86,7 +86,7 @@ export function DataTable<T>({
   const padBottom = virtual ? Math.max(0, (model.length - end) * rowPx) : 0;
 
   return (
-    <div ref={scrollerRef} onScroll={onScroll} className="overflow-auto border border-line bg-surface" style={{ borderRadius: 6, maxHeight: "calc(100vh - 196px)" }}>
+    <div ref={scrollerRef} onScroll={onScroll} className="overflow-auto border border-line bg-surface" style={{ borderRadius: 6, maxHeight: "calc(100vh - 196px)", boxShadow: "0 1px 2px rgba(11, 13, 18, 0.04)" }}>
       <table className="w-full border-separate border-spacing-0 text-left text-[13px]">
         <thead className="sticky top-0 z-10">
           {table.getHeaderGroups().map((group) => (
@@ -124,7 +124,7 @@ export function DataTable<T>({
           ) : null}
           {model.length === 0 ? (
             <tr>
-              <td colSpan={columns.length} className="px-3 py-8 text-center text-secondary">
+              <td colSpan={columns.length} className="px-3 py-12 text-center text-[13px] text-secondary">
                 {empty}
               </td>
             </tr>
@@ -132,13 +132,13 @@ export function DataTable<T>({
             visible.map((row) => (
               <tr
                 key={row.id}
-                className={cn("transition-colors duration-100 hover:bg-canvas", onRowClick && "cursor-pointer")}
+                className={cn("transition-colors duration-100 even:bg-[#fafbfd] hover:bg-[#eff3fb]", onRowClick && "cursor-pointer")}
                 onClick={onRowClick ? () => onRowClick(row.original) : undefined}
               >
                 {row.getVisibleCells().map((cell, index) => {
                   const source = columns[index];
                   return (
-                    <td key={cell.id} className={cn("border-b border-line px-2 text-ink", height, source?.numeric && "num text-right")}>
+                    <td key={cell.id} className={cn("border-b border-line px-2 text-ink", height, source?.numeric && "num whitespace-nowrap text-right")}>
                       {flexRender(cell.column.columnDef.cell, cell.getContext())}
                     </td>
                   );

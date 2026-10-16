@@ -30,6 +30,7 @@ body {
 }
 
 body {
+  -webkit-font-smoothing: antialiased;
   font-family: var(--font-inter), "Segoe UI", sans-serif;
   font-feature-settings: "cv11" on;
   text-rendering: optimizeLegibility;

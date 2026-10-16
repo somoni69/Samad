@@ -15,7 +15,7 @@ export function Badge({ tone = "neutral", children }: { tone?: BadgeTone; childr
   const palette = TONES[tone];
   return (
     <span
-      className="inline-flex h-5 items-center px-1.5 text-[11px] font-medium leading-none"
+      className="inline-flex h-[22px] items-center whitespace-nowrap px-2 text-[12px] font-medium leading-none"
       style={{ background: palette.background, color: palette.color, border: `1px solid ${palette.border}`, borderRadius: 4 }}
     >
       {children}

@@ -2,7 +2,7 @@ import type { InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTML
 import { cn } from "./cn";
 
 const control =
-  "h-8 w-full border border-line bg-surface px-2 text-[13px] text-ink outline-none placeholder:text-muted focus:border-strong";
+  "h-11 w-full border border-line bg-surface px-2 text-[13px] text-ink outline-none transition-[border-color,box-shadow] duration-[120ms] placeholder:text-muted hover:border-strong focus:border-navy focus:shadow-[0_0_0_3px_#d2dffa] md:h-8";
 
 export function TextField({
   label,
@@ -31,7 +31,7 @@ export function TextArea({
   return (
     <label className={cn("flex flex-col gap-1 text-[12px] text-secondary", className)}>
       {label ? <span>{label}</span> : null}
-      <textarea {...props} className="min-h-20 w-full border border-line bg-surface px-2 py-1.5 text-[13px] text-ink outline-none focus:border-strong" style={{ borderRadius: 6 }} />
+      <textarea {...props} className="min-h-20 w-full border border-line bg-surface px-2 py-1.5 text-[13px] text-ink outline-none transition-[border-color,box-shadow] duration-[120ms] hover:border-strong focus:border-navy focus:shadow-[0_0_0_3px_#d2dffa]" style={{ borderRadius: 6 }} />
     </label>
   );
 }

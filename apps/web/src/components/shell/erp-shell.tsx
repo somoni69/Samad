@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   MODULES,
   NAV_GROUPS,
@@ -34,13 +34,19 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
   const critical = criticalCount(state);
   const [email, setEmail] = useState("director@wedom.demo");
   const [loginError, setLoginError] = useState("");
+  const [menuOpen, setMenuOpen] = useState(false);
+
+  // The drawer closes when a screen is chosen.
+  useEffect(() => {
+    setMenuOpen(false);
+  }, [pathname]);
 
   if (!state.sessionUserId) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-canvas px-4">
         <form
-          className="w-full max-w-sm border border-line bg-surface p-5"
-          style={{ borderRadius: 6 }}
+          className="w-full max-w-sm border border-line bg-surface p-6"
+          style={{ borderRadius: 6, boxShadow: "0 8px 24px rgba(17, 19, 21, 0.08)" }}
           onSubmit={(event) => {
             event.preventDefault();
             const result = actions.login(email);
@@ -52,10 +58,10 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
           <p className="mt-1 text-[13px] leading-5 text-secondary">Демо-стенд. Пароль не нужен: войдите почтой сотрудника, например director@wedom.demo.</p>
           <label className="mt-4 flex flex-col gap-1 text-[12px] text-secondary">
             Почта
-            <input value={email} onChange={(event) => setEmail(event.target.value)} className="h-9 border border-line bg-surface px-2 text-[13px] text-ink" style={{ borderRadius: 6 }} autoComplete="username" />
+            <input value={email} onChange={(event) => setEmail(event.target.value)} className="h-11 border border-line bg-surface px-2 text-[13px] text-ink outline-none transition-[border-color,box-shadow] duration-[120ms] hover:border-strong focus:border-navy focus:shadow-[0_0_0_3px_#d2dffa] md:h-9" style={{ borderRadius: 6 }} autoComplete="username" />
           </label>
           {loginError ? <p className="mt-2 text-[13px] text-[#7F1D1D]">{loginError}</p> : null}
-          <button type="submit" className="mt-4 h-9 w-full bg-navy text-[13px] font-medium text-white" style={{ borderRadius: 6 }}>
+          <button type="submit" className="mt-4 h-11 w-full bg-navy text-[13px] font-medium text-white transition-colors duration-[120ms] hover:bg-navy-hover md:h-9" style={{ borderRadius: 6 }}>
             Войти
           </button>
         </form>
@@ -66,12 +72,15 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex min-h-screen bg-canvas">
       <RouteWarmup hrefs={hrefs} />
-      <aside className="sticky top-0 flex h-screen w-[248px] shrink-0 flex-col border-r border-line bg-surface">
+      {menuOpen ? <div className="fixed inset-0 z-30 bg-[#111315]/40 md:hidden" onClick={() => setMenuOpen(false)} aria-hidden /> : null}
+      <aside
+        className={`fixed inset-y-0 left-0 z-40 flex h-screen w-[272px] shrink-0 flex-col border-r border-line bg-surface transition-[transform,visibility] duration-[180ms] ease-out motion-reduce:transition-none md:sticky md:top-0 md:z-auto md:w-[248px] md:translate-x-0 md:visible ${menuOpen ? "translate-x-0" : "invisible -translate-x-full"}`}
+      >
         <div className="border-b border-line px-3 py-3">
           <Link href="/" aria-label="WeDom">
             <Wordmark size={22} />
           </Link>
-          <div className="mt-3 text-[12px] leading-5 text-secondary">
+          <div className="mt-3 border border-line bg-canvas px-2.5 py-2 text-[12px] leading-5 text-secondary" style={{ borderRadius: 6 }}>
             <div>
               Курс <span className="num text-ink">{rate ? formatRate(rate.buyUsdToTjs) : "—"}</span>
             </div>
@@ -87,7 +96,7 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
             if (!items.length) return null;
             return (
               <div key={group.id} className="mb-3">
-                <div className="px-2 pb-1 pt-1 text-[12px] text-muted">{group.title}</div>
+                <div className="px-2 pb-1 pt-1 text-[12px] font-medium text-muted">{group.title}</div>
                 {items.map((item) => {
                   const href = item.href.replace("/app", base);
                   const active = pathname === href || pathname.startsWith(`${href}/`);
@@ -98,7 +107,7 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
                       prefetch={false}
                       onMouseEnter={() => router.prefetch(href)}
                       onFocus={() => router.prefetch(href)}
-                      className="mb-0.5 flex h-9 items-center justify-between px-2 text-[13px] transition-colors duration-100"
+                      className={`mb-0.5 flex h-11 items-center justify-between px-2.5 text-[13px] transition-colors duration-100 md:h-9 ${active ? "font-medium" : "hover:bg-canvas"}`}
                       style={{
                         borderRadius: 6,
                         background: active ? "#E7EEFB" : "transparent",
@@ -107,7 +116,7 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
                     >
                       <span>{item.title}</span>
                       {item.key === "notifications" && unread > 0 ? (
-                        <span className="num text-[11px] text-[#7F1D1D]">{critical || unread}</span>
+                        <span className="num bg-[#FEE2E2] px-1.5 text-[11px] leading-5 text-[#7F1D1D]" style={{ borderRadius: 4 }}>{critical || unread}</span>
                       ) : null}
                     </Link>
                   );
@@ -122,7 +131,7 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
             <select
               value={state.role}
               onChange={(event) => actions.setRole(event.target.value as Role)}
-              className="h-8 border border-line bg-surface px-2 text-[13px] text-ink"
+              className="h-11 border border-line bg-surface px-2 text-[13px] text-ink md:h-8"
               style={{ borderRadius: 6 }}
             >
               {ROLES.map((role) => (
@@ -132,19 +141,29 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
               ))}
             </select>
           </label>
-          <button type="button" onClick={() => actions.reset()} className="mt-2 h-8 w-full border border-line text-[13px] text-ink" style={{ borderRadius: 6 }}>
+          <button type="button" onClick={() => actions.reset()} className="mt-2 h-11 w-full border border-line text-[13px] text-ink transition-colors duration-100 hover:bg-canvas md:h-8" style={{ borderRadius: 6 }}>
             Сбросить демо
           </button>
-          <button type="button" onClick={() => actions.logout()} className="mt-2 h-8 w-full text-[13px] text-secondary" style={{ borderRadius: 6 }}>
+          <button type="button" onClick={() => actions.logout()} className="mt-2 h-11 w-full text-[13px] text-secondary transition-colors duration-100 hover:bg-canvas hover:text-ink md:h-8" style={{ borderRadius: 6 }}>
             Выйти
           </button>
         </div>
       </aside>
       <div className="min-w-0 flex-1">
-        <div className="flex h-10 items-center border-b border-line bg-surface px-5 text-[13px] text-secondary">
+        <div className="flex min-h-11 items-center gap-2 border-b border-line bg-surface px-3 py-1 text-[13px] leading-5 text-secondary md:min-h-10 md:px-5">
+          <button
+            type="button"
+            onClick={() => setMenuOpen(true)}
+            aria-label="Меню"
+            className="inline-flex h-11 w-11 shrink-0 items-center justify-center text-ink md:hidden"
+          >
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" aria-hidden>
+              <path d="M4 7h16M4 12h16M4 17h16" />
+            </svg>
+          </button>
           Учебные данные. ЖК Демо-Парк, Образец и Пример можно сбросить внизу меню.
         </div>
-        <div className="p-5">{children}</div>
+        <div className="p-3 md:p-5">{children}</div>
       </div>
     </div>
   );
