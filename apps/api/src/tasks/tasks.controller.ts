@@ -14,7 +14,7 @@ export class TasksController {
 
   @Post()
   add(@Body() body: CreateTaskDto, @CurrentUser() user: AuthUser) {
-    return this.service.add(body, user.name);
+    return this.service.add(body, user);
   }
 
   @Post(":id/toggle")

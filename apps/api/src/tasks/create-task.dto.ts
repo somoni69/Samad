@@ -22,4 +22,9 @@ export class CreateTaskDto {
   @IsOptional()
   @IsString()
   phone?: string;
+
+  /** Employee the task is assigned to (default: the director, as in demo). */
+  @IsOptional()
+  @IsString()
+  assigneeId?: string;
 }

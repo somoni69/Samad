@@ -1,6 +1,7 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from "@nestjs/common";
 import { prisma } from "@wedom/db";
 import { buildEqualSchedule, equivalents, mul2, round2, sub2, type Currency } from "@wedom/shared";
+import { forRoles, notify, userOfEmployee } from "../common/notify";
 import { latestRate, reallocateContract, stamp, writeAudit } from "../common/ledger";
 import { toPlain } from "../common/plain";
 import type { CreateContractDto } from "./create-contract.dto";
@@ -109,6 +110,13 @@ export class ContractsService {
       }
       await reallocateContract(tx, id);
       await writeAudit(tx, tenantId, actor, "create_contract", "contract", id, number);
+      await notify(tx, tenantId, {
+        author: actor,
+        title: "Создан договор",
+        body: `${number}: ${client.fullName}`,
+        href: "/app/contracts",
+        audience: [...forRoles("director", "sales_head"), ...(await userOfEmployee(tx, body.managerId))],
+      });
       return contract;
     });
     return toPlain(result);

@@ -3,6 +3,7 @@ import { prisma } from "@wedom/db";
 import { equivalents, sum2, type Currency } from "@wedom/shared";
 import { conflict, latestRate, reallocateContract, ruleActive, stamp, writeAudit, writeNotification } from "../common/ledger";
 import { newId } from "../common/ids";
+import { forRoles, notify, userOfEmployee } from "../common/notify";
 import { toPlain } from "../common/plain";
 import type { CreatePaymentDto } from "./create-payment.dto";
 
@@ -72,6 +73,13 @@ export class PaymentsService {
       if (rule?.thresholdUsd != null && eq.usd >= Number(rule.thresholdUsd)) {
         await writeNotification(tx, contract.tenantId, actor, "Крупный приход", `Платёж ${eq.usd.toFixed(2)} USD выше порога.`, "/app/income");
       }
+      await notify(tx, contract.tenantId, {
+        author: actor,
+        title: "Платёж получен",
+        body: `${contract.number}: ${body.amount.toFixed(2)} ${currency}`,
+        href: "/app/income",
+        audience: [...forRoles("director", "accountant"), ...(await userOfEmployee(tx, contract.managerId))],
+      });
       return payment;
     });
     return toPlain(result);
