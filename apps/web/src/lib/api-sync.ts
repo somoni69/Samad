@@ -253,6 +253,25 @@ function adaptAudit(r: Row): Of<"audit"> {
 }
 
 // healthChecked: the caller already pinged /health (login) or the slice is live (refetch after a write), so skip the extra round trip.
+// Notifications are created server-side too (overdue scan, other users' actions), so the list is refreshed while a tab is visible.
+let notificationPoll: ReturnType<typeof setInterval> | null = null;
+function startNotificationPoll() {
+  if (notificationPoll || typeof window === "undefined") return;
+  notificationPoll = setInterval(async () => {
+    if (!slice || !getToken() || dirty.has("notifications") || document.visibilityState !== "visible") return;
+    try {
+      const next = (await apiGet<Row[]>("/notifications")).map(adaptNotification);
+      const sig = (list: { id: string; read: boolean }[]) => list.map((item) => `${item.id}${item.read ? 1 : 0}`).join();
+      if (slice && sig(next) !== sig(slice.notifications ?? [])) {
+        slice = { ...slice, notifications: next };
+        bump();
+      }
+    } catch {
+      // the next tick retries; a failed read never changes what is shown
+    }
+  }, 30_000);
+}
+
 export async function hydrate(healthChecked = false): Promise<void> {
   if (!getToken() || !(healthChecked || slice || (await apiHealthy()))) {
     console.info("[wedom] data source: demo (API unavailable or not signed in)");
@@ -325,6 +344,7 @@ export async function hydrate(healthChecked = false): Promise<void> {
       rules: settings.rules.map(adaptRule),
       smsTemplates: settings.smsTemplates.map((x) => ({ id: text(x.id), name: text(x.name), channel: x.channel as "sms" | "whatsapp", body: text(x.body) })),
     };
+    startNotificationPoll();
     if (!announced) {
       announced = true;
       console.info("[wedom] data source: api (18 read groups); writes: api for covered actions, demo fallback");
