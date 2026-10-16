@@ -19,7 +19,7 @@ import { PhoneActions } from "@/features/sales/phone-actions";
 
 const MINE_ID = "emp-m1";
 
-type LeadFilter = "all" | "waiting" | "mine";
+type LeadFilter = "all" | "waiting" | "mine" | "today";
 
 export default function LeadsPage() {
   const state = useDemo();
@@ -29,11 +29,20 @@ export default function LeadsPage() {
   const [tab, setTab] = useState("funnel");
   const [filter, setFilter] = useState<LeadFilter>("all");
   const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
   const [dragId, setDragId] = useState<string | null>(null);
   const [overStage, setOverStage] = useState<LeadStage | null>(null);
   const waiting = state.leads.filter((lead) => lead.waiting).length;
   const reminders = state.leads.filter((lead) => lead.nextFollowupAt).length;
-  const visible = useMemo(() => state.leads.filter((lead) => matchLead(lead, filter)), [state.leads, filter]);
+  const needle = query.trim().toLocaleLowerCase("ru");
+  const visible = useMemo(
+    () =>
+      state.leads.filter(
+        (lead) => matchLead(lead, filter, state.today) && (!needle || `${lead.clientName} ${lead.phone}`.toLocaleLowerCase("ru").includes(needle)),
+      ),
+    [state.leads, state.today, filter, needle],
+  );
+  const countOf = (value: LeadFilter) => state.leads.filter((lead) => matchLead(lead, value, state.today)).length;
   const mineName = employeeById(state, MINE_ID)?.fullName;
 
   return (
@@ -81,14 +90,18 @@ export default function LeadsPage() {
         <>
           <FilterBar>
             <FilterButton active={filter === "all"} onClick={() => setFilter("all")}>
-              Все
+              Все {countOf("all")}
             </FilterButton>
             <FilterButton active={filter === "waiting"} onClick={() => setFilter("waiting")}>
-              Ждут ответа
+              Ждут ответа {countOf("waiting")}
             </FilterButton>
             <FilterButton active={filter === "mine"} onClick={() => setFilter("mine")} title={mineName}>
-              Мои
+              Мои {countOf("mine")}
             </FilterButton>
+            <FilterButton active={filter === "today"} onClick={() => setFilter("today")}>
+              Задачи на сегодня {countOf("today")}
+            </FilterButton>
+            <TextField className="ml-auto w-full sm:w-72" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Поиск по всем лидам: имя, номер" aria-label="Поиск по лидам" />
           </FilterBar>
           {tab === "funnel" ? (
             <div className="overflow-x-auto">
@@ -153,13 +166,14 @@ export default function LeadsPage() {
   );
 }
 
-function matchLead(lead: Lead, filter: LeadFilter) {
+function matchLead(lead: Lead, filter: LeadFilter, today: string) {
+  if (filter === "today") return Boolean(lead.nextFollowupAt && lead.nextFollowupAt.slice(0, 10) <= today);
   if (filter === "waiting") return lead.waiting;
   if (filter === "mine") return lead.managerId === MINE_ID;
   return true;
 }
 
-function FilterButton({ active, children, onClick, title }: { active: boolean; children: string; onClick: () => void; title?: string }) {
+function FilterButton({ active, children, onClick, title }: { active: boolean; children: React.ReactNode; onClick: () => void; title?: string }) {
   return (
     <Button variant={active ? "primary" : "secondary"} onClick={onClick} title={title}>
       {children}

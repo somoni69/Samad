@@ -13,7 +13,7 @@ import {
   type Contract,
   type ContractFacts,
 } from "@wedom/shared";
-import { Badge, Button, DataTable, FilterBar, PageHeader, TextField, type BadgeTone, type DataColumn } from "@wedom/ui";
+import { Badge, Button, DataTable, FilterBar, PageHeader, SelectField, Tabs, TextField, type BadgeTone, type DataColumn } from "@wedom/ui";
 import { useDemo } from "@/lib/use-demo";
 import { escapeHtml, openPrint } from "@/features/print/open-print";
 import { ContractDialog } from "@/features/sales/contract-dialog";
@@ -38,6 +38,9 @@ type ContractRow = {
 export default function ContractsPage() {
   const state = useDemo();
   const [search, setSearch] = useState("");
+  const [tab, setTab] = useState("all");
+  const [currency, setCurrency] = useState("");
+  const [manager, setManager] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const needle = search.trim().toLocaleLowerCase("ru");
 
@@ -72,6 +75,11 @@ export default function ContractsPage() {
       })
       .sort((a, b) => b.contract.signedDate.localeCompare(a.contract.signedDate) || a.contract.number.localeCompare(b.contract.number, "ru"));
   }, [state, needle]);
+
+  const tabOf = (row: ContractRow) => (row.contract.status === "terminated" ? "terminated" : row.contract.status === "completed" ? "completed" : row.facts.overdue > 0 ? "overdue" : "active");
+  const visibleRows = rows.filter((row) => (tab === "all" || tabOf(row) === tab) && (!currency || row.contract.currency === currency) && (!manager || row.managerName === manager));
+  const managers = [...new Set(rows.map((row) => row.managerName).filter(Boolean))].sort((a, b) => a.localeCompare(b, "ru"));
+  const count = (id: string) => rows.filter((row) => id === "all" || tabOf(row) === id).length;
 
   function printContract(row: ContractRow) {
     const currency = row.contract.currency;
@@ -176,10 +184,34 @@ export default function ContractsPage() {
   return (
     <div>
       <PageHeader title="Договоры" description="Сумма, выплаты и график. Строка открывает платежи по договору." />
+      <Tabs
+        tabs={[
+          { id: "all", label: "Все", count: count("all") },
+          { id: "active", label: "В рассрочке", count: count("active") },
+          { id: "overdue", label: "С просрочкой", count: count("overdue") },
+          { id: "completed", label: "Полный расчёт", count: count("completed") },
+          { id: "terminated", label: "Аннулированные", count: count("terminated") },
+        ]}
+        value={tab}
+        onChange={setTab}
+      />
       <FilterBar>
         <TextField className="w-80" label="Поиск" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="ФИО, телефон, договор, помещение" />
+        <SelectField label="Валюта" value={currency} onChange={(event) => setCurrency(event.target.value)}>
+          <option value="">Все валюты</option>
+          <option value="USD">USD</option>
+          <option value="TJS">TJS</option>
+        </SelectField>
+        <SelectField label="Менеджер" value={manager} onChange={(event) => setManager(event.target.value)}>
+          <option value="">Все менеджеры</option>
+          {managers.map((name) => (
+            <option key={name} value={name}>
+              {name}
+            </option>
+          ))}
+        </SelectField>
       </FilterBar>
-      <DataTable search={false} exportName="contracts" rows={rows} columns={columns} getRowId={(row) => row.id} empty="Нет договоров" onRowClick={(row) => setSelectedId(row.id)} />
+      <DataTable search={false} exportName="contracts" rows={visibleRows} columns={columns} getRowId={(row) => row.id} empty="Нет договоров" onRowClick={(row) => setSelectedId(row.id)} />
       <ContractDialog contractId={selectedId} onClose={() => setSelectedId(null)} />
     </div>
   );
@@ -192,6 +224,12 @@ function moneyColumn(id: string, header: string, read: (row: ContractRow) => num
     numeric: true,
     sortValue: (row) => read(row),
     cell: (row) => formatMoney(read(row), row.contract.currency),
+    footer: (items) => {
+      const currencies = new Set(items.map((row) => row.contract.currency));
+      if (currencies.size !== 1) return items.length ? "по валютам" : "";
+      const [only] = [...currencies];
+      return formatMoney(items.reduce((sum, row) => sum + read(row), 0), only);
+    },
   };
 }
 

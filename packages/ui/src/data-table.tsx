@@ -283,9 +283,9 @@ export function DataTable<T>({
           {shown.some((column) => column.footer) ? (
             <tfoot className="sticky bottom-0 z-10">
               <tr>
-                {shown.map((column) => (
+                {shown.map((column, index) => (
                   <td key={column.id} className={cn("border-t border-line bg-subtle px-2 font-medium text-ink", height, column.numeric && "num text-right")}>
-                    {column.footer ? column.footer(filtered) : null}
+                    {column.footer ? column.footer(filtered) : index === 0 ? "Итого" : null}
                   </td>
                 ))}
               </tr>
