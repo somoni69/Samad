@@ -73,7 +73,7 @@ export default function CounterpartiesPage() {
         }
       />
       <KpiGrid items={[{ label: "Контрагенты", value: String(rows.length) }]} />
-      <DataTable rows={rows} columns={COLUMNS} getRowId={(row) => row.id} empty="Нет контрагентов" />
+      <DataTable exportName="counterparties" rows={rows} columns={COLUMNS} getRowId={(row) => row.id} empty="Нет контрагентов" />
       {open ? <CounterpartyModal onClose={() => setOpen(false)} /> : null}
     </>
   );

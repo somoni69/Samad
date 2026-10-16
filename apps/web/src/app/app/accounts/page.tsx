@@ -85,7 +85,7 @@ export default function AccountsPage() {
           { label: "Остаток TJS", value: formatMoney(tjs, "TJS") },
         ]}
       />
-      <DataTable rows={state.accounts} columns={columns} getRowId={(row) => row.id} empty="Нет счетов" />
+      <DataTable exportName="accounts" rows={state.accounts} columns={columns} getRowId={(row) => row.id} empty="Нет счетов" />
       {open ? <AccountModal onClose={() => setOpen(false)} /> : null}
     </>
   );

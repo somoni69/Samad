@@ -42,5 +42,5 @@ const COLUMNS: DataColumn<GanttRow>[] = [
 ];
 
 export function StageTable({ rows, onSelect }: { rows: GanttRow[]; onSelect: (row: GanttRow) => void }) {
-  return <DataTable rows={rows} columns={COLUMNS} getRowId={(row) => row.id} onRowClick={onSelect} empty="Нет этапов" />;
+  return <DataTable exportName="stage-table" rows={rows} columns={COLUMNS} getRowId={(row) => row.id} onRowClick={onSelect} empty="Нет этапов" />;
 }

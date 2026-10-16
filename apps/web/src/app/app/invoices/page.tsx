@@ -259,7 +259,7 @@ export default function InvoicesPage() {
           </Button>
         }
       />
-      <DataTable rows={state.invoices} columns={columns} getRowId={(row) => row.id} onRowClick={(row) => setOpenedId(row.id)} empty="Нет накладных" />
+      <DataTable exportName="invoices" rows={state.invoices} columns={columns} getRowId={(row) => row.id} onRowClick={(row) => setOpenedId(row.id)} empty="Нет накладных" />
       {opened ? (
         <Panel className="mt-3 px-3 py-3">
           <div className="text-[13px] font-medium text-ink">Строки {opened.number}</div>

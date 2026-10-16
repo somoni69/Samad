@@ -318,7 +318,7 @@ function ReminderTable({
       ),
     },
   ];
-  return <DataTable rows={rows} columns={columns} getRowId={(lead) => lead.id} empty="Нет напоминаний" />;
+  return <DataTable exportName="leads" rows={rows} columns={columns} getRowId={(lead) => lead.id} empty="Нет напоминаний" />;
 }
 
 function LeadModal({ open, onClose }: { open: boolean; onClose: () => void }) {

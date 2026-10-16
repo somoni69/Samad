@@ -78,7 +78,7 @@ export default function ClientsPage() {
       <FilterBar>
         <TextField className="w-72" label="Поиск" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="ФИО, телефон, паспорт, ИНН, адрес" />
       </FilterBar>
-      <DataTable rows={rows} columns={columns} getRowId={(row) => row.id} empty="Нет клиентов" />
+      <DataTable exportName="clients" rows={rows} columns={columns} getRowId={(row) => row.id} empty="Нет клиентов" />
       <ClientModal open={open} onClose={() => setOpen(false)} />
     </div>
   );

@@ -101,7 +101,7 @@ export default function EmployeesPage() {
           { label: "Фонд окладов", value: formatMoney(sum2(rows.map((row) => row.salaryTjs)), "TJS") },
         ]}
       />
-      <DataTable rows={rows} columns={COLUMNS} getRowId={(row) => row.id} empty="Нет сотрудников" />
+      <DataTable exportName="employees" rows={rows} columns={COLUMNS} getRowId={(row) => row.id} empty="Нет сотрудников" />
       {open ? <EmployeeModal onClose={() => setOpen(false)} /> : null}
     </>
   );

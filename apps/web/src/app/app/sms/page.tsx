@@ -71,7 +71,7 @@ export default function SmsPage() {
           </span>
         ))}
       </Panel>
-      <DataTable rows={rows} columns={COLUMNS} getRowId={(row) => row.id} empty="Нет шаблонов" />
+      <DataTable exportName="sms" rows={rows} columns={COLUMNS} getRowId={(row) => row.id} empty="Нет шаблонов" />
       {open ? <SmsModal onClose={() => setOpen(false)} /> : null}
     </>
   );

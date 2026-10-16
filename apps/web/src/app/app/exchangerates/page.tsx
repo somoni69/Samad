@@ -74,7 +74,7 @@ export default function ExchangeRatesPage() {
           { label: "Записей", value: String(rows.length) },
         ]}
       />
-      <DataTable rows={rows} columns={COLUMNS} getRowId={(row) => row.id} empty="Нет курсов" />
+      <DataTable exportName="exchangerates" rows={rows} columns={COLUMNS} getRowId={(row) => row.id} empty="Нет курсов" />
       {open ? <RateModal onClose={() => setOpen(false)} /> : null}
     </>
   );

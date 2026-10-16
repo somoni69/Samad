@@ -45,7 +45,7 @@ export function Tabs({
   value,
   onChange,
 }: {
-  tabs: { id: string; label: string }[];
+  tabs: { id: string; label: string; count?: number }[];
   value: string;
   onChange: (id: string) => void;
 }) {
@@ -61,6 +61,7 @@ export function Tabs({
             className={cn("h-11 shrink-0 whitespace-nowrap px-3 text-[13px] transition-colors duration-[120ms] md:h-9", active ? "border-b-2 border-navy font-medium text-ink" : "text-secondary hover:text-ink")}
           >
             {tab.label}
+            {tab.count !== undefined ? <span className={cn("num ml-1.5 inline-block min-w-5 px-1 text-center text-[11px] leading-5", active ? "bg-tint text-navy-hover" : "bg-subtle text-secondary")} style={{ borderRadius: 4 }}>{tab.count}</span> : null}
           </button>
         );
       })}

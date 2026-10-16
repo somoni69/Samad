@@ -70,7 +70,7 @@ export default function CategoriesPage() {
         value={kind}
         onChange={(id) => setKind(id as Kind)}
       />
-      <DataTable rows={rows} columns={COLUMNS} getRowId={(row) => row.id} empty="Нет статей" />
+      <DataTable exportName="categories" rows={rows} columns={COLUMNS} getRowId={(row) => row.id} empty="Нет статей" />
       {open ? <CategoryModal preset={kind} onClose={() => setOpen(false)} /> : null}
     </>
   );

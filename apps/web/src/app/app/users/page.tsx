@@ -95,7 +95,7 @@ export default function UsersPage() {
       {allowed ? (
         <>
           <KpiGrid items={[{ label: "Пользователи", value: String(rows.length) }, { label: "Активные", value: String(rows.filter((row) => row.active).length) }]} />
-          <DataTable rows={rows} columns={COLUMNS} getRowId={(row) => row.id} empty="Нет пользователей" />
+          <DataTable exportName="users" rows={rows} columns={COLUMNS} getRowId={(row) => row.id} empty="Нет пользователей" />
           {open ? <UserModal onClose={() => setOpen(false)} /> : null}
         </>
       ) : (

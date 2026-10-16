@@ -210,7 +210,7 @@ export default function RequisitionsPage() {
           </Button>
         }
       />
-      <DataTable
+      <DataTable exportName="requisitions"
         rows={state.requisitions}
         columns={columns}
         getRowId={(row) => row.id}

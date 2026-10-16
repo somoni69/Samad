@@ -123,7 +123,7 @@ export default function NotificationsPage() {
         ]}
       />
       <Tabs tabs={FILTERS} value={filter} onChange={(id) => setFilter(id as FilterId)} />
-      <DataTable rows={rows} columns={columns} getRowId={(row) => row.id} empty="Нет уведомлений" />
+      <DataTable exportName="notifications" rows={rows} columns={columns} getRowId={(row) => row.id} empty="Нет уведомлений" />
     </>
   );
 }
