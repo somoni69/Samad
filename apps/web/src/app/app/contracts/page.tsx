@@ -13,8 +13,8 @@ import {
   type Contract,
   type ContractFacts,
 } from "@wedom/shared";
-import { Badge, Button, DataTable, FilterBar, PageHeader, SelectField, Tabs, TextField, type BadgeTone, type DataColumn } from "@wedom/ui";
-import { useDemo } from "@/lib/use-demo";
+import { Badge, Button, DataTable, FilterBar, Modal, PageHeader, SelectField, Tabs, TextField, type BadgeTone, type DataColumn } from "@wedom/ui";
+import { useDemo, useDemoActions } from "@/lib/use-demo";
 import { escapeHtml, openPrint } from "@/features/print/open-print";
 import { ContractDialog } from "@/features/sales/contract-dialog";
 import { CATEGORY_LABEL, CONTRACT_LABEL } from "@/features/sales/labels";
@@ -41,7 +41,10 @@ export default function ContractsPage() {
   const [tab, setTab] = useState("all");
   const [currency, setCurrency] = useState("");
   const [manager, setManager] = useState("");
+  const actions = useDemoActions();
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [noteFor, setNoteFor] = useState<ContractRow | null>(null);
+  const [noteText, setNoteText] = useState("");
   const needle = search.trim().toLocaleLowerCase("ru");
 
   const rows = useMemo<ContractRow[]>(() => {
@@ -143,9 +146,16 @@ export default function ContractsPage() {
     { id: "manager", header: "Менеджер", sortValue: (row) => row.managerName, cell: (row) => row.managerName || "—" },
     { id: "currency", header: "Валюта", sortValue: (row) => row.contract.currency, cell: (row) => row.contract.currency },
     moneyColumn("total", "Сумма договора", (row) => row.contract.totalAmount),
+    {
+      id: "pod",
+      header: "ПОД",
+      numeric: true,
+      sortValue: (row) => row.facts.paidPercent,
+      cell: (row) => <span className="num">{row.facts.paidPercent.toLocaleString("ru-RU", { maximumFractionDigits: 1 })}%</span>,
+    },
     moneyColumn("paid", "Выплачено", (row) => row.facts.paid),
     moneyColumn("down", "Первоначальный взнос", (row) => row.contract.downPayment),
-    moneyColumn("deviation", "Отклонение", (row) => row.facts.deviation),
+    moneyColumn("deviation", "ОТКЛ.", (row) => row.facts.deviation),
     {
       id: "debt",
       header: "Долг",
@@ -160,8 +170,33 @@ export default function ContractsPage() {
           formatMoney(0, row.contract.currency)
         ),
     },
+    {
+      id: "daysOverdue",
+      header: "ДН.ПР.",
+      numeric: true,
+      sortValue: (row) => row.facts.daysOverdue,
+      cell: (row) => (row.facts.daysOverdue > 0 ? <Badge tone="overdue">{row.facts.daysOverdue}</Badge> : <span className="text-muted">0</span>),
+    },
     moneyColumn("next", "К оплате", (row) => row.facts.nextAmount),
     moneyColumn("left", "Остаток", (row) => row.facts.remaining),
+    {
+      id: "note",
+      header: "Заметка",
+      width: "120px",
+      cell: (row) => (
+        <Button
+          variant="secondary"
+          className="h-7 px-2"
+          onClick={(event) => {
+            event.stopPropagation();
+            setNoteText("");
+            setNoteFor(row);
+          }}
+        >
+          Создать заметку
+        </Button>
+      ),
+    },
     {
       id: "print",
       header: "Печать",
@@ -212,6 +247,30 @@ export default function ContractsPage() {
         </SelectField>
       </FilterBar>
       <DataTable search={false} exportName="contracts" rows={visibleRows} columns={columns} getRowId={(row) => row.id} empty="Нет договоров" onRowClick={(row) => setSelectedId(row.id)} />
+      <Modal
+        open={Boolean(noteFor)}
+        title={noteFor ? `Заметка по договору ${noteFor.contract.number}` : ""}
+        onClose={() => setNoteFor(null)}
+        footer={
+          <>
+            <Button onClick={() => setNoteFor(null)}>Отмена</Button>
+            <Button
+              variant="primary"
+              disabled={!noteText.trim()}
+              onClick={() => {
+                if (!noteFor) return;
+                actions.addTask({ title: `${noteFor.contract.number} · ${noteFor.clientName}: ${noteText.trim()}`, category: "reminder", bucket: "today", phone: noteFor.phone || undefined });
+                setNoteFor(null);
+              }}
+            >
+              Создать
+            </Button>
+          </>
+        }
+      >
+        <p className="mb-2 text-[12px] text-muted">Заметка появится в задачах как напоминание на сегодня.</p>
+        <TextField label="Текст заметки" value={noteText} onChange={(event) => setNoteText(event.target.value)} autoFocus />
+      </Modal>
       <ContractDialog contractId={selectedId} onClose={() => setSelectedId(null)} />
     </div>
   );
