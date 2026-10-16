@@ -1,0 +1,192 @@
+"use client";
+
+import { useState } from "react";
+import { formatDate, projectById, type LeadStage } from "@wedom/shared";
+import { Button, DataTable, Modal, Panel, SelectField, TextField, type DataColumn } from "@wedom/ui";
+import { useRecords, type RecordRow } from "@/lib/records";
+import { useDemo } from "@/lib/use-demo";
+import { LEAD_STAGES, STAGE_LABEL } from "./labels";
+
+type Campaign = { title: string; text: string; channel: string; stage: LeadStage | "all"; status: "draft" | "sent_manually" };
+type TrackedLink = { title: string; url: string; source: string; projectId: string };
+
+const CHANNELS = ["WhatsApp", "Telegram", "SMS", "Звонок"];
+const SOURCES = ["instagram", "facebook", "site", "banner", "whatsapp", "telegram"];
+
+async function copy(text: string) {
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch {
+    /* clipboard may be blocked; the text stays visible in the list */
+  }
+}
+
+/** Campaign drafts. Nothing is sent from here: the text and the list of numbers are prepared for manual dispatch. */
+export function CampaignsPanel() {
+  const state = useDemo();
+  const records = useRecords<Campaign>("campaign");
+  const [open, setOpen] = useState(false);
+  const [title, setTitle] = useState("");
+  const [text, setText] = useState("");
+  const [channel, setChannel] = useState(CHANNELS[0]);
+  const [stage, setStage] = useState<LeadStage | "all">("all");
+  const [error, setError] = useState("");
+
+  const audience = (value: LeadStage | "all") => state.leads.filter((lead) => value === "all" || lead.stage === value);
+
+  async function create() {
+    if (!title.trim() || !text.trim()) {
+      setError("Укажите название и текст.");
+      return;
+    }
+    try {
+      await records.save({ title: title.trim(), text: text.trim(), channel, stage, status: "draft" });
+      setOpen(false);
+      setTitle("");
+      setText("");
+      setError("");
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : "Не удалось сохранить");
+    }
+  }
+
+  const columns: DataColumn<RecordRow<Campaign>>[] = [
+    { id: "date", header: "Создана", numeric: true, sortValue: (row) => row.createdAt, cell: (row) => formatDate(row.createdAt.slice(0, 10)) },
+    { id: "title", header: "Название", sortValue: (row) => row.data.title, cell: (row) => row.data.title },
+    { id: "channel", header: "Канал", sortValue: (row) => row.data.channel, cell: (row) => row.data.channel },
+    { id: "aud", header: "Аудитория", cell: (row) => `${row.data.stage === "all" ? "Все лиды" : STAGE_LABEL[row.data.stage]} · ${audience(row.data.stage).length}` },
+    { id: "text", header: "Текст", cell: (row) => <span className="block max-w-[260px] truncate" title={row.data.text}>{row.data.text}</span> },
+    { id: "status", header: "Статус", cell: (row) => (row.data.status === "draft" ? "Черновик" : "Отправлена вручную") },
+    {
+      id: "act",
+      header: "Действия",
+      cell: (row) => (
+        <span className="flex gap-1">
+          <Button variant="secondary" className="h-7 px-2" onClick={() => copy(audience(row.data.stage).map((lead) => lead.phone).join("\n"))}>
+            Номера
+          </Button>
+          <Button variant="secondary" className="h-7 px-2" onClick={() => copy(row.data.text)}>
+            Текст
+          </Button>
+          {row.data.status === "draft" ? (
+            <Button variant="secondary" className="h-7 px-2" onClick={() => records.save({ ...row.data, status: "sent_manually" }, row.key)}>
+              Отправлена
+            </Button>
+          ) : null}
+        </span>
+      ),
+    },
+  ];
+
+  return (
+    <Panel className="p-3">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <p className="max-w-2xl text-[12px] leading-4 text-muted">
+          Отправка из системы не подключена. Рассылка хранится как черновик: скопируйте текст и список номеров и отправьте из своего мессенджера, затем отметьте «Отправлена».
+        </p>
+        <Button variant="primary" onClick={() => setOpen(true)}>
+          Новая рассылка
+        </Button>
+      </div>
+      <DataTable exportName="campaigns" rows={[...records.items].reverse()} columns={columns} getRowId={(row) => row.key} empty="Рассылок пока нет" />
+      <Modal
+        open={open}
+        title="Новая рассылка"
+        onClose={() => setOpen(false)}
+        footer={
+          <>
+            <Button onClick={() => setOpen(false)}>Отмена</Button>
+            <Button variant="primary" onClick={create}>
+              Сохранить черновик
+            </Button>
+          </>
+        }
+      >
+        <div className="grid grid-cols-2 gap-2">
+          <TextField className="col-span-2" label="Название" value={title} onChange={(event) => setTitle(event.target.value)} />
+          <SelectField label="Канал" value={channel} onChange={(event) => setChannel(event.target.value)}>
+            {CHANNELS.map((item) => (
+              <option key={item}>{item}</option>
+            ))}
+          </SelectField>
+          <SelectField label="Аудитория" value={stage} onChange={(event) => setStage(event.target.value as LeadStage | "all")}>
+            <option value="all">Все лиды ({audience("all").length})</option>
+            {LEAD_STAGES.map((item) => (
+              <option key={item} value={item}>
+                {STAGE_LABEL[item]} ({audience(item).length})
+              </option>
+            ))}
+          </SelectField>
+          <label className="col-span-2 grid gap-1 text-[12px] text-secondary">
+            Текст
+            <textarea value={text} onChange={(event) => setText(event.target.value)} rows={4} className="border border-line bg-surface px-2 py-1.5 text-[13px] text-ink outline-none focus:border-navy" style={{ borderRadius: 6 }} />
+          </label>
+          {error ? <p className="col-span-2 text-[12px] text-[#7F1D1D]">{error}</p> : null}
+        </div>
+      </Modal>
+    </Panel>
+  );
+}
+
+/** Link generator: builds a URL with source tags for ads and keeps the list. Clicks are not tracked here. */
+export function LinksPanel() {
+  const state = useDemo();
+  const records = useRecords<TrackedLink>("link");
+  const [title, setTitle] = useState("");
+  const [source, setSource] = useState(SOURCES[0]);
+  const [projectId, setProjectId] = useState("");
+  const origin = typeof window === "undefined" ? "" : window.location.origin;
+  const url = `${origin}/?utm_source=${encodeURIComponent(source)}&utm_campaign=${encodeURIComponent(title.trim() || "campaign")}${projectId ? `&project=${encodeURIComponent(projectId)}` : ""}`;
+
+  const columns: DataColumn<RecordRow<TrackedLink>>[] = [
+    { id: "title", header: "Название", sortValue: (row) => row.data.title, cell: (row) => row.data.title },
+    { id: "source", header: "Источник", cell: (row) => row.data.source },
+    { id: "project", header: "ЖК", cell: (row) => projectById(state, row.data.projectId)?.name ?? "Все" },
+    { id: "url", header: "Ссылка", cell: (row) => <span className="num block max-w-[360px] truncate" title={row.data.url}>{row.data.url}</span> },
+    {
+      id: "copy",
+      header: "",
+      cell: (row) => (
+        <Button variant="secondary" className="h-7 px-2" onClick={() => copy(row.data.url)}>
+          Копировать
+        </Button>
+      ),
+    },
+  ];
+
+  return (
+    <Panel className="p-3">
+      <p className="mb-3 max-w-2xl text-[12px] leading-4 text-muted">Генератор ссылок с метками источника для рекламы. Переходы здесь не считаются: метки видны в аналитике сайта.</p>
+      <div className="mb-3 grid gap-2 sm:grid-cols-[1fr_160px_200px_auto] sm:items-end">
+        <TextField label="Название кампании" value={title} onChange={(event) => setTitle(event.target.value)} />
+        <SelectField label="Источник" value={source} onChange={(event) => setSource(event.target.value)}>
+          {SOURCES.map((item) => (
+            <option key={item}>{item}</option>
+          ))}
+        </SelectField>
+        <SelectField label="ЖК" value={projectId} onChange={(event) => setProjectId(event.target.value)}>
+          <option value="">Все</option>
+          {state.projects.map((project) => (
+            <option key={project.id} value={project.id}>
+              {project.name}
+            </option>
+          ))}
+        </SelectField>
+        <Button
+          variant="primary"
+          disabled={!title.trim()}
+          onClick={async () => {
+            await records.save({ title: title.trim(), url, source, projectId });
+            setTitle("");
+          }}
+        >
+          Сохранить
+        </Button>
+      </div>
+      <p className="num mb-3 break-all border border-line bg-canvas px-2 py-1.5 text-[12px] text-secondary" style={{ borderRadius: 6 }}>
+        {url}
+      </p>
+      <DataTable exportName="links" rows={[...records.items].reverse()} columns={columns} getRowId={(row) => row.key} empty="Ссылок пока нет" />
+    </Panel>
+  );
+}

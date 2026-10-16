@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import {
   employeeById,
   formatDate,
@@ -15,6 +15,7 @@ import {
 import { Button, DataTable, FilterBar, KpiGrid, Modal, NumberField, PageHeader, Panel, SelectField, Tabs, TextField, type DataColumn } from "@wedom/ui";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
 import { LEAD_STAGES, SOURCE_LABEL, STAGE_LABEL, STAGE_MARK } from "@/features/sales/labels";
+import { CampaignsPanel, LinksPanel } from "@/features/sales/lead-tools";
 import { PhoneActions } from "@/features/sales/phone-actions";
 
 const MINE_ID = "emp-m1";
@@ -29,6 +30,9 @@ export default function LeadsPage() {
   const [tab, setTab] = useState("funnel");
   const [filter, setFilter] = useState<LeadFilter>("all");
   const [open, setOpen] = useState(false);
+  const [presetStage, setPresetStage] = useState<LeadStage>("new");
+  const [collapsed, setCollapsed] = useState<LeadStage[]>(["contract", "lost"]);
+  const pending = useRef<{ name: string; phone: string; stage: LeadStage } | null>(null);
   const [query, setQuery] = useState("");
   const [dragId, setDragId] = useState<string | null>(null);
   const [overStage, setOverStage] = useState<LeadStage | null>(null);
@@ -42,6 +46,15 @@ export default function LeadsPage() {
       ),
     [state.leads, state.today, filter, needle],
   );
+  useEffect(() => {
+    const wanted = pending.current;
+    if (!wanted) return;
+    const lead = state.leads.find((row) => row.clientName === wanted.name && row.phone === wanted.phone && row.stage === "new");
+    if (!lead) return;
+    pending.current = null;
+    actions.moveLead(lead.id, wanted.stage);
+  }, [state.leads, actions]);
+  const toggleStage = (stage: LeadStage) => setCollapsed((list) => (list.includes(stage) ? list.filter((item) => item !== stage) : [...list, stage]));
   const countOf = (value: LeadFilter) => state.leads.filter((lead) => matchLead(lead, value, state.today)).length;
   const mineName = employeeById(state, MINE_ID)?.fullName;
 
@@ -51,7 +64,13 @@ export default function LeadsPage() {
         title="Лиды"
         description="Воронка от новой заявки до договора. Напоминания — лиды с датой следующего контакта."
         actions={
-          <Button variant="primary" onClick={() => setOpen(true)}>
+          <Button
+            variant="primary"
+            onClick={() => {
+              setPresetStage("new");
+              setOpen(true);
+            }}
+          >
             Новый лид
           </Button>
         }
@@ -68,11 +87,17 @@ export default function LeadsPage() {
           { id: "funnel", label: "Воронка" },
           { id: "clients", label: "Клиенты" },
           { id: "reminders", label: "Напоминания" },
+          { id: "campaigns", label: "Рассылки" },
+          { id: "links", label: "Ссылки" },
         ]}
         value={tab}
         onChange={setTab}
       />
-      {tab === "clients" ? (
+      {tab === "campaigns" ? (
+        <CampaignsPanel />
+      ) : tab === "links" ? (
+        <LinksPanel />
+      ) : tab === "clients" ? (
         <Panel className="p-4">
           <p className="max-w-xl text-[13px] leading-5 text-secondary">
             Карточки покупателей с паспортом, ИНН и адресом ведутся отдельным журналом.
@@ -105,9 +130,37 @@ export default function LeadsPage() {
           </FilterBar>
           {tab === "funnel" ? (
             <div className="overflow-x-auto">
-              <div className="grid gap-2" style={{ gridTemplateColumns: "repeat(6, minmax(216px, 1fr))", minWidth: 1320 }}>
+              <div className="grid gap-2" style={{ gridTemplateColumns: LEAD_STAGES.map((stage) => (collapsed.includes(stage) ? "44px" : "minmax(216px, 1fr)")).join(" "), minWidth: 216 * (LEAD_STAGES.length - collapsed.length) + 44 * collapsed.length }}>
                 {LEAD_STAGES.map((stage) => {
                   const items = visible.filter((lead) => lead.stage === stage);
+                  if (collapsed.includes(stage)) {
+                    return (
+                      <button
+                        key={stage}
+                        type="button"
+                        onClick={() => toggleStage(stage)}
+                        onDragOver={(event) => {
+                          if (!dragId) return;
+                          event.preventDefault();
+                        }}
+                        onDrop={(event) => {
+                          event.preventDefault();
+                          const lead = state.leads.find((row) => row.id === (event.dataTransfer.getData("text/plain") || dragId));
+                          setDragId(null);
+                          if (lead && lead.stage !== stage) actions.moveLead(lead.id, stage);
+                        }}
+                        aria-label={`Развернуть колонку ${STAGE_LABEL[stage]}`}
+                        title="Развернуть"
+                        className="flex min-h-40 flex-col items-center gap-2 border border-line bg-surface py-2 text-[13px] text-ink hover:bg-canvas"
+                        style={{ borderRadius: 6, borderTop: `2px solid ${STAGE_MARK[stage]}` }}
+                      >
+                        <span className="num text-secondary">{items.length}</span>
+                        <span className="font-medium" style={{ writingMode: "vertical-rl" }}>
+                          {STAGE_LABEL[stage]}
+                        </span>
+                      </button>
+                    );
+                  }
                   return (
                     <div
                       key={stage}
@@ -129,8 +182,33 @@ export default function LeadsPage() {
                     <Panel className={`min-w-[216px] p-2 transition-colors duration-[120ms] ${overStage === stage && dragId ? "!border-navy !bg-tint" : ""}`}>
                       <div className="mb-2 h-0.5" style={{ background: STAGE_MARK[stage] }} />
                       <div className="mb-2 flex items-center justify-between gap-2">
-                        <h2 className="text-[13px] font-medium text-ink">{STAGE_LABEL[stage]}</h2>
+                        <h2 className="min-w-0 flex-1 truncate text-[13px] font-medium text-ink">{STAGE_LABEL[stage]}</h2>
                         <span className="num text-[12px] text-secondary">{items.length}</span>
+                        <button
+                          type="button"
+                          aria-label={`Добавить лид в этап ${STAGE_LABEL[stage]}`}
+                          title="Добавить лид"
+                          className="grid h-7 w-7 place-items-center border border-line text-[15px] leading-none text-navy hover:bg-canvas"
+                          style={{ borderRadius: 4 }}
+                          onClick={() => {
+                            setPresetStage(stage);
+                            setOpen(true);
+                          }}
+                        >
+                          +
+                        </button>
+                        {stage === "contract" || stage === "lost" ? (
+                          <button
+                            type="button"
+                            aria-label={`Свернуть колонку ${STAGE_LABEL[stage]}`}
+                            title="Свернуть"
+                            className="grid h-7 w-7 place-items-center border border-line text-[13px] leading-none text-secondary hover:bg-canvas"
+                            style={{ borderRadius: 4 }}
+                            onClick={() => toggleStage(stage)}
+                          >
+                            ‹
+                          </button>
+                        ) : null}
                       </div>
                       <div className="flex min-h-24 flex-col gap-1.5">
                         {items.length === 0 ? <p className="text-[12px] text-muted">Пусто</p> : null}
@@ -161,7 +239,14 @@ export default function LeadsPage() {
           )}
         </>
       )}
-      <LeadModal open={open} onClose={() => setOpen(false)} />
+      <LeadModal
+        open={open}
+        stage={presetStage}
+        onClose={() => setOpen(false)}
+        onCreated={(name, phone, stage) => {
+          if (stage !== "new") pending.current = { name, phone, stage };
+        }}
+      />
     </div>
   );
 }
@@ -335,7 +420,7 @@ function ReminderTable({
   return <DataTable exportName="leads" rows={rows} columns={columns} getRowId={(lead) => lead.id} empty="Нет напоминаний" />;
 }
 
-function LeadModal({ open, onClose }: { open: boolean; onClose: () => void }) {
+function LeadModal({ open, stage, onClose, onCreated }: { open: boolean; stage: LeadStage; onClose: () => void; onCreated: (name: string, phone: string, stage: LeadStage) => void }) {
   const state = useDemo();
   const actions = useDemoActions();
   const [name, setName] = useState("");
@@ -359,6 +444,7 @@ function LeadModal({ open, onClose }: { open: boolean; onClose: () => void }) {
       setError("Заполните имя, телефон, ЖК, бюджет и менеджера");
       return;
     }
+    onCreated(name.trim(), phone.trim(), stage);
     actions.addLead({
       clientName: name.trim(),
       phone: phone.trim(),
@@ -378,7 +464,7 @@ function LeadModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   return (
     <Modal
       open={open}
-      title="Новый лид"
+      title={stage === "new" ? "Новый лид" : `Новый лид · ${STAGE_LABEL[stage]}`}
       onClose={close}
       footer={
         <>
