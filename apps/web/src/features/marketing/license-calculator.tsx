@@ -32,16 +32,19 @@ export function LicenseCalculator() {
 
   return (
     <section id="calc" className="scroll-mt-16">
-      <div className="mx-auto max-w-6xl px-5 py-8">
-        <h2 className="text-[18px] font-semibold tracking-tight text-ink">Расчёт на год</h2>
+      <div className="mx-auto max-w-6xl px-5 py-9 md:py-12">
+        <h2 className="text-[22px] font-semibold leading-tight tracking-[-0.02em] text-ink">Расчёт на год</h2>
         <p className="mt-2 max-w-2xl text-[14px] leading-6 text-secondary">
           Ползунок и поле задают квартиры в стройке. К оплате идёт большая из двух сумм: расчёт и минимум. Сданные квартиры в эту сумму не входят.
         </p>
-        <div className="mt-4 grid gap-8 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start">
-          <div className="max-w-md">
-            <label className="block text-[12px] text-secondary" htmlFor="active-units">
-              Квартиры в стройке
-            </label>
+        <div className="mt-5 grid gap-4 lg:grid-cols-[minmax(0,1fr)_380px] lg:items-stretch">
+          <div className="border border-line bg-surface p-5" style={{ borderRadius: 6, boxShadow: "0 1px 2px rgba(11, 13, 18, 0.04)" }}>
+            <div className="flex items-end justify-between gap-4">
+              <label className="block text-[13px] font-medium text-ink" htmlFor="active-units">
+                Квартиры в стройке
+              </label>
+              <span className="num text-[32px] font-medium leading-none text-navy">{active}</span>
+            </div>
             <input
               id="active-units"
               type="range"
@@ -50,14 +53,14 @@ export function LicenseCalculator() {
               step={1}
               value={active}
               onChange={(event) => setActiveText(event.target.value)}
-              className="mt-2 h-11 w-full md:h-5"
+              className="mt-3 h-11 w-full md:h-6"
               style={{ accentColor: "#2B5ED3" }}
             />
-            <div className="mt-1 flex justify-between text-[12px] text-muted">
+            <div className="flex justify-between text-[12px] text-muted">
               <span className="num">20</span>
               <span className="num">400</span>
             </div>
-            <div className="mt-4 grid gap-3 sm:grid-cols-2 [&_input]:h-11 md:[&_input]:h-8">
+            <div className="mt-5 grid gap-3 sm:grid-cols-2 [&_input]:h-11 md:[&_input]:h-8">
               <NumberField
                 label="Квартиры в стройке"
                 type="number"
@@ -85,20 +88,23 @@ export function LicenseCalculator() {
               </p>
             ) : null}
           </div>
-          <div className="border border-line bg-surface" style={{ borderRadius: 6 }}>
-            <table className="w-full text-left text-[13px]">
+          <div className="bg-navy p-5 text-white" style={{ borderRadius: 6 }}>
+            <div className="text-[13px] text-[#dbe5fb]">К оплате</div>
+            <div className="num mt-1 text-[32px] font-medium leading-tight tracking-[-0.02em] md:text-[36px]" aria-live="polite">
+              {somoni(due)}
+            </div>
+            <table className="mt-5 w-full text-left text-[13px]">
               <tbody>
                 <Row label="Квартир в стройке" value={String(active)} />
                 <Row label="Сданные квартиры" value={`${commissioned} · 0 с.`} />
                 <Row label="Цена за квартиру в год" value={somoni(unitPrice)} />
                 <Row label="Расчёт" value={somoni(calculated)} />
                 <Row label="Минимум" value={somoni(minimum)} />
-                <Row label="К оплате" value={somoni(due)} strong />
               </tbody>
             </table>
           </div>
         </div>
-        <p className="mt-4 max-w-2xl text-[14px] leading-6 text-secondary">
+        <p className="mt-5 max-w-2xl text-[14px] leading-6 text-secondary">
           К оплате <span className="num">{somoniWords(due)}</span> за <span className="num">{active}</span> квартир в стройке.
           {calculated < minimum ? " Расчёт ниже минимума, поэтому сработал порог." : " Расчёт не ниже минимума, поэтому порог не поднимает платёж."}
           {commissioned > 0 ? (
@@ -121,13 +127,11 @@ export function LicenseCalculator() {
   );
 }
 
-function Row({ label, value, strong = false }: { label: string; value: string; strong?: boolean }) {
+function Row({ label, value }: { label: string; value: string }) {
   return (
-    <tr className="border-t border-line first:border-t-0">
-      <th className={`h-9 px-3 text-left ${strong ? "font-medium text-ink" : "font-normal text-secondary"}`}>{label}</th>
-      <td className={`num px-3 text-right ${strong ? "text-[16px] font-medium text-ink" : "text-ink"}`} aria-live={strong ? "polite" : undefined}>
-        {value}
-      </td>
+    <tr className="border-t border-[#4f78dc] first:border-t-0">
+      <th className="h-10 pr-3 text-left font-normal text-[#dbe5fb]">{label}</th>
+      <td className="num text-right text-white">{value}</td>
     </tr>
   );
 }

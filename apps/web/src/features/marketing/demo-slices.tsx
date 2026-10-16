@@ -17,8 +17,16 @@ import {
   sum2,
   unitById,
 } from "@wedom/shared";
-import { Sheet, TextLink } from "@/features/marketing/frame";
+import { CARD_SHADOW, Sheet, TextLink } from "@/features/marketing/frame";
 import { useDemo } from "@/lib/use-demo";
+
+function Progress({ value }: { value: number }) {
+  return (
+    <div className="h-1.5 w-full bg-subtle" style={{ borderRadius: 3 }} role="presentation">
+      <div className="h-full bg-navy" style={{ width: `${Math.min(100, Math.max(0, value))}%`, borderRadius: 3 }} />
+    </div>
+  );
+}
 
 export function DeveloperBlocks() {
   const state = useDemo();
@@ -28,7 +36,7 @@ export function DeveloperBlocks() {
         <thead className="bg-subtle text-[12px] font-medium text-secondary">
           <tr>
             {["Объект", "Статус", "Этап", "Готовность", "Сдача", "Отставание"].map((cell) => (
-              <th key={cell} className="h-9 px-2 font-medium">
+              <th key={cell} className="h-10 px-3 font-medium">
                 {cell}
               </th>
             ))}
@@ -39,18 +47,25 @@ export function DeveloperBlocks() {
             const project = projectById(state, block.projectId);
             return (
               <tr key={block.id} className="border-t border-line">
-                <td className="h-9 px-2">
+                <td className="h-11 px-3 font-medium text-ink">
                   {project?.name} · {block.name}
                 </td>
-                <td className="px-2">{block.constructionStatus === "commissioned" ? "Сдан" : "В стройке"}</td>
-                <td className="px-2">{block.currentStage}</td>
-                <td className="num px-2">{block.readinessPct}%</td>
-                <td className="num px-2">
+                <td className="px-3">{block.constructionStatus === "commissioned" ? "Сдан" : "В стройке"}</td>
+                <td className="px-3 text-secondary">{block.currentStage}</td>
+                <td className="px-3">
+                  <div className="flex items-center gap-2">
+                    <span className="num w-10 shrink-0">{block.readinessPct}%</span>
+                    <div className="w-20">
+                      <Progress value={block.readinessPct} />
+                    </div>
+                  </div>
+                </td>
+                <td className="num px-3">
                   {block.constructionStatus === "commissioned" && block.commissionedAt
                     ? formatDate(block.commissionedAt)
                     : formatDate(block.plannedCompletion)}
                 </td>
-                <td className="num px-2">{block.delayDays > 0 ? `+${block.delayDays} дн.` : "0 дн."}</td>
+                <td className="num px-3">{block.delayDays > 0 ? `+${block.delayDays} дн.` : "0 дн."}</td>
               </tr>
             );
           })}
@@ -60,59 +75,163 @@ export function DeveloperBlocks() {
   );
 }
 
+/** Hero side panel on /developer: readiness of every block of the demo stand. */
+export function ReadinessPanel() {
+  const state = useDemo();
+  return (
+    <div className="border border-line bg-surface p-5" style={{ borderRadius: 6, boxShadow: CARD_SHADOW }}>
+      <div className="text-[13px] font-medium text-ink">Готовность блоков</div>
+      <ul className="mt-4 space-y-4">
+        {state.blocks.map((block) => {
+          const project = projectById(state, block.projectId);
+          return (
+            <li key={block.id}>
+              <div className="flex items-baseline justify-between gap-3 text-[13px]">
+                <span className="min-w-0 truncate text-ink">
+                  {project?.name} · {block.name}
+                </span>
+                <span className="num shrink-0 text-ink">{block.readinessPct}%</span>
+              </div>
+              <div className="mt-1.5">
+                <Progress value={block.readinessPct} />
+              </div>
+              <div className="mt-1 text-[12px] text-muted">{block.constructionStatus === "commissioned" ? "Сдан" : block.currentStage}</div>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
+const STATUSES = ["available", "reserved", "installment", "sold"] as const;
+
+function demoUnits(state: ReturnType<typeof useDemo>) {
+  return state.units.filter((unit) => unit.blockId === "blk-park-a" && unit.category !== "parking" && unit.category !== "storage");
+}
+
+function statusCounts(units: ReturnType<typeof demoUnits>) {
+  const counts: Record<BadgeTone, number> = { available: 0, reserved: 0, installment: 0, sold: 0, overdue: 0, neutral: 0 };
+  for (const unit of units) counts[unit.status] += 1;
+  return counts;
+}
+
+function Swatch({ status }: { status: string }) {
+  const tone = cellTone(status);
+  return (
+    <span
+      className="inline-block h-4 w-6 shrink-0 border"
+      style={{ borderRadius: 3, background: tone.background, borderColor: tone.border, boxShadow: status === "available" ? "inset 2px 0 0 #0F766E" : undefined }}
+    />
+  );
+}
+
+/** Hero side panel on /chessboard: the four statuses with their counts. */
+export function ChessStats() {
+  const state = useDemo();
+  const units = demoUnits(state);
+  const counts = statusCounts(units);
+  return (
+    <div className="border border-line bg-surface p-5" style={{ borderRadius: 6, boxShadow: CARD_SHADOW }}>
+      <div className="flex items-baseline justify-between text-[13px]">
+        <span className="font-medium text-ink">Блок А демо-стенда</span>
+        <span className="num text-secondary">{units.length} помещ.</span>
+      </div>
+      <div className="mt-4 grid grid-cols-2 gap-px border border-line bg-line" style={{ borderRadius: 6, overflow: "hidden" }}>
+        {STATUSES.map((status) => (
+          <div key={status} className="bg-surface px-4 py-3">
+            <div className="flex items-center gap-2 text-[12px] text-secondary">
+              <Swatch status={status} />
+              {STATUS_LABEL[status]}
+            </div>
+            <div className="num mt-1.5 text-[24px] font-medium leading-none text-ink">{counts[status]}</div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export function ChessSlice() {
   const state = useDemo();
-  const units = state.units.filter(
-    (unit) => unit.blockId === "blk-park-a" && unit.category !== "parking" && unit.category !== "storage",
-  );
+  const units = demoUnits(state);
   if (!units.length) {
     return <p className="text-[14px] text-secondary">В демо нет помещений блока А.</p>;
   }
 
-  const counts: Record<BadgeTone, number> = { available: 0, reserved: 0, installment: 0, sold: 0, overdue: 0, neutral: 0 };
-  for (const unit of units) counts[unit.status] += 1;
+  const counts = statusCounts(units);
   const top = Math.max(...units.map((unit) => unit.floor));
-  const cells = units
-    .filter((unit) => unit.floor === top)
-    .sort((a, b) => a.entrance - b.entrance || a.unitNumber.localeCompare(b.unitNumber, "ru"));
   const floors = [...new Set(units.map((unit) => unit.floor))].sort((a, b) => b - a);
+  const entrances = [...new Set(units.map((unit) => unit.entrance))].sort((a, b) => a - b);
+  const CELL = 44;
+  const GAP = 4;
+  const widest = (entrance: number) =>
+    Math.max(...floors.map((floor) => units.filter((unit) => unit.floor === floor && unit.entrance === entrance).length));
 
   return (
     <div className="space-y-4">
-      <div className="border border-line bg-surface p-3" style={{ borderRadius: 6 }}>
-        <div className="mb-2 flex items-center justify-between gap-3 text-[12px] text-secondary">
-          <span>Сетка, верхний этаж</span>
-          <span className="num">эт. {top}</span>
+      <div className="border border-line bg-surface" style={{ borderRadius: 6, boxShadow: CARD_SHADOW }}>
+        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b border-line px-4 py-3">
+          <div className="text-[13px] text-secondary">
+            Сетка блока, этажи <span className="num">1-{top}</span>
+          </div>
+          <div className="flex flex-wrap gap-x-4 gap-y-1">
+            {STATUSES.map((status) => (
+              <span key={status} className="inline-flex items-center gap-1.5 text-[12px] text-secondary">
+                <Swatch status={status} />
+                {STATUS_LABEL[status]}
+                <span className="num text-ink">{counts[status]}</span>
+              </span>
+            ))}
+          </div>
         </div>
-        <div className="flex flex-wrap gap-1">
-          {cells.map((unit) => {
-            const tone = cellTone(unit.status);
-            const kind = unit.category === "commercial" ? "коммерция" : unit.category === "penthouse" ? "пентхаус" : `${unit.rooms} комн.`;
-            return (
-              <div
-                key={unit.id}
-                title={`${unit.unitNumber} · ${kind} · ${formatArea(unit.areaSqm)}`}
-                className="flex h-7 w-10 items-center justify-center border text-[10px]"
-                style={{
-                  borderRadius: 4,
-                  background: tone.background,
-                  borderColor: tone.border,
-                  color: tone.color,
-                  boxShadow: unit.status === "available" ? "inset 2px 0 0 #0F766E" : undefined,
-                }}
-              >
-                <span className="num">{unit.unitNumber.slice(-2)}</span>
-              </div>
-            );
-          })}
-        </div>
-        <div className="mt-3 flex flex-wrap gap-3">
-          {(["available", "reserved", "installment", "sold"] as const).map((status) => (
-            <span key={status} className="inline-flex items-center gap-1">
-              <Badge tone={status}>{STATUS_LABEL[status]}</Badge>
-              <span className="num text-[12px] text-secondary">{counts[status]}</span>
-            </span>
-          ))}
+        <div className="overflow-x-auto px-4 py-4">
+          <div className="w-max">
+            <div className="flex gap-4 pl-[3.5rem] text-[11px] text-muted">
+              {entrances.map((entrance) => (
+                <div key={entrance} style={{ width: widest(entrance) * (CELL + GAP) - GAP }}>
+                  подъезд <span className="num">{entrance}</span>
+                </div>
+              ))}
+            </div>
+            <div className="mt-2 space-y-1">
+              {floors.map((floor) => (
+                <div key={floor} className="flex items-center gap-4">
+                  <div className="num w-10 shrink-0 whitespace-nowrap text-[12px] text-muted">эт. {floor}</div>
+                  {entrances.map((entrance) => {
+                    const cells = units
+                      .filter((unit) => unit.floor === floor && unit.entrance === entrance)
+                      .sort((a, b) => a.unitNumber.localeCompare(b.unitNumber, "ru"));
+                    return (
+                      <div key={entrance} className="flex" style={{ gap: GAP, width: widest(entrance) * (CELL + GAP) - GAP }}>
+                        {cells.map((unit) => {
+                          const tone = cellTone(unit.status);
+                          const kind = unit.category === "commercial" ? "коммерция" : unit.category === "penthouse" ? "пентхаус" : `${unit.rooms} комн.`;
+                          return (
+                            <div
+                              key={unit.id}
+                              title={`${unit.unitNumber} · ${kind} · ${formatArea(unit.areaSqm)}`}
+                              className="flex h-8 items-center justify-center border text-[11px]"
+                              style={{
+                                width: CELL,
+                                borderRadius: 4,
+                                background: tone.background,
+                                borderColor: tone.border,
+                                color: tone.color,
+                                boxShadow: unit.status === "available" ? "inset 2px 0 0 #0F766E" : undefined,
+                              }}
+                            >
+                              <span className="num">{unit.unitNumber.slice(-2)}</span>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    );
+                  })}
+                </div>
+              ))}
+            </div>
+          </div>
         </div>
       </div>
       <Sheet>
@@ -120,7 +239,7 @@ export function ChessSlice() {
           <thead className="bg-subtle text-[12px] font-medium text-secondary">
             <tr>
               {["Этаж", "Помещений", "В продаже", "В рассрочке", "Продано"].map((cell) => (
-                <th key={cell} className="h-9 px-2 font-medium">
+                <th key={cell} className="h-10 px-3 font-medium">
                   {cell}
                 </th>
               ))}
@@ -131,11 +250,11 @@ export function ChessSlice() {
               const onFloor = units.filter((unit) => unit.floor === floor);
               return (
                 <tr key={floor} className="border-t border-line">
-                  <td className="num h-9 px-2">эт. {floor}</td>
-                  <td className="num px-2">{onFloor.length}</td>
-                  <td className="num px-2">{onFloor.filter((unit) => unit.status === "available").length}</td>
-                  <td className="num px-2">{onFloor.filter((unit) => unit.status === "installment").length}</td>
-                  <td className="num px-2">{onFloor.filter((unit) => unit.status === "sold").length}</td>
+                  <td className="num h-9 px-3">эт. {floor}</td>
+                  <td className="num px-3">{onFloor.length}</td>
+                  <td className="num px-3">{onFloor.filter((unit) => unit.status === "available").length}</td>
+                  <td className="num px-3">{onFloor.filter((unit) => unit.status === "installment").length}</td>
+                  <td className="num px-3">{onFloor.filter((unit) => unit.status === "sold").length}</td>
                 </tr>
               );
             })}
@@ -149,7 +268,6 @@ export function ChessSlice() {
     </div>
   );
 }
-
 export function InstallmentLive() {
   const state = useDemo();
   const ranked = state.contracts

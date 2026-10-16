@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
-import { ActionLink, MarketingHero, Section, Sheet } from "@/features/marketing/frame";
-import { ChessSlice } from "@/features/marketing/demo-slices";
+import { ActionLink, Card, CardGrid, CtaBand, IconTile, MarketingHero, Section, type IconName } from "@/features/marketing/frame";
+import { ChessSlice, ChessStats } from "@/features/marketing/demo-slices";
 
 export const metadata: Metadata = {
   title: "Шахматка продаж",
   description: "Три режима шахматки WeDom: сетка, интерактивный фасад и презентация во весь экран.",
 };
+
+const MODE_ICON: IconName[] = ["grid", "layers", "building"];
 
 const MODES = [
   {
@@ -39,34 +41,33 @@ export default function ChessboardPage() {
             </ActionLink>
           </>
         }
+        aside={<ChessStats />}
       />
       <Section title="Три режима">
-        <Sheet>
-          <table className="w-full text-left text-[13px]">
-            <thead className="bg-subtle text-[12px] font-medium text-secondary">
-              <tr>
-                {["Режим", "Что на экране", "Где включают"].map((cell) => (
-                  <th key={cell} className="h-9 px-2 font-medium">
-                    {cell}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {MODES.map((mode) => (
-                <tr key={mode.name} className="border-t border-line">
-                  <td className="h-9 px-2 font-medium text-ink">{mode.name}</td>
-                  <td className="max-w-xl px-2 py-2 leading-5 text-secondary">{mode.screen}</td>
-                  <td className="px-2 text-secondary">{mode.who}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </Sheet>
+        <CardGrid cols={3}>
+          {MODES.map((mode, index) => (
+            <Card key={mode.name}>
+              <IconTile name={MODE_ICON[index] ?? "grid"} />
+              <h3 className="mt-4 text-[16px] font-semibold tracking-[-0.01em] text-ink">{mode.name}</h3>
+              <p className="mt-2 text-[14px] leading-6 text-secondary">{mode.screen}</p>
+              <div className="mt-4 border-t border-line pt-3 text-[13px] text-secondary">
+                Где включают: <span className="text-ink">{mode.who}</span>
+              </div>
+            </Card>
+          ))}
+        </CardGrid>
       </Section>
       <Section title="ЖК Демо-Парк, блок А" intro="Цифры взяты из демо-стенда. Полный фасад и полный экран открываются в шахматке." band>
         <ChessSlice />
       </Section>
+      <CtaBand title="Откройте шахматку в демо" text="Свободная ячейка открывает бронь или договор.">
+        <ActionLink href="/app/chess" tone="inverse">
+          Открыть шахматку
+        </ActionLink>
+        <ActionLink href="/pricing" tone="outline-inverse">
+          Посмотреть тариф
+        </ActionLink>
+      </CtaBand>
     </main>
   );
 }
