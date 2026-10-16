@@ -16,6 +16,9 @@ import {
   type Role,
 } from "@wedom/shared";
 import { Wordmark } from "@/components/brand/wordmark";
+import { NavIcon } from "@/components/shell/nav-icons";
+import { loadScope, setScope } from "@/lib/project-scope";
+import { usePermissions } from "@/lib/permissions";
 import { RouteWarmup } from "@/components/shell/route-warmup";
 import { Button, Modal } from "@wedom/ui";
 import { hydrate } from "@/lib/api-sync";
@@ -38,6 +41,8 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
   const [email, setEmail] = useState("director@wedom.demo");
   const [loginError, setLoginError] = useState("");
   const [menuOpen, setMenuOpen] = useState(false);
+  const perms = usePermissions();
+  const [project, setProject] = useState("");
   const [closedGroups, setClosedGroups] = useState<string[]>([]);
   const [collapsed, setCollapsed] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
@@ -47,6 +52,12 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
   const hint = MODULE_HINTS[moduleKey];
 
   useEffect(() => {
+    loadScope();
+    try {
+      setProject(window.localStorage.getItem("wedom.project") ?? "");
+    } catch {
+      /* storage is optional */
+    }
     try {
       setClosedGroups(JSON.parse(localStorage.getItem("wedom.nav.closed") ?? "[]"));
       setCollapsed(localStorage.getItem("wedom.nav.collapsed") === "1");
@@ -134,7 +145,26 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M15 6l-6 6 6 6" /></svg>
             </button>
           </div>
-          <div className="mt-3 border border-line bg-canvas px-2.5 py-2 text-[12px] leading-5 text-secondary" style={{ borderRadius: 6 }}>
+          <label className="mt-3 flex flex-col gap-1 text-[11px] text-secondary">
+            Жилой комплекс
+            <select
+              value={project}
+              onChange={(event) => {
+                setProject(event.target.value);
+                setScope(event.target.value);
+              }}
+              className="h-11 border border-line bg-surface px-2 text-[13px] text-ink md:h-8"
+              style={{ borderRadius: 6 }}
+            >
+              <option value="">Все комплексы</option>
+              {state.projects.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <div className="mt-2 border border-line bg-canvas px-2.5 py-2 text-[12px] leading-5 text-secondary" style={{ borderRadius: 6 }}>
             <div>
               Курс <span className="num text-ink">{rate ? formatRate(rate.buyUsdToTjs) : "—"}</span>
             </div>
@@ -146,10 +176,13 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
         </div>
         <nav className="min-h-0 flex-1 overflow-y-auto px-2 py-2">
           <Link href="/app" prefetch={false} className={`mb-2 flex h-11 items-center px-2.5 text-[13px] transition-colors duration-100 md:h-9 ${pathname === base ? "font-medium" : "hover:bg-canvas"}`} style={{ borderRadius: 6, background: pathname === base ? "#E7EEFB" : "transparent", color: pathname === base ? "#1E4BB5" : "#0B0D12" }}>
-            Главная
+            <span className="flex items-center gap-2.5">
+              <NavIcon name="home" />
+              Главная
+            </span>
           </Link>
           {NAV_GROUPS.map((group) => {
-            const items = MODULES.filter((item) => item.group === group.id && canSee(state.role, item.key) && (item.toggleable ? state.modules[item.key] !== false : true));
+            const items = MODULES.filter((item) => item.group === group.id && perms.canView(state.role, item.key) && (item.toggleable ? state.modules[item.key] !== false : true));
             if (!items.length) return null;
             return (
               <div key={group.id} className="mb-3">
@@ -179,7 +212,10 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
                         color: active ? "#1E4BB5" : "#0B0D12",
                       }}
                     >
-                      <span>{item.title}</span>
+                      <span className="flex min-w-0 items-center gap-2.5">
+                        <NavIcon name={item.key} />
+                        <span className="truncate">{item.title}</span>
+                      </span>
                       {item.key === "notifications" && unread > 0 ? (
                         <span className="num bg-[#FEE2E2] px-1.5 text-[11px] leading-5 text-[#7F1D1D]" style={{ borderRadius: 4 }}>{critical || unread}</span>
                       ) : null}

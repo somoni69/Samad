@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { MODULES, NAV_GROUPS, ROLE_LABEL, canSee } from "@wedom/shared";
+import { MODULES, NAV_GROUPS, ROLE_LABEL } from "@wedom/shared";
 import { Panel } from "@wedom/ui";
+import { usePermissions } from "@/lib/permissions";
 import { useDemo } from "@/lib/use-demo";
 
 const whole = (value: number, suffix: string) => `${Math.round(value).toLocaleString("ru-RU")} ${suffix}`;
@@ -18,6 +19,7 @@ function greeting(hour: number) {
 
 export default function HomePage() {
   const state = useDemo();
+  const perms = usePermissions();
   const user = state.users.find((item) => item.id === state.sessionUserId);
   const employee = state.employees.find((item) => item.id === user?.employeeId);
   const now = new Date();
@@ -36,7 +38,7 @@ export default function HomePage() {
   const monthPay = state.payments.filter((payment) => payment.status === "posted" && payment.paidAt.startsWith(month)).reduce((sum, payment) => sum + payment.amountTjs, 0);
   const newReq = state.requisitions.filter((item) => item.status === "open").length;
 
-  const modules = MODULES.filter((item) => canSee(state.role, item.key) && (item.toggleable ? state.modules[item.key] !== false : true));
+  const modules = MODULES.filter((item) => perms.canView(state.role, item.key) && (item.toggleable ? state.modules[item.key] !== false : true));
   const tiles = [
     { key: "today", href: "/app/today", title: "Дела на сегодня", value: `${open.length}`, unit: "задач", lines: [overdue ? `${overdue} просрочено` : "Просрочек нет", `${waiting} клиентов ждут ответа`], alert: overdue > 0 },
     { key: "cashbox", href: "/app/cashbox", title: "Касса", value: whole(tjs, "c."), unit: "", lines: [whole(usd, "$"), "Сейф и банк · все комплексы"] },

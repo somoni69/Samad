@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { MODULES, NAV_GROUPS, canSee, employeeById, ROLE_LABEL, telHref, type Role } from "@wedom/shared";
 import { Badge, Button, DataTable, KpiGrid, Modal, PageHeader, Panel, SelectField, Tabs, TextField, type DataColumn } from "@wedom/ui";
+import { ACTIONS, cellOf, usePermissions, type ActionId, type PermissionMatrix } from "@/lib/permissions";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
 
 type UserRow = {
@@ -104,7 +105,7 @@ export default function UsersPage() {
             value={tab}
             onChange={setTab}
           />
-          {tab === "matrix" ? <RoleMatrix /> : <DataTable exportName="users" rows={rows} columns={COLUMNS} getRowId={(row) => row.id} empty="Нет пользователей" />}
+          {tab === "matrix" ? <RoleMatrix editable={state.role === "director"} /> : <DataTable exportName="users" rows={rows} columns={COLUMNS} getRowId={(row) => row.id} empty="Нет пользователей" />}
           {open ? <UserModal onClose={() => setOpen(false)} /> : null}
         </>
       ) : (
@@ -114,50 +115,130 @@ export default function UsersPage() {
   );
 }
 
-function RoleMatrix() {
-  const sections = MODULES.filter((item) => item.group !== "general" || item.key !== "notifications");
+const NO_LIQUIDATE = new Set(["today", "leads", "clients", "chess", "client-portal", "warehouse", "schedule", "projects", "employees", "counterparties", "accounts", "categories", "users", "exchangerates", "sms", "reports", "housing", "notifications", "modules", "rules", "assistant"]);
+const NO_EXPORT = new Set(["notifications", "chess", "client-portal", "modules", "rules", "assistant", "today"]);
+const NO_CREATE = new Set(["notifications", "reports", "modules", "assistant"]);
+
+function applies(key: string, action: ActionId) {
+  if (action === "liquidate") return !NO_LIQUIDATE.has(key);
+  if (action === "export") return !NO_EXPORT.has(key);
+  if (action === "create" || action === "edit") return !NO_CREATE.has(key);
+  return true;
+}
+
+function RoleMatrix({ editable }: { editable: boolean }) {
+  const perms = usePermissions();
+  const [role, setRole] = useState<Role>("sales_manager");
+  const [draft, setDraft] = useState<PermissionMatrix>({});
+  const [dirty, setDirty] = useState(false);
+  const [message, setMessage] = useState("");
+  const sections = MODULES;
+  const shown = dirty ? draft : perms.matrix;
+  const countFor = (r: Role) => sections.filter((item) => cellOf(shown, r, item.key, "view")).length;
+
+  function toggle(key: string, action: ActionId, value: boolean) {
+    const next: PermissionMatrix = JSON.parse(JSON.stringify(dirty ? draft : perms.matrix));
+    const row = (next[role] ??= {});
+    const cell = (row[key] ??= {});
+    cell[action] = value;
+    if (action === "view" && !value) for (const other of ACTIONS) if (other.id !== "view") cell[other.id] = false;
+    if (action !== "view" && value) cell.view = true;
+    setDraft(next);
+    setDirty(true);
+    setMessage("");
+  }
+
+  async function save() {
+    try {
+      await perms.save(draft);
+      setDirty(false);
+      setMessage("Права сохранены. Смотреть: меню и главная применяют сразу; остальные действия записаны для ролей.");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Не удалось сохранить");
+    }
+  }
+
   return (
-    <Panel className="overflow-auto">
-      <p className="border-b border-line px-3 py-2 text-[12px] text-secondary">
-        Какие разделы меню видит роль. Права доступны для просмотра: в демо они заданы сборкой и не редактируются.
-      </p>
-      <table className="w-full border-separate border-spacing-0 text-left text-[13px]">
-        <thead className="sticky top-0 z-10">
-          <tr>
-            <th className="h-9 min-w-[200px] border-b border-line bg-subtle px-2 text-[12px] font-medium text-secondary">Раздел</th>
-            {ROLES.map((role) => (
-              <th key={role} className="h-9 border-b border-line bg-subtle px-2 text-center text-[12px] font-medium text-secondary">
-                <div className="min-w-[88px] leading-4">{ROLE_LABEL[role]}</div>
-                <div className="num text-[11px] font-normal text-muted">{sections.filter((item) => canSee(role, item.key)).length}</div>
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {NAV_GROUPS.map((group) => {
-            const items = sections.filter((item) => item.group === group.id);
-            if (!items.length) return null;
-            return [
-              <tr key={group.id}>
-                <td colSpan={ROLES.length + 1} className="h-8 border-b border-line bg-canvas px-2 text-[11px] font-medium uppercase tracking-[0.04em] text-muted">
-                  {group.title}
-                </td>
-              </tr>,
-              ...items.map((item) => (
-                <tr key={item.key} className="even:bg-[#fafbfd]">
-                  <td className="h-9 border-b border-line px-2 text-ink">{item.title}</td>
-                  {ROLES.map((role) => (
-                    <td key={role} className="h-9 border-b border-line px-2 text-center">
-                      {canSee(role, item.key) ? <span className="font-medium text-navy" aria-label="доступ есть">✓</span> : <span className="text-strong" aria-label="доступа нет">—</span>}
-                    </td>
-                  ))}
-                </tr>
-              )),
-            ];
-          })}
-        </tbody>
-      </table>
-    </Panel>
+    <div className="grid gap-3 md:grid-cols-[220px_minmax(0,1fr)]">
+      <Panel className="p-1.5">
+        {ROLES.map((item) => (
+          <button
+            key={item}
+            type="button"
+            onClick={() => setRole(item)}
+            className={`flex h-11 w-full items-center justify-between px-2.5 text-left text-[13px] transition-colors duration-100 md:h-9 ${role === item ? "bg-tint font-medium text-navy-hover" : "text-ink hover:bg-canvas"}`}
+            style={{ borderRadius: 6 }}
+          >
+            <span>{ROLE_LABEL[item]}</span>
+            <span className="num text-[12px] text-secondary">{countFor(item)}</span>
+          </button>
+        ))}
+      </Panel>
+      <Panel className="overflow-auto">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-3 py-2">
+          <p className="text-[12px] text-secondary">
+            {editable ? "Отметьте, что разрешено роли. Сохраняется в базе, изменение попадает в журнал." : "Права видны для просмотра. Менять их может только директор."}
+          </p>
+          {editable ? (
+            <div className="flex gap-2">
+              <Button disabled={!dirty} onClick={() => { setDirty(false); setMessage(""); }}>
+                Отменить изменения
+              </Button>
+              <Button variant="primary" disabled={!dirty} onClick={save}>
+                Сохранить права
+              </Button>
+            </div>
+          ) : null}
+        </div>
+        {message ? <p className="border-b border-line bg-canvas px-3 py-1.5 text-[12px] text-ink">{message}</p> : null}
+        <table className="w-full border-separate border-spacing-0 text-left text-[13px]">
+          <thead className="sticky top-0 z-10">
+            <tr>
+              <th className="h-9 min-w-[180px] border-b border-line bg-subtle px-2 text-[12px] font-medium text-secondary">Раздел · {ROLE_LABEL[role]}</th>
+              {ACTIONS.map((action) => (
+                <th key={action.id} className="h-9 border-b border-line bg-subtle px-2 text-center text-[12px] font-medium text-secondary">
+                  {action.label}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {NAV_GROUPS.map((group) => {
+              const items = sections.filter((item) => item.group === group.id);
+              if (!items.length) return null;
+              return [
+                <tr key={group.id}>
+                  <td colSpan={ACTIONS.length + 1} className="h-8 border-b border-line bg-canvas px-2 text-[11px] font-medium uppercase tracking-[0.04em] text-muted">
+                    {group.title}
+                  </td>
+                </tr>,
+                ...items.map((item) => (
+                  <tr key={item.key} className="even:bg-[#fafbfd]">
+                    <td className="h-9 border-b border-line px-2 text-ink">{item.title}</td>
+                    {ACTIONS.map((action) => (
+                      <td key={action.id} className="h-9 border-b border-line px-2 text-center">
+                        {applies(item.key, action.id) ? (
+                          <input
+                            type="checkbox"
+                            className="h-4 w-4 accent-[#2B5ED3]"
+                            checked={cellOf(shown, role, item.key, action.id)}
+                            disabled={!editable || (role === "director" && action.id === "view" && (item.key === "users" || item.key === "modules"))}
+                            aria-label={`${item.title}: ${action.label}`}
+                            onChange={(event) => toggle(item.key, action.id, event.target.checked)}
+                          />
+                        ) : (
+                          <span className="text-strong">—</span>
+                        )}
+                      </td>
+                    ))}
+                  </tr>
+                )),
+              ];
+            })}
+          </tbody>
+        </table>
+      </Panel>
+    </div>
   );
 }
 function UserModal({ onClose }: { onClose: () => void }) {
