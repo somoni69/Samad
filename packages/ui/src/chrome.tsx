@@ -26,7 +26,7 @@ export function PageHeader({
 export function KpiGrid({ items }: { items: { label: string; value: string; hint?: string }[] }) {
   return (
     <div
-      className="mb-4 grid grid-cols-2 gap-px overflow-hidden border border-line bg-line md:[grid-template-columns:repeat(var(--kpi-cols),minmax(0,1fr))] [&>*:last-child:nth-child(odd)]:col-span-2 md:[&>*:last-child:nth-child(odd)]:col-span-1"
+      className="mb-4 grid grid-cols-2 gap-px overflow-hidden border border-line bg-line kpi-grid"
       style={{ borderRadius: 6, boxShadow: "0 1px 2px rgba(11, 13, 18, 0.04)", "--kpi-cols": Math.max(items.length, 1) } as React.CSSProperties}
     >
       {items.map((item) => (

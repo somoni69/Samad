@@ -29,6 +29,8 @@ export default function LeadsPage() {
   const [tab, setTab] = useState("funnel");
   const [filter, setFilter] = useState<LeadFilter>("all");
   const [open, setOpen] = useState(false);
+  const [dragId, setDragId] = useState<string | null>(null);
+  const [overStage, setOverStage] = useState<LeadStage | null>(null);
   const waiting = state.leads.filter((lead) => lead.waiting).length;
   const reminders = state.leads.filter((lead) => lead.nextFollowupAt).length;
   const visible = useMemo(() => state.leads.filter((lead) => matchLead(lead, filter)), [state.leads, filter]);
@@ -90,17 +92,34 @@ export default function LeadsPage() {
           </FilterBar>
           {tab === "funnel" ? (
             <div className="overflow-x-auto">
-              <div className="grid gap-2" style={{ gridTemplateColumns: "repeat(6, minmax(240px, 1fr))", minWidth: 1440 }}>
+              <div className="grid gap-2" style={{ gridTemplateColumns: "repeat(6, minmax(216px, 1fr))", minWidth: 1320 }}>
                 {LEAD_STAGES.map((stage) => {
                   const items = visible.filter((lead) => lead.stage === stage);
                   return (
-                    <Panel key={stage} className="min-w-[240px] p-2">
+                    <div
+                      key={stage}
+                      onDragOver={(event) => {
+                        if (!dragId) return;
+                        event.preventDefault();
+                        event.dataTransfer.dropEffect = "move";
+                        if (overStage !== stage) setOverStage(stage);
+                      }}
+                      onDrop={(event) => {
+                        event.preventDefault();
+                        const id = event.dataTransfer.getData("text/plain") || dragId;
+                        const lead = state.leads.find((row) => row.id === id);
+                        setDragId(null);
+                        setOverStage(null);
+                        if (lead && lead.stage !== stage) actions.moveLead(lead.id, stage);
+                      }}
+                    >
+                    <Panel className={`min-w-[216px] p-2 transition-colors duration-[120ms] ${overStage === stage && dragId ? "!border-navy !bg-tint" : ""}`}>
                       <div className="mb-2 h-0.5" style={{ background: STAGE_MARK[stage] }} />
                       <div className="mb-2 flex items-center justify-between gap-2">
                         <h2 className="text-[13px] font-medium text-ink">{STAGE_LABEL[stage]}</h2>
                         <span className="num text-[12px] text-secondary">{items.length}</span>
                       </div>
-                      <div className="flex min-h-24 flex-col gap-2">
+                      <div className="flex min-h-24 flex-col gap-1.5">
                         {items.length === 0 ? <p className="text-[12px] text-muted">Пусто</p> : null}
                         {items.map((lead) => (
                           <LeadCard
@@ -109,10 +128,17 @@ export default function LeadsPage() {
                             projectName={projectById(state, lead.projectId)?.name ?? "—"}
                             managerName={employeeById(state, lead.managerId)?.fullName ?? "—"}
                             onMove={(next) => actions.moveLead(lead.id, next)}
+                            dragging={dragId === lead.id}
+                            onDragStart={() => setDragId(lead.id)}
+                            onDragEnd={() => {
+                              setDragId(null);
+                              setOverStage(null);
+                            }}
                           />
                         ))}
                       </div>
                     </Panel>
+                    </div>
                   );
                 })}
               </div>
@@ -146,39 +172,82 @@ function LeadCard({
   projectName,
   managerName,
   onMove,
+  dragging,
+  onDragStart,
+  onDragEnd,
 }: {
   lead: Lead;
   projectName: string;
   managerName: string;
   onMove: (stage: LeadStage) => void;
+  dragging: boolean;
+  onDragStart: () => void;
+  onDragEnd: () => void;
 }) {
+  const [expanded, setExpanded] = useState(false);
   const note = lead.notes.at(-1)?.text ?? "—";
+  const chip = "inline-flex h-5 items-center whitespace-nowrap border border-line bg-canvas px-1.5 text-[11px] text-secondary";
   return (
-    <article className="border border-line bg-canvas p-2" style={{ borderRadius: 4 }}>
-      <h3 className="text-[13px] font-medium text-ink">{lead.clientName}</h3>
-      <div className="mt-1">
+    <article
+      draggable
+      onDragStart={(event) => {
+        event.dataTransfer.setData("text/plain", lead.id);
+        event.dataTransfer.effectAllowed = "move";
+        onDragStart();
+      }}
+      onDragEnd={onDragEnd}
+      className={`cursor-grab border border-line bg-surface p-2 transition-[opacity,border-color] duration-[120ms] hover:border-strong active:cursor-grabbing ${dragging ? "opacity-40" : ""}`}
+      style={{ borderRadius: 6 }}
+    >
+      <h3 className="truncate text-[13px] font-medium leading-5 text-ink" title={lead.clientName}>
+        {lead.clientName}
+      </h3>
+      <div className="mt-1 text-[12px]">
         <PhoneActions phone={lead.phone} wrap />
       </div>
-      <dl className="mt-2 grid grid-cols-[72px_minmax(0,1fr)] gap-x-2 gap-y-1 text-[12px]">
-        <dt className="text-secondary">Источник</dt>
-        <dd>{SOURCE_LABEL[lead.source]}</dd>
-        <dt className="text-secondary">ЖК</dt>
-        <dd>{projectName}</dd>
-        <dt className="text-secondary">Комнаты</dt>
-        <dd>{lead.roomsLabel}</dd>
-        <dt className="text-secondary">Бюджет</dt>
-        <dd className="num">{formatMoney(lead.budget, lead.budgetCurrency)}</dd>
-        <dt className="text-secondary">Менеджер</dt>
-        <dd>{managerName}</dd>
-      </dl>
-      <p className="mt-2 text-[12px] leading-4 text-ink">{note}</p>
-      <SelectField className="mt-2" label="Этап" aria-label="Перевести лид" value={lead.stage} onChange={(event) => onMove(event.target.value as LeadStage)}>
-        {LEAD_STAGES.map((stage) => (
-          <option key={stage} value={stage}>
-            {STAGE_LABEL[stage]}
-          </option>
-        ))}
-      </SelectField>
+      <div className="mt-1.5 flex flex-wrap gap-1">
+        <span className={`${chip} num text-ink`} style={{ borderRadius: 4 }}>
+          {formatMoney(lead.budget, lead.budgetCurrency)}
+        </span>
+        <span className={chip} style={{ borderRadius: 4 }}>
+          {lead.roomsLabel}
+        </span>
+        <span className={chip} style={{ borderRadius: 4 }}>
+          {SOURCE_LABEL[lead.source]}
+        </span>
+      </div>
+      <div className="mt-1.5 flex items-start gap-2">
+        <button
+          type="button"
+          onClick={() => setExpanded((value) => !value)}
+          aria-expanded={expanded}
+          className="flex min-h-9 min-w-0 flex-1 items-start gap-1 text-left text-[12px] leading-4 text-secondary transition-colors duration-[120ms] hover:text-ink md:min-h-0"
+        >
+          <span className={expanded ? "min-w-0" : "min-w-0 flex-1 truncate"}>{expanded ? note : `${managerName} · ${note}`}</span>
+          <span aria-hidden className="shrink-0 text-muted">{expanded ? "−" : "+"}</span>
+        </button>
+        <select
+          aria-label="Перевести лид"
+          value={lead.stage}
+          onChange={(event) => onMove(event.target.value as LeadStage)}
+          className="h-9 w-[84px] shrink-0 border border-line bg-surface px-1 text-[11px] text-ink outline-none transition-[border-color,box-shadow] duration-[120ms] hover:border-strong focus:border-navy focus:shadow-[0_0_0_3px_#d2dffa] md:h-6"
+          style={{ borderRadius: 4 }}
+        >
+          {LEAD_STAGES.map((stage) => (
+            <option key={stage} value={stage}>
+              {STAGE_LABEL[stage]}
+            </option>
+          ))}
+        </select>
+      </div>
+      {expanded ? (
+        <dl className="mt-1 grid grid-cols-[64px_minmax(0,1fr)] gap-x-2 gap-y-0.5 border-t border-line pt-1.5 text-[12px]">
+          <dt className="text-secondary">ЖК</dt>
+          <dd>{projectName}</dd>
+          <dt className="text-secondary">Менеджер</dt>
+          <dd>{managerName}</dd>
+        </dl>
+      ) : null}
     </article>
   );
 }
