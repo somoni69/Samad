@@ -12,7 +12,7 @@ import {
   type Currency,
   type InvoiceSettlement,
 } from "@wedom/shared";
-import { Badge, Button, DataTable, Modal, NumberField, PageHeader, Panel, SelectField, TextArea, TextField, type DataColumn } from "@wedom/ui";
+import { Badge, Button, DataTable, Modal, NumberField, PageHeader, Panel, SelectField, Tabs, TextArea, TextField, type DataColumn } from "@wedom/ui";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
 
 interface InvoiceLineDraft {
@@ -61,6 +61,7 @@ export default function InvoicesPage() {
   const state = useDemo();
   const actions = useDemoActions();
   const [creating, setCreating] = useState(false);
+  const [tab, setTab] = useState("posted");
   const [draft, setDraft] = useState<InvoiceDraft>(() => blankInvoice(state.today, state.projects[0]?.id ?? "", state.counterparties[0]?.id ?? ""));
   const [formError, setFormError] = useState("");
   const [openedId, setOpenedId] = useState<string | null>(null);
@@ -259,7 +260,16 @@ export default function InvoicesPage() {
           </Button>
         }
       />
-      <DataTable exportName="invoices" rows={state.invoices} columns={columns} getRowId={(row) => row.id} onRowClick={(row) => setOpenedId(row.id)} empty="Нет накладных" />
+      <Tabs
+        tabs={[
+          { id: "posted", label: "Активные", count: state.invoices.filter((row) => row.status === "posted").length },
+          { id: "liquidated", label: "Ликвидированные", count: state.invoices.filter((row) => row.status !== "posted").length },
+          { id: "all", label: "Все", count: state.invoices.length },
+        ]}
+        value={tab}
+        onChange={setTab}
+      />
+      <DataTable exportName="invoices" rows={tab === "all" ? state.invoices : state.invoices.filter((row) => (tab === "posted") === (row.status === "posted"))} columns={columns} getRowId={(row) => row.id} onRowClick={(row) => setOpenedId(row.id)} empty="Нет накладных" />
       {opened ? (
         <Panel className="mt-3 px-3 py-3">
           <div className="text-[13px] font-medium text-ink">Строки {opened.number}</div>

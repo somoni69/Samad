@@ -73,6 +73,58 @@ export function FilterBar({ children }: { children: ReactNode }) {
   return <div className="mb-3 flex flex-wrap items-end gap-2 border border-line bg-surface px-3 py-2.5" style={{ borderRadius: 6, boxShadow: "0 1px 2px rgba(11, 13, 18, 0.04)" }}>{children}</div>;
 }
 
+/** Ready periods plus «с / по» dates; values are ISO yyyy-mm-dd, empty means no limit. */
+export function PeriodFilter({
+  today,
+  from,
+  to,
+  onChange,
+}: {
+  today: string;
+  from: string;
+  to: string;
+  onChange: (range: { from: string; to: string }) => void;
+}) {
+  const shift = (days: number) => new Date(Date.parse(today) + days * 86_400_000).toISOString().slice(0, 10);
+  const presets: Record<string, { from: string; to: string }> = {
+    today: { from: today, to: today },
+    week: { from: shift(-6), to: today },
+    month: { from: `${today.slice(0, 7)}-01`, to: today },
+    quarter: { from: shift(-89), to: today },
+    year: { from: `${today.slice(0, 4)}-01-01`, to: today },
+  };
+  const current = Object.entries(presets).find(([, range]) => range.from === from && range.to === to)?.[0] ?? "";
+  const field = "h-11 border border-line bg-surface px-2 text-[13px] text-ink outline-none transition-[border-color,box-shadow] duration-[120ms] hover:border-strong focus:border-navy focus:shadow-[0_0_0_3px_#d2dffa] md:h-8";
+  return (
+    <>
+      <label className="flex min-w-0 flex-col gap-1 text-[12px] text-secondary">
+        Готовый период
+        <select className={field} style={{ borderRadius: 6 }} value={current} onChange={(event) => onChange(presets[event.target.value] ?? { from, to })}>
+          <option value="">Свой период</option>
+          <option value="today">Сегодня</option>
+          <option value="week">7 дней</option>
+          <option value="month">Месяц</option>
+          <option value="quarter">90 дней</option>
+          <option value="year">Год</option>
+        </select>
+      </label>
+      <label className="flex min-w-0 flex-col gap-1 text-[12px] text-secondary">
+        с
+        <input type="date" className={field} style={{ borderRadius: 6 }} value={from} max={to || undefined} onChange={(event) => onChange({ from: event.target.value, to })} />
+      </label>
+      <label className="flex min-w-0 flex-col gap-1 text-[12px] text-secondary">
+        по
+        <input type="date" className={field} style={{ borderRadius: 6 }} value={to} min={from || undefined} onChange={(event) => onChange({ from, to: event.target.value })} />
+      </label>
+      {from || to ? (
+        <button type="button" className="h-11 px-2 text-[12px] text-navy hover:text-navy-hover md:h-8" onClick={() => onChange({ from: "", to: "" })}>
+          Сбросить период
+        </button>
+      ) : null}
+    </>
+  );
+}
+
 export function Panel({ children, className }: { children: ReactNode; className?: string }) {
   return (
     <section className={cn("border border-line bg-surface", className)} style={{ borderRadius: 6, boxShadow: "0 1px 2px rgba(11, 13, 18, 0.04)" }}>

@@ -16,7 +16,7 @@ import {
   type DocStatus,
   type PaymentType,
 } from "@wedom/shared";
-import { Badge, Button, DataTable, FilterBar, KpiGrid, Modal, PageHeader, SelectField, TextField, type DataColumn } from "@wedom/ui";
+import { Badge, Button, DataTable, FilterBar, KpiGrid, Modal, PageHeader, PeriodFilter, SelectField, Tabs, TextField, type DataColumn } from "@wedom/ui";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
 import { DOC_LABEL, PAYMENT_LABEL } from "@/features/sales/labels";
 
@@ -43,8 +43,9 @@ export default function IncomePage() {
   const state = useDemo();
   const actions = useDemoActions();
   const [search, setSearch] = useState("");
-  const [status, setStatus] = useState<"" | DocStatus>("");
+  const [status, setStatus] = useState<"" | DocStatus>("posted");
   const [paymentType, setPaymentType] = useState<"" | PaymentType>("");
+  const [range, setRange] = useState({ from: "", to: "" });
   const [target, setTarget] = useState<IncomeRow | null>(null);
   const [reason, setReason] = useState("");
 
@@ -54,11 +55,13 @@ export default function IncomePage() {
     const filtered = journal.filter((row) => {
       if (status && row.status !== status) return false;
       if (paymentType && row.paymentType !== paymentType) return false;
+      if (range.from && row.paidAt.slice(0, 10) < range.from) return false;
+      if (range.to && row.paidAt.slice(0, 10) > range.to) return false;
       if (!needle) return true;
       return `${row.clientName} ${row.unitNumber} ${row.purpose} ${row.projectName} ${row.blockName}`.toLocaleLowerCase("ru").includes(needle);
     });
     return filtered.map((row, index) => ({ ...row, n: index + 1 }));
-  }, [journal, search, status, paymentType]);
+  }, [journal, search, status, paymentType, range]);
 
   const postedUsd = sum2(journal.filter((row) => row.status === "posted").map((row) => row.amountUsd));
   const postedTjs = sum2(journal.filter((row) => row.status === "posted").map((row) => row.amountTjs));
@@ -190,11 +193,6 @@ export default function IncomePage() {
       />
       <FilterBar>
         <TextField className="w-64" label="Поиск" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="ФИО, помещение, назначение" />
-        <SelectField label="Статус" value={status} onChange={(event) => setStatus(event.target.value as "" | DocStatus)}>
-          <option value="">Все</option>
-          <option value="posted">Проведён</option>
-          <option value="liquidated">Ликвидирован</option>
-        </SelectField>
         <SelectField label="Тип" value={paymentType} onChange={(event) => setPaymentType(event.target.value as "" | PaymentType)}>
           <option value="">Все</option>
           {(Object.keys(PAYMENT_LABEL) as PaymentType[]).map((item) => (
@@ -203,7 +201,17 @@ export default function IncomePage() {
             </option>
           ))}
         </SelectField>
+        <PeriodFilter today={state.today} from={range.from} to={range.to} onChange={setRange} />
       </FilterBar>
+      <Tabs
+        tabs={[
+          { id: "posted", label: "Успешные", count: journal.filter((row) => row.status === "posted").length },
+          { id: "liquidated", label: "Ликвидированные", count: liquidated },
+          { id: "", label: "Все", count: journal.length },
+        ]}
+        value={status}
+        onChange={(id) => setStatus(id as "" | DocStatus)}
+      />
       <DataTable search={false} rows={rows} columns={columns} getRowId={(row) => row.id} empty="Нет платежей" />
       <Modal
         open={Boolean(target)}

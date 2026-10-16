@@ -9,7 +9,7 @@ import {
   type CashTransaction,
   type CashType,
 } from "@wedom/shared";
-import { Badge, Button, DataTable, FilterBar, PageHeader, SelectField, type DataColumn } from "@wedom/ui";
+import { Badge, Button, DataTable, FilterBar, PageHeader, PeriodFilter, SelectField, Tabs, type DataColumn } from "@wedom/ui";
 import { useDemo } from "@/lib/use-demo";
 import { downloadCsv } from "./csv";
 import { Money } from "./display";
@@ -28,6 +28,8 @@ export function CashJournal({
   const state = useDemo();
   const [projectId, setProjectId] = useState("");
   const [categoryId, setCategoryId] = useState("");
+  const [tab, setTab] = useState("posted");
+  const [range, setRange] = useState({ from: "", to: "" });
   const categories = state.categories.filter((category) => category.kind === kind);
 
   const filtered = useMemo(() => {
@@ -35,13 +37,15 @@ export function CashJournal({
       .filter((tx) => tx.type === kind)
       .filter((tx) => (projectId ? tx.projectId === projectId : true))
       .filter((tx) => (categoryId ? tx.categoryId === categoryId : true))
+      .filter((tx) => (!range.from || tx.txDate.slice(0, 10) >= range.from) && (!range.to || tx.txDate.slice(0, 10) <= range.to))
       .sort((a, b) => b.txDate.localeCompare(a.txDate) || b.number.localeCompare(a.number));
-  }, [state.cashTx, kind, projectId, categoryId]);
+  }, [state.cashTx, kind, projectId, categoryId, range]);
 
   const posted = filtered.filter((tx) => tx.status === "posted");
   const liquidated = filtered.filter((tx) => tx.status === "liquidated");
 
   const columns: DataColumn<CashTransaction>[] = [
+    { id: "number", header: kind === "income" ? "№ ПКО" : "№ РКО", width: "96px", sortValue: (row) => row.number, cell: (row) => <span className="num">{row.number}</span> },
     {
       id: "date",
       header: "Дата",
@@ -162,22 +166,24 @@ export function CashJournal({
             </option>
           ))}
         </SelectField>
+        <PeriodFilter today={state.today} from={range.from} to={range.to} onChange={setRange} />
       </FilterBar>
+      <Tabs
+        tabs={[
+          { id: "posted", label: "Активные", count: posted.length },
+          { id: "liquidated", label: "Ликвидированные", count: liquidated.length },
+          { id: "all", label: "Все", count: filtered.length },
+        ]}
+        value={tab}
+        onChange={setTab}
+      />
+      {tab === "liquidated" ? <p className="mb-2 text-[12px] text-secondary">Эти ордера не входят в итог проведённых.</p> : null}
       <DataTable
-        rows={posted}
+        rows={tab === "posted" ? posted : tab === "liquidated" ? liquidated : filtered}
         columns={columns}
         getRowId={(row) => row.id}
-        empty={kind === "income" ? "Нет проведённых приходов" : "Нет проведённых расходов"}
+        empty={tab === "liquidated" ? "Нет ликвидированных" : kind === "income" ? "Нет проведённых приходов" : "Нет проведённых расходов"}
       />
-      {liquidated.length > 0 ? (
-        <>
-          <h2 className="mb-2 mt-4 text-[13px] font-medium text-ink">
-            Ликвидированные <span className="num text-secondary">{liquidated.length}</span>
-          </h2>
-          <p className="mb-2 text-[12px] text-secondary">Эти ордера не входят в итог проведённых.</p>
-          <DataTable rows={liquidated} columns={columns} getRowId={(row) => row.id} empty="Нет ликвидированных" />
-        </>
-      ) : null}
     </>
   );
 }

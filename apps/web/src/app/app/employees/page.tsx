@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { formatMoney, sum2, telHref, type Employee } from "@wedom/shared";
-import { Badge, Button, DataTable, KpiGrid, Modal, NumberField, PageHeader, TextField, type DataColumn } from "@wedom/ui";
+import { Badge, Button, DataTable, KpiGrid, Modal, NumberField, PageHeader, Tabs, TextField, type DataColumn } from "@wedom/ui";
 import { parseDecimal } from "@/features/directories/parse";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
 
@@ -80,8 +80,10 @@ const COLUMNS: DataColumn<EmployeeRow>[] = [
 export default function EmployeesPage() {
   const state = useDemo();
   const [open, setOpen] = useState(false);
+  const [tab, setTab] = useState("active");
   const rows = state.employees.map((employee, index) => ({ ...employee, n: index + 1 }));
   const active = rows.filter((row) => row.status === "active").length;
+  const shown = tab === "all" ? rows : rows.filter((row) => (tab === "active" ? row.status === "active" : row.status !== "active"));
 
   return (
     <>
@@ -101,7 +103,16 @@ export default function EmployeesPage() {
           { label: "Фонд окладов", value: formatMoney(sum2(rows.map((row) => row.salaryTjs)), "TJS") },
         ]}
       />
-      <DataTable exportName="employees" rows={rows} columns={COLUMNS} getRowId={(row) => row.id} empty="Нет сотрудников" />
+      <Tabs
+        tabs={[
+          { id: "active", label: "Работают", count: active },
+          { id: "fired", label: "Уволены", count: rows.length - active },
+          { id: "all", label: "Все", count: rows.length },
+        ]}
+        value={tab}
+        onChange={setTab}
+      />
+      <DataTable exportName="employees" rows={shown} columns={COLUMNS} getRowId={(row) => row.id} empty="Нет сотрудников" />
       {open ? <EmployeeModal onClose={() => setOpen(false)} /> : null}
     </>
   );

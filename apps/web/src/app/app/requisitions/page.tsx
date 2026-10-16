@@ -9,7 +9,7 @@ import {
   type RequisitionStatus,
   type RequisitionType,
 } from "@wedom/shared";
-import { Badge, Button, DataTable, Modal, NumberField, PageHeader, Panel, SelectField, TextField, type BadgeTone, type DataColumn } from "@wedom/ui";
+import { Badge, Button, DataTable, Modal, NumberField, PageHeader, Panel, SelectField, Tabs, TextField, type BadgeTone, type DataColumn } from "@wedom/ui";
 import { escapeHtml, openPrint } from "@/features/print/open-print";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
 
@@ -40,6 +40,7 @@ export default function RequisitionsPage() {
   const state = useDemo();
   const actions = useDemoActions();
   const [open, setOpen] = useState(false);
+  const [tab, setTab] = useState("all");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [type, setType] = useState<RequisitionType>("writeoff");
@@ -210,8 +211,18 @@ export default function RequisitionsPage() {
           </Button>
         }
       />
+      <Tabs
+        tabs={[
+          { id: "open", label: "Новые", count: state.requisitions.filter((row) => row.status === "open").length },
+          { id: "issued", label: "Отпущено", count: state.requisitions.filter((row) => row.status === "issued").length },
+          { id: "cancelled", label: "Отменённые", count: state.requisitions.filter((row) => row.status === "cancelled").length },
+          { id: "all", label: "Все", count: state.requisitions.length },
+        ]}
+        value={tab}
+        onChange={setTab}
+      />
       <DataTable exportName="requisitions"
-        rows={state.requisitions}
+        rows={tab === "all" ? state.requisitions : state.requisitions.filter((row) => row.status === tab)}
         columns={columns}
         getRowId={(row) => row.id}
         onRowClick={(row) => setSelectedId(row.id)}
