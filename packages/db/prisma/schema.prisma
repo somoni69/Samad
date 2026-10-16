@@ -8,6 +8,7 @@ datasource db {
 }
 
 model Tenant {
+  appRecords AppRecord[]
   id                String   @id
   name              String
   inn               String
@@ -371,6 +372,22 @@ model WorkTask {
   assigneeId String
   mine       Boolean
   tenant     Tenant  @relation(fields: [tenantId], references: [id])
+}
+
+/// Small JSON documents the UI keeps per tenant: role permissions, online payments to review, campaigns, links, task extras, scan metadata.
+model AppRecord {
+  id        String   @id
+  tenantId  String
+  kind      String
+  key       String
+  data      Json
+  createdBy String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  tenant    Tenant   @relation(fields: [tenantId], references: [id])
+
+  @@unique([tenantId, kind, key])
+  @@index([tenantId, kind])
 }
 
 model Notification {
