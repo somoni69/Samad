@@ -1,0 +1,117 @@
+"use client";
+
+import { useState } from "react";
+import { clientById, formatDate, formatMoney } from "@wedom/shared";
+import { Badge, Button, Modal, NumberField, SelectField, TextField } from "@wedom/ui";
+import { useRecords } from "@/lib/records";
+import { useDemo, useDemoActions } from "@/lib/use-demo";
+
+type OnlinePayment = {
+  contractId: string;
+  contractNumber: string;
+  clientName: string;
+  amount: number;
+  currency: "USD" | "TJS";
+  reference: string;
+  date: string;
+  status: "review" | "accepted" | "rejected";
+};
+
+/** Online payments waiting for a decision. These are notes about transfers the client says they made (no payment gateway is connected): accepting posts a normal payment. */
+export function useOnlineReviewCount() {
+  const records = useRecords<OnlinePayment>("online_payment");
+  return records.items.filter((row) => row.data.status === "review").length;
+}
+
+export function OnlinePaymentsModal({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const state = useDemo();
+  const actions = useDemoActions();
+  const records = useRecords<OnlinePayment>("online_payment");
+  const [contractId, setContractId] = useState("");
+  const [amount, setAmount] = useState("");
+  const [reference, setReference] = useState("");
+  const [error, setError] = useState("");
+
+  const contracts = state.contracts.filter((row) => row.status === "active");
+  const items = [...records.items].reverse();
+
+  async function add() {
+    const contract = contracts.find((row) => row.id === contractId);
+    const value = Number(amount.replace(",", "."));
+    if (!contract || !(value > 0)) {
+      setError("Выберите договор и укажите сумму.");
+      return;
+    }
+    try {
+      await records.save({
+        contractId: contract.id,
+        contractNumber: contract.number,
+        clientName: clientById(state, contract.clientId)?.fullName ?? "",
+        amount: value,
+        currency: contract.currency as "USD" | "TJS",
+        reference: reference.trim(),
+        date: state.today,
+        status: "review",
+      });
+      setAmount("");
+      setReference("");
+      setError("");
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : "Не удалось сохранить");
+    }
+  }
+
+  async function decide(key: string, row: OnlinePayment, status: "accepted" | "rejected") {
+    if (status === "accepted") {
+      actions.postPayment({ contractId: row.contractId, amount: row.amount, paidAt: state.today, paymentType: "installment", purpose: `Онлайн-оплата ${row.reference}`.trim() });
+    }
+    await records.save({ ...row, status }, key);
+  }
+
+  return (
+    <Modal open={open} title="Онлайн-оплаты на разборе" onClose={onClose} footer={<Button onClick={onClose}>Закрыть</Button>}>
+      <p className="mb-3 text-[12px] leading-4 text-muted">Платёжный шлюз не подключён: здесь записи о переводах, о которых сообщил клиент. «Принять» проводит обычный платёж по договору.</p>
+      <div className="mb-3 grid gap-2 sm:grid-cols-[1fr_120px_1fr_auto] sm:items-end">
+        <SelectField label="Договор" value={contractId} onChange={(event) => setContractId(event.target.value)}>
+          <option value="">Выберите</option>
+          {contracts.slice(0, 200).map((row) => (
+            <option key={row.id} value={row.id}>
+              {row.number} · {clientById(state, row.clientId)?.fullName ?? ""}
+            </option>
+          ))}
+        </SelectField>
+        <NumberField label="Сумма" value={amount} onChange={(event) => setAmount(event.target.value)} />
+        <TextField label="Номер перевода" value={reference} onChange={(event) => setReference(event.target.value)} />
+        <Button variant="primary" onClick={add}>
+          Добавить
+        </Button>
+      </div>
+      {error ? <p className="mb-2 text-[12px] text-[#7F1D1D]">{error}</p> : null}
+      {items.length === 0 ? <p className="py-6 text-center text-[13px] text-secondary">Записей нет</p> : null}
+      <ul className="grid gap-2">
+        {items.map((row) => (
+          <li key={row.key} className="flex flex-wrap items-center justify-between gap-2 border border-line px-3 py-2 text-[13px]" style={{ borderRadius: 6 }}>
+            <div className="min-w-0">
+              <div className="font-medium text-ink">
+                {row.data.clientName || "—"} · <span className="num">{row.data.contractNumber}</span>
+              </div>
+              <div className="text-[12px] text-secondary">
+                <span className="num">{formatMoney(row.data.amount, row.data.currency)}</span> · {formatDate(row.data.date)} {row.data.reference ? `· ${row.data.reference}` : ""}
+              </div>
+            </div>
+            {row.data.status === "review" ? (
+              <div className="flex gap-2">
+                <Button variant="primary" onClick={() => decide(row.key, row.data, "accepted")}>
+                  Принять
+                </Button>
+                <Button onClick={() => decide(row.key, row.data, "rejected")}>Отклонить</Button>
+              </div>
+            ) : (
+              <Badge tone={row.data.status === "accepted" ? "sold" : "overdue"}>{row.data.status === "accepted" ? "Принято" : "Отклонено"}</Badge>
+            )}
+          </li>
+        ))}
+      </ul>
+    </Modal>
+  );
+}

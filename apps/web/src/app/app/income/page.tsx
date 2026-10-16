@@ -19,6 +19,7 @@ import {
 import { Badge, Button, DataTable, FilterBar, KpiGrid, Modal, PageHeader, PeriodFilter, SelectField, Tabs, TextField, type DataColumn } from "@wedom/ui";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
 import { DOC_LABEL, PAYMENT_LABEL } from "@/features/sales/labels";
+import { OnlinePaymentsModal, useOnlineReviewCount } from "@/features/sales/online-payments";
 
 type IncomeRow = {
   id: string;
@@ -45,6 +46,8 @@ export default function IncomePage() {
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState<"" | DocStatus>("posted");
   const [paymentType, setPaymentType] = useState<"" | PaymentType>("");
+  const [onlineOpen, setOnlineOpen] = useState(false);
+  const onlineCount = useOnlineReviewCount();
   const [range, setRange] = useState({ from: "", to: "" });
   const [target, setTarget] = useState<IncomeRow | null>(null);
   const [reason, setReason] = useState("");
@@ -179,9 +182,14 @@ export default function IncomePage() {
         title="Платежи"
         description="Журнал оплат покупателей. Ликвидация списывает проведённую сумму и требует причину."
         actions={
-          <Button variant="secondary" onClick={download}>
-            CSV
-          </Button>
+          <>
+            <Button variant="secondary" onClick={() => setOnlineOpen(true)}>
+              Онлайн-оплаты · на разборе {onlineCount}
+            </Button>
+            <Button variant="secondary" onClick={download}>
+              CSV
+            </Button>
+          </>
         }
       />
       <KpiGrid
@@ -213,6 +221,7 @@ export default function IncomePage() {
         onChange={(id) => setStatus(id as "" | DocStatus)}
       />
       <DataTable search={false} rows={rows} columns={columns} getRowId={(row) => row.id} empty="Нет платежей" />
+      <OnlinePaymentsModal open={onlineOpen} onClose={() => setOnlineOpen(false)} />
       <Modal
         open={Boolean(target)}
         title="Ликвидация платежа"

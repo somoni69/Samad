@@ -3,6 +3,7 @@
 import { useMemo, useState, type FormEvent } from "react";
 import { formatDate, type Client } from "@wedom/shared";
 import { Button, DataTable, FilterBar, Modal, PageHeader, TextField, type DataColumn } from "@wedom/ui";
+import { scanObjectUrl, uploadScan, useRecords } from "@/lib/records";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
 import { PhoneActions } from "@/features/sales/phone-actions";
 
@@ -26,6 +27,8 @@ export default function ClientsPage() {
       .map((client, index) => ({ ...client, n: index + 1 }));
   }, [state.clients, needle]);
 
+  const scans = useRecords<ScanDoc>("client_scan");
+  const scansOf = (phone: string) => scans.items.find((row) => row.data.phoneKey === phoneKey(phone))?.data.files ?? [];
   const columns: DataColumn<ClientRow>[] = [
     { id: "n", header: "№", numeric: true, width: "56px", sortValue: (row) => row.n, cell: (row) => row.n },
     { id: "name", header: "ФИО", sortValue: (row) => row.fullName, cell: (row) => row.fullName },
@@ -41,6 +44,33 @@ export default function ClientsPage() {
           {row.passportIssuedBy} <span className="num">{formatDate(row.passportIssuedAt)}</span>
         </span>
       ),
+    },
+    {
+      id: "scans",
+      header: "Сканы",
+      sortValue: (row) => scansOf(row.phone).length,
+      cell: (row) => {
+        const files = scansOf(row.phone);
+        if (!files.length) return <span className="text-muted">—</span>;
+        return (
+          <span className="flex flex-wrap gap-1" onClick={(event) => event.stopPropagation()}>
+            {files.map((file, index) => (
+              <button
+                key={file.name}
+                type="button"
+                className="h-7 border border-line px-2 text-[12px] text-navy hover:bg-canvas"
+                style={{ borderRadius: 4 }}
+                onClick={async () => {
+                  const url = await scanObjectUrl(file.name);
+                  if (url) window.open(url, "_blank", "noopener");
+                }}
+              >
+                Скан {index + 1}
+              </button>
+            ))}
+          </span>
+        );
+      },
     },
     { id: "inn", header: "ИНН", sortValue: (row) => row.inn, cell: (row) => row.inn || "—" },
     {
@@ -84,6 +114,18 @@ export default function ClientsPage() {
   );
 }
 
+type ScanDoc = { phoneKey: string; fullName: string; files: { name: string; original: string }[] };
+const phoneKey = (phone: string) => phone.replace(/\D/g, "");
+
+/** Pulls fields out of pasted document text by pattern. This is not image recognition: it only reads text the user already has. */
+function parseDocumentText(text: string) {
+  const name = text.match(/([А-ЯЁ][а-яё]+(?:\s+[А-ЯЁ][а-яё]+){1,2})/)?.[1] ?? "";
+  const phone = text.match(/(?:\+?992)[\s\-()]*\d{2}[\s\-()]*\d{3}[\s\-()]*\d{2}[\s\-()]*\d{2}/)?.[0] ?? "";
+  const passport = text.match(/\b[A-ZА-Я]{1,2}\s?\d{6,9}\b/)?.[0] ?? "";
+  const inn = text.match(/(?:ИНН|INN)[^\d]{0,6}(\d{9,12})/i)?.[1] ?? "";
+  return { name, phone: phone.trim(), passport, inn };
+}
+
 function ClientModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const actions = useDemoActions();
   const [fullName, setFullName] = useState("");
@@ -92,13 +134,27 @@ function ClientModal({ open, onClose }: { open: boolean; onClose: () => void }) 
   const [inn, setInn] = useState("");
   const [address, setAddress] = useState("");
   const [error, setError] = useState("");
+  const [files, setFiles] = useState<File[]>([]);
+  const [pasted, setPasted] = useState("");
+  const [parseNote, setParseNote] = useState("");
+  const scans = useRecords<ScanDoc>("client_scan");
+
+  function assist() {
+    const found = parseDocumentText(pasted);
+    if (found.name) setFullName(found.name);
+    if (found.phone) setPhone(found.phone);
+    if (found.passport) setPassportSeries(found.passport);
+    if (found.inn) setInn(found.inn);
+    const filled = [found.name && "ФИО", found.phone && "телефон", found.passport && "паспорт", found.inn && "ИНН"].filter(Boolean);
+    setParseNote(filled.length ? `Заполнено по тексту: ${filled.join(", ")}. Проверьте поля.` : "В тексте ничего не найдено. Введите поля вручную.");
+  }
 
   function close() {
     setError("");
     onClose();
   }
 
-  function submit(event: FormEvent) {
+  async function submit(event: FormEvent) {
     event.preventDefault();
     if (!fullName.trim() || !phone.trim()) {
       setError("Укажите ФИО и телефон");
@@ -115,6 +171,20 @@ function ClientModal({ open, onClose }: { open: boolean; onClose: () => void }) 
       setError(result.reason);
       return;
     }
+    if (files.length) {
+      const stored: ScanDoc["files"] = [];
+      for (const file of files.slice(0, 4)) {
+        const uploaded = await uploadScan(file);
+        if ("name" in uploaded) stored.push({ name: uploaded.name, original: file.name });
+        else {
+          setError(`Клиент добавлен, но скан «${file.name}» не загружен: ${uploaded.error}`);
+        }
+      }
+      if (stored.length) await scans.save({ phoneKey: phoneKey(phone), fullName: fullName.trim(), files: stored }, phoneKey(phone));
+    }
+    setFiles([]);
+    setPasted("");
+    setParseNote("");
     setFullName("");
     setPhone("");
     setPassportSeries("");
@@ -145,6 +215,37 @@ function ClientModal({ open, onClose }: { open: boolean; onClose: () => void }) 
         <TextField label="Паспорт" value={passportSeries} onChange={(event) => setPassportSeries(event.target.value)} />
         <TextField label="ИНН" value={inn} onChange={(event) => setInn(event.target.value)} />
         <TextField className="col-span-2" label="Адрес" value={address} onChange={(event) => setAddress(event.target.value)} />
+        <div className="col-span-2 border border-line bg-canvas p-2" style={{ borderRadius: 6 }}>
+          <p className="text-[12px] font-medium text-ink">Сканы паспорта (необязательно, до 4 файлов)</p>
+          <p className="mt-0.5 text-[12px] text-muted">PNG, JPEG, WebP или PDF до 1,4 МБ. Файлы хранятся на сервере и открываются только после входа.</p>
+          <input
+            type="file"
+            multiple
+            accept="image/png,image/jpeg,image/webp,application/pdf"
+            aria-label="Сканы паспорта"
+            className="mt-1.5 block w-full text-[12px] text-secondary file:mr-2 file:h-8 file:border file:border-line file:bg-surface file:px-2 file:text-[12px] file:text-ink"
+            onChange={(event) => setFiles(Array.from(event.target.files ?? []).slice(0, 4))}
+          />
+          {files.length ? <p className="mt-1 text-[12px] text-secondary">Выбрано: {files.map((file) => file.name).join(", ")}</p> : null}
+        </div>
+        <div className="col-span-2 border border-line bg-canvas p-2" style={{ borderRadius: 6 }}>
+          <p className="text-[12px] font-medium text-ink">Разбор текста документа</p>
+          <p className="mt-0.5 text-[12px] text-muted">Распознавания по фотографии нет. Вставьте текст из документа или сообщения, поля заполнятся по шаблону, проверьте их.</p>
+          <textarea
+            value={pasted}
+            onChange={(event) => setPasted(event.target.value)}
+            rows={2}
+            className="mt-1.5 w-full border border-line bg-surface px-2 py-1.5 text-[13px] text-ink outline-none focus:border-navy"
+            style={{ borderRadius: 6 }}
+            aria-label="Текст документа"
+          />
+          <div className="mt-1.5 flex items-center gap-2">
+            <Button disabled={!pasted.trim()} onClick={assist}>
+              Разобрать текст
+            </Button>
+            {parseNote ? <span className="text-[12px] text-secondary">{parseNote}</span> : null}
+          </div>
+        </div>
         {error ? (
           <p className="col-span-2 border border-[#B91C1C] bg-[#FEE2E2] px-2 py-1.5 text-[13px] text-[#7F1D1D]" style={{ borderRadius: 4 }} role="alert">
             {error}
