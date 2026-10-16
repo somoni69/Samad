@@ -50,14 +50,14 @@ export function LicenseCalculator() {
               step={1}
               value={active}
               onChange={(event) => setActiveText(event.target.value)}
-              className="mt-2 w-full"
+              className="mt-2 h-11 w-full md:h-5"
               style={{ accentColor: "#2B5ED3" }}
             />
             <div className="mt-1 flex justify-between text-[12px] text-muted">
               <span className="num">20</span>
               <span className="num">400</span>
             </div>
-            <div className="mt-4 grid gap-3 sm:grid-cols-2">
+            <div className="mt-4 grid gap-3 sm:grid-cols-2 [&_input]:h-11 md:[&_input]:h-8">
               <NumberField
                 label="Квартиры в стройке"
                 type="number"

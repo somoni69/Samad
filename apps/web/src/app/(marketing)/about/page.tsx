@@ -79,7 +79,7 @@ export default function AboutPage() {
               <tr>
                 <th className="h-9 px-2 text-left font-normal text-secondary">Telegram</th>
                 <td className="px-2">
-                  <a className="text-navy" href="https://t.me/wedom_demo">
+                  <a className="inline-flex min-h-11 items-center text-navy md:min-h-0" href="https://t.me/wedom_demo">
                     @wedom_demo
                   </a>
                 </td>
@@ -87,7 +87,7 @@ export default function AboutPage() {
               <tr className="border-t border-line">
                 <th className="h-9 px-2 text-left font-normal text-secondary">Телефон</th>
                 <td className="num px-2">
-                  <a className="text-navy" href={telHref(DEMO_PHONE)}>
+                  <a className="inline-flex min-h-11 items-center text-navy md:min-h-0" href={telHref(DEMO_PHONE)}>
                     {DEMO_PHONE}
                   </a>
                 </td>
@@ -95,7 +95,7 @@ export default function AboutPage() {
               <tr className="border-t border-line">
                 <th className="h-9 px-2 text-left font-normal text-secondary">WhatsApp</th>
                 <td className="num px-2">
-                  <a className="text-navy" href={whatsappHref(DEMO_PHONE)}>
+                  <a className="inline-flex min-h-11 items-center text-navy md:min-h-0" href={whatsappHref(DEMO_PHONE)}>
                     {DEMO_PHONE}
                   </a>
                 </td>
