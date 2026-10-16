@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { canSee, employeeById, ROLE_LABEL, telHref, type Role } from "@wedom/shared";
-import { Badge, Button, DataTable, KpiGrid, Modal, PageHeader, Panel, SelectField, TextField, type DataColumn } from "@wedom/ui";
+import { MODULES, NAV_GROUPS, canSee, employeeById, ROLE_LABEL, telHref, type Role } from "@wedom/shared";
+import { Badge, Button, DataTable, KpiGrid, Modal, PageHeader, Panel, SelectField, Tabs, TextField, type DataColumn } from "@wedom/ui";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
 
 type UserRow = {
@@ -66,6 +66,7 @@ export default function UsersPage() {
   const state = useDemo();
   const allowed = canSee(state.role, "users");
   const [open, setOpen] = useState(false);
+  const [tab, setTab] = useState("staff");
   const rows: UserRow[] = state.users.map((user) => {
     const employee = employeeById(state, user.employeeId);
     return {
@@ -95,7 +96,15 @@ export default function UsersPage() {
       {allowed ? (
         <>
           <KpiGrid items={[{ label: "Пользователи", value: String(rows.length) }, { label: "Активные", value: String(rows.filter((row) => row.active).length) }]} />
-          <DataTable exportName="users" rows={rows} columns={COLUMNS} getRowId={(row) => row.id} empty="Нет пользователей" />
+          <Tabs
+            tabs={[
+              { id: "staff", label: "Сотрудники", count: rows.length },
+              { id: "matrix", label: "Права ролей (меню)", count: ROLES.length },
+            ]}
+            value={tab}
+            onChange={setTab}
+          />
+          {tab === "matrix" ? <RoleMatrix /> : <DataTable exportName="users" rows={rows} columns={COLUMNS} getRowId={(row) => row.id} empty="Нет пользователей" />}
           {open ? <UserModal onClose={() => setOpen(false)} /> : null}
         </>
       ) : (
@@ -105,6 +114,52 @@ export default function UsersPage() {
   );
 }
 
+function RoleMatrix() {
+  const sections = MODULES.filter((item) => item.group !== "general" || item.key !== "notifications");
+  return (
+    <Panel className="overflow-auto">
+      <p className="border-b border-line px-3 py-2 text-[12px] text-secondary">
+        Какие разделы меню видит роль. Права доступны для просмотра: в демо они заданы сборкой и не редактируются.
+      </p>
+      <table className="w-full border-separate border-spacing-0 text-left text-[13px]">
+        <thead className="sticky top-0 z-10">
+          <tr>
+            <th className="h-9 min-w-[200px] border-b border-line bg-subtle px-2 text-[12px] font-medium text-secondary">Раздел</th>
+            {ROLES.map((role) => (
+              <th key={role} className="h-9 border-b border-line bg-subtle px-2 text-center text-[12px] font-medium text-secondary">
+                <div className="min-w-[88px] leading-4">{ROLE_LABEL[role]}</div>
+                <div className="num text-[11px] font-normal text-muted">{sections.filter((item) => canSee(role, item.key)).length}</div>
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {NAV_GROUPS.map((group) => {
+            const items = sections.filter((item) => item.group === group.id);
+            if (!items.length) return null;
+            return [
+              <tr key={group.id}>
+                <td colSpan={ROLES.length + 1} className="h-8 border-b border-line bg-canvas px-2 text-[11px] font-medium uppercase tracking-[0.04em] text-muted">
+                  {group.title}
+                </td>
+              </tr>,
+              ...items.map((item) => (
+                <tr key={item.key} className="even:bg-[#fafbfd]">
+                  <td className="h-9 border-b border-line px-2 text-ink">{item.title}</td>
+                  {ROLES.map((role) => (
+                    <td key={role} className="h-9 border-b border-line px-2 text-center">
+                      {canSee(role, item.key) ? <span className="font-medium text-navy" aria-label="доступ есть">✓</span> : <span className="text-strong" aria-label="доступа нет">—</span>}
+                    </td>
+                  ))}
+                </tr>
+              )),
+            ];
+          })}
+        </tbody>
+      </table>
+    </Panel>
+  );
+}
 function UserModal({ onClose }: { onClose: () => void }) {
   const actions = useDemoActions();
   const [fullName, setFullName] = useState("");
