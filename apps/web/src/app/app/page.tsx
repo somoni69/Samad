@@ -1,10 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { MODULES, NAV_GROUPS, ROLE_LABEL, canSee, formatMoney } from "@wedom/shared";
+import { MODULES, NAV_GROUPS, ROLE_LABEL, canSee } from "@wedom/shared";
 import { Panel } from "@wedom/ui";
 import { useDemo } from "@/lib/use-demo";
 
+const whole = (value: number, suffix: string) => `${Math.round(value).toLocaleString("ru-RU")} ${suffix}`;
 const WEEKDAYS = ["воскресенье", "понедельник", "вторник", "среда", "четверг", "пятница", "суббота"];
 const MONTHS = ["января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря"];
 
@@ -38,9 +39,9 @@ export default function HomePage() {
   const modules = MODULES.filter((item) => canSee(state.role, item.key) && (item.toggleable ? state.modules[item.key] !== false : true));
   const tiles = [
     { key: "today", href: "/app/today", title: "Дела на сегодня", value: `${open.length}`, unit: "задач", lines: [overdue ? `${overdue} просрочено` : "Просрочек нет", `${waiting} клиентов ждут ответа`], alert: overdue > 0 },
-    { key: "cashbox", href: "/app/cashbox", title: "Касса", value: formatMoney(tjs, "TJS"), unit: "", lines: [`${formatMoney(usd, "USD")}`, "Сейф и банк · все комплексы"] },
+    { key: "cashbox", href: "/app/cashbox", title: "Касса", value: whole(tjs, "c."), unit: "", lines: [whole(usd, "$"), "Сейф и банк · все комплексы"] },
     { key: "chess", href: "/app/chess", title: "Продажи", value: `${sold} из ${total}`, unit: "продано", lines: [`${total ? ((sold / total) * 100).toFixed(1).replace(".", ",") : "0"} % реализации`, `${free} свободно`] },
-    { key: "income", href: "/app/income", title: "Платежи за месяц", value: formatMoney(monthPay, "TJS"), unit: "", lines: ["Проведённые оплаты клиентов"] },
+    { key: "income", href: "/app/income", title: "Платежи за месяц", value: whole(monthPay, "c."), unit: "", lines: ["Проведённые оплаты клиентов"] },
     { key: "requisitions", href: "/app/requisitions", title: "Заявки склада", value: `${newReq}`, unit: "новых", lines: ["Ждут решения"] },
   ].filter((tile) => modules.some((item) => item.key === tile.key));
 

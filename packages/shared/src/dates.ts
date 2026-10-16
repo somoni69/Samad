@@ -17,6 +17,12 @@ export function monthKey(iso: string): string {
   return iso.slice(0, 7);
 }
 
+/** Due date used when a task is dropped into a bucket of the deadline board. */
+export function bucketDueDate(today: string, bucket: "overdue" | "today" | "tomorrow" | "week" | "next_week" | "later"): string {
+  const days = { overdue: -1, today: 0, tomorrow: 1, week: 3, next_week: 8, later: 21 }[bucket];
+  return shiftDays(today, days);
+}
+
 export function shiftDays(iso: string, days: number): string {
   const date = new Date(Date.parse(iso.slice(0, 10)) + days * 86_400_000);
   return date.toISOString().slice(0, 10);

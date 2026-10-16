@@ -43,6 +43,8 @@ export default function TodayPage() {
   const [scope, setScope] = useState<"mine" | "all">("all");
   const [showDone, setShowDone] = useState(true);
   const [open, setOpen] = useState(false);
+  const [dragId, setDragId] = useState<string | null>(null);
+  const [overBucket, setOverBucket] = useState<TaskBucket | null>(null);
 
   const scoped = state.tasks.filter((task) => scope === "all" || task.mine);
   const visible = scoped.filter((task) => showDone || !task.done);
@@ -74,8 +76,8 @@ export default function TodayPage() {
       />
       <Tabs
         tabs={[
-          { id: "mine", label: "Мои" },
-          { id: "all", label: "Все" },
+          { id: "mine", label: "Мои", count: state.tasks.filter((task) => task.mine).length },
+          { id: "all", label: "Все", count: state.tasks.length },
         ]}
         value={scope}
         onChange={(id) => setScope(id as "mine" | "all")}
@@ -83,7 +85,7 @@ export default function TodayPage() {
       <FilterBar>
         <span className="pb-1 text-[12px] text-secondary">
           {scope === "mine" ? "Только задачи с отметкой «мои»." : "Все задачи демо-контура."}{" "}
-          {showDone ? "Выполненные на доске." : "Выполненные скрыты."}
+          {showDone ? "Выполненные на доске." : "Выполненные скрыты."} Перетащите карточку в другую колонку, и срок перенесётся сам.
         </span>
       </FilterBar>
       <div className="overflow-x-auto pb-1">
@@ -93,7 +95,29 @@ export default function TodayPage() {
               .filter((task) => task.bucket === bucket.id)
               .sort((a, b) => a.dueDate.localeCompare(b.dueDate) || a.title.localeCompare(b.title, "ru"));
             return (
-              <section key={bucket.id} aria-label={bucket.label}>
+              <section
+                key={bucket.id}
+                aria-label={bucket.label}
+                onDragOver={(event) => {
+                  if (!dragId) return;
+                  event.preventDefault();
+                  event.dataTransfer.dropEffect = "move";
+                  setOverBucket(bucket.id);
+                }}
+                onDragLeave={(event) => {
+                  if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setOverBucket((value) => (value === bucket.id ? null : value));
+                }}
+                onDrop={(event) => {
+                  event.preventDefault();
+                  const id = event.dataTransfer.getData("text/plain") || dragId;
+                  const task = state.tasks.find((row) => row.id === id);
+                  setDragId(null);
+                  setOverBucket(null);
+                  if (task && task.bucket !== bucket.id) actions.moveTask(task.id, bucket.id);
+                }}
+                className={`min-h-24 p-1 transition-colors duration-[120ms] ${overBucket === bucket.id && dragId ? "border border-navy bg-tint" : "border border-transparent"}`}
+                style={{ borderRadius: 6 }}
+              >
                 <div className={`mb-2 flex items-center justify-between text-[12px] font-medium ${bucket.id === "overdue" ? "text-[#7F1D1D]" : "text-secondary"}`}>
                   <span>{bucket.label}</span>
                   <span className="num text-ink">{items.length}</span>
@@ -107,7 +131,21 @@ export default function TodayPage() {
                     items.map((task) => {
                       const projectName = task.projectId ? (projectById(state, task.projectId)?.name ?? "Объект не найден") : "Без объекта";
                       return (
-                        <Panel key={task.id} className="p-2">
+                        <div
+                          key={task.id}
+                          draggable
+                          onDragStart={(event) => {
+                            event.dataTransfer.setData("text/plain", task.id);
+                            event.dataTransfer.effectAllowed = "move";
+                            setDragId(task.id);
+                          }}
+                          onDragEnd={() => {
+                            setDragId(null);
+                            setOverBucket(null);
+                          }}
+                          className={`cursor-grab transition-opacity duration-[120ms] active:cursor-grabbing ${dragId === task.id ? "opacity-40" : ""}`}
+                        >
+                        <Panel className="p-2">
                           <div className="flex items-start gap-2">
                             <input
                               type="checkbox"
@@ -136,6 +174,7 @@ export default function TodayPage() {
                             </div>
                           </div>
                         </Panel>
+                        </div>
                       );
                     })
                   )}

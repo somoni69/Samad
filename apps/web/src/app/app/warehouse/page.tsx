@@ -151,7 +151,7 @@ export default function WarehousePage() {
       <FilterBar>
         <TextField label="Поиск" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Материал или ЖК" className="w-72" autoComplete="off" />
       </FilterBar>
-      <DataTable rows={rows} columns={columns} getRowId={(row) => row.id} empty="Нет остатков" />
+      <DataTable search={false} rows={rows} columns={columns} getRowId={(row) => row.id} empty="Нет остатков" />
     </>
   );
 }

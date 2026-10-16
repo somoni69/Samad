@@ -1,4 +1,4 @@
-import { monthKey } from "../dates";
+import { bucketDueDate, monthKey } from "../dates";
 import { add2, equivalents, mul2, phoneDigits, round2, round3, sub2 } from "../money";
 import { buildEqualSchedule } from "../schedule";
 import type { Currency, DemoState, LeadStage, PaymentType, Role, RuleEvent } from "../types";
@@ -14,6 +14,7 @@ export interface DemoStore {
   toggleTask: (id: string) => void;
   addTask: (input: { title: string; category: DemoState["tasks"][number]["category"]; bucket: DemoState["tasks"][number]["bucket"]; projectId?: string; phone?: string }) => void;
   moveLead: (id: string, stage: LeadStage) => void;
+  moveTask: (id: string, bucket: DemoState["tasks"][number]["bucket"]) => void;
   addLead: (input: { clientName: string; phone: string; source: DemoState["leads"][number]["source"]; projectId: string; roomsLabel: string; budget: number; managerId: string }) => void;
   addClient: (input: { fullName: string; phone: string; passportSeries: string; inn: string; address: string }) => { ok: true } | { ok: false; reason: string };
   bookUnit: (unitId: string) => void;
@@ -130,6 +131,12 @@ export const demoStore: DemoStore = {
       assigneeId: "emp-dir",
       mine: true,
     });
+  }),
+  moveTask: (id, bucket) => patch((draft) => {
+    const task = draft.tasks.find((row) => row.id === id);
+    if (!task) return;
+    task.bucket = bucket;
+    task.dueDate = bucketDueDate(draft.today, bucket);
   }),
   moveLead: (id, stage) => patch((draft) => {
     const lead = draft.leads.find((row) => row.id === id);

@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException } from "@nestjs/common";
 import { prisma } from "@wedom/db";
-import { TODAY } from "@wedom/shared";
+import { TODAY, bucketDueDate } from "@wedom/shared";
 import type { AuthUser } from "../auth/auth-user";
 import { writeAudit } from "../common/ledger";
 import { notify, userOfEmployee } from "../common/notify";
@@ -13,6 +13,18 @@ export class TasksService {
   async list(): Promise<unknown> {
     const rows = await prisma.workTask.findMany({ orderBy: [{ dueDate: "asc" }, { id: "asc" }] });
     return toPlain(rows);
+  }
+
+  /** demoStore.moveTask: drag between deadline columns moves the due date. */
+  async move(id: string, bucket: string, actor: string): Promise<unknown> {
+    const tenantId = await requireTenantId();
+    return prisma.$transaction(async (tx) => {
+      const task = await tx.workTask.findUnique({ where: { id } });
+      if (!task) throw new NotFoundException("Task not found");
+      const row = await tx.workTask.update({ where: { id }, data: { bucket, dueDate: bucketDueDate(TODAY, bucket as Parameters<typeof bucketDueDate>[1]) } });
+      await writeAudit(tx, tenantId, actor, "move_task", "task", id, bucket);
+      return toPlain(row);
+    });
   }
 
   /** demoStore.toggleTask: flips done. */

@@ -399,7 +399,7 @@ const D = {
 // Demo actions that change data held in an API slice -> domains they touch.
 const TOUCHES: Partial<Record<keyof DemoStore, DomainKey[]>> = {
   markNotificationRead: ["notifications"], markAllRead: ["notifications"],
-  toggleTask: ["tasks"], addTask: ["tasks"],
+  toggleTask: ["tasks"], addTask: ["tasks"], moveTask: ["tasks"],
   addLead: ["leads"], moveLead: ["leads"], addClient: ["clients"], closePortalSession: ["clients"],
   bookUnit: ["structure"], importUnits: ["structure"], addUnit: ["structure"], addProject: ["structure"], addBlock: ["structure"],
   setPlannedBudget: ["structure"], setFacadeImage: ["structure"], setShowProgress: ["structure"],
@@ -548,6 +548,8 @@ function wrap(store: DemoStore): DemoStore {
   };
   const encode = encodeURIComponent;
   out.toggleTask = (id: string) => send(`toggleTask:${id}`, ["tasks"], `/tasks/${encode(id)}/toggle`, {}, () => store.toggleTask(id));
+  out.moveTask = (id: string, bucket: Parameters<DemoStore["moveTask"]>[1]) =>
+    send(`moveTask:${id}:${bucket}`, ["tasks"], `/tasks/${encode(id)}/bucket`, { bucket }, () => store.moveTask(id, bucket));
   out.addTask = (input: Parameters<DemoStore["addTask"]>[0]) =>
     send(`addTask:${JSON.stringify(input)}`, ["tasks"], "/tasks", input, () => store.addTask(input));
   out.updateConstruction = (id: string, progressPct: number) =>

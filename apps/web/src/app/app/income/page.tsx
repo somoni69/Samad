@@ -204,7 +204,7 @@ export default function IncomePage() {
           ))}
         </SelectField>
       </FilterBar>
-      <DataTable rows={rows} columns={columns} getRowId={(row) => row.id} empty="Нет платежей" />
+      <DataTable search={false} rows={rows} columns={columns} getRowId={(row) => row.id} empty="Нет платежей" />
       <Modal
         open={Boolean(target)}
         title="Ликвидация платежа"

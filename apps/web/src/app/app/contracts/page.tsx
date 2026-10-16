@@ -179,7 +179,7 @@ export default function ContractsPage() {
       <FilterBar>
         <TextField className="w-80" label="Поиск" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="ФИО, телефон, договор, помещение" />
       </FilterBar>
-      <DataTable exportName="contracts" rows={rows} columns={columns} getRowId={(row) => row.id} empty="Нет договоров" onRowClick={(row) => setSelectedId(row.id)} />
+      <DataTable search={false} exportName="contracts" rows={rows} columns={columns} getRowId={(row) => row.id} empty="Нет договоров" onRowClick={(row) => setSelectedId(row.id)} />
       <ContractDialog contractId={selectedId} onClose={() => setSelectedId(null)} />
     </div>
   );
