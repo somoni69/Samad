@@ -2,6 +2,7 @@ import { BadRequestException, Injectable, NotFoundException } from "@nestjs/comm
 import { prisma } from "@wedom/db";
 import { round2 } from "@wedom/shared";
 import { newId } from "../common/ids";
+import { removeFacade, saveDataUrl } from "../files/facade-storage";
 import { stamp, writeAudit, writeNotification } from "../common/ledger";
 import { toPlain } from "../common/plain";
 import { requireTenantId } from "../common/tenant";
@@ -101,9 +102,12 @@ export class ProjectsService {
   async setFacade(id: string, dataUrl: string | null, actor: string): Promise<unknown> {
     const tenantId = await requireTenantId();
     if (dataUrl && dataUrl.length > MAX_FACADE) throw new BadRequestException("Файл больше 1,5 МБ. Сожмите рендер.");
+    const stored = dataUrl ? await saveDataUrl(dataUrl) : null;
+    if (dataUrl && !stored) throw new BadRequestException("Facade must be a png, jpeg or webp image");
     return prisma.$transaction(async (tx) => {
-      await this.block(tx, id);
-      const row = await tx.block.update({ where: { id }, data: { facadeImageUrl: dataUrl || null } });
+      const before = await this.block(tx, id);
+      const row = await tx.block.update({ where: { id }, data: { facadeImageUrl: stored } });
+      await removeFacade(before.facadeImageUrl);
       await writeAudit(tx, tenantId, actor, "set_facade_image", "block", id, dataUrl ? "set" : "cleared");
       return toPlain({ id: row.id, facadeImageUrl: row.facadeImageUrl });
     });

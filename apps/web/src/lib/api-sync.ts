@@ -5,7 +5,7 @@
 // is still served by the API (see ROUTED). A local write marks the domains it touches as "dirty": those domains
 // fall back to the local demo data until reset or re-login.
 import { demoStore, type DemoState, type DemoStore } from "@wedom/shared";
-import { apiGet, apiHealthy, apiLogin, apiPost, getToken, setToken } from "@/lib/api-client";
+import { API_URL, apiGet, apiHealthy, apiLogin, apiPost, getToken, setToken } from "@/lib/api-client";
 
 type DomainKey =
   | "clients" | "leads" | "notifications" | "cash" | "payments" | "structure" | "contracts" | "warehouse"
@@ -131,13 +131,18 @@ function adaptProject(r: Row): Of<"projects"> {
   return { id: text(r.id), name: text(r.name), address: text(r.address), status: r.status as Of<"projects">["status"] };
 }
 
+// Facades are stored as files by the API and referenced by a relative URL; data URLs (demo fallback) pass through.
+function fileUrl(value: string | null): string | null {
+  return value && value.startsWith("/files/") ? `${API_URL}${value}` : value;
+}
+
 function adaptBlock(r: Row): Of<"blocks"> {
   return {
     id: text(r.id), projectId: text(r.projectId), name: text(r.name), floors: num(r.floors), entrances: num(r.entrances),
     constructionStatus: r.constructionStatus as Of<"blocks">["constructionStatus"], plannedCompletion: text(r.plannedCompletion),
     commissionedAt: textOrNull(r.commissionedAt), showProgressToBuyers: r.showProgressToBuyers === true, readinessPct: num(r.readinessPct),
     delayDays: num(r.delayDays), currentStage: text(r.currentStage), foremanId: text(r.foremanId), lastVerifiedAt: textOrNull(r.lastVerifiedAt),
-    plannedBudgetTjs: num(r.plannedBudgetTjs), facadeImageUrl: textOrNull(r.facadeImageUrl),
+    plannedBudgetTjs: num(r.plannedBudgetTjs), facadeImageUrl: fileUrl(textOrNull(r.facadeImageUrl)),
   };
 }
 

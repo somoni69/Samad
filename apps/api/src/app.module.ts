@@ -4,6 +4,7 @@ import { AssetsModule } from "./assets/assets.module";
 import { CashModule } from "./cash/cash.module";
 import { ClientsModule } from "./clients/clients.module";
 import { ContractsModule } from "./contracts/contracts.module";
+import { FilesModule } from "./files/files.module";
 import { HealthController } from "./health.controller";
 import { HousingModule } from "./housing/housing.module";
 import { InvoicesModule } from "./invoices/invoices.module";
@@ -53,6 +54,7 @@ import { WarehouseModule } from "./warehouse/warehouse.module";
     EmployeesModule,
     SettingsModule,
     PortalModule,
+    FilesModule,
   ],
   controllers: [HealthController],
 })

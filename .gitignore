@@ -23,3 +23,5 @@ out
 apps/web/out
 .WeDom.qoder.site
 .vercel
+
+apps/api/storage/
