@@ -19,7 +19,8 @@ const num = (value: unknown) => Number(value);
 /** Builds the printable forms from the database, mirroring the HTML forms of the web print buttons. */
 @Injectable()
 export class DocumentsService {
-  async build(kind: string, id: string): Promise<PrintDoc> {
+  async build(kind: string, id: string, period?: string): Promise<PrintDoc> {
+    if (kind === "reconciliation") return this.reconciliation(id, period);
     if (kind === "contract") return this.contract(id);
     if (kind === "cash") return this.cash(id);
     if (kind === "receipt") return this.receipt(id);
@@ -58,6 +59,40 @@ export class DocumentsService {
         rows: schedule.length
           ? schedule.map((item) => [formatDate(item.dueDate), formatMoney(num(item.plannedAmount), currency), formatMoney(num(item.paidAmount), currency)])
           : [["График не сформирован", "", ""]],
+      },
+    };
+  }
+
+  /** Act of reconciliation with a supplier: invoices and payments up to the end of the month, balance per currency. */
+  private async reconciliation(counterpartyId: string, period?: string): Promise<PrintDoc> {
+    const party = await prisma.counterparty.findUnique({ where: { id: counterpartyId } });
+    if (!party) throw new NotFoundException("Counterparty not found");
+    const month = /^\d{4}-\d{2}$/.test(period ?? "") ? (period as string) : new Date().toISOString().slice(0, 7);
+    const end = `${month}-31`;
+    const [invoices, payments] = await Promise.all([
+      prisma.supplierInvoice.findMany({ where: { counterpartyId, status: "posted", date: { lte: end } }, orderBy: { date: "asc" } }),
+      prisma.cashTransaction.findMany({ where: { counterpartyId, type: "expense", status: "posted", txDate: { lte: end } }, orderBy: { txDate: "asc" } }),
+    ]);
+    const events = [
+      ...invoices.map((row) => ({ date: row.date, text: `Накладная ${row.number} (${row.supplierDoc})${row.settlement === "debt" ? ", в долг" : ", оплачена сразу"}`, currency: row.currency as Currency, charge: row.settlement === "debt" ? num(row.amount) : 0, paid: 0 })),
+      ...payments.map((row) => ({ date: row.txDate, text: `Оплата ${row.number}`, currency: row.currency as Currency, charge: 0, paid: num(row.amount) })),
+    ].sort((a, b) => a.date.localeCompare(b.date));
+    const balance = new Map<Currency, number>();
+    for (const event of events) balance.set(event.currency, (balance.get(event.currency) ?? 0) + event.charge - event.paid);
+    const balanceLines = [...balance.entries()].map(([currency, value]) => `Сальдо на конец периода (${currency}): ${formatMoney(Math.round(value * 100) / 100, currency)} ${value > 0 ? "- мы должны поставщику" : value < 0 ? "- поставщик должен нам" : "- расчёты закрыты"}`);
+    return {
+      title: `Акт сверки ${party.name} ${periodLabel(month)}`,
+      heading: "Акт сверки взаиморасчётов",
+      rows: [
+        ["Поставщик", party.name],
+        ["ИНН", party.inn || "-"],
+        ["Период", `по ${periodLabel(month)} включительно`],
+      ],
+      lines: [...balanceLines, "", "От нашей организации: ____________    От поставщика: ____________"],
+      table: {
+        head: ["Дата", "Операция", "Валюта", "Начислено", "Оплачено"],
+        right: [3, 4],
+        rows: events.length ? events.map((event) => [formatDate(event.date), event.text, event.currency, event.charge ? formatMoney(event.charge, event.currency) : "", event.paid ? formatMoney(event.paid, event.currency) : ""]) : [["Операций нет", "", "", "", ""]],
       },
     };
   }

@@ -1,5 +1,7 @@
 "use client";
 
+import { useState } from "react";
+import { API_URL, getToken } from "@/lib/api-client";
 import { counterpartyById, formatDate, formatMoney, payableRows, sum2 } from "@wedom/shared";
 import { Button, DataTable, KpiGrid, PageHeader, type DataColumn } from "@wedom/ui";
 import { useDemo } from "@/lib/use-demo";
@@ -9,9 +11,38 @@ import { formatCurrencyTotals, formatCount } from "./labels";
 
 type Payable = ReturnType<typeof payableRows>[number];
 
+const MONTH_NAMES = ["Январь", "Февраль", "Март", "Апрель", "Май", "Июнь", "Июль", "Август", "Сентябрь", "Октябрь", "Ноябрь", "Декабрь"];
+
+function shiftMonth(month: string, delta: number) {
+  const [year, number] = month.split("-").map(Number);
+  const date = new Date(Date.UTC(year, number - 1 + delta, 1));
+  return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, "0")}`;
+}
+
+async function openAct(counterpartyId: string, month: string, format: "pdf" | "docx", onError: (message: string) => void) {
+  try {
+    const response = await fetch(`${API_URL}/documents/reconciliation/${encodeURIComponent(counterpartyId)}?format=${format}&period=${month}`, { headers: { Authorization: `Bearer ${getToken()}` } });
+    if (!response.ok) throw new Error(String(response.status));
+    const url = URL.createObjectURL(await response.blob());
+    if (format === "pdf") window.open(url, "_blank", "noopener");
+    else {
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `akt-sverki-${month}.docx`;
+      link.click();
+    }
+    onError("");
+  } catch {
+    onError("Акт доступен при работе через API. Войдите заново или проверьте сервер.");
+  }
+}
+
 export function PayablesScreen() {
   const state = useDemo();
-  const rows = payableRows(state).slice().sort((a, b) => b.date.localeCompare(a.date) || a.supplier.localeCompare(b.supplier, "ru"));
+  const [month, setMonth] = useState<string | null>(null);
+  const [actError, setActError] = useState("");
+  const actMonth = month ?? state.today.slice(0, 7);
+  const rows = payableRows(state).filter((row) => !month || row.date.startsWith(month)).slice().sort((a, b) => b.date.localeCompare(a.date) || a.supplier.localeCompare(b.supplier, "ru"));
   const kpi = (["USD", "TJS"] as const)
     .filter((currency) => rows.some((row) => row.currency === currency))
     .map((currency) => ({
@@ -49,6 +80,21 @@ export function PayablesScreen() {
       cell: (row) => <Money value={row.amount} currency={row.currency} />,
     },
     {
+      id: "act",
+      header: "Акт сверки",
+      width: "150px",
+      cell: (row) => (
+        <span className="flex gap-1" onClick={(event) => event.stopPropagation()}>
+          <Button variant="secondary" className="h-7 px-2" onClick={() => openAct(row.counterpartyId, actMonth, "pdf", setActError)}>
+            PDF
+          </Button>
+          <Button variant="secondary" className="h-7 px-2" onClick={() => openAct(row.counterpartyId, actMonth, "docx", setActError)}>
+            DOCX
+          </Button>
+        </span>
+      ),
+    },
+    {
       id: "phone",
       header: "Телефон",
       width: "240px",
@@ -80,6 +126,20 @@ export function PayablesScreen() {
         description="Накладные поставщиков со способом расчёта «долг»."
         actions={<Button onClick={exportCsv}>CSV</Button>}
       />
+      <div className="mb-3 flex flex-wrap items-center gap-1" role="group" aria-label="Месяц">
+        <Button variant="secondary" aria-label="Предыдущий месяц" onClick={() => setMonth(shiftMonth(actMonth, -1))}>
+          ‹
+        </Button>
+        <span className="num min-w-36 px-2 text-center text-[13px] font-medium text-ink">{month ? `${MONTH_NAMES[Number(month.slice(5)) - 1]} ${month.slice(0, 4)}` : "Все месяцы"}</span>
+        <Button variant="secondary" aria-label="Следующий месяц" onClick={() => setMonth(shiftMonth(actMonth, 1))}>
+          ›
+        </Button>
+        <Button variant={month ? "secondary" : "primary"} onClick={() => setMonth(null)}>
+          Все
+        </Button>
+        <span className="ml-2 text-[12px] text-muted">Акт сверки строится на конец выбранного месяца ({MONTH_NAMES[Number(actMonth.slice(5)) - 1]} {actMonth.slice(0, 4)}).</span>
+      </div>
+      {actError ? <p className="mb-2 text-[12px] text-[#7F1D1D]" role="alert">{actError}</p> : null}
       {rows.length > 0 ? (
         <KpiGrid items={[...kpi, { label: "Накладных", value: formatCount(rows.length) }]} />
       ) : null}

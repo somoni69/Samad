@@ -8,12 +8,12 @@ import { renderPdf } from "./render-pdf";
 export class DocumentsController {
   constructor(private readonly documents: DocumentsService) {}
 
-  /** GET /documents/:kind/:id?format=pdf|docx - kind: contract, cash (ПКО/РКО), receipt (housing charge), requisition. */
+  /** GET /documents/:kind/:id?format=pdf|docx - kind: contract, reconciliation (id = counterparty, ?period=YYYY-MM), cash (ПКО/РКО), receipt (housing charge), requisition. */
   @Get(":kind/:id")
-  async get(@Param("kind") kind: string, @Param("id") id: string, @Query("format") format: string | undefined, @Res() res: Response) {
+  async get(@Param("kind") kind: string, @Param("id") id: string, @Query("format") format: string | undefined, @Query("period") period: string | undefined, @Res() res: Response) {
     const type = format ?? "pdf";
     if (type !== "pdf" && type !== "docx") throw new BadRequestException("format must be pdf or docx");
-    const doc = await this.documents.build(kind, id);
+    const doc = await this.documents.build(kind, id, period);
     const buffer = type === "pdf" ? await renderPdf(doc) : await renderDocx(doc);
     res.setHeader("Content-Type", type === "pdf" ? "application/pdf" : "application/vnd.openxmlformats-officedocument.wordprocessingml.document");
     res.setHeader("Content-Disposition", `inline; filename*=UTF-8''${encodeURIComponent(doc.title)}.${type}`);
