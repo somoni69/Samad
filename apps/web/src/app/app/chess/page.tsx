@@ -5,6 +5,7 @@ import { clientById, type UnitStatus } from "@wedom/shared";
 import { Button, FilterBar, KpiGrid, PageHeader, SelectField, STATUS_LABEL, Tabs, TextField } from "@wedom/ui";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
 import { ChessFacade } from "@/features/sales/chess-facade";
+import { FloorPlan } from "@/features/sales/floor-plan";
 import { ChessGrid, StatusLegend } from "@/features/sales/chess-grid";
 import { UnitDialog } from "@/features/sales/unit-dialog";
 
@@ -15,6 +16,7 @@ export default function ChessPage() {
   const actions = useDemoActions();
   const [mode, setMode] = useState("grid");
   const [full, setFull] = useState(false);
+  const [zoom, setZoom] = useState(100);
   const [projectId, setProjectId] = useState("prj-park");
   const [blockId, setBlockId] = useState("blk-park-a");
   const [rooms, setRooms] = useState<"" | "1" | "2" | "3" | "commercial">("");
@@ -137,6 +139,7 @@ export default function ChessPage() {
         tabs={[
           { id: "grid", label: "Сетка" },
           { id: "facade", label: "Фасад" },
+          { id: "plan", label: "План этажа" },
         ]}
         value={mode}
         onChange={setMode}
@@ -191,7 +194,21 @@ export default function ChessPage() {
         ) : null}
       </FilterBar>
 
-      {mode === "facade" && block ? (
+      {mode === "plan" && block ? (
+        <section className="border border-line bg-canvas p-3" style={{ borderRadius: 6 }}>
+          <div className="mb-3 flex flex-wrap items-end gap-2">
+            <SelectField label="Этаж" value={String(floor ?? 1)} onChange={(event) => setFloor(Number(event.target.value))}>
+              {Array.from({ length: block.floors }, (_, index) => block.floors - index).map((value) => (
+                <option key={value} value={value}>
+                  {value}
+                </option>
+              ))}
+            </SelectField>
+          </div>
+          <StatusLegend />
+          <FloorPlan units={blockUnits} floor={floor ?? 1} onSelect={setUnitId} />
+        </section>
+      ) : mode === "facade" && block ? (
         <section className="border border-line bg-surface p-3" style={{ borderRadius: 6 }}>
           <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
             <h2 className="text-[15px] font-semibold text-ink">
@@ -249,8 +266,23 @@ export default function ChessPage() {
               { label: "Продано", value: String(counts.sold) },
             ]}
           />
+          <div className="mb-2 flex items-center gap-1" role="group" aria-label="Масштаб шахматки">
+            <Button variant="secondary" aria-label="Уменьшить" disabled={zoom <= 60} onClick={() => setZoom((value) => Math.max(60, value - 10))}>
+              −
+            </Button>
+            <button type="button" className="num h-9 min-w-14 border border-line bg-surface px-2 text-[13px] text-ink hover:bg-canvas md:h-8" style={{ borderRadius: 6 }} onClick={() => setZoom(100)} title="Сбросить масштаб">
+              {zoom}%
+            </button>
+            <Button variant="secondary" aria-label="Увеличить" disabled={zoom >= 160} onClick={() => setZoom((value) => Math.min(160, value + 10))}>
+              +
+            </Button>
+          </div>
           <StatusLegend />
-          <ChessGrid units={units} present={false} onSelect={setUnitId} />
+          <div className="overflow-x-auto">
+            <div style={{ zoom: zoom / 100 }}>
+              <ChessGrid units={units} present={false} onSelect={setUnitId} />
+            </div>
+          </div>
         </section>
       )}
 
