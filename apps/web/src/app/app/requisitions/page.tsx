@@ -62,6 +62,7 @@ export default function RequisitionsPage() {
     openPrint(
       row.number,
       `<h1>${escapeHtml(row.number)}</h1><p>Дата: ${escapeHtml(formatDate(row.date))}<br>Тип: ${escapeHtml(TYPE_LABEL[row.type])}<br>Откуда: ${escapeHtml(fromName)}<br>Куда: ${escapeHtml(row.toLabel)}</p><table><thead><tr><th>N</th><th>Материал</th><th>Ед.</th><th class="right">Кол-во</th></tr></thead><tbody>${body}</tbody></table>`,
+      { kind: "requisition", id: row.id },
     );
   }
 

@@ -185,6 +185,7 @@ export function CashboxScreen() {
 <tr><th>Сумма</th><td class="num right">${escapeHtml(formatMoney(tx.amount, tx.currency))}</td></tr>
 <tr><th>Назначение</th><td>${escapeHtml(tx.purpose)}</td></tr>
 </tbody></table>`,
+      { kind: "cash", id: tx.id },
     );
   }
 

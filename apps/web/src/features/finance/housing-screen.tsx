@@ -104,6 +104,7 @@ export function HousingScreen() {
 <tr><th>Оплачено</th><td class="num right">${escapeHtml(formatMoney(charge.paid, "TJS"))}</td></tr>
 <tr><th>Долг</th><td class="num right">${escapeHtml(formatMoney(debt, "TJS"))}</td></tr>
 </tbody></table>`,
+      { kind: "receipt", id: charge.id },
     );
   }
 

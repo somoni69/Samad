@@ -1,6 +1,29 @@
-export function openPrint(title: string, bodyHtml: string) {
-  const popup = window.open("", "_blank", "noopener,noreferrer,width=840,height=720");
+import { API_URL, getToken } from "@/lib/api-client";
+
+/** Server-built form (PDF) behind a print button: GET /documents/:kind/:id. */
+export interface PrintDocRef {
+  kind: "contract" | "cash" | "receipt" | "requisition";
+  id: string;
+}
+
+export function openPrint(title: string, bodyHtml: string, doc?: PrintDocRef) {
+  const popup = window.open("", "_blank", "width=840,height=720");
   if (!popup) return;
+  const token = getToken();
+  if (!doc || !token) {
+    printHtml(popup, title, bodyHtml);
+    return;
+  }
+  // With the API on, the PDF comes from the server; any failure (demo ids, API down) falls back to the local HTML form.
+  fetch(`${API_URL}/documents/${doc.kind}/${encodeURIComponent(doc.id)}?format=pdf`, { headers: { Authorization: `Bearer ${token}` } })
+    .then((response) => (response.ok ? response.blob() : Promise.reject(new Error(String(response.status)))))
+    .then((blob) => {
+      popup.location.href = URL.createObjectURL(blob);
+    })
+    .catch(() => printHtml(popup, title, bodyHtml));
+}
+
+function printHtml(popup: Window, title: string, bodyHtml: string) {
   popup.document.write(`<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><title>${escapeHtml(title)}</title>
 <style>
   body{margin:24px;color:#0B0D12;font-family:Inter,Segoe UI,sans-serif;font-size:13px}

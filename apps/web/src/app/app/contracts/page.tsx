@@ -108,6 +108,7 @@ export default function ContractsPage() {
 <thead><tr><th>Дата</th><th class="right">План</th><th class="right">Оплачено</th></tr></thead>
 <tbody>${scheduleHtml}</tbody>
 </table>`,
+      { kind: "contract", id: row.contract.id },
     );
   }
 
