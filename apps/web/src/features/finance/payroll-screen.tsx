@@ -1,7 +1,8 @@
 "use client";
 
+import { useState } from "react";
 import { formatMoney, payrollNet, sum2, type PayrollRow } from "@wedom/shared";
-import { Badge, Button, DataTable, PageHeader, type DataColumn } from "@wedom/ui";
+import { Badge, Button, DataTable, FilterBar, PageHeader, PeriodFilter, Tabs, type DataColumn } from "@wedom/ui";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
 import { downloadCsv } from "./csv";
 import { Money } from "./display";
@@ -11,7 +12,10 @@ import { employeeLabel } from "./lookup";
 export function PayrollScreen() {
   const state = useDemo();
   const actions = useDemoActions();
-  const rows = [...state.payroll].sort((a, b) => employeeLabel(state, a.employeeId).localeCompare(employeeLabel(state, b.employeeId), "ru"));
+  const [tab, setTab] = useState("all");
+  const [range, setRange] = useState({ from: "", to: "" });
+  const scoped = state.payroll.filter((row) => (!range.from || row.period.slice(0, 7) >= range.from.slice(0, 7)) && (!range.to || row.period.slice(0, 7) <= range.to.slice(0, 7)));
+  const rows = scoped.filter((row) => tab === "all" || (tab === "paid") === row.paid).sort((a, b) => employeeLabel(state, a.employeeId).localeCompare(employeeLabel(state, b.employeeId), "ru"));
 
   const columns: DataColumn<PayrollRow>[] = [
     {
@@ -109,6 +113,18 @@ export function PayrollScreen() {
         description="Начисления в сомони. Выплата доступна, пока строка не оплачена: она отмечает ведомость и проводит расход по расчётному счёту."
         actions={<Button onClick={exportCsv}>CSV</Button>}
       />
+      <Tabs
+        tabs={[
+          { id: "all", label: "Все", count: scoped.length },
+          { id: "unpaid", label: "Не выплачены", count: scoped.filter((row) => !row.paid).length },
+          { id: "paid", label: "Выплачены", count: scoped.filter((row) => row.paid).length },
+        ]}
+        value={tab}
+        onChange={setTab}
+      />
+      <FilterBar>
+        <PeriodFilter today={state.today} from={range.from} to={range.to} onChange={setRange} />
+      </FilterBar>
       <DataTable rows={rows} columns={columns} getRowId={(row) => row.id} empty="Нет строк ведомости" />
     </>
   );

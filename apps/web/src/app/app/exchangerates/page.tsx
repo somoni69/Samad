@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { currentRate, formatDateTime, formatRate, type ExchangeRate } from "@wedom/shared";
-import { Button, DataTable, KpiGrid, Modal, NumberField, PageHeader, type DataColumn } from "@wedom/ui";
+import { Button, DataTable, FilterBar, KpiGrid, Modal, NumberField, PageHeader, PeriodFilter, Tabs, type DataColumn } from "@wedom/ui";
 import { parseDecimal } from "@/features/directories/parse";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
 
@@ -50,11 +50,15 @@ const COLUMNS: DataColumn<RateRow>[] = [
 export default function ExchangeRatesPage() {
   const state = useDemo();
   const [open, setOpen] = useState(false);
+  const [tab, setTab] = useState("all");
+  const [range, setRange] = useState({ from: "", to: "" });
   const latest = currentRate(state);
   const chronological = [...state.rates].sort((a, b) => a.effectiveFrom.localeCompare(b.effectiveFrom) || a.id.localeCompare(b.id));
-  const rows = chronological
+  const numbered = chronological
     .map((rate, index) => ({ ...rate, n: index + 1 }))
     .reverse();
+  const inPeriod = numbered.filter((row) => (!range.from || row.effectiveFrom.slice(0, 10) >= range.from) && (!range.to || row.effectiveFrom.slice(0, 10) <= range.to));
+  const rows = inPeriod.filter((row) => tab === "all" || (tab === "current") === (row.id === latest?.id));
 
   return (
     <>
@@ -71,9 +75,21 @@ export default function ExchangeRatesPage() {
         items={[
           { label: "Покупка USD→TJS", value: latest ? formatRate(latest.buyUsdToTjs) : "—" },
           { label: "Продажа TJS→USD", value: latest ? formatRate(latest.sellTjsToUsd) : "—" },
-          { label: "Записей", value: String(rows.length) },
+          { label: "Записей", value: String(numbered.length) },
         ]}
       />
+      <Tabs
+        tabs={[
+          { id: "all", label: "Все", count: inPeriod.length },
+          { id: "current", label: "Действующий", count: inPeriod.filter((row) => row.id === latest?.id).length },
+          { id: "archive", label: "Архив", count: inPeriod.filter((row) => row.id !== latest?.id).length },
+        ]}
+        value={tab}
+        onChange={setTab}
+      />
+      <FilterBar>
+        <PeriodFilter today={state.today} from={range.from} to={range.to} onChange={setRange} />
+      </FilterBar>
       <DataTable exportName="exchangerates" rows={rows} columns={COLUMNS} getRowId={(row) => row.id} empty="Нет курсов" />
       {open ? <RateModal onClose={() => setOpen(false)} /> : null}
     </>

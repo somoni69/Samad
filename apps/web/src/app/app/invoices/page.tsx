@@ -12,7 +12,7 @@ import {
   type Currency,
   type InvoiceSettlement,
 } from "@wedom/shared";
-import { Badge, Button, DataTable, Modal, NumberField, PageHeader, Panel, SelectField, Tabs, TextArea, TextField, type DataColumn } from "@wedom/ui";
+import { Badge, Button, DataTable, FilterBar, Modal, PeriodFilter, NumberField, PageHeader, Panel, SelectField, Tabs, TextArea, TextField, type DataColumn } from "@wedom/ui";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
 
 interface InvoiceLineDraft {
@@ -62,6 +62,8 @@ export default function InvoicesPage() {
   const actions = useDemoActions();
   const [creating, setCreating] = useState(false);
   const [tab, setTab] = useState("posted");
+  const [range, setRange] = useState({ from: "", to: "" });
+  const inRange = (row: { date: string }) => (!range.from || row.date >= range.from) && (!range.to || row.date <= range.to);
   const [draft, setDraft] = useState<InvoiceDraft>(() => blankInvoice(state.today, state.projects[0]?.id ?? "", state.counterparties[0]?.id ?? ""));
   const [formError, setFormError] = useState("");
   const [openedId, setOpenedId] = useState<string | null>(null);
@@ -269,7 +271,10 @@ export default function InvoicesPage() {
         value={tab}
         onChange={setTab}
       />
-      <DataTable exportName="invoices" rows={tab === "all" ? state.invoices : state.invoices.filter((row) => (tab === "posted") === (row.status === "posted"))} columns={columns} getRowId={(row) => row.id} onRowClick={(row) => setOpenedId(row.id)} empty="Нет накладных" />
+      <FilterBar>
+        <PeriodFilter today={state.today} from={range.from} to={range.to} onChange={setRange} />
+      </FilterBar>
+      <DataTable exportName="invoices" rows={(tab === "all" ? state.invoices : state.invoices.filter((row) => (tab === "posted") === (row.status === "posted"))).filter(inRange)} columns={columns} getRowId={(row) => row.id} onRowClick={(row) => setOpenedId(row.id)} empty="Нет накладных" />
       {opened ? (
         <Panel className="mt-3 px-3 py-3">
           <div className="text-[13px] font-medium text-ink">Строки {opened.number}</div>

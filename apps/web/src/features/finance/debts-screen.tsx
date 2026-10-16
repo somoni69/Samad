@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { debtRows, formatDate, formatMoney, sum2, type DebtRow } from "@wedom/shared";
-import { Badge, Button, DataTable, FilterBar, KpiGrid, PageHeader, SelectField, type DataColumn } from "@wedom/ui";
+import { Badge, Button, DataTable, FilterBar, KpiGrid, PageHeader, PeriodFilter, SelectField, Tabs, type DataColumn } from "@wedom/ui";
 import { useDemo } from "@/lib/use-demo";
 import { downloadCsv } from "./csv";
 import { Count, Money, Percent, PhoneLinks } from "./display";
@@ -15,7 +15,8 @@ export function DebtsScreen() {
   const [status, setStatus] = useState<"all" | DebtRow["status"]>("all");
   const [kind, setKind] = useState<string>("all");
   const [project, setProject] = useState("all");
-  const allRows = debtRows(state);
+  const [range, setRange] = useState({ from: "", to: "" });
+  const allRows = debtRows(state).filter((row) => (!range.from || row.date >= range.from) && (!range.to || row.date <= range.to));
   const projects = useMemo(
     () => [...new Set(allRows.map((row) => row.projectName).filter(Boolean))].sort((a, b) => a.localeCompare(b, "ru")),
     [allRows],
@@ -147,12 +148,17 @@ export function DebtsScreen() {
         actions={<Button onClick={exportCsv}>CSV</Button>}
       />
       {rows.length > 0 ? <KpiGrid items={[...kpi, { label: "Просрочено", value: formatCount(overdue), hint: "строк" }]} /> : null}
+      <Tabs
+        tabs={[
+          { id: "all", label: "Все", count: allRows.length },
+          { id: "overdue", label: "Просрочены", count: allRows.filter((row) => row.status === "overdue").length },
+          { id: "open", label: "Открытые", count: allRows.filter((row) => row.status === "open").length },
+        ]}
+        value={status}
+        onChange={(id) => setStatus(id as "all" | DebtRow["status"])}
+      />
       <FilterBar>
-        <SelectField label="Статус" className="w-40" value={status} onChange={(event) => setStatus(event.currentTarget.value as "all" | DebtRow["status"])}>
-          <option value="all">Все</option>
-          <option value="overdue">Просрочен</option>
-          <option value="open">Открыт</option>
-        </SelectField>
+        <PeriodFilter today={state.today} from={range.from} to={range.to} onChange={setRange} />
         <SelectField label="Тип" className="w-44" value={kind} onChange={(event) => setKind(event.currentTarget.value)}>
           <option value="all">Все типы</option>
           {KINDS.map((item) => (
