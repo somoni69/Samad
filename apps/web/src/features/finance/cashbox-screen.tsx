@@ -9,7 +9,7 @@ import {
   type CashType,
   type Currency,
 } from "@wedom/shared";
-import { Badge, Button, DataTable, FilterBar, KpiGrid, Modal, NumberField, PageHeader, SelectField, TextField, type DataColumn } from "@wedom/ui";
+import { Badge, Button, DataTable, FilterBar, KpiGrid, Modal, NumberField, PageHeader, PeriodFilter, SelectField, Tabs, TextField, type DataColumn } from "@wedom/ui";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
 import { escapeHtml, openPrint } from "@/features/print/open-print";
 import { parseAmount } from "./convert";
@@ -61,6 +61,7 @@ export function CashboxScreen() {
   const [accountFilter, setAccountFilter] = useState("");
   const [typeFilter, setTypeFilter] = useState<"" | CashType>("");
   const [projectFilter, setProjectFilter] = useState("");
+  const [range, setRange] = useState({ from: "", to: "" });
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
   const rows = useMemo(() => {
@@ -68,8 +69,9 @@ export function CashboxScreen() {
       .filter((tx) => (accountFilter ? tx.accountId === accountFilter : true))
       .filter((tx) => (typeFilter ? tx.type === typeFilter : true))
       .filter((tx) => (projectFilter ? tx.projectId === projectFilter : true))
+      .filter((tx) => (!range.from || tx.txDate.slice(0, 10) >= range.from) && (!range.to || tx.txDate.slice(0, 10) <= range.to))
       .sort((a, b) => b.txDate.localeCompare(a.txDate) || b.number.localeCompare(a.number));
-  }, [state.cashTx, accountFilter, typeFilter, projectFilter]);
+  }, [state.cashTx, accountFilter, typeFilter, projectFilter, range]);
 
   const selected = rows.find((tx) => tx.id === selectedId) ?? null;
   const printDisabled = selected ? selected.status !== "posted" : rows.length === 0;
@@ -373,7 +375,17 @@ export function CashboxScreen() {
             </option>
           ))}
         </SelectField>
+        <PeriodFilter today={state.today} from={range.from} to={range.to} onChange={setRange} />
       </FilterBar>
+      <Tabs
+        tabs={[
+          { id: "", label: "Все операции", count: state.cashTx.length },
+          { id: "income", label: "Поступления", count: state.cashTx.filter((tx) => tx.type === "income").length },
+          { id: "expense", label: "Расходы", count: state.cashTx.filter((tx) => tx.type === "expense").length },
+        ]}
+        value={typeFilter}
+        onChange={(id) => setTypeFilter(id as "" | CashType)}
+      />
       <DataTable
         rows={rows}
         columns={columns}

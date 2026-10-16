@@ -80,6 +80,7 @@ export function DataTable<T>({
   const [query, setQuery] = useState("");
   const [hidden, setHidden] = useState<string[]>([]);
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [totals, setTotals] = useState(true);
   const [pageSize, setPageSize] = useState(initialPageSize);
   const [page, setPage] = useState(0);
   const pickerRef = useRef<HTMLDivElement>(null);
@@ -160,7 +161,8 @@ export function DataTable<T>({
     download(`${exportName ?? "table"}.csv`, lines);
   }
 
-  const hasTools = showSearch || showPicker || exportName || toolbar;
+  const hasFooter = shown.some((column) => column.footer);
+  const hasTools = showSearch || showPicker || exportName || toolbar || hasFooter;
 
   return (
     <div className="border border-line bg-surface" style={{ borderRadius: 6, boxShadow: "0 1px 2px rgba(11, 13, 18, 0.04)" }}>
@@ -179,6 +181,11 @@ export function DataTable<T>({
             />
           ) : null}
           <div className="ml-auto flex flex-wrap items-center gap-2">
+            {hasFooter ? (
+              <button type="button" className={toolButton} style={{ borderRadius: 6 }} aria-pressed={totals} onClick={() => setTotals((value) => !value)}>
+                {totals ? "Скрыть итоги" : "Показать итоги"}
+              </button>
+            ) : null}
             {showPicker ? (
               <div ref={pickerRef} className="relative">
                 <button type="button" className={toolButton} style={{ borderRadius: 6 }} aria-expanded={pickerOpen} onClick={() => setPickerOpen((value) => !value)}>
@@ -280,7 +287,7 @@ export function DataTable<T>({
               ))
             )}
           </tbody>
-          {shown.some((column) => column.footer) ? (
+          {hasFooter && totals ? (
             <tfoot className="sticky bottom-0 z-10">
               <tr>
                 {shown.map((column, index) => (
