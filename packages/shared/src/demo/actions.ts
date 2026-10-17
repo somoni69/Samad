@@ -1,63 +1,83 @@
 import { bucketDueDate, monthKey } from "../dates";
-import { add2, equivalents, mul2, phoneDigits, round2, round3, sub2 } from "../money";
+import { add2, equivalents, mul2, phoneDigits, round2, round3, round4, sub2 } from "../money";
 import { buildEqualSchedule } from "../schedule";
 import type { Currency, DemoState, LeadStage, PaymentType, Role, RuleEvent } from "../types";
-import { createInitialState, rateOn, reallocate } from "./generate";
+import { createInitialState, rateOn, rateOnAt, reallocate } from "./generate";
+
+/** Password every seeded demo user signs in with; a real deployment replaces it per user. */
+export const DEMO_PASSWORD = "wedom-demo";
+
+export const MIN_PASSWORD = 8;
+
+/** Salary is paid from the TJS bank account, as in the seeded chart of accounts. */
+const PAYROLL_ACCOUNT_ID = "acc-bank-tjs";
+
+/** Result of a write: applied, or refused with a reason the UI must show instead of pretending it worked. */
+export type ActionResult = { ok: true } | { ok: false; reason: string };
+export type ContractResult = { ok: true; id: string } | { ok: false; reason: string };
+export type ImportResult = { ok: true; added: number; skipped: number } | { ok: false; reason: string };
+
+const ok: ActionResult = { ok: true };
+const fail = (reason: string): ActionResult => ({ ok: false, reason });
 
 export interface DemoStore {
   getState: () => DemoState;
   subscribe: (listener: () => void) => () => void;
   reset: () => void;
   setRole: (role: Role) => void;
-  markNotificationRead: (id: string) => void;
-  markAllRead: () => void;
-  toggleTask: (id: string) => void;
-  addTask: (input: { title: string; category: DemoState["tasks"][number]["category"]; bucket: DemoState["tasks"][number]["bucket"]; projectId?: string; phone?: string }) => void;
-  moveLead: (id: string, stage: LeadStage) => void;
-  moveTask: (id: string, bucket: DemoState["tasks"][number]["bucket"]) => void;
-  addLead: (input: { clientName: string; phone: string; source: DemoState["leads"][number]["source"]; projectId: string; roomsLabel: string; budget: number; managerId: string }) => void;
-  addClient: (input: { fullName: string; phone: string; passportSeries: string; inn: string; address: string }) => { ok: true } | { ok: false; reason: string };
-  bookUnit: (unitId: string) => void;
-  createContract: (input: { unitId: string; clientId: string; managerId: string; downPayment: number; installmentCount: number; firstDue: string }) => string | null;
-  postPayment: (input: { contractId: string; amount: number; paidAt: string; paymentType: PaymentType; purpose: string }) => void;
-  liquidatePayment: (id: string, reason: string) => void;
-  postCash: (input: { type: "income" | "expense" | "exchange" | "transfer"; accountId: string; counterAccountId?: string; projectId?: string; categoryId?: string; counterpartyId?: string; amount: number; currency: Currency; purpose: string; txDate: string }) => void;
-  liquidateCash: (id: string, reason: string) => void;
-  addRequisition: (input: { type: DemoState["requisitions"][number]["type"]; fromProjectId: string; toLabel: string; material: string; unit: string; quantity: number }) => void;
-  issueRequisition: (id: string) => void;
-  postInvoice: (input: { projectId: string; counterpartyId: string; supplierDoc: string; settlement: "debt" | "paid"; currency: Currency; material: string; unit: string; quantity: number; price: number; date: string; lines?: { material: string; unit: string; quantity: number; price: number }[] }) => void;
-  cancelRequisition: (id: string) => void;
-  addAsset: (input: { name: string; inventoryNo: string; molId: string; location: string; projectId: string | null; bookValueTjs: number; depreciationTjs: number }) => void;
-  setPlannedBudget: (blockId: string, plannedBudgetTjs: number) => void;
-  setFacadeImage: (blockId: string, dataUrl: string | null) => { ok: true } | { ok: false; reason: string };
-  importUnits: (input: { blockId: string; rows: { entrance: number; floor: number; unitNumber: string; category: DemoState["units"][number]["category"]; rooms: number; areaSqm: number; pricePerSqm: number; currency: Currency }[] }) => { added: number; skipped: number };
-  addUser: (input: { fullName: string; email: string; phone: string; role: Role; position: string }) => { ok: true } | { ok: false; reason: string };
-  login: (email: string) => { ok: true } | { ok: false; reason: string };
+  markNotificationRead: (id: string) => Promise<ActionResult>;
+  markAllRead: () => Promise<ActionResult>;
+  toggleTask: (id: string) => Promise<ActionResult>;
+  addTask: (input: { title: string; category: DemoState["tasks"][number]["category"]; bucket: DemoState["tasks"][number]["bucket"]; projectId?: string; phone?: string; assigneeId?: string }) => Promise<ActionResult>;
+  assignTask: (id: string, assigneeId: string) => Promise<ActionResult>;
+  moveLead: (id: string, stage: LeadStage) => Promise<ActionResult>;
+  moveTask: (id: string, bucket: DemoState["tasks"][number]["bucket"]) => Promise<ActionResult>;
+  addLead: (input: { clientName: string; phone: string; source: DemoState["leads"][number]["source"]; projectId: string; roomsLabel: string; budget: number; managerId: string }) => Promise<ActionResult>;
+  addClient: (input: { fullName: string; phone: string; passportSeries: string; inn: string; address: string; birthDate?: string; passportIssuedBy?: string; passportIssuedAt?: string }) => Promise<ActionResult>;
+  bookUnit: (unitId: string) => Promise<ActionResult>;
+  createContract: (input: { unitId: string; clientId: string; managerId: string; downPayment: number; installmentCount: number; firstDue: string }) => Promise<ContractResult>;
+  postPayment: (input: { contractId: string; amount: number; paidAt: string; paymentType: PaymentType; purpose: string; accountId?: string }) => Promise<ActionResult>;
+  liquidatePayment: (id: string, reason: string) => Promise<ActionResult>;
+  postCash: (input: { type: "income" | "expense" | "exchange" | "transfer"; accountId: string; counterAccountId?: string; projectId?: string; categoryId?: string; counterpartyId?: string; amount: number; currency: Currency; purpose: string; txDate: string }) => Promise<ActionResult>;
+  liquidateCash: (id: string, reason: string) => Promise<ActionResult>;
+  addRequisition: (input: { type: DemoState["requisitions"][number]["type"]; fromProjectId: string; toLabel: string; material: string; unit: string; quantity: number }) => Promise<ActionResult>;
+  issueRequisition: (id: string) => Promise<ActionResult>;
+  postInvoice: (input: { projectId: string; counterpartyId: string; supplierDoc: string; settlement: "debt" | "paid"; currency: Currency; material: string; unit: string; quantity: number; price: number; date: string; lines?: { material: string; unit: string; quantity: number; price: number }[] }) => Promise<ActionResult>;
+  cancelRequisition: (id: string) => Promise<ActionResult>;
+  addAsset: (input: { name: string; inventoryNo: string; molId: string; location: string; projectId: string | null; bookValueTjs: number; depreciationTjs: number }) => Promise<ActionResult>;
+  setPlannedBudget: (blockId: string, plannedBudgetTjs: number) => Promise<ActionResult>;
+  setFacadeImage: (blockId: string, dataUrl: string | null) => Promise<ActionResult>;
+  importUnits: (input: { blockId: string; rows: { entrance: number; floor: number; unitNumber: string; category: DemoState["units"][number]["category"]; rooms: number; areaSqm: number; pricePerSqm: number; currency: Currency }[] }) => Promise<ImportResult>;
+  addUser: (input: { fullName: string; email: string; phone: string; role: Role; position: string; password: string }) => Promise<ActionResult>;
+  login: (email: string, password: string) => Promise<ActionResult>;
+  /** Adopts a session the API already verified, adding the account to the demo directory when it is not seeded. */
+  signIn: (profile: { id: string; email: string; role: Role; name: string }) => void;
+  changePassword: (current: string, next: string) => Promise<ActionResult>;
   logout: () => void;
-  liquidateInvoice: (id: string, reason: string) => void;
-  verifyBlock: (blockId: string) => void;
-  setShowProgress: (blockId: string, value: boolean) => void;
-  toggleModule: (key: string, enabled: boolean) => void;
-  toggleRule: (id: string, active: boolean) => void;
-  setRuleThreshold: (id: string, thresholdUsd: number) => void;
-  addExchangeRate: (buyUsdToTjs: number) => void;
-  payPayroll: (rowId: string) => void;
-  accrueHousing: (period: string, tariff: number) => void;
-  payHousing: (chargeId: string, amount: number) => void;
-  addHousingRequest: (input: { unitId: string; text: string; phone: string }) => void;
-  closeHousingRequest: (id: string) => void;
-  loginPortal: (phone: string) => { ok: true } | { ok: false; reason: string };
+  liquidateInvoice: (id: string, reason: string) => Promise<ActionResult>;
+  verifyBlock: (blockId: string) => Promise<ActionResult>;
+  setShowProgress: (blockId: string, value: boolean) => Promise<ActionResult>;
+  toggleModule: (key: string, enabled: boolean) => Promise<ActionResult>;
+  toggleRule: (id: string, active: boolean) => Promise<ActionResult>;
+  setRuleThreshold: (id: string, thresholdUsd: number) => Promise<ActionResult>;
+  addExchangeRate: (buyUsdToTjs: number) => Promise<ActionResult>;
+  payPayroll: (rowId: string) => Promise<ActionResult>;
+  accrueHousing: (period: string, tariff: number) => Promise<ActionResult>;
+  payHousing: (chargeId: string, amount: number) => Promise<ActionResult>;
+  addHousingRequest: (input: { unitId: string; text: string; phone: string }) => Promise<ActionResult>;
+  closeHousingRequest: (id: string) => Promise<ActionResult>;
+  loginPortal: (phone: string) => Promise<ActionResult>;
   logoutPortal: () => void;
-  closePortalSession: (clientId: string) => void;
-  addProject: (input: { name: string; address: string }) => void;
-  addBlock: (input: { projectId: string; name: string; floors: number; entrances: number }) => void;
-  addUnit: (input: { blockId: string; entrance: number; floor: number; unitNumber: string; category: DemoState["units"][number]["category"]; rooms: number; areaSqm: number; pricePerSqm: number; currency: Currency }) => void;
-  addEmployee: (input: { fullName: string; position: string; department: string; phone: string; salaryTjs: number }) => void;
-  addCounterparty: (input: { name: string; inn: string; contact: string; phone: string; specialty: string }) => void;
-  addAccount: (input: { name: string; type: DemoState["accounts"][number]["type"]; currency: Currency }) => void;
-  addCategory: (input: { name: string; kind: "income" | "expense" }) => void;
-  addSmsTemplate: (input: { name: string; channel: "sms" | "whatsapp"; body: string }) => void;
-  updateConstruction: (id: string, progressPct: number) => void;
+  closePortalSession: (clientId: string) => Promise<ActionResult>;
+  addProject: (input: { name: string; address: string }) => Promise<ActionResult>;
+  addBlock: (input: { projectId: string; name: string; floors: number; entrances: number }) => Promise<ActionResult>;
+  addUnit: (input: { blockId: string; entrance: number; floor: number; unitNumber: string; category: DemoState["units"][number]["category"]; rooms: number; areaSqm: number; pricePerSqm: number; currency: Currency }) => Promise<ActionResult>;
+  addEmployee: (input: { fullName: string; position: string; department: string; phone: string; salaryTjs: number }) => Promise<ActionResult>;
+  addCounterparty: (input: { name: string; inn: string; contact: string; phone: string; specialty: string }) => Promise<ActionResult>;
+  addAccount: (input: { name: string; type: DemoState["accounts"][number]["type"]; currency: Currency }) => Promise<ActionResult>;
+  addCategory: (input: { name: string; kind: "income" | "expense" }) => Promise<ActionResult>;
+  addSmsTemplate: (input: { name: string; channel: "sms" | "whatsapp"; body: string }) => Promise<ActionResult>;
+  updateConstruction: (id: string, progressPct: number) => Promise<ActionResult>;
 }
 
 let state = createInitialState();
@@ -93,6 +113,92 @@ function ruleOn(draft: DemoState, event: RuleEvent) {
   return draft.rules.find((rule) => rule.eventType === event && rule.active);
 }
 
+type CashTx = DemoState["cashTx"][number];
+type Payment = DemoState["payments"][number];
+type Contract = DemoState["contracts"][number];
+
+/** Cash account a client payment is booked to: the first cash account in the contract currency. */
+function paymentAccount(draft: DemoState, currency: Currency) {
+  return draft.accounts.find((row) => row.currency === currency && row.type === "cash");
+}
+
+function nextCashNumber(draft: DemoState): string {
+  return `КО-${String(draft.cashTx.length + 1).padStart(4, "0")}`;
+}
+
+/** Employee behind the signed-in user; a task assigned to them is «моя». */
+function sessionEmployeeId(draft: DemoState): string | null {
+  return draft.users.find((user) => user.id === draft.sessionUserId)?.employeeId ?? null;
+}
+
+/**
+ * Books the cash order behind a client payment, so the journal and the payment cannot drift apart.
+ * Returns the order's id (the value stored in payment.cashTxId), or null when the tenant has no
+ * cash account in that currency.
+ */
+function postPaymentOrder(draft: DemoState, payment: Payment, contract: Contract, accountId?: string): string | null {
+  const account = (accountId ? draft.accounts.find((row) => row.id === accountId) : undefined) ?? paymentAccount(draft, payment.currency);
+  if (!account) return null;
+  const id = `cash-${payment.id}`;
+  account.balance = add2(account.balance, payment.amount);
+  draft.cashTx.unshift({
+    id,
+    number: nextCashNumber(draft),
+    txDate: payment.paidAt,
+    type: "income",
+    accountId: account.id,
+    counterAccountId: null,
+    projectId: draft.units.find((unit) => unit.id === contract.unitId)?.projectId ?? null,
+    categoryId: null,
+    contractId: contract.id,
+    counterpartyId: null,
+    currency: payment.currency,
+    amount: payment.amount,
+    exchangeRate: payment.exchangeRate,
+    amountUsd: payment.amountUsd,
+    amountTjs: payment.amountTjs,
+    balanceAfter: account.balance,
+    purpose: `Платёж по договору ${contract.number}`,
+    status: "posted",
+    liquidationReason: null,
+    liquidatedBy: null,
+    paymentId: payment.id,
+  });
+  return id;
+}
+
+/** Marks a cash order liquidated and reverses its balance effect once. */
+function liquidateOrder(draft: DemoState, tx: CashTx, reason: string, actor: string): void {
+  if (tx.status === "liquidated") return;
+  tx.status = "liquidated";
+  tx.liquidationReason = reason;
+  tx.liquidatedBy = actor;
+  const account = draft.accounts.find((row) => row.id === tx.accountId);
+  if (account) {
+    if (tx.type === "income") account.balance = round2(sub2(account.balance, tx.amount));
+    else account.balance = add2(account.balance, tx.amount);
+  }
+  if ((tx.type === "transfer" || tx.type === "exchange") && tx.counterAccountId) {
+    const target = draft.accounts.find((row) => row.id === tx.counterAccountId);
+    if (target) {
+      const incoming = tx.type === "exchange" ? (tx.currency === "USD" ? tx.amountTjs : tx.amountUsd) : tx.amount;
+      target.balance = round2(sub2(target.balance, incoming));
+    }
+  }
+}
+
+/** Recomputes a contract's settlement status from its posted payments, in both directions. */
+function settleContract(draft: DemoState, contract: Contract): void {
+  if (contract.status === "terminated") return;
+  const paid = draft.payments
+    .filter((row) => row.contractId === contract.id && row.status === "posted")
+    .reduce((acc, row) => add2(acc, row.amount), 0);
+  const settled = paid >= contract.totalAmount - 0.001;
+  contract.status = settled ? "completed" : "active";
+  const unit = draft.units.find((row) => row.id === contract.unitId);
+  if (unit && unit.status !== "reserved") unit.status = settled ? "sold" : "installment";
+}
+
 export const demoStore: DemoStore = {
   getState: () => state,
   subscribe: (listener) => {
@@ -106,97 +212,161 @@ export const demoStore: DemoStore = {
   setRole: (role) => patch((draft) => {
     draft.role = role;
   }),
-  markNotificationRead: (id) => patch((draft) => {
-    const item = draft.notifications.find((row) => row.id === id);
-    if (item) item.read = true;
-  }),
-  markAllRead: () => patch((draft) => {
-    for (const item of draft.notifications) item.read = true;
-  }),
-  toggleTask: (id) => patch((draft) => {
-    const task = draft.tasks.find((row) => row.id === id);
-    if (task) task.done = !task.done;
-  }),
-  addTask: (input) => patch((draft) => {
-    draft.tasks.unshift({
-      id: `tk-${draft.tasks.length + 1}-${input.title.length}`,
-      title: input.title,
-      category: input.category,
-      bucket: input.bucket,
-      dueDate: draft.today,
-      done: false,
-      projectId: input.projectId ?? null,
-      blockId: null,
-      phone: input.phone ?? null,
-      assigneeId: "emp-dir",
-      mine: true,
+  markNotificationRead: async (id) => {
+    let found = false;
+    patch((draft) => {
+      const item = draft.notifications.find((row) => row.id === id);
+      if (!item) return;
+      found = true;
+      item.read = true;
     });
-  }),
-  moveTask: (id, bucket) => patch((draft) => {
-    const task = draft.tasks.find((row) => row.id === id);
-    if (!task) return;
-    task.bucket = bucket;
-    task.dueDate = bucketDueDate(draft.today, bucket);
-  }),
-  moveLead: (id, stage) => patch((draft) => {
-    const lead = draft.leads.find((row) => row.id === id);
-    if (lead) lead.stage = stage;
-  }),
-  addLead: (input) => patch((draft) => {
-    draft.leads.unshift({
-      id: `ld-${draft.leads.length + 20}`,
-      stage: "new",
-      clientName: input.clientName,
-      phone: input.phone,
-      source: input.source,
-      projectId: input.projectId,
-      roomsLabel: input.roomsLabel,
-      budget: input.budget,
-      budgetCurrency: "USD",
-      managerId: input.managerId,
-      nextFollowupAt: draft.today,
-      waiting: true,
-      notes: [],
+    return found ? ok : fail("Уведомление не найдено");
+  },
+  markAllRead: async () => {
+    patch((draft) => {
+      for (const item of draft.notifications) item.read = true;
     });
-  }),
-  addClient: (input) => {
-    const phoneClash = state.clients.some((client) => client.phone === input.phone);
+    return ok;
+  },
+  toggleTask: async (id) => {
+    let found = false;
+    patch((draft) => {
+      const task = draft.tasks.find((row) => row.id === id);
+      if (!task) return;
+      found = true;
+      task.done = !task.done;
+    });
+    return found ? ok : fail("Задача не найдена");
+  },
+  addTask: async (input) => {
+    const title = input.title.trim();
+    if (!title) return fail("Нужно название задачи");
+    patch((draft) => {
+      const assigneeId = input.assigneeId?.trim() || "emp-dir";
+      draft.tasks.unshift({
+        id: `tk-${draft.tasks.length + 1}-${title.length}`,
+        title,
+        category: input.category,
+        bucket: input.bucket,
+        dueDate: bucketDueDate(draft.today, input.bucket),
+        done: false,
+        projectId: input.projectId ?? null,
+        blockId: null,
+        phone: input.phone ?? null,
+        assigneeId,
+        mine: assigneeId === sessionEmployeeId(draft),
+      });
+    });
+    return ok;
+  },
+  assignTask: async (id, assigneeId) => {
+    if (!state.employees.some((row) => row.id === assigneeId)) return fail("Сотрудник не найден");
+    let found = false;
+    patch((draft) => {
+      const task = draft.tasks.find((row) => row.id === id);
+      if (!task) return;
+      found = true;
+      task.assigneeId = assigneeId;
+      task.mine = assigneeId === sessionEmployeeId(draft);
+    });
+    return found ? ok : fail("Задача не найдена");
+  },
+  moveLead: async (id, stage) => {
+    let found = false;
+    patch((draft) => {
+      const lead = draft.leads.find((row) => row.id === id);
+      if (!lead) return;
+      found = true;
+      lead.stage = stage;
+    });
+    return found ? ok : fail("Лид не найден");
+  },
+  moveTask: async (id, bucket) => {
+    let found = false;
+    patch((draft) => {
+      const task = draft.tasks.find((row) => row.id === id);
+      if (!task) return;
+      found = true;
+      task.bucket = bucket;
+      task.dueDate = bucketDueDate(draft.today, bucket);
+    });
+    return found ? ok : fail("Задача не найдена");
+  },
+  addLead: async (input) => {
+    if (!input.clientName.trim() || !input.phone.trim()) return fail("Нужны имя и телефон лида");
+    patch((draft) => {
+      draft.leads.unshift({
+        id: `ld-${draft.leads.length + 20}`,
+        stage: "new",
+        clientName: input.clientName.trim(),
+        phone: input.phone.trim(),
+        source: input.source,
+        projectId: input.projectId,
+        roomsLabel: input.roomsLabel,
+        budget: input.budget,
+        budgetCurrency: "USD",
+        managerId: input.managerId,
+        nextFollowupAt: draft.today,
+        waiting: true,
+        notes: [],
+      });
+    });
+    return ok;
+  },
+  addClient: async (input) => {
+    const fullName = input.fullName.trim();
+    const phone = input.phone.trim();
+    if (!fullName) return fail("Укажите ФИО");
+    if (!phone) return fail("Укажите телефон");
+    const phoneClash = state.clients.some((client) => client.phone === phone);
     const passportClash = input.passportSeries && state.clients.some((client) => client.passportSeries === input.passportSeries);
-    if (phoneClash || passportClash) return { ok: false as const, reason: "Клиент с таким телефоном или паспортом уже есть" };
+    if (phoneClash || passportClash) return fail("Клиент с таким телефоном или паспортом уже есть");
     patch((draft) => {
       draft.clients.unshift({
         id: `cl-new-${draft.clients.length}`,
-        fullName: input.fullName,
-        phone: input.phone,
-        birthDate: "1990-01-01",
+        fullName,
+        phone,
+        birthDate: input.birthDate?.trim() ?? "",
         passportSeries: input.passportSeries,
-        passportIssuedBy: "ОВД Худжанд",
-        passportIssuedAt: "2019-01-01",
+        passportIssuedBy: input.passportIssuedBy?.trim() ?? "",
+        passportIssuedAt: input.passportIssuedAt?.trim() ?? "",
         inn: input.inn,
         address: input.address,
         note: "",
         portalActive: false,
       });
     });
-    return { ok: true as const };
+    return ok;
   },
-  bookUnit: (unitId) => patch((draft) => {
-    const unit = draft.units.find((row) => row.id === unitId);
-    if (!unit || unit.status !== "available") return;
-    unit.status = "reserved";
-  }),
-  createContract: (input) => {
+  bookUnit: async (unitId) => {
+    const unit = state.units.find((row) => row.id === unitId);
+    if (!unit) return fail("Помещение не найдено");
+    if (unit.status !== "available") return fail("Помещение уже занято");
+    patch((draft) => {
+      const row = draft.units.find((item) => item.id === unitId);
+      if (row) row.status = "reserved";
+    });
+    return ok;
+  },
+  createContract: async (input) => {
     const unit = state.units.find((row) => row.id === input.unitId);
     const client = state.clients.find((row) => row.id === input.clientId);
-    if (!unit || !client) return null;
+    if (!unit) return { ok: false as const, reason: "Помещение не найдено" };
+    if (!client) return { ok: false as const, reason: "Клиент не найден" };
+    if (unit.status !== "available" && unit.status !== "reserved") return { ok: false as const, reason: "Помещение уже продано или оформляется" };
     const id = `ct-new-${unit.id}`;
+    if (state.contracts.some((row) => row.id === id)) return { ok: false as const, reason: "Договор на это помещение уже есть" };
+    const total = mul2(unit.areaSqm, unit.pricePerSqm);
+    if (input.downPayment < 0 || input.downPayment > total) return { ok: false as const, reason: "Взнос не может быть больше суммы договора" };
+    if (input.installmentCount < 0) return { ok: false as const, reason: "Число платежей не может быть отрицательным" };
+    let created = false;
     patch((draft) => {
       const current = draft.units.find((row) => row.id === input.unitId);
       if (!current) return;
-      const total = mul2(current.areaSqm, current.pricePerSqm);
       const rate = rateOn(draft);
       const number = `ВД-2026-${String(draft.contracts.length + 1).padStart(3, "0")}`;
-      draft.contracts.unshift({
+      const settled = input.downPayment >= total - 0.001;
+      const contract: Contract = {
         id,
         number,
         unitId: current.id,
@@ -207,8 +377,9 @@ export const demoStore: DemoStore = {
         exchangeRate: rate,
         totalAmount: total,
         downPayment: input.downPayment,
-        status: "active",
-      });
+        status: settled ? "completed" : "active",
+      };
+      draft.contracts.unshift(contract);
       const rows = buildEqualSchedule(round2(sub2(total, input.downPayment)), input.installmentCount, input.firstDue);
       for (const row of rows) {
         draft.scheduleItems.push({
@@ -220,10 +391,10 @@ export const demoStore: DemoStore = {
           paidAmount: 0,
         });
       }
-      current.status = "installment";
+      current.status = settled ? "sold" : "installment";
       if (input.downPayment > 0) {
         const eq = equivalents(input.downPayment, current.currency, rate);
-        draft.payments.unshift({
+        const payment: Payment = {
           id: `pay-${id}-down`,
           contractId: id,
           unitId: current.id,
@@ -241,497 +412,757 @@ export const demoStore: DemoStore = {
           liquidatedBy: null,
           liquidatedAt: null,
           cashTxId: null,
-        });
-        const account = draft.accounts.find((row) => row.currency === current.currency && row.type === "cash");
-        if (account) account.balance = add2(account.balance, input.downPayment);
+        };
+        draft.payments.unshift(payment);
+        payment.cashTxId = postPaymentOrder(draft, payment, contract);
       }
       reallocate(draft);
+      created = true;
     });
-    return id;
+    return created ? { ok: true as const, id } : { ok: false as const, reason: "Помещение не найдено" };
   },
-  postPayment: (input) => patch((draft) => {
-    const contract = draft.contracts.find((row) => row.id === input.contractId);
-    if (!contract || contract.status === "terminated") return;
-    const rate = rateOn(draft);
-    const eq = equivalents(input.amount, contract.currency, rate);
-    const id = `pay-${contract.id}-${draft.payments.length}`;
-    draft.payments.unshift({
-      id,
-      contractId: contract.id,
-      unitId: contract.unitId,
-      clientId: contract.clientId,
-      paidAt: input.paidAt,
-      paymentType: input.paymentType,
-      currency: contract.currency,
-      amount: input.amount,
-      exchangeRate: rate,
-      amountUsd: eq.usd,
-      amountTjs: eq.tjs,
-      purpose: input.purpose,
-      status: "posted",
-      liquidationReason: null,
-      liquidatedBy: null,
-      liquidatedAt: null,
-      cashTxId: null,
+  postPayment: async (input) => {
+    if (!(input.amount > 0)) return fail("Сумма платежа должна быть больше нуля");
+    const contract = state.contracts.find((row) => row.id === input.contractId);
+    if (!contract) return fail("Договор не найден");
+    if (contract.status === "terminated") return fail("Договор расторгнут: платежи не принимаются");
+    const accountId = input.accountId ?? paymentAccount(state, contract.currency)?.id;
+    if (!accountId) return fail(`Нет кассового счёта в ${contract.currency}. Добавьте его в справочнике «Счета».`);
+    let posted = false;
+    patch((draft) => {
+      const current = draft.contracts.find((row) => row.id === input.contractId);
+      if (!current || current.status === "terminated") return;
+      const rate = rateOnAt(draft, input.paidAt);
+      const eq = equivalents(input.amount, current.currency, rate);
+      const payment: Payment = {
+        id: `pay-${current.id}-${draft.payments.length}`,
+        contractId: current.id,
+        unitId: current.unitId,
+        clientId: current.clientId,
+        paidAt: input.paidAt,
+        paymentType: input.paymentType,
+        currency: current.currency,
+        amount: input.amount,
+        exchangeRate: rate,
+        amountUsd: eq.usd,
+        amountTjs: eq.tjs,
+        purpose: input.purpose,
+        status: "posted",
+        liquidationReason: null,
+        liquidatedBy: null,
+        liquidatedAt: null,
+        cashTxId: null,
+      };
+      draft.payments.unshift(payment);
+      payment.cashTxId = postPaymentOrder(draft, payment, current, accountId);
+      reallocate(draft);
+      settleContract(draft, current);
+      posted = true;
+      const incomeRule = ruleOn(draft, "large_income");
+      if (incomeRule?.thresholdUsd != null && eq.usd >= incomeRule.thresholdUsd) {
+        notify(draft, {
+          author: actorName(),
+          title: "Крупный приход",
+          body: `Платёж ${eq.usd.toFixed(2)} USD выше порога.`,
+          href: "/app/income",
+          critical: true,
+          rule: true,
+        });
+      }
     });
-    const account = draft.accounts.find((row) => row.currency === contract.currency && row.type === "cash");
-    if (account) account.balance = add2(account.balance, input.amount);
-    reallocate(draft);
-    const paid = draft.payments.filter((row) => row.contractId === contract.id && row.status === "posted").reduce((acc, row) => add2(acc, row.amount), 0);
-    if (paid >= contract.totalAmount - 0.001) {
-      contract.status = "completed";
-      const unit = draft.units.find((row) => row.id === contract.unitId);
-      if (unit) unit.status = "sold";
-    }
-    const incomeRule = ruleOn(draft, "large_income");
-    if (incomeRule?.thresholdUsd != null && eq.usd >= incomeRule.thresholdUsd) {
-      notify(draft, {
-        author: actorName(),
-        title: "Крупный приход",
-        body: `Платёж ${eq.usd.toFixed(2)} USD выше порога.`,
-        href: "/app/income",
-        critical: true,
-        rule: true,
+    return posted ? ok : fail("Договор не найден");
+  },
+  liquidatePayment: async (id, reason) => {
+    const text = reason.trim();
+    if (!text) return fail("Нужна причина ликвидации");
+    const existing = state.payments.find((row) => row.id === id);
+    if (!existing) return fail("Платёж не найден");
+    if (existing.status === "liquidated") return fail("Платёж уже ликвидирован");
+    patch((draft) => {
+      const payment = draft.payments.find((row) => row.id === id);
+      if (!payment) return;
+      payment.status = "liquidated";
+      payment.liquidationReason = text;
+      payment.liquidatedBy = actorName();
+      payment.liquidatedAt = `${draft.today}T12:00:00`;
+      const order = payment.cashTxId ? draft.cashTx.find((row) => row.id === payment.cashTxId) : undefined;
+      if (order) {
+        liquidateOrder(draft, order, text, payment.liquidatedBy);
+      } else {
+        // Seeded demo payments predate the cash-order link: reverse their cash account directly.
+        const account = paymentAccount(draft, payment.currency);
+        if (account) account.balance = round2(sub2(account.balance, payment.amount));
+      }
+      const contract = payment.contractId ? draft.contracts.find((row) => row.id === payment.contractId) : undefined;
+      reallocate(draft);
+      if (contract) settleContract(draft, contract);
+      draft.audit.unshift({
+        id: `au-${draft.audit.length + 1}`,
+        at: `${draft.today}T12:00:00`,
+        actor: actorName(),
+        action: "liquidate_payment",
+        entity: "payment",
+        entityId: id,
+        reason: text,
       });
-    }
-  }),
-  liquidatePayment: (id, reason) => patch((draft) => {
-    const payment = draft.payments.find((row) => row.id === id);
-    if (!payment || payment.status === "liquidated" || !reason.trim()) return;
-    payment.status = "liquidated";
-    payment.liquidationReason = reason.trim();
-    payment.liquidatedBy = actorName();
-    payment.liquidatedAt = `${draft.today}T12:00:00`;
-    const account = draft.accounts.find((row) => row.currency === payment.currency && row.type === "cash");
-    if (account) account.balance = round2(sub2(account.balance, payment.amount));
-    const contract = draft.contracts.find((row) => row.id === payment.contractId);
-    if (contract && contract.status === "completed") {
-      contract.status = "active";
-      const unit = draft.units.find((row) => row.id === contract.unitId);
-      if (unit) unit.status = "installment";
-    }
-    reallocate(draft);
-    draft.audit.unshift({
-      id: `au-${draft.audit.length + 1}`,
-      at: `${draft.today}T12:00:00`,
-      actor: actorName(),
-      action: "liquidate_payment",
-      entity: "payment",
-      entityId: id,
-      reason: reason.trim(),
+      if (ruleOn(draft, "payment_liquidated")) {
+        notify(draft, {
+          author: actorName(),
+          title: "Ликвидирован платёж",
+          body: text,
+          href: "/app/income",
+          critical: true,
+          rule: true,
+        });
+      }
     });
-    if (ruleOn(draft, "payment_liquidated")) {
-      notify(draft, {
-        author: actorName(),
-        title: "Ликвидирован платёж",
-        body: reason.trim(),
-        href: "/app/income",
-        critical: true,
-        rule: true,
-      });
+    return ok;
+  },
+  postCash: async (input) => {
+    if (!(input.amount > 0)) return fail("Сумма должна быть больше нуля");
+    const account = state.accounts.find((row) => row.id === input.accountId);
+    if (!account) return fail("Счёт не найден");
+    if (account.currency !== input.currency) return fail(`Счёт «${account.name}» в ${account.currency}, операция в ${input.currency}`);
+    const twoSided = input.type === "transfer" || input.type === "exchange";
+    if (twoSided) {
+      if (!input.counterAccountId) return fail("Выберите второй счёт");
+      if (input.counterAccountId === input.accountId) return fail("Счета операции должны различаться");
+      const target = state.accounts.find((row) => row.id === input.counterAccountId);
+      if (!target) return fail("Второй счёт не найден");
+      if (input.type === "exchange" && target.currency === account.currency) return fail("Обмен возможен только между счетами в разных валютах");
+      if (input.type === "transfer" && target.currency !== account.currency) return fail("Перевод возможен только между счетами в одной валюте");
     }
-  }),
-  postCash: (input) => patch((draft) => {
-    const rate = rateOn(draft);
-    const eq = equivalents(input.amount, input.currency, rate);
-    const account = draft.accounts.find((row) => row.id === input.accountId);
-    if (!account) return;
-    const id = `cash-new-${draft.cashTx.length + 1}`;
-    if (input.type === "expense") account.balance = round2(sub2(account.balance, input.amount));
-    if (input.type === "income") account.balance = add2(account.balance, input.amount);
-    if ((input.type === "transfer" || input.type === "exchange") && input.counterAccountId) {
-      const target = draft.accounts.find((row) => row.id === input.counterAccountId);
-      account.balance = round2(sub2(account.balance, input.amount));
-      if (target) {
-        const incoming = input.type === "exchange" ? (input.currency === "USD" ? eq.tjs : eq.usd) : input.amount;
-        target.balance = add2(target.balance, incoming);
+    if ((input.type === "expense" || twoSided) && account.balance < input.amount - 0.001) {
+      return fail(`Недостаточно средств: на счёте ${account.balance.toFixed(2)} ${account.currency}`);
+    }
+    let posted = false;
+    patch((draft) => {
+      const current = draft.accounts.find((row) => row.id === input.accountId);
+      if (!current) return;
+      const rate = rateOnAt(draft, input.txDate);
+      const eq = equivalents(input.amount, input.currency, rate);
+      const id = `cash-new-${draft.cashTx.length + 1}`;
+      if (input.type === "expense") current.balance = round2(sub2(current.balance, input.amount));
+      if (input.type === "income") current.balance = add2(current.balance, input.amount);
+      if ((input.type === "transfer" || input.type === "exchange") && input.counterAccountId) {
+        const target = draft.accounts.find((row) => row.id === input.counterAccountId);
+        current.balance = round2(sub2(current.balance, input.amount));
+        if (target) {
+          const incoming = input.type === "exchange" ? (input.currency === "USD" ? eq.tjs : eq.usd) : input.amount;
+          target.balance = add2(target.balance, incoming);
+        }
+      }
+      draft.cashTx.unshift({
+        id,
+        number: nextCashNumber(draft),
+        txDate: input.txDate,
+        type: input.type,
+        accountId: input.accountId,
+        counterAccountId: input.counterAccountId ?? null,
+        projectId: input.projectId ?? null,
+        categoryId: input.categoryId ?? null,
+        contractId: null,
+        counterpartyId: input.counterpartyId ?? null,
+        currency: input.currency,
+        amount: input.amount,
+        exchangeRate: rate,
+        amountUsd: eq.usd,
+        amountTjs: eq.tjs,
+        balanceAfter: current.balance,
+        purpose: input.purpose,
+        status: "posted",
+        liquidationReason: null,
+        liquidatedBy: null,
+        paymentId: null,
+      });
+      posted = true;
+      if (input.type === "expense" && ruleOn(draft, "large_expense")?.thresholdUsd != null && eq.usd >= (ruleOn(draft, "large_expense")?.thresholdUsd ?? 0)) {
+        notify(draft, { author: actorName(), title: "Крупный расход", body: input.purpose, href: "/app/cashbox", critical: true, rule: true });
+      }
+      if (input.type === "income" && ruleOn(draft, "large_income")?.thresholdUsd != null && eq.usd >= (ruleOn(draft, "large_income")?.thresholdUsd ?? 0)) {
+        notify(draft, { author: actorName(), title: "Крупный приход", body: input.purpose, href: "/app/receipts", critical: true, rule: true });
+      }
+    });
+    return posted ? ok : fail("Счёт не найден");
+  },
+  liquidateCash: async (id, reason) => {
+    const text = reason.trim();
+    if (!text) return fail("Нужна причина ликвидации");
+    const existing = state.cashTx.find((row) => row.id === id);
+    if (!existing) return fail("Ордер не найден");
+    if (existing.status === "liquidated") return fail("Ордер уже ликвидирован");
+    patch((draft) => {
+      const tx = draft.cashTx.find((row) => row.id === id);
+      if (!tx) return;
+      const actor = actorName();
+      liquidateOrder(draft, tx, text, actor);
+      // The order is the cash leg of a payment or a payroll payout: cancelling it cancels that record too.
+      if (tx.paymentId) {
+        const payment = draft.payments.find((row) => row.id === tx.paymentId);
+        if (payment && payment.status !== "liquidated") {
+          payment.status = "liquidated";
+          payment.liquidationReason = text;
+          payment.liquidatedBy = actor;
+          payment.liquidatedAt = `${draft.today}T12:00:00`;
+          const contract = payment.contractId ? draft.contracts.find((row) => row.id === payment.contractId) : undefined;
+          reallocate(draft);
+          if (contract) settleContract(draft, contract);
+        }
+      }
+      if (tx.id.startsWith("cash-payr-")) {
+        const row = draft.payroll.find((item) => item.id === tx.id.slice("cash-payr-".length));
+        if (row) row.paid = false;
+      }
+      draft.audit.unshift({
+        id: `au-${draft.audit.length + 1}`,
+        at: `${draft.today}T12:00:00`,
+        actor,
+        action: "liquidate_cash",
+        entity: "cash",
+        entityId: id,
+        reason: text,
+      });
+      if (ruleOn(draft, "cash_order_liquidated")) {
+        notify(draft, { author: actor, title: "Ликвидирован кассовый ордер", body: `${tx.number}: ${text}`, href: "/app/cashbox", critical: true, rule: true });
+      }
+    });
+    return ok;
+  },
+  addRequisition: async (input) => {
+    if (!(input.quantity > 0)) return fail("Количество должно быть больше нуля");
+    if (!input.material.trim() || !input.unit.trim()) return fail("Укажите материал и единицу измерения");
+    if (!state.projects.some((row) => row.id === input.fromProjectId)) return fail("Объект не найден");
+    if (input.type !== "purchase" && !state.stocks.some((row) => row.projectId === input.fromProjectId && row.material === input.material.trim())) {
+      return fail("Такого материала нет на складе объекта");
+    }
+    patch((draft) => {
+      const stock = draft.stocks.find((row) => row.projectId === input.fromProjectId && row.material === input.material);
+      draft.requisitions.unshift({
+        id: `req-${draft.requisitions.length + 10}`,
+        number: `ЗС-${String(draft.requisitions.length + 20).padStart(3, "0")}`,
+        date: draft.today,
+        type: input.type,
+        fromProjectId: input.fromProjectId,
+        toLabel: input.toLabel,
+        amountUsd: stock ? mul2(input.quantity, stock.avgPriceUsd) : 0,
+        amountTjs: stock ? mul2(input.quantity, stock.avgPriceTjs) : 0,
+        createdBy: actorName(),
+        issuedBy: null,
+        status: "open",
+        lines: [{ material: input.material.trim(), unit: input.unit.trim(), quantity: input.quantity }],
+      });
+    });
+    return ok;
+  },
+  issueRequisition: async (id) => {
+    const req = state.requisitions.find((row) => row.id === id);
+    if (!req) return fail("Заявка не найдена");
+    if (req.status !== "open") return fail("Заявка уже обработана");
+    // A purchase request only goes to the supplier: the material arrives through an invoice, not from stock.
+    if (req.type !== "purchase") {
+      for (const line of req.lines) {
+        const stock = state.stocks.find((row) => row.projectId === req.fromProjectId && row.material === line.material);
+        const available = stock?.quantity ?? 0;
+        if (available < line.quantity - 0.0005) {
+          return fail(`Недостаточно «${line.material}» на складе: есть ${round3(available)}, нужно ${round3(line.quantity)}`);
+        }
       }
     }
-    draft.cashTx.unshift({
-      id,
-      number: `КО-${String(draft.cashTx.length + 1).padStart(4, "0")}`,
-      txDate: input.txDate,
-      type: input.type,
-      accountId: input.accountId,
-      counterAccountId: input.counterAccountId ?? null,
-      projectId: input.projectId ?? null,
-      categoryId: input.categoryId ?? null,
-      contractId: null,
-      counterpartyId: input.counterpartyId ?? null,
-      currency: input.currency,
-      amount: input.amount,
-      exchangeRate: rate,
-      amountUsd: eq.usd,
-      amountTjs: eq.tjs,
-      balanceAfter: account.balance,
-      purpose: input.purpose,
-      status: "posted",
-      liquidationReason: null,
-      liquidatedBy: null,
-      paymentId: null,
-    });
-    if (input.type === "expense" && ruleOn(draft, "large_expense")?.thresholdUsd != null && eq.usd >= (ruleOn(draft, "large_expense")?.thresholdUsd ?? 0)) {
-      notify(draft, { author: actorName(), title: "Крупный расход", body: input.purpose, href: "/app/cashbox", critical: true, rule: true });
-    }
-    if (input.type === "income" && ruleOn(draft, "large_income")?.thresholdUsd != null && eq.usd >= (ruleOn(draft, "large_income")?.thresholdUsd ?? 0)) {
-      notify(draft, { author: actorName(), title: "Крупный приход", body: input.purpose, href: "/app/receipts", critical: true, rule: true });
-    }
-  }),
-  liquidateCash: (id, reason) => patch((draft) => {
-    const tx = draft.cashTx.find((row) => row.id === id);
-    if (!tx || tx.status === "liquidated" || !reason.trim()) return;
-    tx.status = "liquidated";
-    tx.liquidationReason = reason.trim();
-    tx.liquidatedBy = actorName();
-    const account = draft.accounts.find((row) => row.id === tx.accountId);
-    if (account) {
-      if (tx.type === "income") account.balance = round2(sub2(account.balance, tx.amount));
-      if (tx.type === "expense" || tx.type === "transfer" || tx.type === "exchange") account.balance = add2(account.balance, tx.amount);
-    }
-    if ((tx.type === "transfer" || tx.type === "exchange") && tx.counterAccountId) {
-      const target = draft.accounts.find((row) => row.id === tx.counterAccountId);
-      if (target) {
-        const incoming = tx.type === "exchange" ? (tx.currency === "USD" ? tx.amountTjs : tx.amountUsd) : tx.amount;
-        target.balance = round2(sub2(target.balance, incoming));
+    patch((draft) => {
+      const current = draft.requisitions.find((row) => row.id === id);
+      if (!current || current.status !== "open") return;
+      current.status = "issued";
+      current.issuedBy = actorName();
+      if (current.type === "purchase") return;
+      // A destination that names another ЖК is a warehouse move; any other label is consumption at the work front.
+      const destination = draft.projects.find((row) => row.name.trim().toLowerCase() === current.toLabel.trim().toLowerCase());
+      for (const line of current.lines) {
+        const stock = draft.stocks.find((row) => row.projectId === current.fromProjectId && row.material === line.material);
+        if (!stock) continue;
+        stock.quantity = round3(stock.quantity - line.quantity);
+        if (!destination || destination.id === current.fromProjectId) continue;
+        const target = draft.stocks.find((row) => row.projectId === destination.id && row.material === line.material);
+        if (target) {
+          const nextQty = round3(target.quantity + line.quantity);
+          target.avgPriceUsd = round4((target.quantity * target.avgPriceUsd + line.quantity * stock.avgPriceUsd) / nextQty);
+          target.avgPriceTjs = round4((target.quantity * target.avgPriceTjs + line.quantity * stock.avgPriceTjs) / nextQty);
+          target.quantity = nextQty;
+        } else {
+          draft.stocks.push({
+            id: `st-${draft.stocks.length + 10}`,
+            projectId: destination.id,
+            material: line.material,
+            unit: line.unit,
+            quantity: line.quantity,
+            avgPriceUsd: stock.avgPriceUsd,
+            avgPriceTjs: stock.avgPriceTjs,
+          });
+        }
       }
-    }
-    draft.audit.unshift({
-      id: `au-${draft.audit.length + 1}`,
-      at: `${draft.today}T12:00:00`,
-      actor: actorName(),
-      action: "liquidate_cash",
-      entity: "cash",
-      entityId: id,
-      reason: reason.trim(),
     });
-    if (ruleOn(draft, "cash_order_liquidated")) {
-      notify(draft, { author: actorName(), title: "Ликвидирован кассовый ордер", body: `${tx.number}: ${reason.trim()}`, href: "/app/cashbox", critical: true, rule: true });
-    }
-  }),
-  addRequisition: (input) => patch((draft) => {
-    const stock = draft.stocks.find((row) => row.projectId === input.fromProjectId && row.material === input.material);
-    draft.requisitions.unshift({
-      id: `req-${draft.requisitions.length + 10}`,
-      number: `ЗС-${String(draft.requisitions.length + 20).padStart(3, "0")}`,
-      date: draft.today,
-      type: input.type,
-      fromProjectId: input.fromProjectId,
-      toLabel: input.toLabel,
-      amountUsd: stock ? mul2(input.quantity, stock.avgPriceUsd) : 0,
-      amountTjs: stock ? mul2(input.quantity, stock.avgPriceTjs) : 0,
-      createdBy: actorName(),
-      issuedBy: null,
-      status: "open",
-      lines: [{ material: input.material, unit: input.unit, quantity: input.quantity }],
-    });
-  }),
-  issueRequisition: (id) => patch((draft) => {
-    const req = draft.requisitions.find((row) => row.id === id);
-    if (!req || req.status !== "open") return;
-    req.status = "issued";
-    req.issuedBy = actorName();
-    for (const line of req.lines) {
-      const stock = draft.stocks.find((row) => row.projectId === req.fromProjectId && row.material === line.material);
-      if (stock) stock.quantity = round3(Math.max(0, stock.quantity - line.quantity));
-    }
-  }),
-  postInvoice: (input) => patch((draft) => {
-    const rate = rateOn(draft);
+    return ok;
+  },
+  postInvoice: async (input) => {
     const sourceLines = input.lines?.length
       ? input.lines
       : [{ material: input.material, unit: input.unit, quantity: input.quantity, price: input.price }];
-    const amount = sourceLines.reduce((sum, line) => add2(sum, mul2(line.quantity, line.price)), 0);
-    const eq = equivalents(amount, input.currency, rate);
-    draft.invoices.unshift({
-      id: `inv-${draft.invoices.length + 10}`,
-      number: `ПН-${String(draft.invoices.length + 10).padStart(3, "0")}`,
-      date: input.date,
-      projectId: input.projectId,
-      supplierDoc: input.supplierDoc,
-      counterpartyId: input.counterpartyId,
-      settlement: input.settlement,
-      currency: input.currency,
-      amount,
-      exchangeRate: rate,
-      amountUsd: eq.usd,
-      amountTjs: eq.tjs,
-      note: "",
-      status: "posted",
-      liquidationReason: null,
-      lines: sourceLines.map((line) => ({ ...line, currency: input.currency })),
-    });
+    if (sourceLines.length === 0) return fail("Добавьте хотя бы одну позицию");
     for (const line of sourceLines) {
-      const priceUsd = input.currency === "USD" ? line.price : round2(line.price / rate);
-      const priceTjs = input.currency === "TJS" ? line.price : mul2(line.price, rate);
-      const stock = draft.stocks.find((row) => row.projectId === input.projectId && row.material === line.material);
-      if (!stock) {
-        draft.stocks.push({
-          id: `st-${draft.stocks.length + 10}`,
-          projectId: input.projectId,
-          material: line.material,
-          unit: line.unit,
-          quantity: line.quantity,
-          avgPriceUsd: priceUsd,
-          avgPriceTjs: priceTjs,
-        });
-      } else {
-        const nextQty = round3(stock.quantity + line.quantity);
-        if (nextQty <= 0) continue;
-        stock.avgPriceUsd = round2((stock.quantity * stock.avgPriceUsd + line.quantity * priceUsd) / nextQty);
-        stock.avgPriceTjs = round2((stock.quantity * stock.avgPriceTjs + line.quantity * priceTjs) / nextQty);
-        stock.quantity = nextQty;
+      if (!line.material.trim() || !line.unit.trim()) return fail("Укажите материал и единицу измерения");
+      if (!(line.quantity > 0)) return fail("Количество должно быть больше нуля");
+      if (line.price < 0) return fail("Цена не может быть отрицательной");
+    }
+    if (!state.projects.some((row) => row.id === input.projectId)) return fail("Объект не найден");
+    if (!state.counterparties.some((row) => row.id === input.counterpartyId)) return fail("Контрагент не найден");
+    patch((draft) => {
+      const rate = rateOnAt(draft, input.date);
+      const amount = sourceLines.reduce((sum, line) => add2(sum, mul2(line.quantity, line.price)), 0);
+      const eq = equivalents(amount, input.currency, rate);
+      draft.invoices.unshift({
+        id: `inv-${draft.invoices.length + 10}`,
+        number: `ПН-${String(draft.invoices.length + 10).padStart(3, "0")}`,
+        date: input.date,
+        projectId: input.projectId,
+        supplierDoc: input.supplierDoc,
+        counterpartyId: input.counterpartyId,
+        settlement: input.settlement,
+        currency: input.currency,
+        amount,
+        exchangeRate: rate,
+        amountUsd: eq.usd,
+        amountTjs: eq.tjs,
+        note: "",
+        status: "posted",
+        liquidationReason: null,
+        lines: sourceLines.map((line) => ({ ...line, material: line.material.trim(), unit: line.unit.trim(), currency: input.currency })),
+      });
+      for (const line of sourceLines) {
+        const priceUsd = input.currency === "USD" ? line.price : round2(line.price / rate);
+        const priceTjs = input.currency === "TJS" ? line.price : mul2(line.price, rate);
+        const stock = draft.stocks.find((row) => row.projectId === input.projectId && row.material === line.material.trim());
+        if (!stock) {
+          draft.stocks.push({
+            id: `st-${draft.stocks.length + 10}`,
+            projectId: input.projectId,
+            material: line.material.trim(),
+            unit: line.unit.trim(),
+            quantity: line.quantity,
+            avgPriceUsd: priceUsd,
+            avgPriceTjs: priceTjs,
+          });
+        } else {
+          const nextQty = round3(stock.quantity + line.quantity);
+          stock.avgPriceUsd = round4((stock.quantity * stock.avgPriceUsd + line.quantity * priceUsd) / nextQty);
+          stock.avgPriceTjs = round4((stock.quantity * stock.avgPriceTjs + line.quantity * priceTjs) / nextQty);
+          stock.quantity = nextQty;
+        }
+      }
+    });
+    return ok;
+  },
+  liquidateInvoice: async (id, reason) => {
+    const text = reason.trim();
+    if (!text) return fail("Нужна причина ликвидации");
+    const invoice = state.invoices.find((row) => row.id === id);
+    if (!invoice) return fail("Накладная не найдена");
+    if (invoice.status === "liquidated") return fail("Накладная уже ликвидирована");
+    for (const line of invoice.lines) {
+      const stock = state.stocks.find((row) => row.projectId === invoice.projectId && row.material === line.material);
+      if ((stock?.quantity ?? 0) < line.quantity - 0.0005) {
+        return fail(`Материал «${line.material}» уже списан со склада: нельзя ликвидировать приход`);
       }
     }
-  }),
-  liquidateInvoice: (id, reason) => patch((draft) => {
-    const invoice = draft.invoices.find((row) => row.id === id);
-    if (!invoice || invoice.status === "liquidated" || !reason.trim()) return;
-    invoice.status = "liquidated";
-    invoice.liquidationReason = reason.trim();
-    for (const line of invoice.lines) {
-      const stock = draft.stocks.find((row) => row.projectId === invoice.projectId && row.material === line.material);
-      if (stock) stock.quantity = round3(Math.max(0, stock.quantity - line.quantity));
-    }
-    notify(draft, { author: actorName(), title: "Ликвидирована накладная", body: reason.trim(), href: "/app/invoices", critical: true, rule: true });
-  }),
-  verifyBlock: (blockId) => patch((draft) => {
-    const block = draft.blocks.find((row) => row.id === blockId);
-    if (!block) return;
-    block.lastVerifiedAt = draft.today;
-    notify(draft, { author: actorName(), title: "График проверен", body: `${block.name}: без изменений`, href: "/app/schedule", critical: false, rule: false });
-  }),
-  setShowProgress: (blockId, value) => patch((draft) => {
-    const block = draft.blocks.find((row) => row.id === blockId);
-    if (block) block.showProgressToBuyers = value;
-  }),
-  toggleModule: (key, enabled) => patch((draft) => {
-    draft.modules[key] = enabled;
-  }),
-  toggleRule: (id, active) => patch((draft) => {
-    const rule = draft.rules.find((row) => row.id === id);
-    if (rule) rule.active = active;
-  }),
-  setRuleThreshold: (id, thresholdUsd) => patch((draft) => {
-    const rule = draft.rules.find((row) => row.id === id);
-    if (rule) rule.thresholdUsd = thresholdUsd;
-  }),
-  addExchangeRate: (buyUsdToTjs) => patch((draft) => {
-    const user = draft.users.find((item) => item.role === draft.role);
-    draft.rates.push({
-      id: `fx-${draft.rates.length + 1}`,
-      effectiveFrom: `${draft.today}T12:00:00`,
-      buyUsdToTjs,
-      sellTjsToUsd: round2(1 / buyUsdToTjs) === 0 ? 0.09 : round2(10000 / buyUsdToTjs) / 10000,
-      createdBy: user?.email ?? "director@wedom.demo",
+    patch((draft) => {
+      const current = draft.invoices.find((row) => row.id === id);
+      if (!current || current.status === "liquidated") return;
+      current.status = "liquidated";
+      current.liquidationReason = text;
+      for (const line of current.lines) {
+        const stock = draft.stocks.find((row) => row.projectId === current.projectId && row.material === line.material);
+        if (!stock) continue;
+        const priceUsd = current.currency === "USD" ? line.price : round2(line.price / current.exchangeRate);
+        const priceTjs = current.currency === "TJS" ? line.price : mul2(line.price, current.exchangeRate);
+        const restQty = round3(stock.quantity - line.quantity);
+        if (restQty <= 0) {
+          stock.quantity = 0;
+          stock.avgPriceUsd = 0;
+          stock.avgPriceTjs = 0;
+          continue;
+        }
+        // Exact inverse of the weighted average applied on posting; the average keeps 4 decimals so a
+        // post/liquidate round trip returns to the same book value.
+        stock.avgPriceUsd = round4((stock.quantity * stock.avgPriceUsd - line.quantity * priceUsd) / restQty);
+        stock.avgPriceTjs = round4((stock.quantity * stock.avgPriceTjs - line.quantity * priceTjs) / restQty);
+        stock.quantity = restQty;
+      }
+      draft.audit.unshift({
+        id: `au-${draft.audit.length + 1}`,
+        at: `${draft.today}T12:00:00`,
+        actor: actorName(),
+        action: "liquidate_invoice",
+        entity: "invoice",
+        entityId: id,
+        reason: text,
+      });
+      notify(draft, { author: actorName(), title: "Ликвидирована накладная", body: text, href: "/app/invoices", critical: true, rule: true });
     });
-    draft.audit.unshift({
-      id: `au-${draft.audit.length + 1}`,
-      at: `${draft.today}T12:00:00`,
-      actor: actorName(),
-      action: "exchange_rate",
-      entity: "rate",
-      entityId: `fx-${draft.rates.length}`,
-      reason: null,
+    return ok;
+  },
+  cancelRequisition: async (id) => {
+    const req = state.requisitions.find((row) => row.id === id);
+    if (!req) return fail("Заявка не найдена");
+    if (req.status !== "open") return fail("Заявка уже обработана");
+    patch((draft) => {
+      const current = draft.requisitions.find((row) => row.id === id);
+      if (current && current.status === "open") current.status = "cancelled";
     });
-  }),
-  payPayroll: (rowId) => patch((draft) => {
-    const row = draft.payroll.find((item) => item.id === rowId);
-    if (!row || row.paid) return;
+    return ok;
+  },
+
+  verifyBlock: async (blockId) => {
+    if (!state.blocks.some((row) => row.id === blockId)) return fail("Блок не найден");
+    patch((draft) => {
+      const block = draft.blocks.find((row) => row.id === blockId);
+      if (!block) return;
+      block.lastVerifiedAt = draft.today;
+      notify(draft, { author: actorName(), title: "График проверен", body: `${block.name}: без изменений`, href: "/app/schedule", critical: false, rule: false });
+    });
+    return ok;
+  },
+  setShowProgress: async (blockId, value) => {
+    if (!state.blocks.some((row) => row.id === blockId)) return fail("Блок не найден");
+    patch((draft) => {
+      const block = draft.blocks.find((row) => row.id === blockId);
+      if (block) block.showProgressToBuyers = value;
+    });
+    return ok;
+  },
+  toggleModule: async (key, enabled) => {
+    patch((draft) => {
+      draft.modules[key] = enabled;
+    });
+    return ok;
+  },
+  toggleRule: async (id, active) => {
+    if (!state.rules.some((row) => row.id === id)) return fail("Правило не найдено");
+    patch((draft) => {
+      const rule = draft.rules.find((row) => row.id === id);
+      if (rule) rule.active = active;
+    });
+    return ok;
+  },
+  setRuleThreshold: async (id, thresholdUsd) => {
+    if (thresholdUsd < 0) return fail("Порог не может быть отрицательным");
+    if (!state.rules.some((row) => row.id === id)) return fail("Правило не найдено");
+    patch((draft) => {
+      const rule = draft.rules.find((row) => row.id === id);
+      if (rule) rule.thresholdUsd = thresholdUsd;
+    });
+    return ok;
+  },
+  addExchangeRate: async (buyUsdToTjs) => {
+    if (!(buyUsdToTjs > 0)) return fail("Курс должен быть больше нуля");
+    patch((draft) => {
+      const user = draft.users.find((item) => item.id === draft.sessionUserId);
+      draft.rates.push({
+        id: `fx-${draft.rates.length + 1}`,
+        effectiveFrom: `${draft.today}T12:00:00`,
+        buyUsdToTjs,
+        sellTjsToUsd: round2(1 / buyUsdToTjs) === 0 ? 0.09 : round2(10000 / buyUsdToTjs) / 10000,
+        createdBy: user?.email ?? "director@weestate.demo",
+      });
+      draft.audit.unshift({
+        id: `au-${draft.audit.length + 1}`,
+        at: `${draft.today}T12:00:00`,
+        actor: actorName(),
+        action: "exchange_rate",
+        entity: "rate",
+        entityId: `fx-${draft.rates.length}`,
+        reason: null,
+      });
+    });
+    return ok;
+  },
+  payPayroll: async (rowId) => {
+    const row = state.payroll.find((item) => item.id === rowId);
+    if (!row) return fail("Строка ведомости не найдена");
+    if (row.paid) return fail("Строка уже выплачена");
     const net = round2(row.baseSalary + row.bonus - row.advance - row.deduction);
-    row.paid = true;
-    const account = draft.accounts.find((item) => item.id === "acc-bank-tjs");
-    if (account) account.balance = round2(sub2(account.balance, net));
-    const employee = draft.employees.find((item) => item.id === row.employeeId);
-    draft.cashTx.unshift({
-      id: `cash-payr-${row.id}`,
-      number: `КО-ЗП-${row.employeeId}`,
-      txDate: draft.today,
-      type: "expense",
-      accountId: "acc-bank-tjs",
-      counterAccountId: null,
-      projectId: null,
-      categoryId: "cat-salary",
-      contractId: null,
-      counterpartyId: null,
-      currency: "TJS",
-      amount: net,
-      exchangeRate: rateOn(draft),
-      amountUsd: round2(net / rateOn(draft)),
-      amountTjs: net,
-      balanceAfter: account?.balance ?? 0,
-      purpose: `Зарплата ${employee?.fullName ?? ""} за ${row.period}`,
-      status: "posted",
-      liquidationReason: null,
-      liquidatedBy: null,
-      paymentId: null,
+    if (net <= 0) return fail("Нечего выплачивать: итог строки нулевой или отрицательный");
+    const bank = state.accounts.find((item) => item.id === PAYROLL_ACCOUNT_ID);
+    if (!bank) return fail("Нет банковского счёта в TJS для выплаты");
+    if (bank.balance < net - 0.001) return fail(`Недостаточно средств на счёте: есть ${bank.balance.toFixed(2)} TJS`);
+    patch((draft) => {
+      const current = draft.payroll.find((item) => item.id === rowId);
+      if (!current || current.paid) return;
+      current.paid = true;
+      const account = draft.accounts.find((item) => item.id === PAYROLL_ACCOUNT_ID);
+      if (account) account.balance = round2(sub2(account.balance, net));
+      const employee = draft.employees.find((item) => item.id === current.employeeId);
+      const rate = rateOn(draft);
+      draft.cashTx.unshift({
+        id: `cash-payr-${current.id}`,
+        number: `КО-ЗП-${current.employeeId}`,
+        txDate: draft.today,
+        type: "expense",
+        accountId: PAYROLL_ACCOUNT_ID,
+        counterAccountId: null,
+        projectId: null,
+        categoryId: "cat-salary",
+        contractId: null,
+        counterpartyId: null,
+        currency: "TJS",
+        amount: net,
+        exchangeRate: rate,
+        amountUsd: round2(net / rate),
+        amountTjs: net,
+        balanceAfter: account?.balance ?? 0,
+        purpose: `Зарплата ${employee?.fullName ?? ""} за ${current.period}`,
+        status: "posted",
+        liquidationReason: null,
+        liquidatedBy: null,
+        paymentId: null,
+      });
     });
-  }),
-  accrueHousing: (period, tariff) => patch((draft) => {
-    const units = draft.units.filter((unit) => {
-      const block = draft.blocks.find((item) => item.id === unit.blockId);
+    return ok;
+  },
+  accrueHousing: async (period, tariff) => {
+    if (!/^\d{4}-\d{2}$/.test(period)) return fail("Укажите период в формате ГГГГ-ММ");
+    if (!(tariff > 0)) return fail("Тариф должен быть больше нуля");
+    // "Nothing to accrue" has two different causes and the office must be told which one it is.
+    const billable = state.units.filter((unit) => {
+      const block = state.blocks.find((item) => item.id === unit.blockId);
       return block?.constructionStatus === "commissioned" && unit.category !== "parking";
     });
-    for (const unit of units) {
-      const id = `h-${unit.id}-${period}`;
-      if (draft.housingCharges.some((row) => row.id === id)) continue;
-      draft.housingCharges.push({
-        id,
-        unitId: unit.id,
-        period,
-        areaSqm: unit.areaSqm,
-        tariffPerSqm: tariff,
-        charged: mul2(unit.areaSqm, tariff),
-        paid: 0,
-      });
-    }
-  }),
-  payHousing: (chargeId, amount) => patch((draft) => {
-    const row = draft.housingCharges.find((item) => item.id === chargeId);
-    if (!row) return;
-    row.paid = round2(Math.min(row.charged, row.paid + amount));
-  }),
-  addHousingRequest: (input) => patch((draft) => {
-    const client = draft.clients.find((item) => item.id === `cl-${input.unitId}`);
-    draft.housingRequests.unshift({
-      id: `hr-${draft.housingRequests.length + 5}`,
-      unitId: input.unitId,
-      at: `${draft.today}T12:00:00`,
-      author: client?.fullName ?? "Собственник",
-      phone: input.phone,
-      text: input.text,
-      status: "open",
+    if (billable.length === 0) return fail("Нет сданных помещений: начислять не за что");
+    const already = (unitId: string) => state.housingCharges.some((row) => row.id === `h-${unitId}-${period}`);
+    if (billable.every((unit) => already(unit.id))) return fail(`Начисление за ${period} уже выполнено`);
+    let created = 0;
+    patch((draft) => {
+      for (const unit of billable) {
+        const id = `h-${unit.id}-${period}`;
+        if (draft.housingCharges.some((row) => row.id === id)) continue;
+        draft.housingCharges.push({
+          id,
+          unitId: unit.id,
+          period,
+          areaSqm: unit.areaSqm,
+          tariffPerSqm: tariff,
+          charged: mul2(unit.areaSqm, tariff),
+          paid: 0,
+        });
+        created += 1;
+      }
     });
-  }),
-  closeHousingRequest: (id) => patch((draft) => {
-    const row = draft.housingRequests.find((item) => item.id === id);
-    if (row) row.status = "done";
-  }),
-  loginPortal: (phone) => {
+    return created > 0 ? ok : fail(`Начисление за ${period} уже выполнено`);
+  },
+  payHousing: async (chargeId, amount) => {
+    if (!(amount > 0)) return fail("Сумма должна быть больше нуля");
+    const row = state.housingCharges.find((item) => item.id === chargeId);
+    if (!row) return fail("Начисление не найдено");
+    const debt = round2(sub2(row.charged, row.paid));
+    if (amount > debt + 0.001) return fail(`Сумма больше долга: осталось ${debt.toFixed(2)} TJS`);
+    patch((draft) => {
+      const current = draft.housingCharges.find((item) => item.id === chargeId);
+      if (current) current.paid = round2(add2(current.paid, amount));
+    });
+    return ok;
+  },
+  addHousingRequest: async (input) => {
+    if (!input.text.trim()) return fail("Опишите заявку");
+    patch((draft) => {
+      const client = draft.clients.find((item) => item.id === `cl-${input.unitId}`);
+      draft.housingRequests.unshift({
+        id: `hr-${draft.housingRequests.length + 5}`,
+        unitId: input.unitId,
+        at: `${draft.today}T12:00:00`,
+        author: client?.fullName ?? "Собственник",
+        phone: input.phone,
+        text: input.text.trim(),
+        status: "open",
+      });
+    });
+    return ok;
+  },
+  closeHousingRequest: async (id) => {
+    if (!state.housingRequests.some((row) => row.id === id)) return fail("Заявка не найдена");
+    patch((draft) => {
+      const row = draft.housingRequests.find((item) => item.id === id);
+      if (row) row.status = "done";
+    });
+    return ok;
+  },
+  loginPortal: async (phone) => {
     const needle = phoneDigits(phone);
-    if (needle.length < 9) return { ok: false as const, reason: "Номер не найден среди покупателей" };
+    if (needle.length < 9) return fail("Номер не найден среди покупателей");
     const matches = state.clients.filter((client) => phoneDigits(client.phone) === needle);
-    if (matches.length === 0) return { ok: false as const, reason: "Номер не найден среди покупателей" };
-    if (matches.length > 1) return { ok: false as const, reason: "Номер-дубль. Вход закрыт, пока офис не разведёт карточки." };
+    if (matches.length === 0) return fail("Номер не найден среди покупателей");
+    if (matches.length > 1) return fail("Номер-дубль. Вход закрыт, пока офис не разведёт карточки.");
     const client = matches[0];
-    if (!client.portalActive) return { ok: false as const, reason: "Кабинет для этого номера ещё не открыт" };
+    if (!client.portalActive) return fail("Кабинет для этого номера ещё не открыт");
     patch((draft) => {
       draft.portalClientId = client.id;
       const session = draft.portalSessions.find((item) => item.clientId === client.id);
       if (session) session.lastSeen = `${draft.today}T12:30:00`;
       else draft.portalSessions.unshift({ clientId: client.id, lastSeen: `${draft.today}T12:30:00`, devices: 1 });
     });
-    return { ok: true as const };
+    return ok;
   },
   logoutPortal: () => patch((draft) => {
     draft.portalClientId = null;
   }),
-  closePortalSession: (clientId) => patch((draft) => {
-    const client = draft.clients.find((item) => item.id === clientId);
-    if (client) client.portalActive = false;
-    draft.portalSessions = draft.portalSessions.filter((item) => item.clientId !== clientId);
-    if (draft.portalClientId === clientId) draft.portalClientId = null;
-  }),
-  addProject: (input) => patch((draft) => {
-    draft.projects.push({ id: `prj-${draft.projects.length + 1}`, name: input.name, address: input.address, status: "active" });
-  }),
-  addBlock: (input) => patch((draft) => {
-    draft.blocks.push({
-      id: `blk-${draft.blocks.length + 1}`,
-      projectId: input.projectId,
-      name: input.name,
-      floors: input.floors,
-      entrances: input.entrances,
-      constructionStatus: "building",
-      plannedCompletion: "2027-12-31",
-      commissionedAt: null,
-      showProgressToBuyers: false,
-      readinessPct: 0,
-      delayDays: 0,
-      currentStage: "Проектирование",
-      foremanId: "emp-for",
-      lastVerifiedAt: null,
-      plannedBudgetTjs: 0,
-      facadeImageUrl: null,
+  closePortalSession: async (clientId) => {
+    if (!state.clients.some((item) => item.id === clientId)) return fail("Покупатель не найден");
+    patch((draft) => {
+      const client = draft.clients.find((item) => item.id === clientId);
+      if (client) client.portalActive = false;
+      draft.portalSessions = draft.portalSessions.filter((item) => item.clientId !== clientId);
+      if (draft.portalClientId === clientId) draft.portalClientId = null;
     });
-  }),
-  addUnit: (input) => patch((draft) => {
-    const block = draft.blocks.find((item) => item.id === input.blockId);
-    if (!block) return;
-    draft.units.push({
-      id: `unt-${input.blockId}-${input.unitNumber}-${draft.units.length}`,
-      blockId: input.blockId,
-      projectId: block.projectId,
-      entrance: input.entrance,
-      floor: input.floor,
-      unitNumber: input.unitNumber,
-      category: input.category,
-      rooms: input.rooms,
-      areaSqm: input.areaSqm,
-      pricePerSqm: input.pricePerSqm,
-      currency: input.currency,
-      status: "available",
+    return ok;
+  },
+  addProject: async (input) => {
+    if (!input.name.trim()) return fail("Нужно название ЖК");
+    patch((draft) => {
+      draft.projects.push({ id: `prj-${draft.projects.length + 1}`, name: input.name.trim(), address: input.address.trim(), status: "active" });
     });
-  }),
-  addEmployee: (input) => patch((draft) => {
-    const id = `emp-${draft.employees.length + 1}`;
-    draft.employees.push({ id, fullName: input.fullName, position: input.position, department: input.department, phone: input.phone, salaryTjs: input.salaryTjs, salesPercent: 0, status: "active" });
-  }),
-  addCounterparty: (input) => patch((draft) => {
-    draft.counterparties.push({ id: `cp-${draft.counterparties.length + 1}`, ...input });
-  }),
-  addAccount: (input) => patch((draft) => {
-    draft.accounts.push({ id: `acc-${draft.accounts.length + 1}`, name: input.name, type: input.type, currency: input.currency, balance: 0, cashierIds: [] });
-  }),
-  addCategory: (input) => patch((draft) => {
-    draft.categories.push({ id: `cat-${draft.categories.length + 1}`, kind: input.kind, name: input.name, parentId: null });
-  }),
-  addSmsTemplate: (input) => patch((draft) => {
-    draft.smsTemplates.push({ id: `sms-${draft.smsTemplates.length + 1}`, ...input });
-  }),
-  cancelRequisition: (id) => patch((draft) => {
-    const req = draft.requisitions.find((row) => row.id === id);
-    if (!req || req.status !== "open") return;
-    req.status = "cancelled";
-  }),
-  addAsset: (input) => patch((draft) => {
-    draft.assets.push({ id: `as-${draft.assets.length + 10}`, ...input });
-  }),
-  setPlannedBudget: (blockId, plannedBudgetTjs) => patch((draft) => {
-    const block = draft.blocks.find((row) => row.id === blockId);
-    if (block) block.plannedBudgetTjs = round2(Math.max(0, plannedBudgetTjs));
-  }),
-  setFacadeImage: (blockId, dataUrl) => {
-    if (dataUrl && dataUrl.length > 1_500_000) return { ok: false as const, reason: "Файл больше 1,5 МБ. Сожмите рендер." };
-    let found = false;
+    return ok;
+  },
+  addBlock: async (input) => {
+    if (!input.name.trim()) return fail("Нужно название блока");
+    if (!(input.floors > 0) || !(input.entrances > 0)) return fail("Этажей и подъездов должно быть больше нуля");
+    if (!state.projects.some((row) => row.id === input.projectId)) return fail("ЖК не найден");
+    patch((draft) => {
+      draft.blocks.push({
+        id: `blk-${draft.blocks.length + 1}`,
+        projectId: input.projectId,
+        name: input.name.trim(),
+        floors: input.floors,
+        entrances: input.entrances,
+        constructionStatus: "building",
+        plannedCompletion: "2027-12-31",
+        commissionedAt: null,
+        showProgressToBuyers: false,
+        readinessPct: 0,
+        delayDays: 0,
+        currentStage: "Проектирование",
+        foremanId: "emp-for",
+        lastVerifiedAt: null,
+        plannedBudgetTjs: 0,
+        facadeImageUrl: null,
+      });
+    });
+    return ok;
+  },
+  addUnit: async (input) => {
+    const block = state.blocks.find((item) => item.id === input.blockId);
+    if (!block) return fail("Блок не найден");
+    const number = input.unitNumber.trim();
+    if (!number) return fail("Нужен номер помещения");
+    if (!(input.areaSqm > 0)) return fail("Площадь должна быть больше нуля");
+    if (state.units.some((unit) => unit.blockId === block.id && unit.unitNumber === number)) return fail("Помещение с таким номером уже есть в блоке");
+    patch((draft) => {
+      draft.units.push({
+        id: `unt-${input.blockId}-${number}-${draft.units.length}`,
+        blockId: input.blockId,
+        projectId: block.projectId,
+        entrance: input.entrance,
+        floor: input.floor,
+        unitNumber: number,
+        category: input.category,
+        rooms: input.rooms,
+        areaSqm: input.areaSqm,
+        pricePerSqm: input.pricePerSqm,
+        currency: input.currency,
+        status: "available",
+      });
+    });
+    return ok;
+  },
+  addEmployee: async (input) => {
+    if (!input.fullName.trim()) return fail("Нужны ФИО сотрудника");
+    patch((draft) => {
+      const id = `emp-${draft.employees.length + 1}`;
+      draft.employees.push({ id, fullName: input.fullName.trim(), position: input.position, department: input.department, phone: input.phone, salaryTjs: input.salaryTjs, salesPercent: 0, status: "active" });
+    });
+    return ok;
+  },
+  addCounterparty: async (input) => {
+    if (!input.name.trim()) return fail("Нужно название контрагента");
+    patch((draft) => {
+      draft.counterparties.push({ id: `cp-${draft.counterparties.length + 1}`, ...input, name: input.name.trim() });
+    });
+    return ok;
+  },
+  addAccount: async (input) => {
+    if (!input.name.trim()) return fail("Нужно название счёта");
+    patch((draft) => {
+      draft.accounts.push({ id: `acc-${draft.accounts.length + 1}`, name: input.name.trim(), type: input.type, currency: input.currency, balance: 0, cashierIds: [] });
+    });
+    return ok;
+  },
+  addCategory: async (input) => {
+    if (!input.name.trim()) return fail("Нужно название статьи");
+    patch((draft) => {
+      draft.categories.push({ id: `cat-${draft.categories.length + 1}`, kind: input.kind, name: input.name.trim(), parentId: null });
+    });
+    return ok;
+  },
+  addSmsTemplate: async (input) => {
+    if (!input.name.trim() || !input.body.trim()) return fail("Нужны название и текст шаблона");
+    patch((draft) => {
+      draft.smsTemplates.push({ id: `sms-${draft.smsTemplates.length + 1}`, ...input, name: input.name.trim(), body: input.body.trim() });
+    });
+    return ok;
+  },
+  addAsset: async (input) => {
+    if (!input.name.trim()) return fail("Нужно название имущества");
+    patch((draft) => {
+      draft.assets.push({ id: `as-${draft.assets.length + 10}`, ...input, name: input.name.trim() });
+    });
+    return ok;
+  },
+  setPlannedBudget: async (blockId, plannedBudgetTjs) => {
+    if (plannedBudgetTjs < 0) return fail("Бюджет не может быть отрицательным");
+    if (!state.blocks.some((row) => row.id === blockId)) return fail("Блок не найден");
     patch((draft) => {
       const block = draft.blocks.find((row) => row.id === blockId);
-      if (!block) return;
-      found = true;
-      block.facadeImageUrl = dataUrl;
+      if (block) block.plannedBudgetTjs = round2(plannedBudgetTjs);
     });
-    return found ? { ok: true as const } : { ok: false as const, reason: "Блок не найден" };
+    return ok;
   },
-  importUnits: (input) => {
+  setFacadeImage: async (blockId, dataUrl) => {
+    if (dataUrl && dataUrl.length > 1_500_000) return fail("Файл больше 1,5 МБ. Сожмите рендер.");
+    if (!state.blocks.some((row) => row.id === blockId)) return fail("Блок не найден");
+    patch((draft) => {
+      const block = draft.blocks.find((row) => row.id === blockId);
+      if (block) block.facadeImageUrl = dataUrl;
+    });
+    return ok;
+  },
+  importUnits: async (input) => {
+    const block = state.blocks.find((row) => row.id === input.blockId);
+    if (!block) return { ok: false as const, reason: "Блок не найден" };
     let added = 0;
     let skipped = 0;
     patch((draft) => {
-      const block = draft.blocks.find((row) => row.id === input.blockId);
-      if (!block) return;
+      const target = draft.blocks.find((row) => row.id === input.blockId);
+      if (!target) return;
       for (const row of input.rows) {
         const number = row.unitNumber.trim();
         if (!number || row.areaSqm <= 0) {
           skipped += 1;
           continue;
         }
-        const exists = draft.units.some((unit) => unit.blockId === block.id && unit.unitNumber === number);
+        const exists = draft.units.some((unit) => unit.blockId === target.id && unit.unitNumber === number);
         if (exists) {
           skipped += 1;
           continue;
         }
         draft.units.push({
-          id: `unt-${block.id}-${number}-${draft.units.length}`,
-          blockId: block.id,
-          projectId: block.projectId,
+          id: `unt-${target.id}-${number}-${draft.units.length}`,
+          blockId: target.id,
+          projectId: target.projectId,
           entrance: row.entrance,
           floor: row.floor,
           unitNumber: number,
@@ -745,12 +1176,13 @@ export const demoStore: DemoStore = {
         added += 1;
       }
     });
-    return { added, skipped };
+    return { ok: true as const, added, skipped };
   },
-  addUser: (input) => {
+  addUser: async (input) => {
     const email = input.email.trim().toLowerCase();
-    if (!input.fullName.trim() || !email.includes("@")) return { ok: false as const, reason: "Нужны ФИО и почта" };
-    if (state.users.some((user) => user.email.toLowerCase() === email)) return { ok: false as const, reason: "Такая почта уже есть" };
+    if (!input.fullName.trim() || !email.includes("@")) return fail("Нужны ФИО и почта");
+    if (input.password.length < MIN_PASSWORD) return fail(`Пароль должен быть не короче ${MIN_PASSWORD} символов`);
+    if (state.users.some((user) => user.email.toLowerCase() === email)) return fail("Такая почта уже есть");
     patch((draft) => {
       const employeeId = `emp-${draft.employees.length + 1}`;
       draft.employees.push({
@@ -770,33 +1202,66 @@ export const demoStore: DemoStore = {
         phone: input.phone.trim(),
         role: input.role,
         active: true,
+        demoPassword: input.password,
       });
     });
-    return { ok: true as const };
+    return ok;
   },
-  login: (email) => {
+  login: async (email, password) => {
+    // One message for both failures: a login form must not reveal which addresses exist.
     const user = state.users.find((item) => item.active && item.email.toLowerCase() === email.trim().toLowerCase());
-    if (!user) return { ok: false as const, reason: "Сотрудник с такой почтой не найден" };
+    if (!user || password !== (user.demoPassword ?? DEMO_PASSWORD)) return fail("Неверная почта или пароль");
     patch((draft) => {
       draft.sessionUserId = user.id;
       draft.role = user.role;
     });
-    return { ok: true as const };
+    return ok;
+  },
+  signIn: (profile) => patch((draft) => {
+    const email = profile.email.trim().toLowerCase();
+    const existing = draft.users.find((item) => item.email.toLowerCase() === email);
+    if (existing) {
+      draft.sessionUserId = existing.id;
+      draft.role = profile.role;
+      return;
+    }
+    const employeeId = `emp-api-${profile.id}`;
+    if (!draft.employees.some((item) => item.id === employeeId)) {
+      draft.employees.push({ id: employeeId, fullName: profile.name, position: "Сотрудник", department: "Офис", phone: "", salaryTjs: 0, salesPercent: 0, status: "active" });
+    }
+    draft.users.push({ id: profile.id || `usr-api-${email}`, employeeId, email, phone: "", role: profile.role, active: true });
+    draft.sessionUserId = profile.id || `usr-api-${email}`;
+    draft.role = profile.role;
+  }),
+  changePassword: async (current, next) => {
+    const user = state.users.find((item) => item.id === state.sessionUserId);
+    if (!user) return fail("Нет активной сессии");
+    if (current !== (user.demoPassword ?? DEMO_PASSWORD)) return fail("Текущий пароль неверный");
+    if (next.length < MIN_PASSWORD) return fail(`Пароль должен быть не короче ${MIN_PASSWORD} символов`);
+    patch((draft) => {
+      const row = draft.users.find((item) => item.id === user.id);
+      if (row) row.demoPassword = next;
+    });
+    return ok;
   },
   logout: () => patch((draft) => {
     draft.sessionUserId = null;
   }),
-  updateConstruction: (id, progressPct) => patch((draft) => {
-    const row = draft.construction.find((item) => item.id === id);
-    if (!row) return;
-    row.progressPct = Math.max(0, Math.min(100, progressPct));
-    const blockRows = draft.construction.filter((item) => item.blockId === row.blockId);
-    const block = draft.blocks.find((item) => item.id === row.blockId);
-    if (block) {
-      block.readinessPct = round2(blockRows.reduce((acc, item) => acc + item.progressPct, 0) / blockRows.length);
-      block.currentStage = row.stageName;
-    }
-  }),
+  updateConstruction: async (id, progressPct) => {
+    if (!state.construction.some((item) => item.id === id)) return fail("Этап не найден");
+    patch((draft) => {
+      const row = draft.construction.find((item) => item.id === id);
+      if (!row) return;
+      row.progressPct = Math.max(0, Math.min(100, progressPct));
+      const blockRows = draft.construction.filter((item) => item.blockId === row.blockId);
+      const block = draft.blocks.find((item) => item.id === row.blockId);
+      if (block) {
+        block.readinessPct = round2(blockRows.reduce((acc, item) => acc + item.progressPct, 0) / blockRows.length);
+        block.currentStage = row.stageName;
+      }
+    });
+    return ok;
+  },
 };
 
 export function monthLabel(period: string) {

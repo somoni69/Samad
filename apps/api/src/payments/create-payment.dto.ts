@@ -1,5 +1,5 @@
 import { Type } from "class-transformer";
-import { IsIn, IsNotEmpty, IsNumber, IsString, Matches, Min } from "class-validator";
+import { IsIn, IsNotEmpty, IsNumber, IsOptional, IsString, Matches, Min } from "class-validator";
 import type { PaymentType } from "@wedom/shared";
 
 const PAYMENT_TYPES: PaymentType[] = ["down", "installment", "full", "reserve"];
@@ -24,4 +24,10 @@ export class CreatePaymentDto {
   @IsString()
   @IsNotEmpty()
   purpose!: string;
+
+  /** Cash account the order is booked to; without it the first cash account in the contract currency is used. */
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty()
+  accountId?: string;
 }

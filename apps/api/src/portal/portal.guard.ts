@@ -19,16 +19,16 @@ export class PortalGuard implements CanActivate {
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context.switchToHttp().getRequest<{ headers: Record<string, string | undefined>; portal?: PortalBuyer }>();
     const [scheme, token] = (request.headers.authorization ?? "").split(" ");
-    if (scheme !== "Bearer" || !token) throw new UnauthorizedException("Missing bearer token");
+    if (scheme !== "Bearer" || !token) throw new UnauthorizedException("Нет токена доступа");
     let payload: { sub: string; typ?: string };
     try {
       payload = await this.jwt.verifyAsync<{ sub: string; typ?: string }>(token, { secret: portalSecret() });
     } catch {
-      throw new UnauthorizedException("Invalid or expired token");
+      throw new UnauthorizedException("Токен недействителен или истёк");
     }
-    if (payload.typ !== "portal") throw new UnauthorizedException("Invalid token");
+    if (payload.typ !== "portal") throw new UnauthorizedException("Токен недействителен");
     const client = await prisma.client.findUnique({ where: { id: payload.sub }, select: { id: true, portalActive: true } });
-    if (!client || !client.portalActive) throw new UnauthorizedException("Cabinet is closed");
+    if (!client || !client.portalActive) throw new UnauthorizedException("Кабинет покупателя закрыт");
     request.portal = { clientId: client.id };
     return true;
   }

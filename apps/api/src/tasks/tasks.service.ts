@@ -1,60 +1,93 @@
-import { Injectable, NotFoundException } from "@nestjs/common";
+import { Injectable } from "@nestjs/common";
 import { prisma } from "@wedom/db";
-import { TODAY, bucketDueDate } from "@wedom/shared";
+import { TODAY, bucketDueDate, type TaskBucket } from "@wedom/shared";
 import type { AuthUser } from "../auth/auth-user";
 import { writeAudit } from "../common/ledger";
 import { notify, userOfEmployee } from "../common/notify";
 import { toPlain } from "../common/plain";
-import { requireTenantId } from "../common/tenant";
+import { ownedEmployee, ownedProject, ownedTask, type Db } from "../common/tenant-scope";
 import type { CreateTaskDto } from "./create-task.dto";
+
+/** Without an explicit assignee a new task goes to the director, as in the demo seed. */
+const DEFAULT_ASSIGNEE = "emp-dir";
+
+/** The employee behind a signed-in user: a task assigned to them is «моя». */
+async function employeeIdOf(db: Db, userId: string): Promise<string | null> {
+  const user = await db.user.findUnique({ where: { id: userId }, select: { employeeId: true } });
+  return user?.employeeId ?? null;
+}
 
 @Injectable()
 export class TasksService {
-  async list(): Promise<unknown> {
-    const rows = await prisma.workTask.findMany({ orderBy: [{ dueDate: "asc" }, { id: "asc" }] });
+  async list(tenantId: string): Promise<unknown> {
+    const rows = await prisma.workTask.findMany({ where: { tenantId }, orderBy: [{ dueDate: "asc" }, { id: "asc" }] });
     return toPlain(rows);
   }
 
   /** demoStore.moveTask: drag between deadline columns moves the due date. */
-  async move(id: string, bucket: string, actor: string): Promise<unknown> {
-    const tenantId = await requireTenantId();
+  async move(tenantId: string, id: string, bucket: string, actor: string): Promise<unknown> {
     return prisma.$transaction(async (tx) => {
-      const task = await tx.workTask.findUnique({ where: { id } });
-      if (!task) throw new NotFoundException("Task not found");
-      const row = await tx.workTask.update({ where: { id }, data: { bucket, dueDate: bucketDueDate(TODAY, bucket as Parameters<typeof bucketDueDate>[1]) } });
+      await ownedTask(tx, tenantId, id);
+      const row = await tx.workTask.update({
+        where: { id },
+        data: { bucket, dueDate: bucketDueDate(TODAY, bucket as TaskBucket) },
+      });
       await writeAudit(tx, tenantId, actor, "move_task", "task", id, bucket);
       return toPlain(row);
     });
   }
 
   /** demoStore.toggleTask: flips done. */
-  async toggle(id: string, actor: string): Promise<unknown> {
-    const tenantId = await requireTenantId();
+  async toggle(tenantId: string, id: string, actor: string): Promise<unknown> {
     return prisma.$transaction(async (tx) => {
-      const task = await tx.workTask.findUnique({ where: { id } });
-      if (!task) throw new NotFoundException("Task not found");
+      await ownedTask(tx, tenantId, id);
+      const task = await tx.workTask.findUniqueOrThrow({ where: { id } });
       const row = await tx.workTask.update({ where: { id }, data: { done: !task.done } });
       await writeAudit(tx, tenantId, actor, "toggle_task", "task", id, row.done ? "done" : "open");
       return toPlain(row);
     });
   }
 
-  /** demoStore.addTask: new task due today, assigned to the director, shown first (id sorts before the seeded tk-N). */
-  async add(body: CreateTaskDto, actor: AuthUser): Promise<unknown> {
-    const tenantId = await requireTenantId();
+  /** demoStore.addTask: the due date follows the bucket the card was dropped into. */
+  async add(tenantId: string, body: CreateTaskDto, actor: AuthUser): Promise<unknown> {
+    // The id sorts before the seeded tk-N rows, so a new task shows first in its column.
     const inverse = (9_999_999_999_999 - Date.now()).toString(36).padStart(9, "0");
     const id = `tk-0-${inverse}${Math.random().toString(36).slice(2, 5)}`;
     return prisma.$transaction(async (tx) => {
+      const requested = body.assigneeId?.trim() ?? "";
+      if (requested) await ownedEmployee(tx, tenantId, requested);
+      if (body.projectId) await ownedProject(tx, tenantId, body.projectId);
+      const assigneeId = requested || DEFAULT_ASSIGNEE;
       const row = await tx.workTask.create({
         data: {
-          id, tenantId, title: body.title, category: body.category, bucket: body.bucket, dueDate: TODAY, done: false,
-          projectId: body.projectId || null, blockId: null, phone: body.phone || null, assigneeId: body.assigneeId || "emp-dir", mine: true,
+          id, tenantId, title: body.title, category: body.category, bucket: body.bucket,
+          dueDate: bucketDueDate(TODAY, body.bucket as TaskBucket), done: false,
+          projectId: body.projectId || null, blockId: null, phone: body.phone || null,
+          assigneeId, mine: assigneeId === (await employeeIdOf(tx, actor.id)),
         },
       });
       await writeAudit(tx, tenantId, actor.name, "add_task", "task", id, body.title);
-      const assignee = (await userOfEmployee(tx, row.assigneeId)).filter((entry) => entry !== `user:${actor.id}`);
-      if (assignee.length > 0) {
-        await notify(tx, tenantId, { author: actor.name, title: "Назначена задача", body: body.title, href: "/app/today", audience: assignee });
+      const audience = (await userOfEmployee(tx, assigneeId)).filter((entry) => entry !== `user:${actor.id}`);
+      if (audience.length > 0) {
+        await notify(tx, tenantId, { author: actor.name, title: "Назначена задача", body: body.title, href: "/app/today", audience });
+      }
+      return toPlain(row);
+    });
+  }
+
+  /** demoStore.assignTask: reassignment with an audit row and a notification to the new assignee. */
+  async assign(tenantId: string, id: string, assigneeId: string, actor: AuthUser): Promise<unknown> {
+    return prisma.$transaction(async (tx) => {
+      await ownedTask(tx, tenantId, id);
+      const employee = await ownedEmployee(tx, tenantId, assigneeId);
+      const row = await tx.workTask.update({
+        where: { id },
+        data: { assigneeId, mine: assigneeId === (await employeeIdOf(tx, actor.id)) },
+      });
+      await writeAudit(tx, tenantId, actor.name, "assign_task", "task", id, employee.fullName);
+      const audience = (await userOfEmployee(tx, assigneeId)).filter((entry) => entry !== `user:${actor.id}`);
+      if (audience.length > 0) {
+        await notify(tx, tenantId, { author: actor.name, title: "Назначена задача", body: row.title, href: "/app/today", audience });
       }
       return toPlain(row);
     });

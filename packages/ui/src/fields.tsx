@@ -1,8 +1,10 @@
-import type { InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes } from "react";
+import type { InputHTMLAttributes, TextareaHTMLAttributes } from "react";
 import { cn } from "./cn";
+import { Select, type SelectProps } from "./select";
 
 const control =
-  "h-11 w-full border border-line bg-surface px-2 text-[13px] text-ink outline-none transition-[border-color,box-shadow] duration-[120ms] placeholder:text-muted hover:border-strong focus:border-navy focus:shadow-[0_0_0_3px_#d2dffa] md:h-8";
+  "min-w-0 w-full border border-line bg-surface pl-2.5 pr-2 text-[13px] leading-5 text-ink outline-none transition-[border-color,background-color,color] duration-[var(--motion-fast,120ms)] ease-[var(--ease-out,cubic-bezier(0.23,1,0.32,1))] placeholder:text-muted enabled:[&:read-write]:hover:border-strong focus:border-navy focus:ring-[3px] focus:ring-tint-line enabled:read-only:bg-canvas enabled:read-only:text-secondary disabled:cursor-not-allowed disabled:border-line disabled:bg-canvas disabled:text-muted disabled:opacity-100 disabled:transition-none";
+const fieldLabel = "flex min-w-0 flex-col gap-1.5 text-[12px] leading-4 text-secondary";
 
 export function TextField({
   label,
@@ -11,9 +13,9 @@ export function TextField({
   ...props
 }: InputHTMLAttributes<HTMLInputElement> & { label?: string; hint?: string }) {
   return (
-    <label className={cn("flex min-w-0 flex-col gap-1 text-[12px] text-secondary", className)}>
-      {label ? <span>{label}</span> : null}
-      <input {...props} className={control} style={{ borderRadius: 6 }} />
+    <label className={cn(fieldLabel, className)}>
+      {label ? <span className="font-medium">{label}</span> : null}
+      <input {...props} className={cn(control, "h-11 md:h-8", props.type === "date" && "num")} style={{ borderRadius: 6 }} />
       {hint ? <span className="text-muted">{hint}</span> : null}
     </label>
   );
@@ -29,9 +31,9 @@ export function TextArea({
   ...props
 }: TextareaHTMLAttributes<HTMLTextAreaElement> & { label?: string }) {
   return (
-    <label className={cn("flex flex-col gap-1 text-[12px] text-secondary", className)}>
-      {label ? <span>{label}</span> : null}
-      <textarea {...props} className="min-h-20 w-full border border-line bg-surface px-2 py-1.5 text-[13px] text-ink outline-none transition-[border-color,box-shadow] duration-[120ms] hover:border-strong focus:border-navy focus:shadow-[0_0_0_3px_#d2dffa]" style={{ borderRadius: 6 }} />
+    <label className={cn(fieldLabel, className)}>
+      {label ? <span className="font-medium">{label}</span> : null}
+      <textarea {...props} className={cn(control, "min-h-20 resize-y py-2")} style={{ borderRadius: 6 }} />
     </label>
   );
 }
@@ -41,13 +43,11 @@ export function SelectField({
   children,
   className,
   ...props
-}: SelectHTMLAttributes<HTMLSelectElement> & { label?: string; children: ReactNode }) {
+}: SelectProps & { label?: string }) {
   return (
-    <label className={cn("flex min-w-0 flex-col gap-1 text-[12px] text-secondary", className)}>
-      {label ? <span>{label}</span> : null}
-      <select {...props} className={cn(control, "pr-6")} style={{ borderRadius: 6 }}>
-        {children}
-      </select>
+    <label className={cn(fieldLabel, className)}>
+      {label ? <span className="font-medium">{label}</span> : null}
+      <Select {...props}>{children}</Select>
     </label>
   );
 }

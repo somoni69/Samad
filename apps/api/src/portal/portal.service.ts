@@ -1,23 +1,25 @@
 import { Injectable, NotFoundException, UnauthorizedException } from "@nestjs/common";
 import { JwtService } from "@nestjs/jwt";
 import { prisma } from "@wedom/db";
-import { phoneDigits } from "@wedom/shared";
-import { TODAY } from "@wedom/shared";
+import { TODAY, phoneDigits } from "@wedom/shared";
 import { writeAudit } from "../common/ledger";
 import { toPlain } from "../common/plain";
-import { requireTenantId } from "../common/tenant";
 import { portalSecret } from "./portal.guard";
 
 @Injectable()
 export class PortalService {
   constructor(private readonly jwt: JwtService) {}
 
-  /** DEMO ONLY: passwordless phone login, same rules as demoStore.loginPortal (9+ digits, unique, cabinet active). */
+  /**
+   * DEMO ONLY: passwordless phone login (there is no SMS gateway), same rules as demoStore.loginPortal: 9+ digits,
+   * the number must be unique among buyers and the cabinet must be open. The tenant follows from the matched buyer.
+   */
   async login(phone: string): Promise<unknown> {
-    const tenantId = await requireTenantId();
     const needle = phoneDigits(phone);
     if (needle.length < 9) throw new UnauthorizedException("Номер не найден среди покупателей");
-    const clients = await prisma.client.findMany({ where: { tenantId }, select: { id: true, fullName: true, phone: true, portalActive: true } });
+    const clients = await prisma.client.findMany({
+      select: { id: true, fullName: true, phone: true, portalActive: true },
+    });
     const matches = clients.filter((client) => phoneDigits(client.phone) === needle);
     if (matches.length === 0) throw new UnauthorizedException("Номер не найден среди покупателей");
     if (matches.length > 1) throw new UnauthorizedException("Номер-дубль. Вход закрыт, пока офис не разведёт карточки.");
@@ -88,17 +90,21 @@ export class PortalService {
     });
   }
 
-  /** Staff view for the cabinets page (demo state.portalSessions). */
-  async sessions(): Promise<unknown> {
-    return toPlain(await prisma.portalSession.findMany({ orderBy: [{ lastSeen: "desc" }, { clientId: "asc" }] }));
+  /** Staff view for the cabinets page: only the sessions of this tenant's buyers. */
+  async sessions(tenantId: string): Promise<unknown> {
+    return toPlain(
+      await prisma.portalSession.findMany({
+        where: { client: { tenantId } },
+        orderBy: [{ lastSeen: "desc" }, { clientId: "asc" }],
+      }),
+    );
   }
 
   /** demoStore.closePortalSession: the cabinet is switched off and the session removed. */
-  async closeSession(clientId: string, actor: string): Promise<unknown> {
-    const tenantId = await requireTenantId();
+  async closeSession(tenantId: string, clientId: string, actor: string): Promise<unknown> {
     return prisma.$transaction(async (tx) => {
       const client = await tx.client.findFirst({ where: { id: clientId, tenantId }, select: { id: true } });
-      if (!client) throw new NotFoundException("Client not found");
+      if (!client) throw new NotFoundException("Покупатель не найден");
       await tx.client.update({ where: { id: clientId }, data: { portalActive: false } });
       await tx.portalSession.deleteMany({ where: { clientId } });
       await writeAudit(tx, tenantId, actor, "close_portal_session", "client", clientId, null);

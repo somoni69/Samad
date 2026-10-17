@@ -1,4 +1,6 @@
 import { Body, Controller, Get, Post } from "@nestjs/common";
+import { CurrentUser, type AuthUser } from "../auth/auth-user";
+import { RequirePermission } from "../auth/require-permission.decorator";
 import { CreateEmployeeDto } from "./create-employee.dto";
 import { EmployeesService } from "./employees.service";
 
@@ -7,12 +9,14 @@ export class EmployeesController {
   constructor(private readonly service: EmployeesService) {}
 
   @Get()
-  list() {
-    return this.service.list();
+  @RequirePermission("employees", "view")
+  list(@CurrentUser() user: AuthUser) {
+    return this.service.list(user.tenantId);
   }
 
   @Post()
-  create(@Body() body: CreateEmployeeDto) {
-    return this.service.create(body);
+  @RequirePermission("employees", "create")
+  create(@Body() body: CreateEmployeeDto, @CurrentUser() user: AuthUser) {
+    return this.service.create(user.tenantId, body);
   }
 }

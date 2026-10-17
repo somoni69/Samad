@@ -13,6 +13,7 @@ import {
   type InvoiceSettlement,
 } from "@wedom/shared";
 import { Badge, Button, DataTable, FilterBar, Modal, PeriodFilter, NumberField, PageHeader, Panel, SelectField, Tabs, TextArea, TextField, type DataColumn } from "@wedom/ui";
+import { useCan } from "@/lib/permissions";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
 
 interface InvoiceLineDraft {
@@ -60,7 +61,9 @@ function blankInvoice(today: string, projectId: string, counterpartyId: string):
 export default function InvoicesPage() {
   const state = useDemo();
   const actions = useDemoActions();
+  const can = useCan("invoices");
   const [creating, setCreating] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [tab, setTab] = useState("posted");
   const [range, setRange] = useState({ from: "", to: "" });
   const inRange = (row: { date: string }) => (!range.from || row.date >= range.from) && (!range.to || row.date <= range.to);
@@ -69,6 +72,8 @@ export default function InvoicesPage() {
   const [openedId, setOpenedId] = useState<string | null>(null);
   const [liquidateId, setLiquidateId] = useState<string | null>(null);
   const [reason, setReason] = useState("");
+  const [liquidating, setLiquidating] = useState(false);
+  const [liquidateError, setLiquidateError] = useState("");
 
   const opened = state.invoices.find((row) => row.id === openedId) ?? null;
   const liquidateTarget = state.invoices.find((row) => row.id === liquidateId) ?? null;
@@ -187,12 +192,13 @@ export default function InvoicesPage() {
         <div className="flex flex-col items-start gap-1 py-1">
           <div className="flex items-center gap-2">
             <Badge tone={row.status === "posted" ? "sold" : "overdue"}>{row.status === "posted" ? "Проведена" : "Ликвидирована"}</Badge>
-            {row.status === "posted" ? (
+            {row.status === "posted" && can.liquidate ? (
               <Button
                 variant="danger"
                 onClick={(event) => {
                   event.stopPropagation();
                   setReason("");
+                  setLiquidateError("");
                   setLiquidateId(row.id);
                 }}
               >
@@ -207,8 +213,9 @@ export default function InvoicesPage() {
     },
   ];
 
-  function submitInvoice(event: FormEvent) {
+  async function submitInvoice(event: FormEvent) {
     event.preventDefault();
+    if (saving) return;
     const lines = draft.lines.map((line) => ({
       material: line.material.trim(),
       unit: line.unit.trim(),
@@ -223,7 +230,8 @@ export default function InvoicesPage() {
     }
     const first = lines[0];
     if (!first) return;
-    actions.postInvoice({
+    setSaving(true);
+    const result = await actions.postInvoice({
       projectId: draft.projectId,
       counterpartyId: draft.counterpartyId,
       supplierDoc: draft.supplierDoc.trim(),
@@ -236,19 +244,32 @@ export default function InvoicesPage() {
       date: draft.date,
       lines,
     });
+    setSaving(false);
+    if (!result.ok) {
+      setFormError(result.reason);
+      return;
+    }
     setOpenedId(actions.getState().invoices[0]?.id ?? null);
     setDraft(blankInvoice(state.today, draft.projectId, draft.counterpartyId));
     setFormError("");
     setCreating(false);
   }
 
-  function confirmLiquidate(event: FormEvent) {
+  async function confirmLiquidate(event: FormEvent) {
     event.preventDefault();
+    if (liquidating) return;
     const text = reason.trim();
     if (!liquidateId || !text) return;
-    actions.liquidateInvoice(liquidateId, text);
+    setLiquidating(true);
+    const result = await actions.liquidateInvoice(liquidateId, text);
+    setLiquidating(false);
+    if (!result.ok) {
+      setLiquidateError(result.reason);
+      return;
+    }
     setLiquidateId(null);
     setReason("");
+    setLiquidateError("");
   }
 
   return (
@@ -257,9 +278,11 @@ export default function InvoicesPage() {
         title="Накладные"
         description="Приход от поставщика. Проведение само увеличивает склад, ликвидация списывает ту же строку."
         actions={
-          <Button variant="primary" onClick={() => setCreating(true)}>
-            + Накладная
-          </Button>
+          can.create ? (
+            <Button variant="primary" onClick={() => setCreating(true)}>
+              + Накладная
+            </Button>
+          ) : null
         }
       />
       <Tabs
@@ -274,7 +297,7 @@ export default function InvoicesPage() {
       <FilterBar>
         <PeriodFilter today={state.today} from={range.from} to={range.to} onChange={setRange} />
       </FilterBar>
-      <DataTable exportName="invoices" rows={(tab === "all" ? state.invoices : state.invoices.filter((row) => (tab === "posted") === (row.status === "posted"))).filter(inRange)} columns={columns} getRowId={(row) => row.id} onRowClick={(row) => setOpenedId(row.id)} empty="Нет накладных" />
+      <DataTable exportName={can.export ? "invoices" : undefined} rows={(tab === "all" ? state.invoices : state.invoices.filter((row) => (tab === "posted") === (row.status === "posted"))).filter(inRange)} columns={columns} getRowId={(row) => row.id} onRowClick={(row) => setOpenedId(row.id)} empty="Нет накладных" />
       {opened ? (
         <Panel className="mt-3 px-3 py-3">
           <div className="text-[13px] font-medium text-ink">Строки {opened.number}</div>
@@ -312,8 +335,8 @@ export default function InvoicesPage() {
             >
               Отмена
             </Button>
-            <Button type="submit" form="post-invoice" variant="primary">
-              Провести
+            <Button type="submit" form="post-invoice" variant="primary" disabled={saving}>
+              {saving ? "Провожу…" : "Провести"}
             </Button>
           </>
         }
@@ -380,6 +403,7 @@ export default function InvoicesPage() {
         onClose={() => {
           setLiquidateId(null);
           setReason("");
+          setLiquidateError("");
         }}
         footer={
           <>
@@ -387,12 +411,13 @@ export default function InvoicesPage() {
               onClick={() => {
                 setLiquidateId(null);
                 setReason("");
+                setLiquidateError("");
               }}
             >
               Отмена
             </Button>
-            <Button type="submit" form="liquidate-invoice" variant="danger" disabled={!reason.trim()}>
-              Ликвидировать
+            <Button type="submit" form="liquidate-invoice" variant="danger" disabled={!reason.trim() || liquidating}>
+              {liquidating ? "Ликвидирую…" : "Ликвидировать"}
             </Button>
           </>
         }
@@ -400,6 +425,7 @@ export default function InvoicesPage() {
         <form id="liquidate-invoice" onSubmit={confirmLiquidate}>
           <TextArea label="Причина" value={reason} onChange={(event) => setReason(event.target.value)} placeholder="Почему накладная снимается" />
           <p className="mt-2 text-[12px] text-secondary">Без причины документ не снимается. Склад уменьшится на строки этой накладной.</p>
+          {liquidateError ? <p className="mt-2 text-[12px] text-[#7F1D1D]">{liquidateError}</p> : null}
         </form>
       </Modal>
     </>

@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
+import { ArrowUpRight, ChevronRight } from "lucide-react";
 import { MODULES, NAV_GROUPS, ROLE_LABEL } from "@wedom/shared";
-import { Panel } from "@wedom/ui";
+import { NavIcon } from "@/components/shell/nav-icons";
 import { usePermissions } from "@/lib/permissions";
 import { useDemo } from "@/lib/use-demo";
 
@@ -49,52 +50,54 @@ export default function HomePage() {
 
   return (
     <>
-      <header className="mb-4 border-b border-line pb-4">
-        <h1 className="text-[22px] font-semibold leading-tight tracking-[-0.02em] text-ink">
-          {greeting(now.getHours())}, {employee?.fullName ?? user?.email ?? "коллега"}
-        </h1>
-        <p className="mt-1.5 text-[13px] leading-5 text-secondary">
-          {state.tenant.name} · {dateLine}
-        </p>
-        <p className="text-[13px] leading-5 text-muted">
-          {ROLE_LABEL[state.role]} · доступно модулей: {modules.length}
-        </p>
+      <header className="mb-6 flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="text-[24px] font-semibold leading-tight tracking-[-0.035em] text-ink md:text-[28px]">
+            {greeting(now.getHours())}, {employee?.fullName ?? user?.email ?? "коллега"}
+          </h1>
+          <p className="mt-2 text-[13px] leading-5 text-secondary">{state.tenant.name} · {dateLine}</p>
+        </div>
+        <span className="rounded-md border border-line bg-surface px-2.5 py-1.5 text-[11px] text-secondary">{ROLE_LABEL[state.role]}</span>
       </header>
-      <div className="mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+      <div className="mb-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5">
         {tiles.map((tile) => (
-          <Link
-            key={tile.key}
-            href={tile.href}
-            className="group flex min-w-0 flex-col border border-line bg-surface px-3.5 py-3 transition-[border-color,transform] duration-[120ms] ease-out hover:border-navy motion-reduce:transform-none"
-            style={{ borderRadius: 6, boxShadow: "0 1px 2px rgba(11, 13, 18, 0.04)" }}
-          >
-            <span className="text-[12px] text-secondary">{tile.title}</span>
-            <span className="num mt-1 truncate text-[22px] font-medium leading-tight tracking-[-0.01em] text-ink">
-              {tile.value}
-              {tile.unit ? <span className="ml-1.5 text-[12px] font-normal text-secondary">{tile.unit}</span> : null}
+          <Link key={tile.key} href={tile.href} className="dashboard-metric group flex min-w-0 flex-col p-4">
+            <span className="flex items-center justify-between gap-2 text-[12px] text-secondary">
+              <span className="flex items-center gap-2"><NavIcon name={tile.key} size={15} />{tile.title}</span>
+              <ArrowUpRight size={14} className="dashboard-arrow text-strong group-hover:text-navy" aria-hidden />
             </span>
-            {tile.lines.map((line, index) => (
-              <span key={line} className={`mt-0.5 text-[12px] ${index === 0 && tile.alert ? "text-[#7F1D1D]" : "text-muted"}`}>
-                {line}
-              </span>
-            ))}
+            <span className="num mt-4 break-words text-[23px] font-medium leading-tight tracking-[-0.04em] text-ink">
+              {tile.value}
+              {tile.unit ? <span className="ml-1.5 whitespace-nowrap font-sans text-[11px] font-normal tracking-normal text-secondary">{tile.unit}</span> : null}
+            </span>
+            <span className="mt-3 flex flex-col gap-1 border-t border-line pt-3">
+              {tile.lines.map((line, index) => (
+                <span key={line} className={`text-[11px] leading-4 ${index === 0 && tile.alert ? "text-[#7F1D1D]" : "text-secondary"}`}>{line}</span>
+              ))}
+            </span>
           </Link>
         ))}
       </div>
-      <div className="grid gap-4">
+      <div className="mb-3 flex items-center justify-between gap-3">
+        <h2 className="text-[15px] font-semibold tracking-[-0.02em] text-ink">Рабочее пространство</h2>
+        <span className="text-[11px] text-secondary">Доступно модулей: <span className="num">{modules.length}</span></span>
+      </div>
+      <div className="grid items-start gap-4 lg:grid-cols-2 xl:grid-cols-3">
         {NAV_GROUPS.map((group) => {
           const items = modules.filter((item) => item.group === group.id);
           if (!items.length) return null;
           return (
-            <section key={group.id} aria-label={group.title}>
-              <h2 className="mb-2 text-[11px] font-medium uppercase tracking-[0.04em] text-muted">{group.title}</h2>
-              <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            <section key={group.id} aria-label={group.title} className="overflow-hidden rounded-lg border border-line bg-surface">
+              <div className="flex items-center justify-between border-b border-line px-4 py-3">
+                <h3 className="text-[12px] font-semibold text-ink">{group.title}</h3>
+                <span className="num text-[10px] text-muted">{String(items.length).padStart(2, "0")}</span>
+              </div>
+              <div className="p-1.5">
                 {items.map((item) => (
-                  <Link key={item.key} href={item.href} className="block">
-                    <Panel className="flex h-11 items-center justify-between px-3 text-[13px] text-ink transition-colors duration-[120ms] hover:border-navy hover:bg-tint">
-                      <span>{item.title}</span>
-                      <span aria-hidden className="text-muted">›</span>
-                    </Panel>
+                  <Link key={item.key} href={item.href} className="group flex min-h-11 items-center gap-3 rounded-md px-2.5 py-2 text-[13px] text-secondary hover:bg-tint hover:text-navy-hover">
+                    <NavIcon name={item.key} size={16} />
+                    <span className="min-w-0 flex-1">{item.title}</span>
+                    <ChevronRight size={14} className="dashboard-arrow text-strong group-hover:text-navy" aria-hidden />
                   </Link>
                 ))}
               </div>

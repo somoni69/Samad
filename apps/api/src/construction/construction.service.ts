@@ -1,23 +1,24 @@
-import { Injectable, NotFoundException } from "@nestjs/common";
+import { Injectable } from "@nestjs/common";
 import { prisma } from "@wedom/db";
 import { round2 } from "@wedom/shared";
 import { writeAudit } from "../common/ledger";
 import { toPlain } from "../common/plain";
-import { requireTenantId } from "../common/tenant";
+import { ownedStage } from "../common/tenant-scope";
 
 @Injectable()
 export class ConstructionService {
-  async list(): Promise<unknown> {
-    const rows = await prisma.constructionTask.findMany({ orderBy: [{ blockId: "asc" }, { plannedStart: "asc" }, { id: "asc" }] });
+  async list(tenantId: string): Promise<unknown> {
+    const rows = await prisma.constructionTask.findMany({
+      where: { block: { project: { tenantId } } },
+      orderBy: [{ blockId: "asc" }, { plannedStart: "asc" }, { id: "asc" }],
+    });
     return toPlain(rows);
   }
 
   /** demoStore.updateConstruction: clamp 0..100, block readiness = average of its stages, currentStage = this stage. */
-  async setProgress(id: string, progressPct: number, actor: string): Promise<unknown> {
-    const tenantId = await requireTenantId();
+  async setProgress(tenantId: string, id: string, progressPct: number, actor: string): Promise<unknown> {
     return prisma.$transaction(async (tx) => {
-      const row = await tx.constructionTask.findUnique({ where: { id } });
-      if (!row) throw new NotFoundException("Construction stage not found");
+      const row = await ownedStage(tx, tenantId, id);
       const pct = Math.max(0, Math.min(100, progressPct));
       await tx.constructionTask.update({ where: { id }, data: { progressPct: pct } });
       const rows = await tx.constructionTask.findMany({ where: { blockId: row.blockId } });

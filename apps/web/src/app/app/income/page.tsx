@@ -17,6 +17,7 @@ import {
   type PaymentType,
 } from "@wedom/shared";
 import { Badge, Button, DataTable, FilterBar, KpiGrid, Modal, PageHeader, PeriodFilter, SelectField, Tabs, TextField, type DataColumn } from "@wedom/ui";
+import { useCan } from "@/lib/permissions";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
 import { DOC_LABEL, PAYMENT_LABEL } from "@/features/sales/labels";
 import { OnlinePaymentsModal, useOnlineReviewCount } from "@/features/sales/online-payments";
@@ -43,6 +44,7 @@ type IncomeRow = {
 export default function IncomePage() {
   const state = useDemo();
   const actions = useDemoActions();
+  const can = useCan("income");
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState<"" | DocStatus>("posted");
   const [paymentType, setPaymentType] = useState<"" | PaymentType>("");
@@ -51,6 +53,8 @@ export default function IncomePage() {
   const [range, setRange] = useState({ from: "", to: "" });
   const [target, setTarget] = useState<IncomeRow | null>(null);
   const [reason, setReason] = useState("");
+  const [liquidating, setLiquidating] = useState(false);
+  const [liquidateError, setLiquidateError] = useState("");
 
   const journal = useMemo(() => buildJournal(state), [state]);
   const rows = useMemo(() => {
@@ -120,13 +124,14 @@ export default function IncomePage() {
       cell: (row) => (
         <span className="inline-flex items-center gap-2" title={row.reason ?? undefined}>
           <Badge tone={row.status === "liquidated" ? "overdue" : "sold"}>{DOC_LABEL[row.status]}</Badge>
-          {row.status === "posted" ? (
+          {row.status === "posted" && can.liquidate ? (
             <Button
               variant="danger"
               className="h-6 px-2 text-[12px]"
               onClick={() => {
                 setTarget(row);
                 setReason("");
+                setLiquidateError("");
               }}
             >
               Ликвидировать
@@ -167,12 +172,19 @@ export default function IncomePage() {
   function closeLiquidation() {
     setTarget(null);
     setReason("");
+    setLiquidateError("");
   }
 
-  function confirmLiquidation(event?: FormEvent) {
+  async function confirmLiquidation(event?: FormEvent) {
     event?.preventDefault();
-    if (!target || !reason.trim()) return;
-    actions.liquidatePayment(target.id, reason.trim());
+    if (!target || !reason.trim() || liquidating) return;
+    setLiquidating(true);
+    const result = await actions.liquidatePayment(target.id, reason.trim());
+    setLiquidating(false);
+    if (!result.ok) {
+      setLiquidateError(result.reason);
+      return;
+    }
     closeLiquidation();
   }
 
@@ -186,9 +198,11 @@ export default function IncomePage() {
             <Button variant="secondary" onClick={() => setOnlineOpen(true)}>
               Онлайн-оплаты · на разборе {onlineCount}
             </Button>
-            <Button variant="secondary" onClick={download}>
-              CSV
-            </Button>
+            {can.export ? (
+              <Button variant="secondary" onClick={download}>
+                CSV
+              </Button>
+            ) : null}
           </>
         }
       />
@@ -229,8 +243,8 @@ export default function IncomePage() {
         footer={
           <>
             <Button onClick={closeLiquidation}>Отмена</Button>
-            <Button variant="danger" type="submit" form="liquidate-payment" disabled={!reason.trim()}>
-              Ликвидировать
+            <Button variant="danger" type="submit" form="liquidate-payment" disabled={!reason.trim() || liquidating}>
+              {liquidating ? "Ликвидирую…" : "Ликвидировать"}
             </Button>
           </>
         }
@@ -242,6 +256,11 @@ export default function IncomePage() {
               <span className="num text-ink">{formatMoney(target.amount, target.currency)}</span>
             </p>
             <TextField label="Причина" value={reason} onChange={(event) => setReason(event.target.value)} autoFocus />
+            {liquidateError ? (
+              <p className="border border-[#B91C1C] bg-[#FEE2E2] px-2 py-1.5 text-[13px] text-[#7F1D1D]" style={{ borderRadius: 4 }} role="alert">
+                {liquidateError}
+              </p>
+            ) : null}
           </form>
         ) : null}
       </Modal>

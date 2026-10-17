@@ -11,6 +11,8 @@ import {
 } from "@wedom/shared";
 import { Badge, Button, DataTable, Modal, NumberField, PageHeader, Panel, SelectField, Tabs, TextField, type BadgeTone, type DataColumn } from "@wedom/ui";
 import { escapeHtml, openPrint } from "@/features/print/open-print";
+import { run } from "@/lib/action-feedback";
+import { useCan } from "@/lib/permissions";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
 
 const TYPE_LABEL: Record<RequisitionType, string> = {
@@ -39,7 +41,9 @@ function parseDecimal(value: string) {
 export default function RequisitionsPage() {
   const state = useDemo();
   const actions = useDemoActions();
+  const can = useCan("requisitions");
   const [open, setOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [tab, setTab] = useState("all");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [error, setError] = useState("");
@@ -137,34 +141,36 @@ export default function RequisitionsPage() {
       cell: (row) => (
         <div className="flex items-center gap-2">
           <Badge tone={STATUS_TONE[row.status]}>{STATUS_LABEL[row.status]}</Badge>
-          {row.status === "open" ? (
+          {row.status === "open" && can.edit ? (
             <>
               <Button
-                onClick={(event) => {
+                onClick={async (event) => {
                   event.stopPropagation();
-                  actions.issueRequisition(row.id);
+                  await run(actions.issueRequisition(row.id));
                 }}
               >
                 Отпустить
               </Button>
               <Button
-                onClick={(event) => {
+                onClick={async (event) => {
                   event.stopPropagation();
-                  actions.cancelRequisition(row.id);
+                  await run(actions.cancelRequisition(row.id));
                 }}
               >
                 Отменить
               </Button>
             </>
           ) : null}
-          <Button
-            onClick={(event) => {
-              event.stopPropagation();
-              printRequisition(row);
-            }}
-          >
-            Печать
-          </Button>
+          {can.export ? (
+            <Button
+              onClick={(event) => {
+                event.stopPropagation();
+                printRequisition(row);
+              }}
+            >
+              Печать
+            </Button>
+          ) : null}
         </div>
       ),
       sortValue: (row) => STATUS_LABEL[row.status],
@@ -176,14 +182,16 @@ export default function RequisitionsPage() {
     setError("");
   }
 
-  function submit(event: FormEvent) {
+  async function submit(event: FormEvent) {
     event.preventDefault();
+    if (saving) return;
     const qty = parseDecimal(quantity);
     if (!fromProjectId || !toLabel.trim() || !material.trim() || !unit.trim() || !(qty > 0)) {
       setError("Укажите объект, куда, материал, единицу и количество больше нуля.");
       return;
     }
-    actions.addRequisition({
+    setSaving(true);
+    const result = await actions.addRequisition({
       type,
       fromProjectId,
       toLabel: toLabel.trim(),
@@ -191,6 +199,11 @@ export default function RequisitionsPage() {
       unit: unit.trim(),
       quantity: qty,
     });
+    setSaving(false);
+    if (!result.ok) {
+      setError(result.reason);
+      return;
+    }
     setSelectedId(actions.getState().requisitions[0]?.id ?? null);
     setToLabel("");
     setMaterial("");
@@ -206,9 +219,11 @@ export default function RequisitionsPage() {
         title="Заявки на склад"
         description="Списание, перемещение и закупка. Отпуск уменьшает остаток материала на объекте."
         actions={
-          <Button variant="primary" onClick={() => setOpen(true)}>
-            + Заявка
-          </Button>
+          can.create ? (
+            <Button variant="primary" onClick={() => setOpen(true)}>
+              + Заявка
+            </Button>
+          ) : null
         }
       />
       <Tabs
@@ -221,7 +236,7 @@ export default function RequisitionsPage() {
         value={tab}
         onChange={setTab}
       />
-      <DataTable exportName="requisitions"
+      <DataTable exportName={can.export ? "requisitions" : undefined}
         rows={tab === "all" ? state.requisitions : state.requisitions.filter((row) => row.status === tab)}
         columns={columns}
         getRowId={(row) => row.id}
@@ -235,7 +250,7 @@ export default function RequisitionsPage() {
               Строки {selected.number}
               <span className="ml-2 font-normal text-secondary">{TYPE_LABEL[selected.type]}</span>
             </div>
-            <Button onClick={() => printRequisition(selected)}>Печать</Button>
+            {can.export ? <Button onClick={() => printRequisition(selected)}>Печать</Button> : null}
           </div>
           <ul className="mt-2 flex flex-col gap-1">
             {selected.lines.map((line, index) => (
@@ -256,8 +271,8 @@ export default function RequisitionsPage() {
         footer={
           <>
             <Button onClick={closeModal}>Отмена</Button>
-            <Button type="submit" form="new-requisition" variant="primary">
-              Создать
+            <Button type="submit" form="new-requisition" variant="primary" disabled={saving}>
+              {saving ? "Создаю…" : "Создать"}
             </Button>
           </>
         }

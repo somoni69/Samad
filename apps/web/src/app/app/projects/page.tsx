@@ -29,6 +29,7 @@ import {
   type DataColumn,
 } from "@wedom/ui";
 import { parseDecimal, parseInteger } from "@/features/directories/parse";
+import { useCan } from "@/lib/permissions";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
 
 const CATEGORY_LABEL: Record<UnitCategory, string> = {
@@ -306,6 +307,7 @@ const UNIT_COLUMNS: DataColumn<UnitRow>[] = [
 
 export default function ProjectsPage() {
   const state = useDemo();
+  const can = useCan("projects");
   const [projectId, setProjectId] = useState("");
   const [blockId, setBlockId] = useState("");
   const [importHint, setImportHint] = useState(false);
@@ -351,20 +353,22 @@ export default function ProjectsPage() {
         title="Проекты"
         description="Жилые комплексы, блоки и помещения."
         actions={
-          <>
-            <Button variant="secondary" onClick={() => setModal("project")}>
-              + Объект
-            </Button>
-            <Button variant="secondary" disabled={state.projects.length === 0} onClick={() => setModal("block")}>
-              + Блок
-            </Button>
-            <Button variant="secondary" disabled={state.blocks.length === 0} onClick={openImport}>
-              Импорт CSV
-            </Button>
-            <Button variant="primary" disabled={state.blocks.length === 0} onClick={() => setModal("unit")}>
-              + Помещение
-            </Button>
-          </>
+          can.create ? (
+            <>
+              <Button variant="secondary" onClick={() => setModal("project")}>
+                + Объект
+              </Button>
+              <Button variant="secondary" disabled={state.projects.length === 0} onClick={() => setModal("block")}>
+                + Блок
+              </Button>
+              <Button variant="secondary" disabled={state.blocks.length === 0} onClick={openImport}>
+                Импорт CSV
+              </Button>
+              <Button variant="primary" disabled={state.blocks.length === 0} onClick={() => setModal("unit")}>
+                + Помещение
+              </Button>
+            </>
+          ) : null
         }
       />
       <KpiGrid
@@ -486,14 +490,22 @@ function ProjectModal({ onClose }: { onClose: () => void }) {
   const actions = useDemoActions();
   const [name, setName] = useState("");
   const [address, setAddress] = useState("");
+  const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
-  function submit() {
+  async function submit() {
+    if (saving) return;
     if (!name.trim() || !address.trim()) {
       setError("Укажите название и адрес.");
       return;
     }
-    actions.addProject({ name: name.trim(), address: address.trim() });
+    setSaving(true);
+    const result = await actions.addProject({ name: name.trim(), address: address.trim() });
+    setSaving(false);
+    if (!result.ok) {
+      setError(result.reason);
+      return;
+    }
     onClose();
   }
 
@@ -505,8 +517,8 @@ function ProjectModal({ onClose }: { onClose: () => void }) {
       footer={
         <>
           <Button onClick={onClose}>Отмена</Button>
-          <Button variant="primary" onClick={submit}>
-            Сохранить
+          <Button variant="primary" disabled={saving} onClick={submit}>
+            {saving ? "Сохраняю…" : "Сохранить"}
           </Button>
         </>
       }
@@ -526,16 +538,24 @@ function BlockModal({ projects, presetProjectId, onClose }: { projects: Project[
   const [name, setName] = useState("");
   const [floors, setFloors] = useState("9");
   const [entrances, setEntrances] = useState("1");
+  const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
-  function submit() {
+  async function submit() {
+    if (saving) return;
     const floorCount = parseInteger(floors);
     const entranceCount = parseInteger(entrances);
     if (!projectId || !name.trim() || floorCount == null || floorCount < 1 || entranceCount == null || entranceCount < 1) {
       setError("Укажите объект, название, этажи и подъезды.");
       return;
     }
-    actions.addBlock({ projectId, name: name.trim(), floors: floorCount, entrances: entranceCount });
+    setSaving(true);
+    const result = await actions.addBlock({ projectId, name: name.trim(), floors: floorCount, entrances: entranceCount });
+    setSaving(false);
+    if (!result.ok) {
+      setError(result.reason);
+      return;
+    }
     onClose();
   }
 
@@ -547,8 +567,8 @@ function BlockModal({ projects, presetProjectId, onClose }: { projects: Project[
       footer={
         <>
           <Button onClick={onClose}>Отмена</Button>
-          <Button variant="primary" onClick={submit}>
-            Сохранить
+          <Button variant="primary" disabled={saving} onClick={submit}>
+            {saving ? "Сохраняю…" : "Сохранить"}
           </Button>
         </>
       }
@@ -583,9 +603,11 @@ function UnitModal({ blocks, presetBlockId, onClose }: { blocks: { id: string; l
   const [area, setArea] = useState("");
   const [price, setPrice] = useState("");
   const [currency, setCurrency] = useState<Currency>("USD");
+  const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
-  function submit() {
+  async function submit() {
+    if (saving) return;
     const entranceNo = parseInteger(entrance);
     const floorNo = parseInteger(floor);
     const roomCount = parseInteger(rooms);
@@ -595,7 +617,8 @@ function UnitModal({ blocks, presetBlockId, onClose }: { blocks: { id: string; l
       setError("Заполните блок, подъезд, этаж, номер, комнаты, площадь и цену.");
       return;
     }
-    actions.addUnit({
+    setSaving(true);
+    const result = await actions.addUnit({
       blockId,
       entrance: entranceNo,
       floor: floorNo,
@@ -606,6 +629,11 @@ function UnitModal({ blocks, presetBlockId, onClose }: { blocks: { id: string; l
       pricePerSqm,
       currency,
     });
+    setSaving(false);
+    if (!result.ok) {
+      setError(result.reason);
+      return;
+    }
     onClose();
   }
 
@@ -617,8 +645,8 @@ function UnitModal({ blocks, presetBlockId, onClose }: { blocks: { id: string; l
       footer={
         <>
           <Button onClick={onClose}>Отмена</Button>
-          <Button variant="primary" onClick={submit}>
-            Сохранить
+          <Button variant="primary" disabled={saving} onClick={submit}>
+            {saving ? "Сохраняю…" : "Сохранить"}
           </Button>
         </>
       }
@@ -693,14 +721,19 @@ function ImportModal({ blockId, blockLabel, onClose }: { blockId: string; blockL
     }
   }
 
-  function submit() {
+  async function submit() {
     const parsed = parseUnitsCsv(text);
     if (parsed.rows.length === 0 && parsed.skipped === 0) {
       setError("Вставьте таблицу или выберите файл .csv.");
       setReport(null);
       return;
     }
-    const result = actions.importUnits({ blockId, rows: parsed.rows });
+    const result = await actions.importUnits({ blockId, rows: parsed.rows });
+    if (!result.ok) {
+      setReport(null);
+      setError(result.reason);
+      return;
+    }
     setError("");
     setReport({ added: result.added, skipped: result.skipped + parsed.skipped });
   }

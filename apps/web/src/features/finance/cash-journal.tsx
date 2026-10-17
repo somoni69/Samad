@@ -11,10 +11,13 @@ import {
 } from "@wedom/shared";
 import { Badge, Button, DataTable, FilterBar, PageHeader, PeriodFilter, SelectField, Tabs, type DataColumn } from "@wedom/ui";
 import { useDemo } from "@/lib/use-demo";
+import { useCan } from "@/lib/permissions";
 import { downloadCsv } from "./csv";
 import { Money } from "./display";
 import { formatCurrencyTotals } from "./labels";
 import { accountLabel, categoryLabel, projectLabel } from "./lookup";
+
+const TAB_LABEL: Record<string, string> = { posted: "активные", liquidated: "ликвидированные", all: "все" };
 
 export function CashJournal({
   kind,
@@ -26,6 +29,7 @@ export function CashJournal({
   description: string;
 }) {
   const state = useDemo();
+  const can = useCan(kind === "income" ? "receipts" : "expenses");
   const [projectId, setProjectId] = useState("");
   const [categoryId, setCategoryId] = useState("");
   const [tab, setTab] = useState("posted");
@@ -43,6 +47,7 @@ export function CashJournal({
 
   const posted = filtered.filter((tx) => tx.status === "posted");
   const liquidated = filtered.filter((tx) => tx.status === "liquidated");
+  const exported = tab === "posted" ? posted : tab === "liquidated" ? liquidated : filtered;
 
   const columns: DataColumn<CashTransaction>[] = [
     { id: "number", header: kind === "income" ? "№ ПКО" : "№ РКО", width: "96px", sortValue: (row) => row.number, cell: (row) => <span className="num">{row.number}</span> },
@@ -124,9 +129,10 @@ export function CashJournal({
   ];
 
   function exportCsv() {
-    downloadCsv(kind === "income" ? "приходы.csv" : "расходы.csv", [
+    // The file must contain what the screen shows: the active tab, not every order of the period.
+    downloadCsv(`${kind === "income" ? "приходы" : "расходы"}-${TAB_LABEL[tab]}.csv`, [
       ["Дата", "Номер", "Статус", "Счёт", "Объект", "Статья", "Сумма", "Валюта", "USD", "TJS", "Назначение", "Причина"],
-      ...filtered.map((tx) => {
+      ...exported.map((tx) => {
         const account = accountById(state, tx.accountId);
         return [
           formatDate(tx.txDate),
@@ -148,7 +154,7 @@ export function CashJournal({
 
   return (
     <>
-      <PageHeader title={title} description={description} actions={<Button onClick={exportCsv}>CSV</Button>} />
+      <PageHeader title={title} description={description} actions={can.export ? <Button onClick={exportCsv}>CSV</Button> : null} />
       <FilterBar>
         <SelectField label="Объект" className="w-56" value={projectId} onChange={(event) => setProjectId(event.currentTarget.value)}>
           <option value="">Все объекты</option>
@@ -179,7 +185,7 @@ export function CashJournal({
       />
       {tab === "liquidated" ? <p className="mb-2 text-[12px] text-secondary">Эти ордера не входят в итог проведённых.</p> : null}
       <DataTable
-        rows={tab === "posted" ? posted : tab === "liquidated" ? liquidated : filtered}
+        rows={exported}
         columns={columns}
         getRowId={(row) => row.id}
         empty={tab === "liquidated" ? "Нет ликвидированных" : kind === "income" ? "Нет проведённых приходов" : "Нет проведённых расходов"}

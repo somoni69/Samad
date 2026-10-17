@@ -1,9 +1,11 @@
 import { Type } from "class-transformer";
-import { IsArray, IsIn, IsNotEmpty, IsNumber, IsOptional, IsString, Matches, ValidateNested } from "class-validator";
+import { IsArray, IsIn, IsNotEmpty, IsNumber, IsOptional, IsString, Matches, Min, ValidateNested } from "class-validator";
 import type { Currency, InvoiceSettlement } from "@wedom/shared";
 
 const CURRENCIES: Currency[] = ["USD", "TJS"];
 const SETTLEMENTS: InvoiceSettlement[] = ["debt", "paid"];
+const QUANTITY_MESSAGE = "Количество должно быть больше нуля";
+const PRICE_MESSAGE = "Цена не может быть отрицательной";
 
 export class InvoiceLineDto {
   @IsString()
@@ -15,11 +17,13 @@ export class InvoiceLineDto {
   unit!: string;
 
   @Type(() => Number)
-  @IsNumber()
+  @IsNumber({ maxDecimalPlaces: 3 }, { message: QUANTITY_MESSAGE })
+  @Min(0.001, { message: QUANTITY_MESSAGE })
   quantity!: number;
 
   @Type(() => Number)
-  @IsNumber()
+  @IsNumber({ maxDecimalPlaces: 2 }, { message: PRICE_MESSAGE })
+  @Min(0, { message: PRICE_MESSAGE })
   price!: number;
 }
 
@@ -56,12 +60,14 @@ export class CreateInvoiceDto {
 
   @IsOptional()
   @Type(() => Number)
-  @IsNumber()
+  @IsNumber({ maxDecimalPlaces: 3 }, { message: QUANTITY_MESSAGE })
+  @Min(0.001, { message: QUANTITY_MESSAGE })
   quantity?: number;
 
   @IsOptional()
   @Type(() => Number)
-  @IsNumber()
+  @IsNumber({ maxDecimalPlaces: 2 }, { message: PRICE_MESSAGE })
+  @Min(0, { message: PRICE_MESSAGE })
   price?: number;
 
   @IsOptional()

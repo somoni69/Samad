@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { API_URL, getToken } from "@/lib/api-client";
+import { API_URL, apiGet, apiPost, apiPut, getToken, reasonOf } from "@/lib/api-client";
 
 /** Small JSON documents (permissions, online payments, campaigns, links, task extras, scan metadata). API-backed with a token, browser storage otherwise. */
 export type RecordKind = "permissions" | "online_payment" | "campaign" | "link" | "task_meta" | "client_scan";
@@ -22,17 +22,6 @@ function readLocal<T>(kind: RecordKind): RecordRow<T>[] {
   }
 }
 
-async function call(method: string, path: string, body?: unknown): Promise<unknown> {
-  const token = getToken();
-  const response = await fetch(`${API_URL}${path}`, {
-    method,
-    headers: { Authorization: `Bearer ${token}`, ...(body ? { "Content-Type": "application/json" } : {}) },
-    body: body ? JSON.stringify(body) : undefined,
-  });
-  if (!response.ok) throw new Error(response.status === 403 ? "Недостаточно прав" : `Ошибка API ${response.status}`);
-  return response.json();
-}
-
 export function useRecords<T>(kind: RecordKind) {
   const [items, setItems] = useState<RecordRow<T>[]>([]);
   const [ready, setReady] = useState(false);
@@ -41,13 +30,13 @@ export function useRecords<T>(kind: RecordKind) {
   const reload = useCallback(async () => {
     if (getToken()) {
       try {
-        const rows = (await call("GET", `/records/${kind}`)) as { key: string; data: T; createdAt: string }[];
+        const rows = await apiGet<{ key: string; data: T; createdAt: string }[]>(`/records/${kind}`);
         setItems(rows.map((row) => ({ key: row.key, data: row.data, createdAt: row.createdAt })));
         setRemote(true);
         setReady(true);
         return;
       } catch {
-        /* falls back to browser storage */
+        /* a refused or unreachable API falls back to browser storage */
       }
     }
     setRemote(false);
@@ -64,11 +53,12 @@ export function useRecords<T>(kind: RecordKind) {
     return () => window.removeEventListener(EVENT, onChange);
   }, [kind, reload]);
 
-  /** Creates a record (no key) or updates the one with this key. Throws with a readable message on a server refusal. */
+  /** Creates a record (no key) or updates the one with this key. Throws with the server's reason on a refusal. */
   const save = useCallback(
     async (data: T, key?: string) => {
       if (remote) {
-        await call(key ? "PUT" : "POST", key ? `/records/${kind}/${encodeURIComponent(key)}` : `/records/${kind}`, { data });
+        if (key) await apiPut(`/records/${kind}/${encodeURIComponent(key)}`, { data });
+        else await apiPost(`/records/${kind}`, { data });
       } else {
         const list = readLocal<T>(kind);
         const id = key ?? `loc-${Date.now().toString(36)}`;
@@ -94,10 +84,9 @@ export async function uploadScan(file: File): Promise<{ name: string } | { error
     reader.readAsDataURL(file);
   });
   try {
-    const result = (await call("POST", "/files/scans", { dataUrl })) as { name: string };
-    return { name: result.name };
-  } catch {
-    return { error: "Формат не подходит: нужны PNG, JPEG, WebP или PDF." };
+    return await apiPost<{ name: string }>("/files/scans", { dataUrl });
+  } catch (error) {
+    return { error: reasonOf(error) };
   }
 }
 

@@ -1,5 +1,6 @@
 import { Body, Controller, Get, HttpCode, HttpStatus, Param, Post } from "@nestjs/common";
 import { CurrentUser, type AuthUser } from "../auth/auth-user";
+import { RequirePermission } from "../auth/require-permission.decorator";
 import { ProjectsService } from "./projects.service";
 import { CreateBlockDto, CreateProjectDto, FacadeDto, PlannedBudgetDto, ShowProgressDto } from "./structure.dto";
 
@@ -8,46 +9,54 @@ export class ProjectsController {
   constructor(private readonly projects: ProjectsService) {}
 
   @Get()
-  list() {
-    return this.projects.list();
+  @RequirePermission("projects", "view")
+  list(@CurrentUser() user: AuthUser) {
+    return this.projects.list(user.tenantId);
   }
 
   @Get(":id/units")
-  units(@Param("id") id: string) {
-    return this.projects.units(id);
+  @RequirePermission("projects", "view")
+  units(@Param("id") id: string, @CurrentUser() user: AuthUser) {
+    return this.projects.units(user.tenantId, id);
   }
 
   @Post()
+  @RequirePermission("projects", "create")
   addProject(@Body() body: CreateProjectDto, @CurrentUser() user: AuthUser) {
-    return this.projects.addProject(body, user.name);
+    return this.projects.addProject(user.tenantId, body, user.name);
   }
 
   @Post(":id/blocks")
+  @RequirePermission("projects", "create")
   addBlock(@Param("id") id: string, @Body() body: CreateBlockDto, @CurrentUser() user: AuthUser) {
-    return this.projects.addBlock(id, body, user.name);
+    return this.projects.addBlock(user.tenantId, id, body, user.name);
   }
 
   @Post("blocks/:id/verify")
   @HttpCode(HttpStatus.OK)
+  @RequirePermission("projects", "edit")
   verify(@Param("id") id: string, @CurrentUser() user: AuthUser) {
-    return this.projects.verify(id, user.name);
+    return this.projects.verify(user.tenantId, id, user.name);
   }
 
   @Post("blocks/:id/show-progress")
   @HttpCode(HttpStatus.OK)
+  @RequirePermission("projects", "edit")
   showProgress(@Param("id") id: string, @Body() body: ShowProgressDto, @CurrentUser() user: AuthUser) {
-    return this.projects.setShowProgress(id, body.value, user.name);
+    return this.projects.setShowProgress(user.tenantId, id, body.value, user.name);
   }
 
   @Post("blocks/:id/planned-budget")
   @HttpCode(HttpStatus.OK)
+  @RequirePermission("projects", "edit")
   plannedBudget(@Param("id") id: string, @Body() body: PlannedBudgetDto, @CurrentUser() user: AuthUser) {
-    return this.projects.setPlannedBudget(id, body.plannedBudgetTjs, user.name);
+    return this.projects.setPlannedBudget(user.tenantId, id, body.plannedBudgetTjs, user.name);
   }
 
   @Post("blocks/:id/facade")
   @HttpCode(HttpStatus.OK)
+  @RequirePermission("projects", "edit")
   facade(@Param("id") id: string, @Body() body: FacadeDto, @CurrentUser() user: AuthUser) {
-    return this.projects.setFacade(id, body.dataUrl ?? null, user.name);
+    return this.projects.setFacade(user.tenantId, id, body.dataUrl ?? null, user.name);
   }
 }

@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { formatDateTime, type AppNotification } from "@wedom/shared";
 import { Badge, Button, DataTable, KpiGrid, PageHeader, Tabs, type DataColumn } from "@wedom/ui";
+import { run } from "@/lib/action-feedback";
+import { useCan } from "@/lib/permissions";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
 
 type FilterId = "all" | "unread" | "critical" | "tasks";
@@ -25,6 +27,7 @@ function matches(row: AppNotification, filter: FilterId) {
 export default function NotificationsPage() {
   const state = useDemo();
   const actions = useDemoActions();
+  const can = useCan("notifications");
   const [filter, setFilter] = useState<FilterId>("all");
 
   const rows = useMemo(
@@ -82,21 +85,22 @@ export default function NotificationsPage() {
         id: "read",
         header: "Чтение",
         width: "124px",
-        cell: (row) => (
-          <Button
-            variant="ghost"
-            disabled={row.read}
-            onClick={(event) => {
-              event.stopPropagation();
-              actions.markNotificationRead(row.id);
-            }}
-          >
-            Прочитано
-          </Button>
-        ),
+        cell: (row) =>
+          can.edit ? (
+            <Button
+              variant="ghost"
+              disabled={row.read}
+              onClick={async (event) => {
+                event.stopPropagation();
+                await run(actions.markNotificationRead(row.id));
+              }}
+            >
+              Прочитано
+            </Button>
+          ) : null,
       },
     ],
-    [actions],
+    [actions, can.edit],
   );
 
   const unread = state.notifications.filter((row) => !row.read).length;
@@ -109,9 +113,17 @@ export default function NotificationsPage() {
         title="Уведомления"
         description="События правил, задачи и операционные сообщения."
         actions={
-          <Button variant="primary" disabled={unread === 0} onClick={() => actions.markAllRead()}>
-            Прочитать все
-          </Button>
+          can.edit ? (
+            <Button
+              variant="primary"
+              disabled={unread === 0}
+              onClick={async () => {
+                await run(actions.markAllRead());
+              }}
+            >
+              Прочитать все
+            </Button>
+          ) : null
         }
       />
       <KpiGrid
@@ -123,7 +135,7 @@ export default function NotificationsPage() {
         ]}
       />
       <Tabs tabs={FILTERS} value={filter} onChange={(id) => setFilter(id as FilterId)} />
-      <DataTable exportName="notifications" rows={rows} columns={columns} getRowId={(row) => row.id} empty="Нет уведомлений" />
+      <DataTable exportName={can.export ? "notifications" : undefined} rows={rows} columns={columns} getRowId={(row) => row.id} empty="Нет уведомлений" />
     </>
   );
 }

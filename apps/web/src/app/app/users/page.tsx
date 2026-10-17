@@ -1,9 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { MODULES, NAV_GROUPS, canSee, employeeById, ROLE_LABEL, telHref, type Role } from "@wedom/shared";
+import { MIN_PASSWORD, MODULES, NAV_GROUPS, employeeById, ROLE_LABEL, telHref, type Role } from "@wedom/shared";
 import { Badge, Button, DataTable, KpiGrid, Modal, PageHeader, Panel, SelectField, Tabs, TextField, type DataColumn } from "@wedom/ui";
 import { ACTIONS, cellOf, usePermissions, type ActionId, type PermissionMatrix } from "@/lib/permissions";
+import { refreshPermissions } from "@/lib/api-sync";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
 
 type UserRow = {
@@ -65,7 +66,9 @@ const COLUMNS: DataColumn<UserRow>[] = [
 
 export default function UsersPage() {
   const state = useDemo();
-  const allowed = canSee(state.role, "users");
+  const perms = usePermissions();
+  const allowed = perms.canView(state.role, "users");
+  const mayEdit = perms.can(state.role, "users", "edit");
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState("staff");
   const rows: UserRow[] = state.users.map((user) => {
@@ -87,7 +90,7 @@ export default function UsersPage() {
         title="Пользователи и роли"
         description="Сотрудники, у которых есть вход в систему, и их роли."
         actions={
-          allowed ? (
+          perms.can(state.role, "users", "create") ? (
             <Button variant="primary" onClick={() => setOpen(true)}>
               +Пользователь
             </Button>
@@ -105,11 +108,11 @@ export default function UsersPage() {
             value={tab}
             onChange={setTab}
           />
-          {tab === "matrix" ? <RoleMatrix editable={state.role === "director"} /> : <DataTable exportName="users" rows={rows} columns={COLUMNS} getRowId={(row) => row.id} empty="Нет пользователей" />}
+          {tab === "matrix" ? <RoleMatrix editable={mayEdit} /> : <DataTable exportName="users" rows={rows} columns={COLUMNS} getRowId={(row) => row.id} empty="Нет пользователей" />}
           {open ? <UserModal onClose={() => setOpen(false)} /> : null}
         </>
       ) : (
-        <Panel className="px-4 py-6 text-[13px] text-secondary">Раздел доступен только директору.</Panel>
+        <Panel className="px-4 py-6 text-[13px] text-secondary">Нет прав на этот раздел. Их выдаёт директор во вкладке «Права ролей».</Panel>
       )}
     </>
   );
@@ -152,7 +155,8 @@ function RoleMatrix({ editable }: { editable: boolean }) {
     try {
       await perms.save(draft);
       setDirty(false);
-      setMessage("Права сохранены. Смотреть: меню и главная применяют сразу; остальные действия записаны для ролей.");
+      await refreshPermissions();
+      setMessage("Права сохранены и уже действуют: меню, кнопки и запросы к API проверяют их.");
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Не удалось сохранить");
     }
@@ -248,16 +252,15 @@ function UserModal({ onClose }: { onClose: () => void }) {
   const [phone, setPhone] = useState("");
   const [role, setRole] = useState<Role>("sales_manager");
   const [position, setPosition] = useState("");
+  const [password, setPassword] = useState("");
+  const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
-  function submit() {
-    const result = actions.addUser({
-      fullName,
-      email,
-      phone,
-      role,
-      position,
-    });
+  async function submit() {
+    if (saving) return;
+    setSaving(true);
+    const result = await actions.addUser({ fullName, email, phone, role, position, password });
+    setSaving(false);
     if (!result.ok) {
       setError(result.reason);
       return;
@@ -273,8 +276,8 @@ function UserModal({ onClose }: { onClose: () => void }) {
       footer={
         <>
           <Button onClick={onClose}>Отмена</Button>
-          <Button variant="primary" onClick={submit}>
-            Сохранить
+          <Button variant="primary" disabled={saving} onClick={submit}>
+            {saving ? "Сохраняю…" : "Сохранить"}
           </Button>
         </>
       }
@@ -293,6 +296,14 @@ function UserModal({ onClose }: { onClose: () => void }) {
             </option>
           ))}
         </SelectField>
+        <TextField
+          label="Пароль для входа"
+          type="password"
+          value={password}
+          onChange={(event) => setPassword(event.target.value)}
+          autoComplete="new-password"
+          hint={`Не короче ${MIN_PASSWORD} символов. Сотрудник сможет сменить его в меню профиля.`}
+        />
         {error ? (
           <p className="text-[12px] text-[#7F1D1D]" role="alert">
             {error}

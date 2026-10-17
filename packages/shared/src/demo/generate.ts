@@ -82,16 +82,16 @@ export function createInitialState(): DemoState {
   ];
 
   const users = [
-    { id: "usr-dir", employeeId: "emp-dir", email: "director@wedom.demo", phone: "+992 91 700 10 01", role: "director" as const, active: true },
-    { id: "usr-acc", employeeId: "emp-acc", email: "buh@wedom.demo", phone: "+992 91 700 10 02", role: "accountant" as const, active: true },
-    { id: "usr-cash", employeeId: "emp-cash", email: "kassa@wedom.demo", phone: "+992 91 700 10 03", role: "cashier" as const, active: true },
-    { id: "usr-rop", employeeId: "emp-rop", email: "rop@wedom.demo", phone: "+992 91 700 10 04", role: "sales_head" as const, active: true },
-    { id: "usr-m1", employeeId: "emp-m1", email: "manager1@wedom.demo", phone: "+992 91 700 10 05", role: "sales_manager" as const, active: true },
-    { id: "usr-m2", employeeId: "emp-m2", email: "manager2@wedom.demo", phone: "+992 91 700 10 06", role: "sales_manager" as const, active: true },
-    { id: "usr-sup", employeeId: "emp-sup", email: "supply@wedom.demo", phone: "+992 91 700 10 07", role: "supply" as const, active: true },
-    { id: "usr-wh", employeeId: "emp-wh", email: "sklad@wedom.demo", phone: "+992 91 700 10 08", role: "storekeeper" as const, active: true },
-    { id: "usr-for", employeeId: "emp-for", email: "prorab@wedom.demo", phone: "+992 91 700 10 09", role: "foreman" as const, active: true },
-    { id: "usr-uk", employeeId: "emp-uk", email: "uk@wedom.demo", phone: "+992 91 700 10 10", role: "housing" as const, active: true },
+    { id: "usr-dir", employeeId: "emp-dir", email: "director@weestate.demo", phone: "+992 91 700 10 01", role: "director" as const, active: true },
+    { id: "usr-acc", employeeId: "emp-acc", email: "buh@weestate.demo", phone: "+992 91 700 10 02", role: "accountant" as const, active: true },
+    { id: "usr-cash", employeeId: "emp-cash", email: "kassa@weestate.demo", phone: "+992 91 700 10 03", role: "cashier" as const, active: true },
+    { id: "usr-rop", employeeId: "emp-rop", email: "rop@weestate.demo", phone: "+992 91 700 10 04", role: "sales_head" as const, active: true },
+    { id: "usr-m1", employeeId: "emp-m1", email: "manager1@weestate.demo", phone: "+992 91 700 10 05", role: "sales_manager" as const, active: true },
+    { id: "usr-m2", employeeId: "emp-m2", email: "manager2@weestate.demo", phone: "+992 91 700 10 06", role: "sales_manager" as const, active: true },
+    { id: "usr-sup", employeeId: "emp-sup", email: "supply@weestate.demo", phone: "+992 91 700 10 07", role: "supply" as const, active: true },
+    { id: "usr-wh", employeeId: "emp-wh", email: "sklad@weestate.demo", phone: "+992 91 700 10 08", role: "storekeeper" as const, active: true },
+    { id: "usr-for", employeeId: "emp-for", email: "prorab@weestate.demo", phone: "+992 91 700 10 09", role: "foreman" as const, active: true },
+    { id: "usr-uk", employeeId: "emp-uk", email: "uk@weestate.demo", phone: "+992 91 700 10 10", role: "housing" as const, active: true },
   ];
 
   const projects = [
@@ -721,7 +721,7 @@ export function createInitialState(): DemoState {
   const smsTemplates = [
     { id: "sms-1", name: "Напоминание за 3 дня", channel: "sms" as const, body: "{client_name}, взнос {amount} по договору {contract_num} до {due_date}. Кабинет: {lk_url}" },
     { id: "sms-2", name: "Просрочка", channel: "whatsapp" as const, body: "{client_name}, по договору {contract_num} просрочено {amount}. Оплатить можно в офисе или через {lk_url}" },
-    { id: "sms-3", name: "Подтверждение оплаты", channel: "sms" as const, body: "WeDom: принят платёж {amount} по договору {contract_num}. Спасибо." },
+    { id: "sms-3", name: "Подтверждение оплаты", channel: "sms" as const, body: "WeEstate: принят платёж {amount} по договору {contract_num}. Спасибо." },
     { id: "sms-4", name: "Приглашение в кабинет", channel: "whatsapp" as const, body: "{client_name}, ваш кабинет покупателя: {lk_url}" },
   ];
 
@@ -756,7 +756,7 @@ export function createInitialState(): DemoState {
     portalClientId: null,
     tenant: {
       id: "ten-demo",
-      name: "WeDom Демо",
+      name: "WeEstate Демо",
       inn: "020000001",
       city: "Худжанд",
       baseCurrency: "TJS",
@@ -781,10 +781,10 @@ export function createInitialState(): DemoState {
     counterparties,
     cashTx,
     rates: [
-      { id: "fx-1", effectiveFrom: "2026-07-01T09:00:00", buyUsdToTjs: 10.72, sellTjsToUsd: 0.0916, createdBy: "buh@wedom.demo" },
-      { id: "fx-2", effectiveFrom: "2026-08-15T09:00:00", buyUsdToTjs: 10.78, sellTjsToUsd: 0.0912, createdBy: "buh@wedom.demo" },
-      { id: "fx-3", effectiveFrom: "2026-09-20T09:00:00", buyUsdToTjs: 10.81, sellTjsToUsd: 0.091, createdBy: "director@wedom.demo" },
-      { id: "fx-4", effectiveFrom: "2026-10-10T09:30:00", buyUsdToTjs: RATE, sellTjsToUsd: 0.0909, createdBy: "buh@wedom.demo" },
+      { id: "fx-1", effectiveFrom: "2026-07-01T09:00:00", buyUsdToTjs: 10.72, sellTjsToUsd: 0.0916, createdBy: "buh@weestate.demo" },
+      { id: "fx-2", effectiveFrom: "2026-08-15T09:00:00", buyUsdToTjs: 10.78, sellTjsToUsd: 0.0912, createdBy: "buh@weestate.demo" },
+      { id: "fx-3", effectiveFrom: "2026-09-20T09:00:00", buyUsdToTjs: 10.81, sellTjsToUsd: 0.091, createdBy: "director@weestate.demo" },
+      { id: "fx-4", effectiveFrom: "2026-10-10T09:30:00", buyUsdToTjs: RATE, sellTjsToUsd: 0.0909, createdBy: "buh@weestate.demo" },
     ],
     stocks,
     invoices,
@@ -825,8 +825,9 @@ export function allocate<
   }
   for (const list of byContract.values()) {
     for (const item of list) item.paidAmount = 0;
+    // The down payment is already excluded from the schedule principal; every other posted payment fills it.
     const posted = payments
-      .filter((payment) => payment.contractId && payment.status === "posted" && payment.paymentType === "installment" && payment.contractId === list[0]?.contractId)
+      .filter((payment) => payment.contractId && payment.status === "posted" && payment.paymentType !== "down" && payment.contractId === list[0]?.contractId)
       .sort((a, b) => a.paidAt.localeCompare(b.paidAt));
     for (const payment of posted) {
       let left = payment.amount;
@@ -937,8 +938,19 @@ export function reallocate(state: DemoState): DemoState {
 }
 
 export function rateOn(state: DemoState): number {
-  const latest = [...state.rates].sort((a, b) => a.effectiveFrom.localeCompare(b.effectiveFrom)).at(-1);
-  return latest?.buyUsdToTjs ?? RATE;
+  return rateOnAt(state, state.today);
+}
+
+/** Rate in effect on a document date; a document dated before the first quote uses the default rate. */
+export function rateOnAt(state: DemoState, date: string): number {
+  const day = date.slice(0, 10);
+  // effectiveFrom carries a time of day, so both sides are compared as calendar dates:
+  // a quote entered this morning must already apply to a document dated today.
+  const quoted = state.rates
+    .filter((rate) => rate.effectiveFrom.slice(0, 10) <= day)
+    .sort((a, b) => a.effectiveFrom.localeCompare(b.effectiveFrom))
+    .at(-1);
+  return quoted?.buyUsdToTjs ?? RATE;
 }
 
 export { daysBetween };

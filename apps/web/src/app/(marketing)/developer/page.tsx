@@ -5,7 +5,7 @@ import { DeveloperBlocks, ReadinessPanel } from "@/features/marketing/demo-slice
 
 export const metadata: Metadata = {
   title: "Программа для застройщика",
-  description: "Сценарий WeDom: жилой комплекс, шахматка, график стройки, себестоимость и движение денег.",
+  description: "Сценарий WeEstate: жилой комплекс, шахматка, график стройки, себестоимость и движение денег.",
 };
 
 const ICON_OF: Record<string, IconName> = { "01": "building", "02": "grid", "03": "bars", "04": "chart" };
@@ -46,7 +46,7 @@ export default function DeveloperPage() {
     <main>
       <MarketingHero
         title="Программа для застройщика"
-        lead="От карточки жилого комплекса до себестоимости стройки и движения денег. Демо заполнено объектами и открывается без пароля."
+        lead="От карточки жилого комплекса до себестоимости стройки и движения денег. Демо заполнено объектами, вход по почте сотрудника."
         actions={
           <>
             <ActionLink href="/app/projects">Открыть проекты</ActionLink>
@@ -93,7 +93,7 @@ export default function DeveloperPage() {
       >
         <DeveloperBlocks />
       </Section>
-      <CtaBand title="Откройте демо" text="Демо открывается без пароля и без регистрации.">
+      <CtaBand title="Откройте демо" text="Демо открывается по почте сотрудника: пароль показан на странице входа.">
         <ActionLink href="/app/today" tone="inverse">
           Открыть демо
         </ActionLink>

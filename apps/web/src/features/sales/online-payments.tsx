@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { clientById, formatDate, formatMoney } from "@wedom/shared";
 import { Badge, Button, Modal, NumberField, SelectField, TextField } from "@wedom/ui";
+import { run } from "@/lib/action-feedback";
 import { useRecords } from "@/lib/records";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
 
@@ -63,7 +64,18 @@ export function OnlinePaymentsModal({ open, onClose }: { open: boolean; onClose:
 
   async function decide(key: string, row: OnlinePayment, status: "accepted" | "rejected") {
     if (status === "accepted") {
-      actions.postPayment({ contractId: row.contractId, amount: row.amount, paidAt: state.today, paymentType: "installment", purpose: `Онлайн-оплата ${row.reference}`.trim() });
+      const result = await run(
+        actions.postPayment({
+          contractId: row.contractId,
+          amount: row.amount,
+          paidAt: state.today,
+          paymentType: "installment",
+          purpose: `Онлайн-оплата ${row.reference}`.trim(),
+        }),
+        setError,
+      );
+      // A refused payment must not be stamped «accepted» in the review list.
+      if (!result.ok) return;
     }
     await records.save({ ...row, status }, key);
   }

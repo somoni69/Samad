@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 import { canSee, type RuleEvent } from "@wedom/shared";
 import { Badge, Button, KpiGrid, NumberField, PageHeader, Panel } from "@wedom/ui";
 import { parseDecimal } from "@/features/directories/parse";
+import { run } from "@/lib/action-feedback";
+import { useCan } from "@/lib/permissions";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
 
 const EVENT_LABEL: Record<RuleEvent, string> = {
@@ -19,6 +21,7 @@ const THRESHOLD_EVENTS = new Set<RuleEvent>(["large_expense", "large_income"]);
 export default function RulesPage() {
   const state = useDemo();
   const actions = useDemoActions();
+  const can = useCan("rules");
   const allowed = canSee(state.role, "rules");
   const active = state.rules.filter((rule) => rule.active).length;
 
@@ -47,10 +50,17 @@ export default function RulesPage() {
                   </div>
                 </div>
                 <div className="flex flex-wrap items-end gap-2">
-                  {THRESHOLD_EVENTS.has(rule.eventType) ? <ThresholdField id={rule.id} value={rule.thresholdUsd} /> : null}
-                  <Button aria-pressed={rule.active} onClick={() => actions.toggleRule(rule.id, !rule.active)}>
-                    {rule.active ? "Выключить" : "Включить"}
-                  </Button>
+                  {THRESHOLD_EVENTS.has(rule.eventType) ? <ThresholdField id={rule.id} value={rule.thresholdUsd} disabled={!can.edit} /> : null}
+                  {can.edit ? (
+                    <Button
+                      aria-pressed={rule.active}
+                      onClick={async () => {
+                        await run(actions.toggleRule(rule.id, !rule.active));
+                      }}
+                    >
+                      {rule.active ? "Выключить" : "Включить"}
+                    </Button>
+                  ) : null}
                 </div>
               </Panel>
             ))}
@@ -63,7 +73,7 @@ export default function RulesPage() {
   );
 }
 
-function ThresholdField({ id, value }: { id: string; value: number | null }) {
+function ThresholdField({ id, value, disabled }: { id: string; value: number | null; disabled?: boolean }) {
   const actions = useDemoActions();
   const [raw, setRaw] = useState(value == null ? "" : String(value));
 
@@ -71,13 +81,15 @@ function ThresholdField({ id, value }: { id: string; value: number | null }) {
     setRaw(value == null ? "" : String(value));
   }, [value]);
 
-  function commit() {
+  async function commit() {
     const next = parseDecimal(raw);
     if (next == null || next < 0) {
       setRaw(value == null ? "" : String(value));
       return;
     }
-    actions.setRuleThreshold(id, next);
+    const result = await run(actions.setRuleThreshold(id, next));
+    // A refused write leaves the store untouched, so the field must show the saved number again.
+    if (!result.ok) setRaw(value == null ? "" : String(value));
   }
 
   return (
@@ -85,6 +97,7 @@ function ThresholdField({ id, value }: { id: string; value: number | null }) {
       label="Порог, USD"
       className="w-40"
       value={raw}
+      disabled={disabled}
       onChange={(event) => setRaw(event.target.value)}
       onBlur={commit}
       onKeyDown={(event) => {

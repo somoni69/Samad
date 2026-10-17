@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { telHref, type Counterparty } from "@wedom/shared";
 import { Button, DataTable, KpiGrid, Modal, PageHeader, TextField, type DataColumn } from "@wedom/ui";
+import { useCan } from "@/lib/permissions";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
 
 type CounterpartyRow = Counterparty & { n: number };
@@ -58,6 +59,7 @@ const COLUMNS: DataColumn<CounterpartyRow>[] = [
 
 export default function CounterpartiesPage() {
   const state = useDemo();
+  const can = useCan("counterparties");
   const [open, setOpen] = useState(false);
   const rows = state.counterparties.map((row, index) => ({ ...row, n: index + 1 }));
 
@@ -67,13 +69,15 @@ export default function CounterpartiesPage() {
         title="Контрагенты"
         description="Поставщики и подрядчики."
         actions={
-          <Button variant="primary" onClick={() => setOpen(true)}>
-            + Контрагент
-          </Button>
+          can.create ? (
+            <Button variant="primary" onClick={() => setOpen(true)}>
+              + Контрагент
+            </Button>
+          ) : null
         }
       />
       <KpiGrid items={[{ label: "Контрагенты", value: String(rows.length) }]} />
-      <DataTable exportName="counterparties" rows={rows} columns={COLUMNS} getRowId={(row) => row.id} empty="Нет контрагентов" />
+      <DataTable exportName={can.export ? "counterparties" : undefined} rows={rows} columns={COLUMNS} getRowId={(row) => row.id} empty="Нет контрагентов" />
       {open ? <CounterpartyModal onClose={() => setOpen(false)} /> : null}
     </>
   );
@@ -86,20 +90,28 @@ function CounterpartyModal({ onClose }: { onClose: () => void }) {
   const [contact, setContact] = useState("");
   const [phone, setPhone] = useState("");
   const [specialty, setSpecialty] = useState("");
+  const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
-  function submit() {
+  async function submit() {
+    if (saving) return;
     if (!name.trim()) {
       setError("Укажите название.");
       return;
     }
-    actions.addCounterparty({
+    setSaving(true);
+    const result = await actions.addCounterparty({
       name: name.trim(),
       inn: inn.trim(),
       contact: contact.trim(),
       phone: phone.trim(),
       specialty: specialty.trim(),
     });
+    setSaving(false);
+    if (!result.ok) {
+      setError(result.reason);
+      return;
+    }
     onClose();
   }
 
@@ -111,8 +123,8 @@ function CounterpartyModal({ onClose }: { onClose: () => void }) {
       footer={
         <>
           <Button onClick={onClose}>Отмена</Button>
-          <Button variant="primary" onClick={submit}>
-            Сохранить
+          <Button variant="primary" disabled={saving} onClick={submit}>
+            {saving ? "Сохраняю…" : "Сохранить"}
           </Button>
         </>
       }

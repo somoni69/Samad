@@ -4,7 +4,7 @@ import { ActionLink, CARD_SHADOW, CtaBand, MarketingHero, Section, TextLink } fr
 
 export const metadata: Metadata = {
   title: "Журнал обновлений",
-  description: "Инженерный журнал WeDom со ссылками в демо-стенд.",
+  description: "Инженерный журнал WeEstate со ссылками в демо-стенд.",
 };
 
 const EXTRA = [
@@ -106,7 +106,7 @@ export default function ChangelogPage() {
           ))}
         </ol>
       </Section>
-      <CtaBand title="Посмотрите изменения в демо" text="Правила, шахматка и касса открываются без пароля.">
+      <CtaBand title="Посмотрите изменения в демо" text="Правила, шахматка и касса — в демо, вход по почте сотрудника.">
         <ActionLink href="/app/today" tone="inverse">
           Открыть демо
         </ActionLink>

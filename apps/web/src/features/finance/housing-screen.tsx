@@ -14,6 +14,8 @@ import {
 } from "@wedom/shared";
 import { Badge, Button, DataTable, KpiGrid, Modal, NumberField, PageHeader, SelectField, Tabs, TextField, type DataColumn } from "@wedom/ui";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
+import { useCan } from "@/lib/permissions";
+import { run } from "@/lib/action-feedback";
 import { escapeHtml, openPrint } from "@/features/print/open-print";
 import { parseAmount } from "./convert";
 import { downloadCsv } from "./csv";
@@ -50,6 +52,8 @@ export function HousingScreen() {
   const [text, setText] = useState("");
   const [requestError, setRequestError] = useState("");
   const [receiptId, setReceiptId] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const can = useCan("housing");
 
   const commissioned = new Set(state.blocks.filter((block) => block.constructionStatus === "commissioned").map((block) => block.id));
   const chargesByUnit = new Map<string, HousingCharge[]>();
@@ -108,15 +112,21 @@ export function HousingScreen() {
     );
   }
 
-  function submitPay() {
-    if (!paying) return;
+  async function submitPay() {
+    if (!paying || saving) return;
     const amount = parseAmount(payAmount);
     const payable = amount > payingDebt ? payingDebt : amount;
     if (!(payable > 0)) {
       setPayError("Укажите сумму больше нуля");
       return;
     }
-    actions.payHousing(paying.id, payable);
+    setSaving(true);
+    const result = await actions.payHousing(paying.id, payable);
+    setSaving(false);
+    if (!result.ok) {
+      setPayError(result.reason);
+      return;
+    }
     setPayId(null);
   }
 
@@ -128,7 +138,8 @@ export function HousingScreen() {
     setAccrueOpen(true);
   }
 
-  function submitAccrue() {
+  async function submitAccrue() {
+    if (saving) return;
     const value = parseAmount(tariff);
     if (!/^\d{4}-\d{2}$/.test(period)) {
       setAccrueError("Укажите период");
@@ -138,7 +149,13 @@ export function HousingScreen() {
       setAccrueError("Укажите тариф больше нуля");
       return;
     }
-    actions.accrueHousing(period, value);
+    setSaving(true);
+    const result = await actions.accrueHousing(period, value);
+    setSaving(false);
+    if (!result.ok) {
+      setAccrueError(result.reason);
+      return;
+    }
     setAccrueOpen(false);
   }
 
@@ -151,7 +168,8 @@ export function HousingScreen() {
     setRequestOpen(true);
   }
 
-  function submitRequest() {
+  async function submitRequest() {
+    if (saving) return;
     if (!unitId) {
       setRequestError("Выберите квартиру");
       return;
@@ -164,7 +182,13 @@ export function HousingScreen() {
       setRequestError("Укажите телефон");
       return;
     }
-    actions.addHousingRequest({ unitId, text: text.trim(), phone: phone.trim() });
+    setSaving(true);
+    const result = await actions.addHousingRequest({ unitId, text: text.trim(), phone: phone.trim() });
+    setSaving(false);
+    if (!result.ok) {
+      setRequestError(result.reason);
+      return;
+    }
     setRequestOpen(false);
   }
 
@@ -216,6 +240,7 @@ export function HousingScreen() {
         const debt = sub2(charge.charged, charge.paid);
         const picked = charge.id === receiptId;
         if (debt <= 0) {
+          if (!can.export) return <span className="h-7 whitespace-nowrap px-1"><Money value={charge.paid} currency="TJS" /></span>;
           return (
             <Button
               variant="ghost"
@@ -228,6 +253,7 @@ export function HousingScreen() {
             </Button>
           );
         }
+        if (!can.edit) return <span className="h-7 whitespace-nowrap px-1"><Money value={charge.paid} currency="TJS" /></span>;
         return (
           <Button
             variant="ghost"
@@ -278,8 +304,8 @@ export function HousingScreen() {
       cell: (row) => (
         <span className="inline-flex items-center gap-2 whitespace-nowrap">
           {row.status === "open" ? <Badge tone="neutral">Открыта</Badge> : <Badge tone="sold">Закрыта</Badge>}
-          {row.status === "open" ? (
-            <Button className="h-7 px-2" onClick={() => actions.closeHousingRequest(row.id)}>
+          {row.status === "open" && can.edit ? (
+            <Button className="h-7 px-2" onClick={() => void run(actions.closeHousingRequest(row.id))}>
               Закрыть заявку
             </Button>
           ) : null}
@@ -333,20 +359,28 @@ export function HousingScreen() {
                   {unitCaption(state, receipt.unitId)} · {periodLabel(receipt.period)}
                 </span>
               ) : null}
-              <Button variant="secondary" disabled={!receipt} onClick={() => receipt && printReceipt(receipt)}>
-                Печать
-              </Button>
-              <Button onClick={exportCharges}>CSV</Button>
-              <Button variant="primary" onClick={openAccrue}>
-                Начислить
-              </Button>
+              {can.export ? (
+                <>
+                  <Button variant="secondary" disabled={!receipt} onClick={() => receipt && printReceipt(receipt)}>
+                    Печать
+                  </Button>
+                  <Button onClick={exportCharges}>CSV</Button>
+                </>
+              ) : null}
+              {can.create ? (
+                <Button variant="primary" onClick={openAccrue}>
+                  Начислить
+                </Button>
+              ) : null}
             </>
           ) : (
             <>
-              <Button onClick={exportRequests}>CSV</Button>
-              <Button variant="primary" onClick={openRequest}>
-                Новая заявка
-              </Button>
+              {can.export ? <Button onClick={exportRequests}>CSV</Button> : null}
+              {can.create ? (
+                <Button variant="primary" onClick={openRequest}>
+                  Новая заявка
+                </Button>
+              ) : null}
             </>
           )
         }
@@ -382,8 +416,8 @@ export function HousingScreen() {
               Печать
             </Button>
             <Button onClick={() => setPayId(null)}>Отмена</Button>
-            <Button variant="primary" type="submit" form="housing-pay">
-              Оплатить
+            <Button variant="primary" type="submit" form="housing-pay" disabled={saving}>
+              {saving ? "Провожу…" : "Оплатить"}
             </Button>
           </>
         }
@@ -422,8 +456,8 @@ export function HousingScreen() {
         footer={
           <>
             <Button onClick={() => setAccrueOpen(false)}>Отмена</Button>
-            <Button variant="primary" type="submit" form="housing-accrue">
-              Начислить
+            <Button variant="primary" type="submit" form="housing-accrue" disabled={saving}>
+              {saving ? "Начисляю…" : "Начислить"}
             </Button>
           </>
         }
@@ -450,8 +484,8 @@ export function HousingScreen() {
         footer={
           <>
             <Button onClick={() => setRequestOpen(false)}>Отмена</Button>
-            <Button variant="primary" type="submit" form="housing-request">
-              Добавить
+            <Button variant="primary" type="submit" form="housing-request" disabled={saving}>
+              {saving ? "Добавляю…" : "Добавить"}
             </Button>
           </>
         }

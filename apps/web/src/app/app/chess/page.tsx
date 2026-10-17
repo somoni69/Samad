@@ -104,16 +104,15 @@ export default function ChessPage() {
     const reader = new FileReader();
     reader.onload = () => {
       if (typeof reader.result !== "string") return;
-      const result = actions.setFacadeImage(targetBlockId, reader.result);
-      setFacadeError(result.ok ? "" : result.reason);
+      void actions.setFacadeImage(targetBlockId, reader.result).then((result) => setFacadeError(result.ok ? "" : result.reason));
     };
     reader.onerror = () => setFacadeError("Не удалось прочитать файл");
     reader.readAsDataURL(file);
   }
 
-  function clearFacade() {
+  async function clearFacade() {
     if (!block) return;
-    const result = actions.setFacadeImage(block.id, null);
+    const result = await actions.setFacadeImage(block.id, null);
     setFacadeError(result.ok ? "" : result.reason);
   }
 

@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { employeeById, formatMoney, sum2, type Account, type AccountType, type Currency } from "@wedom/shared";
 import { Button, DataTable, KpiGrid, Modal, PageHeader, SelectField, TextField, type DataColumn } from "@wedom/ui";
+import { useCan } from "@/lib/permissions";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
 
 const TYPE_LABEL: Record<AccountType, string> = {
@@ -14,6 +15,7 @@ const TYPE_LABEL: Record<AccountType, string> = {
 
 export default function AccountsPage() {
   const state = useDemo();
+  const can = useCan("accounts");
   const [open, setOpen] = useState(false);
 
   const columns = useMemo<DataColumn<Account>[]>(
@@ -73,9 +75,11 @@ export default function AccountsPage() {
         title="Счета"
         description="Кассы, сейф, расчётные счета и эквайринг."
         actions={
-          <Button variant="primary" onClick={() => setOpen(true)}>
-            + Счёт
-          </Button>
+          can.create ? (
+            <Button variant="primary" onClick={() => setOpen(true)}>
+              + Счёт
+            </Button>
+          ) : null
         }
       />
       <KpiGrid
@@ -85,7 +89,7 @@ export default function AccountsPage() {
           { label: "Остаток TJS", value: formatMoney(tjs, "TJS") },
         ]}
       />
-      <DataTable exportName="accounts" rows={state.accounts} columns={columns} getRowId={(row) => row.id} empty="Нет счетов" />
+      <DataTable exportName={can.export ? "accounts" : undefined} rows={state.accounts} columns={columns} getRowId={(row) => row.id} empty="Нет счетов" />
       {open ? <AccountModal onClose={() => setOpen(false)} /> : null}
     </>
   );
@@ -96,14 +100,22 @@ function AccountModal({ onClose }: { onClose: () => void }) {
   const [name, setName] = useState("");
   const [type, setType] = useState<AccountType>("cash");
   const [currency, setCurrency] = useState<Currency>("TJS");
+  const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
-  function submit() {
+  async function submit() {
+    if (saving) return;
     if (!name.trim()) {
       setError("Укажите название счёта.");
       return;
     }
-    actions.addAccount({ name: name.trim(), type, currency });
+    setSaving(true);
+    const result = await actions.addAccount({ name: name.trim(), type, currency });
+    setSaving(false);
+    if (!result.ok) {
+      setError(result.reason);
+      return;
+    }
     onClose();
   }
 
@@ -115,8 +127,8 @@ function AccountModal({ onClose }: { onClose: () => void }) {
       footer={
         <>
           <Button onClick={onClose}>Отмена</Button>
-          <Button variant="primary" onClick={submit}>
-            Сохранить
+          <Button variant="primary" disabled={saving} onClick={submit}>
+            {saving ? "Сохраняю…" : "Сохранить"}
           </Button>
         </>
       }

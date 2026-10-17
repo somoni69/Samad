@@ -4,6 +4,7 @@ import { useState } from "react";
 import { formatMoney, sum2, telHref, type Employee } from "@wedom/shared";
 import { Badge, Button, DataTable, KpiGrid, Modal, NumberField, PageHeader, Tabs, TextField, type DataColumn } from "@wedom/ui";
 import { parseDecimal } from "@/features/directories/parse";
+import { useCan } from "@/lib/permissions";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
 
 type EmployeeRow = Employee & { n: number };
@@ -79,6 +80,7 @@ const COLUMNS: DataColumn<EmployeeRow>[] = [
 
 export default function EmployeesPage() {
   const state = useDemo();
+  const can = useCan("employees");
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState("active");
   const rows = state.employees.map((employee, index) => ({ ...employee, n: index + 1 }));
@@ -91,9 +93,11 @@ export default function EmployeesPage() {
         title="Сотрудники"
         description="Штат, должности и оклады."
         actions={
-          <Button variant="primary" onClick={() => setOpen(true)}>
-            + Сотрудник
-          </Button>
+          can.create ? (
+            <Button variant="primary" onClick={() => setOpen(true)}>
+              + Сотрудник
+            </Button>
+          ) : null
         }
       />
       <KpiGrid
@@ -112,7 +116,7 @@ export default function EmployeesPage() {
         value={tab}
         onChange={setTab}
       />
-      <DataTable exportName="employees" rows={shown} columns={COLUMNS} getRowId={(row) => row.id} empty="Нет сотрудников" />
+      <DataTable exportName={can.export ? "employees" : undefined} rows={shown} columns={COLUMNS} getRowId={(row) => row.id} empty="Нет сотрудников" />
       {open ? <EmployeeModal onClose={() => setOpen(false)} /> : null}
     </>
   );
@@ -125,21 +129,29 @@ function EmployeeModal({ onClose }: { onClose: () => void }) {
   const [department, setDepartment] = useState("");
   const [phone, setPhone] = useState("");
   const [salary, setSalary] = useState("");
+  const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
-  function submit() {
+  async function submit() {
+    if (saving) return;
     const salaryTjs = parseDecimal(salary);
     if (!fullName.trim() || !position.trim() || !department.trim() || !phone.trim() || salaryTjs == null) {
       setError("Укажите ФИО, должность, отдел, телефон и оклад.");
       return;
     }
-    actions.addEmployee({
+    setSaving(true);
+    const result = await actions.addEmployee({
       fullName: fullName.trim(),
       position: position.trim(),
       department: department.trim(),
       phone: phone.trim(),
       salaryTjs,
     });
+    setSaving(false);
+    if (!result.ok) {
+      setError(result.reason);
+      return;
+    }
     onClose();
   }
 
@@ -151,8 +163,8 @@ function EmployeeModal({ onClose }: { onClose: () => void }) {
       footer={
         <>
           <Button onClick={onClose}>Отмена</Button>
-          <Button variant="primary" onClick={submit}>
-            Сохранить
+          <Button variant="primary" disabled={saving} onClick={submit}>
+            {saving ? "Сохраняю…" : "Сохранить"}
           </Button>
         </>
       }

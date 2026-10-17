@@ -15,6 +15,7 @@ import {
   type Unit,
 } from "@wedom/shared";
 import { Badge, Button, Modal, NumberField, SelectField, STATUS_LABEL, TextField } from "@wedom/ui";
+import { run } from "@/lib/action-feedback";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
 import { CATEGORY_LABEL, unitRoomsLabel } from "@/features/sales/labels";
 import { PhoneActions } from "@/features/sales/phone-actions";
@@ -103,7 +104,8 @@ function AvailableActions({ unit }: { unit: Unit }) {
   const actions = useDemoActions();
   const [clientId, setClientId] = useState("");
   const [clientQuery, setClientQuery] = useState("");
-  const [managerId, setManagerId] = useState("emp-m1");
+  const sessionEmployee = state.employees.find((employee) => employee.id === state.users.find((user) => user.id === state.sessionUserId)?.employeeId);
+  const [managerId, setManagerId] = useState(sessionEmployee?.id ?? state.employees.find((employee) => employee.status === "active")?.id ?? "");
   const [down, setDown] = useState("");
   const [count, setCount] = useState("12");
   const [firstDue, setFirstDue] = useState(state.today);
@@ -127,11 +129,11 @@ function AvailableActions({ unit }: { unit: Unit }) {
       return rank(a.department) - rank(b.department) || a.fullName.localeCompare(b.fullName, "ru");
     });
 
-  function book() {
-    actions.bookUnit(unit.id);
+  async function book() {
+    await run(actions.bookUnit(unit.id), setError);
   }
 
-  function submit(event: FormEvent) {
+  async function submit(event: FormEvent) {
     event.preventDefault();
     if (pending) return;
     const amount = Number(down.trim().replace(/\s/g, "").replace(",", "."));
@@ -145,7 +147,7 @@ function AvailableActions({ unit }: { unit: Unit }) {
       return;
     }
     setPending(true);
-    const id = actions.createContract({
+    const result = await actions.createContract({
       unitId: unit.id,
       clientId,
       managerId,
@@ -153,9 +155,9 @@ function AvailableActions({ unit }: { unit: Unit }) {
       installmentCount: Math.round(installmentCount),
       firstDue,
     });
-    if (!id) {
+    if (!result.ok) {
       setPending(false);
-      setError("Не удалось оформить договор");
+      setError(result.reason);
     }
   }
 
@@ -196,8 +198,8 @@ function AvailableActions({ unit }: { unit: Unit }) {
           </p>
         ) : null}
         <div className="col-span-2 flex justify-end">
-          <Button variant="primary" type="submit">
-            Оформить договор
+          <Button variant="primary" type="submit" disabled={pending}>
+            {pending ? "Оформляю…" : "Оформить договор"}
           </Button>
         </div>
       </form>

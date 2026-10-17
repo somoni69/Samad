@@ -1,35 +1,25 @@
-import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from "@nestjs/common";
 import { prisma, type Prisma } from "@wedom/db";
-import { add2, equivalents, mul2, round2, round3, type Currency } from "@wedom/shared";
+import { add2, equivalents, mul2, round2, round3, round4, type Currency } from "@wedom/shared";
 import { newId, newSeqId } from "../common/ids";
-import { conflict, latestRate, writeAudit, writeNotification } from "../common/ledger";
+import { alreadyLiquidated, rateOnDate, writeAudit, writeNotification } from "../common/ledger";
 import { toPlain } from "../common/plain";
-import { requireTenantId } from "../common/tenant";
+import { ownedCounterparty, ownedProject } from "../common/tenant-scope";
 import type { CreateInvoiceDto, InvoiceLineDto } from "./create-invoice.dto";
 
 @Injectable()
 export class InvoicesService {
-  async create(body: CreateInvoiceDto): Promise<unknown> {
+  /** demoStore.postInvoice: the arrival price is dated with the rate of that day and moves the weighted average. */
+  async create(tenantId: string, body: CreateInvoiceDto): Promise<unknown> {
     const lines = sourceLines(body);
-    const tenantId = await requireTenantId();
-    const project = await prisma.project.findFirst({
-      where: { id: body.projectId, tenantId },
-      select: { id: true },
-    });
-    if (!project) throw new NotFoundException("Project not found");
-    const counterparty = await prisma.counterparty.findFirst({
-      where: { id: body.counterpartyId, tenantId },
-      select: { id: true },
-    });
-    if (!counterparty) throw new NotFoundException("Counterparty not found");
-
     return prisma.$transaction(async (tx) => {
-      const rate = await latestRate(tx, tenantId);
+      await ownedProject(tx, tenantId, body.projectId);
+      await ownedCounterparty(tx, tenantId, body.counterpartyId);
+      const rate = await rateOnDate(tx, tenantId, body.date);
       const currency = body.currency;
       const amount = lines.reduce((sum, line) => add2(sum, mul2(line.quantity, line.price)), 0);
       const amounts = equivalents(amount, currency, rate);
-      const count = await tx.supplierInvoice.count({ where: { tenantId } });
-      const seq = count + 10;
+      const seq = (await tx.supplierInvoice.count({ where: { tenantId } })) + 10;
 
       const invoice = await tx.supplierInvoice.create({
         data: {
@@ -69,28 +59,57 @@ export class InvoicesService {
     });
   }
 
-  async liquidate(id: string, reason: string, actor: string): Promise<unknown> {
+  /** demoStore.liquidateInvoice: quantity and average price are rolled back exactly, unless the material is gone. */
+  async liquidate(tenantId: string, id: string, reason: string, actor: string): Promise<unknown> {
     const text = reason.trim();
+    if (!text) throw new BadRequestException("Нужна причина ликвидации");
     const result = await prisma.$transaction(async (tx) => {
-      const invoice = await tx.supplierInvoice.findUnique({ where: { id }, include: { lines: true } });
-      if (!invoice) throw new NotFoundException("Invoice not found");
-      const claimed = await tx.supplierInvoice.updateMany({
-        where: { id, status: { not: "liquidated" } },
-        data: { status: "liquidated", liquidationReason: text },
-      });
-      if (claimed.count === 0) conflict("Invoice");
+      const invoice = await tx.supplierInvoice.findFirst({ where: { id, tenantId }, include: { lines: true } });
+      if (!invoice) throw new NotFoundException("Накладная не найдена");
+      if (invoice.status === "liquidated") alreadyLiquidated("Накладная");
 
+      // Nothing is rolled back until every line of the invoice is still on the shelf.
       for (const line of invoice.lines) {
         const stock = await tx.warehouseStock.findFirst({
-          where: { tenantId: invoice.tenantId, projectId: invoice.projectId, material: line.material },
+          where: { tenantId, projectId: invoice.projectId, material: line.material },
+          select: { quantity: true },
         });
-        if (!stock) continue;
-        const next = round3(Math.max(0, Number(stock.quantity) - Number(line.quantity)));
-        await tx.warehouseStock.update({ where: { id: stock.id }, data: { quantity: next } });
+        if (stock && Number(stock.quantity) < Number(line.quantity) - 0.0005) {
+          throw new ConflictException(`Материал «${line.material}» уже списан со склада: нельзя ликвидировать приход`);
+        }
       }
 
-      await writeAudit(tx, invoice.tenantId, actor, "liquidate_invoice", "invoice", id, text);
-      await writeNotification(tx, invoice.tenantId, actor, "Ликвидирована накладная", text, "/app/invoices");
+      await tx.supplierInvoice.update({ where: { id }, data: { status: "liquidated", liquidationReason: text } });
+
+      for (const line of invoice.lines) {
+        // Re-read per line: one invoice may contain the same material twice.
+        const stock = await tx.warehouseStock.findFirst({
+          where: { tenantId, projectId: invoice.projectId, material: line.material },
+        });
+        if (!stock) continue;
+        const priceUsd = invoice.currency === "USD" ? Number(line.price) : round2(Number(line.price) / Number(invoice.exchangeRate));
+        const priceTjs = invoice.currency === "TJS" ? Number(line.price) : mul2(Number(line.price), Number(invoice.exchangeRate));
+        const quantity = Number(stock.quantity);
+        const lineQty = Number(line.quantity);
+        const restQty = round3(quantity - lineQty);
+        if (restQty <= 0) {
+          await tx.warehouseStock.update({ where: { id: stock.id }, data: { quantity: 0, avgPriceUsd: 0, avgPriceTjs: 0 } });
+          continue;
+        }
+        // Exact inverse of the weighted average applied on posting; the average keeps 4 decimals so a
+        // post/liquidate round trip returns to the same book value.
+        await tx.warehouseStock.update({
+          where: { id: stock.id },
+          data: {
+            quantity: restQty,
+            avgPriceUsd: round4((quantity * Number(stock.avgPriceUsd) - lineQty * priceUsd) / restQty),
+            avgPriceTjs: round4((quantity * Number(stock.avgPriceTjs) - lineQty * priceTjs) / restQty),
+          },
+        });
+      }
+
+      await writeAudit(tx, tenantId, actor, "liquidate_invoice", "invoice", id, text);
+      await writeNotification(tx, tenantId, actor, "Ликвидирована накладная", text, "/app/invoices");
       return tx.supplierInvoice.findUniqueOrThrow({ where: { id }, include: { lines: true } });
     });
     return toPlain(result);
@@ -98,11 +117,18 @@ export class InvoicesService {
 }
 
 function sourceLines(body: CreateInvoiceDto): InvoiceLineDto[] {
-  if (body.lines && body.lines.length > 0) return body.lines;
-  if (body.material?.trim() && body.unit?.trim() && body.quantity != null && body.price != null) {
-    return [{ material: body.material, unit: body.unit, quantity: body.quantity, price: body.price }];
+  const lines = body.lines && body.lines.length > 0
+    ? body.lines
+    : body.material?.trim() && body.unit?.trim() && body.quantity != null && body.price != null
+      ? [{ material: body.material, unit: body.unit, quantity: body.quantity, price: body.price }]
+      : [];
+  if (lines.length === 0) throw new BadRequestException("Добавьте хотя бы одну позицию");
+  for (const line of lines) {
+    if (!line.material.trim() || !line.unit.trim()) throw new BadRequestException("Укажите материал и единицу измерения");
+    if (!(line.quantity > 0)) throw new BadRequestException("Количество должно быть больше нуля");
+    if (line.price < 0) throw new BadRequestException("Цена не может быть отрицательной");
   }
-  throw new BadRequestException("At least one invoice line is required");
+  return lines;
 }
 
 async function applyStock(
@@ -142,8 +168,8 @@ async function applyStock(
     where: { id: stock.id },
     data: {
       quantity: nextQty,
-      avgPriceUsd: round2((quantity * Number(stock.avgPriceUsd) + line.quantity * priceUsd) / nextQty),
-      avgPriceTjs: round2((quantity * Number(stock.avgPriceTjs) + line.quantity * priceTjs) / nextQty),
+      avgPriceUsd: round4((quantity * Number(stock.avgPriceUsd) + line.quantity * priceUsd) / nextQty),
+      avgPriceTjs: round4((quantity * Number(stock.avgPriceTjs) + line.quantity * priceTjs) / nextQty),
     },
   });
 }

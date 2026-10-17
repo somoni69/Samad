@@ -15,7 +15,7 @@ const mono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: { default: "WeDom", template: "%s · WeDom" },
+  title: { default: "WeEstate", template: "%s · WeEstate" },
   description: "Система учёта для застройщика. Весь дом на одних цифрах.",
   icons: { icon: "/icon.svg" },
 };

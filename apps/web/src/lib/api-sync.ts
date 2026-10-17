@@ -1,76 +1,45 @@
 "use client";
 
-// Hydrates read slices of DemoState from the API when it is up (db:true). Otherwise the demoStore is used as is.
-// Writes stay on demoStore, except liquidations and postPayment which go to the API when every domain they touch
-// is still served by the API (see ROUTED). A local write marks the domains it touches as "dirty": those domains
-// fall back to the local demo data until reset or re-login.
-import { demoStore, type DemoState, type DemoStore } from "@wedom/shared";
-import { API_URL, apiGet, apiHealthy, apiLogin, apiPost, getToken, setToken } from "@/lib/api-client";
+// Read slices come from the API per domain; a domain that could not be loaded stays on demoStore data.
+// Writes go to the API whenever every domain they touch is API-backed. A refused write is reported with the
+// server's reason and is NOT applied locally, so the screen never shows a change the database does not have.
+import {
+  demoStore,
+  type ActionResult,
+  type ContractResult,
+  type DemoState,
+  type DemoStore,
+  type ImportResult,
+} from "@wedom/shared";
+import {
+  API_URL,
+  apiChangePassword,
+  apiGet,
+  apiHealthy,
+  apiLogin,
+  apiMe,
+  apiPost,
+  getToken,
+  isSessionError,
+  reasonOf,
+  setToken,
+  type PermissionMap,
+} from "@/lib/api-client";
 
 type DomainKey =
   | "clients" | "leads" | "notifications" | "cash" | "payments" | "structure" | "contracts" | "warehouse"
   | "housing" | "payroll" | "settings" | "people" | "construction" | "assets" | "counterparties" | "tasks" | "audit";
 
-const DOMAIN_KEYS: Record<DomainKey, (keyof DemoState)[]> = {
-  clients: ["clients", "portalSessions"],
-  leads: ["leads"],
-  notifications: ["notifications"],
-  cash: ["accounts", "categories", "cashTx", "rates"],
-  payments: ["payments"],
-  structure: ["projects", "blocks", "units"],
-  contracts: ["contracts", "scheduleItems"],
-  warehouse: ["stocks", "invoices", "requisitions"],
-  housing: ["housingCharges", "housingRequests"],
-  payroll: ["payroll"],
-  settings: ["modules", "rules", "smsTemplates"],
-  people: ["employees", "users"],
-  construction: ["construction"],
-  assets: ["assets"],
-  counterparties: ["counterparties"],
-  tasks: ["tasks"],
-  audit: ["audit"],
+/** Shown in the top bar when part of the screen is fed by demo data instead of the database. */
+const DOMAIN_LABEL: Record<DomainKey, string> = {
+  clients: "клиенты", leads: "лиды", notifications: "уведомления", cash: "касса", payments: "платежи",
+  structure: "структура ЖК", contracts: "договоры", warehouse: "склад", housing: "квартплата", payroll: "ведомость",
+  settings: "настройки", people: "сотрудники", construction: "стройка", assets: "имущество",
+  counterparties: "контрагенты", tasks: "задачи", audit: "аудит",
 };
 
-type Slice = Partial<DemoState>;
-let slice: Slice | null = null;
-let active: Slice | null = null;
-const dirty = new Set<DomainKey>();
-let version = 0;
-const listeners = new Set<() => void>();
-
-function recompute() {
-  if (!slice) {
-    active = null;
-    return;
-  }
-  const next: Record<string, unknown> = {};
-  for (const [domain, keys] of Object.entries(DOMAIN_KEYS) as [DomainKey, (keyof DemoState)[]][]) {
-    if (dirty.has(domain)) continue;
-    for (const key of keys) if (slice[key] !== undefined) next[key] = slice[key];
-  }
-  active = next as Slice;
-}
-
-function bump() {
-  recompute();
-  version += 1;
-  for (const listener of listeners) listener();
-}
-
-export function subscribeSlice(listener: () => void) {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
-}
-
-export function sliceVersion() {
-  return version;
-}
-
-export function activeSlice(): Partial<DemoState> | null {
-  return active;
-}
+const ok: ActionResult = { ok: true };
+const fail = (reason: string): ActionResult => ({ ok: false, reason });
 
 // Raw API rows -> DemoState shapes (extra DB fields such as tenantId are dropped, money is already numeric).
 type Row = Record<string, unknown>;
@@ -78,7 +47,6 @@ type Of<K extends keyof DemoState> = DemoState[K] extends (infer T)[] ? T : neve
 const text = (value: unknown): string => (typeof value === "string" ? value : "");
 const textOrNull = (value: unknown): string | null => (typeof value === "string" && value !== "" ? value : null);
 const num = (value: unknown): number => (typeof value === "number" ? value : Number(value ?? 0));
-const numOrNull = (value: unknown): number | null => (value === null || value === undefined ? null : num(value));
 const list = (value: unknown): Row[] => (Array.isArray(value) ? (value as Row[]) : []);
 
 function adaptClient(r: Row): Of<"clients"> {
@@ -112,7 +80,7 @@ function adaptPayment(r: Row): Of<"payments"> {
     paymentType: r.paymentType as Of<"payments">["paymentType"], currency: r.currency as Of<"payments">["currency"],
     amount: num(r.amount), exchangeRate: num(r.exchangeRate), amountUsd: num(r.amountUsd), amountTjs: num(r.amountTjs), purpose: text(r.purpose),
     status: r.status as Of<"payments">["status"], liquidationReason: textOrNull(r.liquidationReason),
-    liquidatedBy: textOrNull(r.liquidatedBy), liquidatedAt: textOrNull(r.liquidatedAt), cashTxId: null,
+    liquidatedBy: textOrNull(r.liquidatedBy), liquidatedAt: textOrNull(r.liquidatedAt), cashTxId: textOrNull(r.cashTxId),
   };
 }
 
@@ -257,17 +225,164 @@ function adaptAudit(r: Row): Of<"audit"> {
   };
 }
 
-// healthChecked: the caller already pinged /health (login) or the slice is live (refetch after a write), so skip the extra round trip.
+interface Group {
+  domain: DomainKey;
+  load: () => Promise<Partial<DemoState>>;
+}
+
+const GROUPS: Group[] = [
+  {
+    domain: "clients",
+    load: async () => {
+      const [clients, sessions] = await Promise.all([apiGet<Row[]>("/clients"), apiGet<Row[]>("/portal/sessions")]);
+      return {
+        clients: clients.map(adaptClient),
+        portalSessions: sessions.map((x) => ({ clientId: text(x.clientId), lastSeen: text(x.lastSeen), devices: num(x.devices) })),
+      };
+    },
+  },
+  { domain: "leads", load: async () => ({ leads: (await apiGet<Row[]>("/leads")).map(adaptLead) }) },
+  { domain: "notifications", load: async () => ({ notifications: (await apiGet<Row[]>("/notifications")).map(adaptNotification) }) },
+  {
+    domain: "cash",
+    load: async () => {
+      const cash = await apiGet<{ accounts: Row[]; categories: Row[]; transactions: Row[]; rates: Row[] }>("/cash");
+      const demoAccounts = demoStore.getState().accounts;
+      return {
+        accounts: cash.accounts.map((a) => ({
+          id: text(a.id), name: text(a.name), type: a.type as Of<"accounts">["type"], currency: a.currency as Of<"accounts">["currency"],
+          balance: num(a.balance), cashierIds: demoAccounts.find((d) => d.id === text(a.id))?.cashierIds ?? [],
+        })),
+        categories: cash.categories.map((x) => ({ id: text(x.id), kind: x.kind as "income" | "expense", name: text(x.name), parentId: textOrNull(x.parentId) })),
+        cashTx: cash.transactions.map(adaptCashTx),
+        rates: cash.rates.map((x) => ({
+          id: text(x.id), effectiveFrom: text(x.effectiveFrom), buyUsdToTjs: num(x.buyUsdToTjs), sellTjsToUsd: num(x.sellTjsToUsd), createdBy: text(x.createdBy),
+        })),
+      };
+    },
+  },
+  { domain: "payments", load: async () => ({ payments: (await apiGet<Row[]>("/payments")).map(adaptPayment) }) },
+  {
+    domain: "structure",
+    load: async () => {
+      const [projects, units] = await Promise.all([apiGet<Row[]>("/projects"), apiGet<Row[]>("/units")]);
+      return {
+        projects: projects.map(adaptProject),
+        blocks: projects.flatMap((p) => list(p.blocks)).map(adaptBlock),
+        units: units.map(adaptUnit),
+      };
+    },
+  },
+  {
+    domain: "contracts",
+    load: async () => {
+      const [contracts, schedule] = await Promise.all([apiGet<Row[]>("/contracts"), apiGet<Row[]>("/schedule-items")]);
+      return { contracts: contracts.map(adaptContract), scheduleItems: schedule.map(adaptSchedule) };
+    },
+  },
+  {
+    domain: "warehouse",
+    load: async () => {
+      const rows = await apiGet<{ stocks: Row[]; invoices: Row[]; requisitions: Row[] }>("/warehouse");
+      return {
+        stocks: rows.stocks.map(adaptStock),
+        invoices: rows.invoices.map(adaptInvoice),
+        requisitions: rows.requisitions.map(adaptRequisition),
+      };
+    },
+  },
+  {
+    domain: "housing",
+    load: async () => {
+      const rows = await apiGet<{ charges: Row[]; requests: Row[] }>("/housing");
+      return {
+        housingCharges: rows.charges.map((x) => ({
+          id: text(x.id), unitId: text(x.unitId), period: text(x.period), areaSqm: num(x.areaSqm), tariffPerSqm: num(x.tariffPerSqm), charged: num(x.charged), paid: num(x.paid),
+        })),
+        housingRequests: rows.requests.map((x) => ({
+          id: text(x.id), unitId: text(x.unitId), at: text(x.at), author: text(x.author), phone: text(x.phone), text: text(x.text), status: x.status as "open" | "done",
+        })),
+      };
+    },
+  },
+  { domain: "payroll", load: async () => ({ payroll: (await apiGet<Row[]>("/payroll")).map(adaptPayroll) }) },
+  {
+    domain: "settings",
+    load: async () => {
+      const rows = await apiGet<{ modules: Record<string, boolean>; rules: Row[]; smsTemplates: Row[] }>("/settings");
+      return {
+        modules: rows.modules,
+        rules: rows.rules.map(adaptRule),
+        smsTemplates: rows.smsTemplates.map((x) => ({ id: text(x.id), name: text(x.name), channel: x.channel as "sms" | "whatsapp", body: text(x.body) })),
+      };
+    },
+  },
+  {
+    domain: "people",
+    load: async () => {
+      const [users, employees] = await Promise.all([apiGet<Row[]>("/users"), apiGet<Row[]>("/employees")]);
+      return { users: users.map(adaptUser), employees: employees.map(adaptEmployee) };
+    },
+  },
+  { domain: "construction", load: async () => ({ construction: (await apiGet<Row[]>("/construction")).map(adaptConstruction) }) },
+  { domain: "assets", load: async () => ({ assets: (await apiGet<Row[]>("/assets")).map(adaptAsset) }) },
+  { domain: "counterparties", load: async () => ({ counterparties: (await apiGet<Row[]>("/counterparties")).map(adaptCounterparty) }) },
+  { domain: "tasks", load: async () => ({ tasks: (await apiGet<Row[]>("/tasks")).map(adaptTask) }) },
+  { domain: "audit", load: async () => ({ audit: (await apiGet<Row[]>("/audit-log")).map(adaptAudit) }) },
+];
+
+let slice: Partial<DemoState> | null = null;
+let apiDomains = new Set<DomainKey>();
+let missingDomains: DomainKey[] = [];
+let permissions: PermissionMap | null = null;
+let version = 0;
+const listeners = new Set<() => void>();
+
+function bump() {
+  version += 1;
+  for (const listener of listeners) listener();
+}
+
+export function subscribeSlice(listener: () => void) {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+export function sliceVersion() {
+  return version;
+}
+
+export function activeSlice(): Partial<DemoState> | null {
+  return slice;
+}
+
+/** True while the screens are showing database data rather than the built-in demo state. */
+export function isApiBacked(): boolean {
+  return slice !== null;
+}
+
+/** Domains that stayed on demo data although a session exists; the shell warns about them. */
+export function demoOnlyDomains(): string[] {
+  return missingDomains.map((domain) => DOMAIN_LABEL[domain]);
+}
+
+/** Rights the server resolved for this session; null in demo mode, where the local matrix decides. */
+export function serverPermissions(): PermissionMap | null {
+  return permissions;
+}
+
 // Notifications are created server-side too (overdue scan, other users' actions), so the list is refreshed while a tab is visible.
 let notificationPoll: ReturnType<typeof setInterval> | null = null;
 function startNotificationPoll() {
   if (notificationPoll || typeof window === "undefined") return;
   notificationPoll = setInterval(async () => {
-    if (!slice || !getToken() || dirty.has("notifications") || document.visibilityState !== "visible") return;
+    if (!apiDomains.has("notifications") || !getToken() || document.visibilityState !== "visible") return;
     try {
       const next = (await apiGet<Row[]>("/notifications")).map(adaptNotification);
-      const sig = (list: { id: string; read: boolean }[]) => list.map((item) => `${item.id}${item.read ? 1 : 0}`).join();
-      if (slice && sig(next) !== sig(slice.notifications ?? [])) {
+      const signature = (rows: { id: string; read: boolean }[]) => rows.map((item) => `${item.id}${item.read ? 1 : 0}`).join();
+      if (slice && signature(next) !== signature(slice.notifications ?? [])) {
         slice = { ...slice, notifications: next };
         bump();
       }
@@ -277,360 +392,254 @@ function startNotificationPoll() {
   }, 30_000);
 }
 
+/** Loads every domain this session may read; a domain that refuses or fails simply stays on demo data. */
 export async function hydrate(healthChecked = false): Promise<void> {
-  if (!getToken() || !(healthChecked || slice || (await apiHealthy()))) {
-    console.info("[wedom] data source: demo (API unavailable or not signed in)");
-    return;
+  if (!getToken()) return;
+  if (!healthChecked && !slice && !(await apiHealthy())) return;
+  const results = await Promise.all(
+    GROUPS.map(async (group) => {
+      try {
+        return { domain: group.domain, part: await group.load() };
+      } catch (error) {
+        if (isSessionError(error)) setToken(null);
+        return { domain: group.domain, part: null };
+      }
+    }),
+  );
+  const next: Partial<DemoState> = {};
+  const loaded = new Set<DomainKey>();
+  const missing: DomainKey[] = [];
+  for (const result of results) {
+    if (!result.part) {
+      missing.push(result.domain);
+      continue;
+    }
+    Object.assign(next, result.part);
+    loaded.add(result.domain);
   }
+  slice = loaded.size > 0 ? next : null;
+  apiDomains = loaded;
+  missingDomains = slice ? missing : [];
   try {
-    const [clients, leads, notifications, cash, payments, projects, units, contracts, schedule, warehouse, housing, users, employees, construction, assets, counterparties, tasks, audit, payroll, settings, portalSessions] =
-      await Promise.all([
-        apiGet<Row[]>("/clients"),
-        apiGet<Row[]>("/leads"),
-        apiGet<Row[]>("/notifications"),
-        apiGet<{ accounts: Row[]; categories: Row[]; transactions: Row[]; rates: Row[] }>("/cash"),
-        apiGet<Row[]>("/payments"),
-        apiGet<Row[]>("/projects"),
-        apiGet<Row[]>("/units"),
-        apiGet<Row[]>("/contracts"),
-        apiGet<Row[]>("/schedule-items"),
-        apiGet<{ stocks: Row[]; invoices: Row[]; requisitions: Row[] }>("/warehouse"),
-        apiGet<{ charges: Row[]; requests: Row[] }>("/housing"),
-        apiGet<Row[]>("/users"),
-        apiGet<Row[]>("/employees"),
-        apiGet<Row[]>("/construction"),
-        apiGet<Row[]>("/assets"),
-        apiGet<Row[]>("/counterparties"),
-        apiGet<Row[]>("/tasks"),
-        apiGet<Row[]>("/audit-log"),
-        apiGet<Row[]>("/payroll"),
-        apiGet<{ modules: Record<string, boolean>; rules: Row[]; smsTemplates: Row[] }>("/settings"),
-        apiGet<Row[]>("/portal/sessions"),
-      ]);
-    const demoAccounts = demoStore.getState().accounts;
-    slice = {
-      clients: clients.map(adaptClient),
-      leads: leads.map(adaptLead),
-      notifications: notifications.map(adaptNotification),
-      accounts: cash.accounts.map((a) => ({
-        id: text(a.id), name: text(a.name), type: a.type as Of<"accounts">["type"], currency: a.currency as Of<"accounts">["currency"],
-        balance: num(a.balance), cashierIds: demoAccounts.find((d) => d.id === text(a.id))?.cashierIds ?? [],
-      })),
-      categories: cash.categories.map((x) => ({ id: text(x.id), kind: x.kind as "income" | "expense", name: text(x.name), parentId: textOrNull(x.parentId) })),
-      cashTx: cash.transactions.map(adaptCashTx),
-      rates: cash.rates.map((x) => ({
-        id: text(x.id), effectiveFrom: text(x.effectiveFrom), buyUsdToTjs: num(x.buyUsdToTjs), sellTjsToUsd: num(x.sellTjsToUsd), createdBy: text(x.createdBy),
-      })),
-      payments: payments.map(adaptPayment),
-      projects: projects.map(adaptProject),
-      blocks: projects.flatMap((p) => list(p.blocks)).map(adaptBlock),
-      units: units.map(adaptUnit),
-      contracts: contracts.map(adaptContract),
-      scheduleItems: schedule.map(adaptSchedule),
-      stocks: warehouse.stocks.map(adaptStock),
-      invoices: warehouse.invoices.map(adaptInvoice),
-      requisitions: warehouse.requisitions.map(adaptRequisition),
-      housingCharges: housing.charges.map((x) => ({
-        id: text(x.id), unitId: text(x.unitId), period: text(x.period), areaSqm: num(x.areaSqm), tariffPerSqm: num(x.tariffPerSqm), charged: num(x.charged), paid: num(x.paid),
-      })),
-      housingRequests: housing.requests.map((x) => ({
-        id: text(x.id), unitId: text(x.unitId), at: text(x.at), author: text(x.author), phone: text(x.phone), text: text(x.text), status: x.status as "open" | "done",
-      })),
-      users: users.map(adaptUser),
-      employees: employees.map(adaptEmployee),
-      construction: construction.map(adaptConstruction),
-      assets: assets.map(adaptAsset),
-      counterparties: counterparties.map(adaptCounterparty),
-      tasks: tasks.map(adaptTask),
-      audit: audit.map(adaptAudit),
-      payroll: payroll.map(adaptPayroll),
-      portalSessions: portalSessions.map((x) => ({ clientId: text(x.clientId), lastSeen: text(x.lastSeen), devices: num(x.devices) })),
-      modules: settings.modules,
-      rules: settings.rules.map(adaptRule),
-      smsTemplates: settings.smsTemplates.map((x) => ({ id: text(x.id), name: text(x.name), channel: x.channel as "sms" | "whatsapp", body: text(x.body) })),
-    };
-    startNotificationPoll();
-    if (!announced) {
-      announced = true;
-      console.info("[wedom] data source: api (18 read groups); writes: api for covered actions, demo fallback");
-    }
-    bump();
+    permissions = (await apiMe()).permissions ?? null;
   } catch {
-    slice = null;
-    bump();
-    console.info("[wedom] data source: demo (API read failed)");
+    permissions = null;
   }
+  if (loaded.size > 0) startNotificationPoll();
+  bump();
 }
-
-async function connect(email: string): Promise<void> {
-  try {
-    if (!(await apiHealthy())) {
-      console.info("[wedom] data source: demo (API unavailable)");
-      return;
-    }
-    const session = await apiLogin(email);
-    setToken(session.token);
-    await hydrate(true);
-  } catch {
-    console.info("[wedom] data source: demo (API login failed)");
-  }
-}
-
-function markDirty(domains: DomainKey[]) {
-  if (!slice) return;
-  let changed = false;
-  for (const domain of domains) {
-    if (!dirty.has(domain)) {
-      dirty.add(domain);
-      changed = true;
-    }
-  }
-  if (changed) {
-    console.info(`[wedom] local write: ${domains.join(", ")} now served from demo data`);
-    bump();
-  }
-}
-
-const D = {
-  cashEffects: ["cash", "notifications"] as DomainKey[],
-  contractEffects: ["payments", "cash", "contracts", "structure", "notifications"] as DomainKey[],
-};
-
-// Demo actions that change data held in an API slice -> domains they touch.
-const TOUCHES: Partial<Record<keyof DemoStore, DomainKey[]>> = {
-  markNotificationRead: ["notifications"], markAllRead: ["notifications"],
-  toggleTask: ["tasks"], addTask: ["tasks"], moveTask: ["tasks"],
-  addLead: ["leads"], moveLead: ["leads"], addClient: ["clients"], closePortalSession: ["clients"],
-  bookUnit: ["structure"], importUnits: ["structure"], addUnit: ["structure"], addProject: ["structure"], addBlock: ["structure"],
-  setPlannedBudget: ["structure"], setFacadeImage: ["structure"], setShowProgress: ["structure"],
-  verifyBlock: ["structure", "notifications"], updateConstruction: ["construction", "structure"],
-  createContract: ["contracts", "structure", "payments", "cash"],
-  postCash: D.cashEffects, payPayroll: ["payroll", "cash"], addExchangeRate: ["cash", "audit"], addAccount: ["cash"], addCategory: ["cash"],
-  addRequisition: ["warehouse"], issueRequisition: ["warehouse"], cancelRequisition: ["warehouse"], postInvoice: ["warehouse"],
-  addAsset: ["assets"], addCounterparty: ["counterparties"],
-  accrueHousing: ["housing"], payHousing: ["housing"], addHousingRequest: ["housing"], closeHousingRequest: ["housing"],
-  addUser: ["people"], addEmployee: ["people"],
-  toggleModule: ["settings"], toggleRule: ["settings"], setRuleThreshold: ["settings"], addSmsTemplate: ["settings"],
-};
-
-// Writes routed to the API (see wrap) when all domains they touch are still API-backed:
-// liquidations, postPayment, addClient, addLead, moveLead, notifications read, bookUnit, createContract, postCash,
-// addExchangeRate, addAccount, addCategory, requisitions, postInvoice, counterparties, assets, housing, payroll,
-// addEmployee, addUser, tasks, construction, projects/blocks/units, facade, settings (modules, rules, sms templates).
-const CONTRACT_DOMAINS: DomainKey[] = ["contracts", "structure", "payments", "cash", "audit"];
-
-// Actions routed to the API when all domains they touch are still API-backed.
-const ROUTED = {
-  liquidatePayment: { domains: [...D.contractEffects, "audit"] as DomainKey[], path: (id: string) => `/payments/${id}/liquidate` },
-  liquidateCash: { domains: ["cash", "audit", "notifications"] as DomainKey[], path: (id: string) => `/cash/${id}/liquidate` },
-  liquidateInvoice: { domains: ["warehouse", "audit", "notifications"] as DomainKey[], path: (id: string) => `/invoices/${id}/liquidate` },
-} as const;
 
 const inflight = new Set<string>();
-let announced = false;
 
-function canRoute(domains: DomainKey[]): boolean {
-  return Boolean(slice) && Boolean(getToken()) && domains.every((domain) => !dirty.has(domain));
+/** Re-reads the rights the server resolved for this session; needed right after the matrix is saved. */
+export async function refreshPermissions(): Promise<void> {
+  if (!getToken()) return;
+  try {
+    permissions = (await apiMe()).permissions ?? null;
+  } catch {
+    permissions = null;
+  }
+  bump();
 }
 
-function routed(key: string, domains: DomainKey[], call: () => Promise<unknown>, local: () => void) {
-  if (!canRoute(domains)) {
-    markDirty(domains);
-    local();
-    return;
-  }
-  if (inflight.has(key)) return;
+function canRoute(domains: DomainKey[]): boolean {
+  return Boolean(slice) && Boolean(getToken()) && domains.every((domain) => apiDomains.has(domain));
+}
+
+/**
+ * One write: to the API when the data it touches is database-backed, otherwise to the demo store.
+ * A server refusal is returned as-is and nothing is changed locally.
+ */
+function write(
+  key: string,
+  domains: DomainKey[],
+  api: (() => Promise<unknown>) | null,
+  local: () => ActionResult | Promise<ActionResult>,
+): Promise<ActionResult> {
+  if (!api || !canRoute(domains)) return Promise.resolve(local());
+  if (inflight.has(key)) return Promise.resolve(fail("Операция уже выполняется, дождитесь результата"));
   inflight.add(key);
-  void call()
-    .then(() => hydrate())
-    .catch(() => {
-      console.info(`[wedom] API write failed (${key}), applying locally`);
-      markDirty(domains);
-      local();
+  return api()
+    .then(() => hydrate(true))
+    .then(() => ok)
+    .catch((error) => {
+      if (isSessionError(error)) setToken(null);
+      return fail(reasonOf(error));
     })
     .finally(() => inflight.delete(key));
 }
 
+const CASH_DOMAINS: DomainKey[] = ["cash", "notifications"];
+const CONTRACT_DOMAINS: DomainKey[] = ["contracts", "structure", "payments", "cash", "notifications"];
+
 function wrap(store: DemoStore): DemoStore {
   const out = { ...store } as Record<string, unknown>;
-  for (const [key, domains] of Object.entries(TOUCHES) as [keyof DemoStore, DomainKey[]][]) {
-    const fn = store[key] as (...args: unknown[]) => unknown;
-    out[key] = (...args: unknown[]) => {
-      markDirty(domains);
-      return fn(...args);
-    };
-  }
-  out.liquidatePayment = (id: string, reason: string) =>
-    routed(`liquidatePayment:${id}`, ROUTED.liquidatePayment.domains, () => apiPost(ROUTED.liquidatePayment.path(id), { reason }), () => store.liquidatePayment(id, reason));
-  out.liquidateCash = (id: string, reason: string) =>
-    routed(`liquidateCash:${id}`, ROUTED.liquidateCash.domains, () => apiPost(ROUTED.liquidateCash.path(id), { reason }), () => store.liquidateCash(id, reason));
-  out.liquidateInvoice = (id: string, reason: string) =>
-    routed(`liquidateInvoice:${id}`, ROUTED.liquidateInvoice.domains, () => apiPost(ROUTED.liquidateInvoice.path(id), { reason }), () => store.liquidateInvoice(id, reason));
-  out.postPayment = (input: Parameters<DemoStore["postPayment"]>[0]) =>
-    routed(`postPayment:${input.contractId}:${input.paidAt}:${input.amount}`, D.contractEffects, () => apiPost("/payments", input), () => store.postPayment(input));
-  const current = <K extends keyof DemoState>(key: K): DemoState[K] => (active?.[key] ?? store.getState()[key]) as DemoState[K];
-  const send = (key: string, domains: DomainKey[], path: string, body: unknown, local: () => void) =>
-    routed(key, domains, () => apiPost(path, body), local);
+  const current = <K extends keyof DemoState>(key: K): DemoState[K] => (slice?.[key] ?? store.getState()[key]) as DemoState[K];
+
+  // Screens that read a just-written row back must see the database copy, not the demo one.
+  out.getState = () => (slice ? ({ ...store.getState(), ...slice } as DemoState) : store.getState());
+
+  out.markNotificationRead = (id: string) =>
+    write(`markNotificationRead:${id}`, ["notifications"], () => apiPost(`/notifications/${encodeURIComponent(id)}/read`, {}), () => store.markNotificationRead(id));
+  out.markAllRead = () => write("markAllRead", ["notifications"], () => apiPost("/notifications/read-all", {}), () => store.markAllRead());
+
+  out.toggleTask = (id: string) =>
+    write(`toggleTask:${id}`, ["tasks"], () => apiPost(`/tasks/${encodeURIComponent(id)}/toggle`, {}), () => store.toggleTask(id));
+  out.moveTask = (id: string, bucket: Parameters<DemoStore["moveTask"]>[1]) =>
+    write(`moveTask:${id}:${bucket}`, ["tasks"], () => apiPost(`/tasks/${encodeURIComponent(id)}/bucket`, { bucket }), () => store.moveTask(id, bucket));
+  out.addTask = (input: Parameters<DemoStore["addTask"]>[0]) => write("addTask", ["tasks"], () => apiPost("/tasks", input), () => store.addTask(input));
+  out.assignTask = (id: string, assigneeId: string) =>
+    write(`assignTask:${id}:${assigneeId}`, ["tasks"], () => apiPost(`/tasks/${encodeURIComponent(id)}/assignee`, { assigneeId }), () => store.assignTask(id, assigneeId));
+
+  out.addLead = (input: Parameters<DemoStore["addLead"]>[0]) => write("addLead", ["leads"], () => apiPost("/leads", input), () => store.addLead(input));
+  out.moveLead = (id: string, stage: string) =>
+    write(`moveLead:${id}:${stage}`, ["leads"], () => apiPost(`/leads/${encodeURIComponent(id)}/stage`, { stage }), () => store.moveLead(id, stage as Parameters<DemoStore["moveLead"]>[1]));
 
   out.addClient = (input: Parameters<DemoStore["addClient"]>[0]) => {
-    if (!canRoute(["clients"])) {
-      markDirty(["clients"]);
-      return store.addClient(input);
-    }
-    const clients = current("clients");
-    const clash = clients.some((c) => c.phone === input.phone) || (input.passportSeries && clients.some((c) => c.passportSeries === input.passportSeries));
-    if (clash) return { ok: false as const, reason: "Клиент с таким телефоном или паспортом уже есть" };
-    send(`addClient:${input.phone}`, ["clients"], "/clients", input, () => void store.addClient(input));
-    return { ok: true as const };
-  };
-  out.addLead = (input: Parameters<DemoStore["addLead"]>[0]) =>
-    send(`addLead:${JSON.stringify(input)}`, ["leads"], "/leads", input, () => store.addLead(input));
-  out.moveLead = (id: string, stage: string) =>
-    send(`moveLead:${id}:${stage}`, ["leads"], `/leads/${id}/stage`, { stage }, () => store.moveLead(id, stage as Parameters<DemoStore["moveLead"]>[1]));
-  out.markNotificationRead = (id: string) =>
-    send(`markNotificationRead:${id}`, ["notifications"], `/notifications/${id}/read`, {}, () => store.markNotificationRead(id));
-  out.markAllRead = () => send("markAllRead", ["notifications"], "/notifications/read-all", {}, () => store.markAllRead());
-  out.bookUnit = (unitId: string) => send(`bookUnit:${unitId}`, ["structure"], `/units/${unitId}/book`, {}, () => store.bookUnit(unitId));
-  out.createContract = (input: Parameters<DemoStore["createContract"]>[0]) => {
-    if (!canRoute(CONTRACT_DOMAINS)) {
-      markDirty(CONTRACT_DOMAINS);
-      return store.createContract(input);
-    }
-    const unit = current("units").find((row) => row.id === input.unitId);
-    const client = current("clients").find((row) => row.id === input.clientId);
-    if (!unit || !client) return null;
-    // Same id the API (and demoStore) derive from the unit, so the caller can use it right away.
-    send(`createContract:${input.unitId}`, CONTRACT_DOMAINS, "/contracts", input, () => void store.createContract(input));
-    return `ct-new-${unit.id}`;
-  };
-  out.postCash = (input: Parameters<DemoStore["postCash"]>[0]) =>
-    send(`postCash:${JSON.stringify(input)}`, ["cash", "notifications"], "/cash", input, () => store.postCash(input));
-  out.addExchangeRate = (buyUsdToTjs: number) =>
-    send(`addExchangeRate:${buyUsdToTjs}`, ["cash", "audit"], "/cash/rates", { buyUsdToTjs }, () => store.addExchangeRate(buyUsdToTjs));
-  out.addAccount = (input: Parameters<DemoStore["addAccount"]>[0]) =>
-    send(`addAccount:${JSON.stringify(input)}`, ["cash"], "/cash/accounts", input, () => store.addAccount(input));
-  out.addCategory = (input: Parameters<DemoStore["addCategory"]>[0]) =>
-    send(`addCategory:${JSON.stringify(input)}`, ["cash"], "/cash/categories", input, () => store.addCategory(input));
-  out.addRequisition = (input: Parameters<DemoStore["addRequisition"]>[0]) =>
-    send(`addRequisition:${JSON.stringify(input)}`, ["warehouse"], "/warehouse/requisitions", input, () => store.addRequisition(input));
-  out.issueRequisition = (id: string) =>
-    send(`issueRequisition:${id}`, ["warehouse"], `/warehouse/requisitions/${id}/issue`, {}, () => store.issueRequisition(id));
-  out.cancelRequisition = (id: string) =>
-    send(`cancelRequisition:${id}`, ["warehouse"], `/warehouse/requisitions/${id}/cancel`, {}, () => store.cancelRequisition(id));
-  out.postInvoice = (input: Parameters<DemoStore["postInvoice"]>[0]) =>
-    send(`postInvoice:${JSON.stringify(input)}`, ["warehouse"], "/invoices", input, () => store.postInvoice(input));
-  out.addCounterparty = (input: Parameters<DemoStore["addCounterparty"]>[0]) =>
-    send(`addCounterparty:${JSON.stringify(input)}`, ["counterparties"], "/counterparties", input, () => store.addCounterparty(input));
-  out.addAsset = (input: Parameters<DemoStore["addAsset"]>[0]) =>
-    send(`addAsset:${JSON.stringify(input)}`, ["assets"], "/assets", input, () => store.addAsset(input));
-  out.accrueHousing = (period: string, tariff: number) =>
-    send(`accrueHousing:${period}`, ["housing"], "/housing/accrue", { period, tariff }, () => store.accrueHousing(period, tariff));
-  out.payHousing = (chargeId: string, amount: number) =>
-    send(`payHousing:${chargeId}:${amount}`, ["housing"], `/housing/charges/${chargeId}/pay`, { amount }, () => store.payHousing(chargeId, amount));
-  out.addHousingRequest = (input: Parameters<DemoStore["addHousingRequest"]>[0]) =>
-    send(`addHousingRequest:${JSON.stringify(input)}`, ["housing"], "/housing/requests", input, () => store.addHousingRequest(input));
-  out.closeHousingRequest = (id: string) =>
-    send(`closeHousingRequest:${id}`, ["housing"], `/housing/requests/${id}/close`, {}, () => store.closeHousingRequest(id));
-  out.payPayroll = (rowId: string) =>
-    send(`payPayroll:${rowId}`, ["payroll", "cash"], `/payroll/${rowId}/pay`, {}, () => store.payPayroll(rowId));
-  out.addEmployee = (input: Parameters<DemoStore["addEmployee"]>[0]) =>
-    send(`addEmployee:${JSON.stringify(input)}`, ["people"], "/employees", input, () => store.addEmployee(input));
-  out.addUser = (input: Parameters<DemoStore["addUser"]>[0]) => {
-    if (!canRoute(["people"])) {
-      markDirty(["people"]);
-      return store.addUser(input);
-    }
-    const email = input.email.trim().toLowerCase();
-    if (!input.fullName.trim() || !email.includes("@")) return { ok: false as const, reason: "Нужны ФИО и почта" };
-    if (current("users").some((user) => user.email.toLowerCase() === email)) return { ok: false as const, reason: "Такая почта уже есть" };
-    send(`addUser:${email}`, ["people"], "/users", input, () => void store.addUser(input));
-    return { ok: true as const };
-  };
-  const encode = encodeURIComponent;
-  out.toggleTask = (id: string) => send(`toggleTask:${id}`, ["tasks"], `/tasks/${encode(id)}/toggle`, {}, () => store.toggleTask(id));
-  out.moveTask = (id: string, bucket: Parameters<DemoStore["moveTask"]>[1]) =>
-    send(`moveTask:${id}:${bucket}`, ["tasks"], `/tasks/${encode(id)}/bucket`, { bucket }, () => store.moveTask(id, bucket));
-  out.addTask = (input: Parameters<DemoStore["addTask"]>[0]) =>
-    send(`addTask:${JSON.stringify(input)}`, ["tasks"], "/tasks", input, () => store.addTask(input));
-  out.updateConstruction = (id: string, progressPct: number) =>
-    send(`updateConstruction:${id}:${progressPct}`, ["construction", "structure"], `/construction/${encode(id)}/progress`, { progressPct }, () => store.updateConstruction(id, progressPct));
-  out.verifyBlock = (blockId: string) =>
-    send(`verifyBlock:${blockId}`, ["structure", "notifications"], `/projects/blocks/${encode(blockId)}/verify`, {}, () => store.verifyBlock(blockId));
-  out.setShowProgress = (blockId: string, value: boolean) =>
-    send(`setShowProgress:${blockId}:${value}`, ["structure"], `/projects/blocks/${encode(blockId)}/show-progress`, { value }, () => store.setShowProgress(blockId, value));
-  out.setPlannedBudget = (blockId: string, plannedBudgetTjs: number) =>
-    send(`setPlannedBudget:${blockId}:${plannedBudgetTjs}`, ["structure"], `/projects/blocks/${encode(blockId)}/planned-budget`, { plannedBudgetTjs }, () => store.setPlannedBudget(blockId, plannedBudgetTjs));
-  out.addProject = (input: Parameters<DemoStore["addProject"]>[0]) =>
-    send(`addProject:${JSON.stringify(input)}`, ["structure"], "/projects", input, () => store.addProject(input));
-  out.addBlock = (input: Parameters<DemoStore["addBlock"]>[0]) =>
-    send(`addBlock:${JSON.stringify(input)}`, ["structure"], `/projects/${encode(input.projectId)}/blocks`, { name: input.name, floors: input.floors, entrances: input.entrances }, () => store.addBlock(input));
-  out.addUnit = (input: Parameters<DemoStore["addUnit"]>[0]) =>
-    send(`addUnit:${JSON.stringify(input)}`, ["structure"], "/units", input, () => store.addUnit(input));
-  out.toggleModule = (key: string, enabled: boolean) =>
-    send(`toggleModule:${key}:${enabled}`, ["settings"], `/settings/modules/${encode(key)}`, { enabled }, () => store.toggleModule(key, enabled));
-  out.toggleRule = (id: string, active: boolean) =>
-    send(`toggleRule:${id}:${active}`, ["settings"], `/settings/rules/${encode(id)}`, { active }, () => store.toggleRule(id, active));
-  out.setRuleThreshold = (id: string, thresholdUsd: number) =>
-    send(`setRuleThreshold:${id}:${thresholdUsd}`, ["settings"], `/settings/rules/${encode(id)}`, { thresholdUsd }, () => store.setRuleThreshold(id, thresholdUsd));
-  out.addSmsTemplate = (input: Parameters<DemoStore["addSmsTemplate"]>[0]) =>
-    send(`addSmsTemplate:${JSON.stringify(input)}`, ["settings"], "/settings/sms-templates", input, () => store.addSmsTemplate(input));
-  out.setFacadeImage = (blockId: string, dataUrl: string | null) => {
-    if (!canRoute(["structure"])) {
-      markDirty(["structure"]);
-      return store.setFacadeImage(blockId, dataUrl);
-    }
-    if (dataUrl && dataUrl.length > 1_500_000) return { ok: false as const, reason: "Файл больше 1,5 МБ. Сожмите рендер." };
-    if (!current("blocks").some((block) => block.id === blockId)) return { ok: false as const, reason: "Блок не найден" };
-    send(`setFacadeImage:${blockId}`, ["structure"], `/projects/blocks/${encode(blockId)}/facade`, { dataUrl }, () => void store.setFacadeImage(blockId, dataUrl));
-    return { ok: true as const };
-  };
-  out.importUnits = (input: Parameters<DemoStore["importUnits"]>[0]) => {
-    if (!canRoute(["structure"])) {
-      markDirty(["structure"]);
-      return store.importUnits(input);
-    }
-    const block = current("blocks").find((row) => row.id === input.blockId);
-    if (!block) return { added: 0, skipped: 0 };
-    const seen = new Set(current("units").filter((unit) => unit.blockId === block.id).map((unit) => unit.unitNumber.trim()));
-    let added = 0;
-    let skipped = 0;
-    for (const row of input.rows) {
-      const number = row.unitNumber.trim();
-      if (!number || row.areaSqm <= 0 || seen.has(number)) skipped += 1;
-      else {
-        seen.add(number);
-        added += 1;
-      }
-    }
-    send(`importUnits:${block.id}:${input.rows.length}`, ["structure"], "/units/import", input, () => void store.importUnits(input));
-    return { added, skipped };
+    const clash = current("clients").some((client) => client.phone === input.phone)
+      || (input.passportSeries !== "" && current("clients").some((client) => client.passportSeries === input.passportSeries));
+    if (clash) return Promise.resolve(fail("Клиент с таким телефоном или паспортом уже есть"));
+    return write("addClient", ["clients"], () => apiPost("/clients", input), () => store.addClient(input));
   };
   out.closePortalSession = (clientId: string) =>
-    send(`closePortalSession:${clientId}`, ["clients"], `/portal/sessions/${encodeURIComponent(clientId)}/close`, {}, () => store.closePortalSession(clientId));
-  out.login = (email: string) => {
-    const result = store.login(email);
-    if (result.ok) {
-      dirty.clear();
-      void connect(email);
-    }
-    return result;
+    write(`closePortalSession:${clientId}`, ["clients"], () => apiPost(`/portal/sessions/${encodeURIComponent(clientId)}/close`, {}), () => store.closePortalSession(clientId));
+
+  out.bookUnit = (unitId: string) => write(`bookUnit:${unitId}`, ["structure"], () => apiPost(`/units/${encodeURIComponent(unitId)}/book`, {}), () => store.bookUnit(unitId));
+  out.addProject = (input: Parameters<DemoStore["addProject"]>[0]) => write("addProject", ["structure"], () => apiPost("/projects", input), () => store.addProject(input));
+  out.addBlock = (input: Parameters<DemoStore["addBlock"]>[0]) =>
+    write("addBlock", ["structure"], () => apiPost(`/projects/${encodeURIComponent(input.projectId)}/blocks`, { name: input.name, floors: input.floors, entrances: input.entrances }), () => store.addBlock(input));
+  out.addUnit = (input: Parameters<DemoStore["addUnit"]>[0]) => write("addUnit", ["structure"], () => apiPost("/units", input), () => store.addUnit(input));
+  out.setPlannedBudget = (blockId: string, plannedBudgetTjs: number) =>
+    write(`setPlannedBudget:${blockId}`, ["structure"], () => apiPost(`/projects/blocks/${encodeURIComponent(blockId)}/planned-budget`, { plannedBudgetTjs }), () => store.setPlannedBudget(blockId, plannedBudgetTjs));
+  out.setShowProgress = (blockId: string, value: boolean) =>
+    write(`setShowProgress:${blockId}`, ["structure"], () => apiPost(`/projects/blocks/${encodeURIComponent(blockId)}/show-progress`, { value }), () => store.setShowProgress(blockId, value));
+  out.verifyBlock = (blockId: string) =>
+    write(`verifyBlock:${blockId}`, ["structure", "notifications"], () => apiPost(`/projects/blocks/${encodeURIComponent(blockId)}/verify`, {}), () => store.verifyBlock(blockId));
+  out.setFacadeImage = (blockId: string, dataUrl: string | null) => {
+    if (dataUrl && dataUrl.length > 1_500_000) return Promise.resolve(fail("Файл больше 1,5 МБ. Сожмите рендер."));
+    return write(`setFacadeImage:${blockId}`, ["structure"], () => apiPost(`/projects/blocks/${encodeURIComponent(blockId)}/facade`, { dataUrl }), () => store.setFacadeImage(blockId, dataUrl));
   };
+  out.importUnits = async (input: Parameters<DemoStore["importUnits"]>[0]): Promise<ImportResult> => {
+    if (!canRoute(["structure"])) return store.importUnits(input);
+    try {
+      const result = await apiPost<{ added: number; skipped: number }>("/units/import", input);
+      await hydrate(true);
+      return { ok: true, added: Number(result.added ?? 0), skipped: Number(result.skipped ?? 0) };
+    } catch (error) {
+      if (isSessionError(error)) setToken(null);
+      return { ok: false, reason: reasonOf(error) };
+    }
+  };
+
+  out.createContract = async (input: Parameters<DemoStore["createContract"]>[0]): Promise<ContractResult> => {
+    if (!canRoute(CONTRACT_DOMAINS)) return store.createContract(input);
+    const unit = current("units").find((row) => row.id === input.unitId);
+    const client = current("clients").find((row) => row.id === input.clientId);
+    if (!unit) return { ok: false, reason: "Помещение не найдено" };
+    if (!client) return { ok: false, reason: "Клиент не найден" };
+    try {
+      const created = await apiPost<{ id: string }>("/contracts", input);
+      await hydrate(true);
+      return { ok: true, id: text(created.id) };
+    } catch (error) {
+      if (isSessionError(error)) setToken(null);
+      return { ok: false, reason: reasonOf(error) };
+    }
+  };
+
+  out.postPayment = (input: Parameters<DemoStore["postPayment"]>[0]) =>
+    write("postPayment", CONTRACT_DOMAINS, () => apiPost("/payments", input), () => store.postPayment(input));
+  out.liquidatePayment = (id: string, reason: string) =>
+    write(`liquidatePayment:${id}`, [...CONTRACT_DOMAINS, "audit"], () => apiPost(`/payments/${encodeURIComponent(id)}/liquidate`, { reason }), () => store.liquidatePayment(id, reason));
+
+  out.postCash = (input: Parameters<DemoStore["postCash"]>[0]) => write("postCash", CASH_DOMAINS, () => apiPost("/cash", input), () => store.postCash(input));
+  out.liquidateCash = (id: string, reason: string) =>
+    write(`liquidateCash:${id}`, ["cash", "audit", "notifications"], () => apiPost(`/cash/${encodeURIComponent(id)}/liquidate`, { reason }), () => store.liquidateCash(id, reason));
+  out.addExchangeRate = (buyUsdToTjs: number) =>
+    write(`addExchangeRate:${buyUsdToTjs}`, ["cash", "audit"], () => apiPost("/cash/rates", { buyUsdToTjs }), () => store.addExchangeRate(buyUsdToTjs));
+  out.addAccount = (input: Parameters<DemoStore["addAccount"]>[0]) => write("addAccount", ["cash"], () => apiPost("/cash/accounts", input), () => store.addAccount(input));
+  out.addCategory = (input: Parameters<DemoStore["addCategory"]>[0]) => write("addCategory", ["cash"], () => apiPost("/cash/categories", input), () => store.addCategory(input));
+
+  out.payPayroll = (rowId: string) => write(`payPayroll:${rowId}`, ["payroll", "cash"], () => apiPost(`/payroll/${encodeURIComponent(rowId)}/pay`, {}), () => store.payPayroll(rowId));
+
+  out.addRequisition = (input: Parameters<DemoStore["addRequisition"]>[0]) => write("addRequisition", ["warehouse"], () => apiPost("/warehouse/requisitions", input), () => store.addRequisition(input));
+  out.issueRequisition = (id: string) =>
+    write(`issueRequisition:${id}`, ["warehouse"], () => apiPost(`/warehouse/requisitions/${encodeURIComponent(id)}/issue`, {}), () => store.issueRequisition(id));
+  out.cancelRequisition = (id: string) =>
+    write(`cancelRequisition:${id}`, ["warehouse"], () => apiPost(`/warehouse/requisitions/${encodeURIComponent(id)}/cancel`, {}), () => store.cancelRequisition(id));
+  out.postInvoice = (input: Parameters<DemoStore["postInvoice"]>[0]) => write("postInvoice", ["warehouse"], () => apiPost("/invoices", input), () => store.postInvoice(input));
+  out.liquidateInvoice = (id: string, reason: string) =>
+    write(`liquidateInvoice:${id}`, ["warehouse", "audit", "notifications"], () => apiPost(`/invoices/${encodeURIComponent(id)}/liquidate`, { reason }), () => store.liquidateInvoice(id, reason));
+
+  out.accrueHousing = (period: string, tariff: number) => write(`accrueHousing:${period}`, ["housing"], () => apiPost("/housing/accrue", { period, tariff }), () => store.accrueHousing(period, tariff));
+  out.payHousing = (chargeId: string, amount: number) =>
+    write(`payHousing:${chargeId}`, ["housing"], () => apiPost(`/housing/charges/${encodeURIComponent(chargeId)}/pay`, { amount }), () => store.payHousing(chargeId, amount));
+  out.addHousingRequest = (input: Parameters<DemoStore["addHousingRequest"]>[0]) => write("addHousingRequest", ["housing"], () => apiPost("/housing/requests", input), () => store.addHousingRequest(input));
+  out.closeHousingRequest = (id: string) =>
+    write(`closeHousingRequest:${id}`, ["housing"], () => apiPost(`/housing/requests/${encodeURIComponent(id)}/close`, {}), () => store.closeHousingRequest(id));
+
+  out.addAsset = (input: Parameters<DemoStore["addAsset"]>[0]) => write("addAsset", ["assets"], () => apiPost("/assets", input), () => store.addAsset(input));
+  out.addCounterparty = (input: Parameters<DemoStore["addCounterparty"]>[0]) => write("addCounterparty", ["counterparties"], () => apiPost("/counterparties", input), () => store.addCounterparty(input));
+  out.addEmployee = (input: Parameters<DemoStore["addEmployee"]>[0]) => write("addEmployee", ["people"], () => apiPost("/employees", input), () => store.addEmployee(input));
+  out.addUser = (input: Parameters<DemoStore["addUser"]>[0]) => write("addUser", ["people"], () => apiPost("/users", input), () => store.addUser(input));
+
+  out.updateConstruction = (id: string, progressPct: number) =>
+    write(`updateConstruction:${id}`, ["construction", "structure"], () => apiPost(`/construction/${encodeURIComponent(id)}/progress`, { progressPct }), () => store.updateConstruction(id, progressPct));
+
+  out.toggleModule = (key: string, enabled: boolean) =>
+    write(`toggleModule:${key}`, ["settings"], () => apiPost(`/settings/modules/${encodeURIComponent(key)}`, { enabled }), () => store.toggleModule(key, enabled));
+  out.toggleRule = (id: string, active: boolean) =>
+    write(`toggleRule:${id}`, ["settings"], () => apiPost(`/settings/rules/${encodeURIComponent(id)}`, { active }), () => store.toggleRule(id, active));
+  out.setRuleThreshold = (id: string, thresholdUsd: number) =>
+    write(`setRuleThreshold:${id}`, ["settings"], () => apiPost(`/settings/rules/${encodeURIComponent(id)}`, { thresholdUsd }), () => store.setRuleThreshold(id, thresholdUsd));
+  out.addSmsTemplate = (input: Parameters<DemoStore["addSmsTemplate"]>[0]) => write("addSmsTemplate", ["settings"], () => apiPost("/settings/sms-templates", input), () => store.addSmsTemplate(input));
+
+  out.login = async (email: string, password: string): Promise<ActionResult> => {
+    if (await apiHealthy()) {
+      try {
+        const session = await apiLogin(email, password);
+        setToken(session.token);
+        store.signIn({ id: session.user.id, email: session.user.email, role: session.user.role as Parameters<DemoStore["signIn"]>[0]["role"], name: session.user.name });
+        await hydrate(true);
+        return ok;
+      } catch (error) {
+        setToken(null);
+        return fail(reasonOf(error));
+      }
+    }
+    // No API on this machine: the built-in demo state stays the data source, and it is labelled as such.
+    return store.login(email, password);
+  };
+
+  out.changePassword = async (current: string, next: string): Promise<ActionResult> => {
+    if (!getToken()) return store.changePassword(current, next);
+    try {
+      await apiChangePassword(current, next);
+      return ok;
+    } catch (error) {
+      return fail(reasonOf(error));
+    }
+  };
+
   out.logout = () => {
-    announced = false;
     setToken(null);
     slice = null;
-    dirty.clear();
+    apiDomains = new Set();
+    missingDomains = [];
+    permissions = null;
     bump();
     store.logout();
   };
+
   out.reset = () => {
-    // The database is not reset by this button, so after a reset the screens show pure demo data until the next login.
+    // The database is not reset by this button: it only clears the local demo state and the loaded slice.
     store.reset();
-    dirty.clear();
     slice = null;
+    apiDomains = new Set();
+    missingDomains = [];
     bump();
-    console.info("[wedom] data source: demo (reset)");
   };
+
   return out as unknown as DemoStore;
 }
 

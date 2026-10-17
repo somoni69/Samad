@@ -14,6 +14,7 @@ import {
   type ContractFacts,
 } from "@wedom/shared";
 import { Badge, Button, DataTable, FilterBar, Modal, PageHeader, SelectField, Tabs, TextField, type BadgeTone, type DataColumn } from "@wedom/ui";
+import { useCan } from "@/lib/permissions";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
 import { escapeHtml, openPrint } from "@/features/print/open-print";
 import { ContractDialog } from "@/features/sales/contract-dialog";
@@ -37,6 +38,7 @@ type ContractRow = {
 
 export default function ContractsPage() {
   const state = useDemo();
+  const can = useCan("contracts");
   const [search, setSearch] = useState("");
   const [tab, setTab] = useState("all");
   const [currency, setCurrency] = useState("");
@@ -45,6 +47,8 @@ export default function ContractsPage() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [noteFor, setNoteFor] = useState<ContractRow | null>(null);
   const [noteText, setNoteText] = useState("");
+  const [noteSaving, setNoteSaving] = useState(false);
+  const [noteError, setNoteError] = useState("");
   const needle = search.trim().toLocaleLowerCase("ru");
 
   const rows = useMemo<ContractRow[]>(() => {
@@ -183,38 +187,63 @@ export default function ContractsPage() {
       id: "note",
       header: "Заметка",
       width: "120px",
-      cell: (row) => (
-        <Button
-          variant="secondary"
-          className="h-11 px-2 md:h-7"
-          onClick={(event) => {
-            event.stopPropagation();
-            setNoteText("");
-            setNoteFor(row);
-          }}
-        >
-          Создать заметку
-        </Button>
-      ),
+      cell: (row) =>
+        can.create ? (
+          <Button
+            variant="secondary"
+            className="h-11 px-2 md:h-7"
+            onClick={(event) => {
+              event.stopPropagation();
+              setNoteText("");
+              setNoteError("");
+              setNoteFor(row);
+            }}
+          >
+            Создать заметку
+          </Button>
+        ) : null,
     },
     {
       id: "print",
       header: "Печать",
       width: "104px",
-      cell: (row) => (
-        <Button
-          variant="secondary"
-          className="h-11 px-2 md:h-7"
-          onClick={(event) => {
-            event.stopPropagation();
-            printContract(row);
-          }}
-        >
-          Печать
-        </Button>
-      ),
+      cell: (row) =>
+        can.export ? (
+          <Button
+            variant="secondary"
+            className="h-11 px-2 md:h-7"
+            onClick={(event) => {
+              event.stopPropagation();
+              printContract(row);
+            }}
+          >
+            Печать
+          </Button>
+        ) : null,
     },
   ];
+
+  function closeNote() {
+    setNoteFor(null);
+    setNoteError("");
+  }
+
+  async function submitNote() {
+    if (!noteFor || !noteText.trim() || noteSaving) return;
+    setNoteSaving(true);
+    const result = await actions.addTask({
+      title: `${noteFor.contract.number} · ${noteFor.clientName}: ${noteText.trim()}`,
+      category: "reminder",
+      bucket: "today",
+      phone: noteFor.phone || undefined,
+    });
+    setNoteSaving(false);
+    if (!result.ok) {
+      setNoteError(result.reason);
+      return;
+    }
+    closeNote();
+  }
 
   return (
     <div>
@@ -246,30 +275,27 @@ export default function ContractsPage() {
           ))}
         </SelectField>
       </FilterBar>
-      <DataTable search={false} exportName="contracts" rows={visibleRows} columns={columns} getRowId={(row) => row.id} empty="Нет договоров" onRowClick={(row) => setSelectedId(row.id)} />
+      <DataTable search={false} exportName={can.export ? "contracts" : undefined} rows={visibleRows} columns={columns} getRowId={(row) => row.id} empty="Нет договоров" onRowClick={(row) => setSelectedId(row.id)} />
       <Modal
         open={Boolean(noteFor)}
         title={noteFor ? `Заметка по договору ${noteFor.contract.number}` : ""}
-        onClose={() => setNoteFor(null)}
+        onClose={closeNote}
         footer={
           <>
-            <Button onClick={() => setNoteFor(null)}>Отмена</Button>
-            <Button
-              variant="primary"
-              disabled={!noteText.trim()}
-              onClick={() => {
-                if (!noteFor) return;
-                actions.addTask({ title: `${noteFor.contract.number} · ${noteFor.clientName}: ${noteText.trim()}`, category: "reminder", bucket: "today", phone: noteFor.phone || undefined });
-                setNoteFor(null);
-              }}
-            >
-              Создать
+            <Button onClick={closeNote}>Отмена</Button>
+            <Button variant="primary" disabled={!noteText.trim() || noteSaving} onClick={submitNote}>
+              {noteSaving ? "Создаю…" : "Создать"}
             </Button>
           </>
         }
       >
         <p className="mb-2 text-[12px] text-muted">Заметка появится в задачах как напоминание на сегодня.</p>
         <TextField label="Текст заметки" value={noteText} onChange={(event) => setNoteText(event.target.value)} autoFocus />
+        {noteError ? (
+          <p className="mt-2 border border-[#B91C1C] bg-[#FEE2E2] px-2 py-1.5 text-[13px] text-[#7F1D1D]" style={{ borderRadius: 4 }} role="alert">
+            {noteError}
+          </p>
+        ) : null}
       </Modal>
       <ContractDialog contractId={selectedId} onClose={() => setSelectedId(null)} />
     </div>

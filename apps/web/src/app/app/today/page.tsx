@@ -11,6 +11,8 @@ import {
 } from "@wedom/shared";
 import { Button, FilterBar, KpiGrid, Modal, PageHeader, Panel, SelectField, Tabs, TextField } from "@wedom/ui";
 import { TaskExtras, useTaskMeta } from "@/features/tasks/task-extras";
+import { run } from "@/lib/action-feedback";
+import { useCan } from "@/lib/permissions";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
 
 const BUCKETS: { id: TaskBucket; label: string }[] = [
@@ -41,6 +43,7 @@ const BUCKET_LABEL: Record<TaskBucket, string> = {
 export default function TodayPage() {
   const state = useDemo();
   const actions = useDemoActions();
+  const can = useCan("today");
   const [scope, setScope] = useState<"mine" | "all">("all");
   const [showDone, setShowDone] = useState(true);
   const [open, setOpen] = useState(false);
@@ -62,9 +65,11 @@ export default function TodayPage() {
             <Button variant="secondary" onClick={() => setShowDone((value) => !value)}>
               {showDone ? "Скрыть выполненные" : "Показать выполненные"}
             </Button>
-            <Button variant="primary" onClick={() => setOpen(true)}>
-              + Задача
-            </Button>
+            {can.create ? (
+              <Button variant="primary" onClick={() => setOpen(true)}>
+                + Задача
+              </Button>
+            ) : null}
           </>
         }
       />
@@ -115,7 +120,7 @@ export default function TodayPage() {
                   const task = state.tasks.find((row) => row.id === id);
                   setDragId(null);
                   setOverBucket(null);
-                  if (task && task.bucket !== bucket.id) actions.moveTask(task.id, bucket.id);
+                  if (task && task.bucket !== bucket.id) void run(actions.moveTask(task.id, bucket.id));
                 }}
                 className={`min-h-24 p-1 transition-colors duration-[120ms] ${overBucket === bucket.id && dragId ? "border border-navy bg-tint" : "border border-transparent"}`}
                 style={{ borderRadius: 6 }}
@@ -135,7 +140,7 @@ export default function TodayPage() {
                       return (
                         <div
                           key={task.id}
-                          draggable
+                          draggable={can.edit}
                           onDragStart={(event) => {
                             event.dataTransfer.setData("text/plain", task.id);
                             event.dataTransfer.effectAllowed = "move";
@@ -153,8 +158,11 @@ export default function TodayPage() {
                               type="checkbox"
                               className="mt-0.5 h-4 w-4 accent-[#2B5ED3]"
                               checked={task.done}
+                              disabled={!can.edit}
                               aria-label={task.done ? `Вернуть: ${task.title}` : `Выполнена: ${task.title}`}
-                              onChange={() => actions.toggleTask(task.id)}
+                              onChange={async () => {
+                                await run(actions.toggleTask(task.id));
+                              }}
                             />
                             <div className="min-w-0 flex-1">
                               <div className="text-[12px] text-secondary">{CATEGORY_LABEL[task.category]}</div>
@@ -175,7 +183,7 @@ export default function TodayPage() {
                               ) : null}
                             </div>
                           </div>
-                          <TaskExtras task={task} meta={taskMeta.byTask.get(task.id)?.data} save={taskMeta.save} />
+                          <TaskExtras task={task} meta={taskMeta.byTask.get(task.id)?.data} save={taskMeta.save} canEdit={can.edit} />
                         </Panel>
                         </div>
                       );
@@ -200,20 +208,32 @@ function TaskModal({ onClose }: { onClose: () => void }) {
   const [bucket, setBucket] = useState<TaskBucket>("today");
   const [projectId, setProjectId] = useState("");
   const [phone, setPhone] = useState("");
+  const [assigneeId, setAssigneeId] = useState(
+    state.users.find((user) => user.id === state.sessionUserId)?.employeeId ?? state.employees.find((employee) => employee.status === "active")?.id ?? "",
+  );
+  const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
-  function submit() {
+  async function submit() {
+    if (saving) return;
     if (!title.trim()) {
       setError("Укажите название задачи.");
       return;
     }
-    actions.addTask({
+    setSaving(true);
+    const result = await actions.addTask({
       title: title.trim(),
       category,
       bucket,
       projectId: projectId || undefined,
       phone: phone.trim() || undefined,
+      assigneeId: assigneeId || undefined,
     });
+    setSaving(false);
+    if (!result.ok) {
+      setError(result.reason);
+      return;
+    }
     onClose();
   }
 
@@ -225,8 +245,8 @@ function TaskModal({ onClose }: { onClose: () => void }) {
       footer={
         <>
           <Button onClick={onClose}>Отмена</Button>
-          <Button variant="primary" onClick={submit}>
-            Сохранить
+          <Button variant="primary" disabled={saving} onClick={submit}>
+            {saving ? "Сохраняю…" : "Сохранить"}
           </Button>
         </>
       }
@@ -256,6 +276,15 @@ function TaskModal({ onClose }: { onClose: () => void }) {
               {project.name}
             </option>
           ))}
+        </SelectField>
+        <SelectField label="Исполнитель" value={assigneeId} onChange={(event) => setAssigneeId(event.target.value)}>
+          {state.employees
+            .filter((employee) => employee.status === "active")
+            .map((employee) => (
+              <option key={employee.id} value={employee.id}>
+                {employee.fullName}
+              </option>
+            ))}
         </SelectField>
         <TextField label="Телефон" className="num" value={phone} onChange={(event) => setPhone(event.target.value)} placeholder="+992" />
         {error ? <p className="text-[12px] text-[#7F1D1D]">{error}</p> : null}

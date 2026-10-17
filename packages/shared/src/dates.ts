@@ -1,9 +1,12 @@
 export function addMonths(iso: string, months: number): string {
   const [year, month, day] = iso.slice(0, 10).split("-").map(Number);
-  const date = new Date(Date.UTC(year, month - 1 + months, day));
-  const y = date.getUTCFullYear();
-  const m = String(date.getUTCMonth() + 1).padStart(2, "0");
-  const d = String(date.getUTCDate()).padStart(2, "0");
+  const target = new Date(Date.UTC(year, month - 1 + months, 1));
+  // A schedule starting on the 31st must stay in its month instead of rolling into the next one.
+  const lastDay = new Date(Date.UTC(target.getUTCFullYear(), target.getUTCMonth() + 1, 0)).getUTCDate();
+  target.setUTCDate(Math.min(day, lastDay));
+  const y = target.getUTCFullYear();
+  const m = String(target.getUTCMonth() + 1).padStart(2, "0");
+  const d = String(target.getUTCDate()).padStart(2, "0");
   return `${y}-${m}-${d}`;
 }
 

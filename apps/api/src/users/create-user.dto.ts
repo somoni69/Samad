@@ -1,6 +1,6 @@
 import { Transform } from "class-transformer";
-import { IsIn, IsNotEmpty, IsString } from "class-validator";
-import type { Role } from "@wedom/shared";
+import { IsIn, IsNotEmpty, IsString, MinLength } from "class-validator";
+import { MIN_PASSWORD, type Role } from "@wedom/shared";
 
 const ROLES: Role[] = [
   "director",
@@ -40,4 +40,9 @@ export class CreateUserDto {
   @Transform(({ value }) => trimString(value))
   @IsString()
   position!: string;
+
+  /** Stored as a hash only; the same minimum length as the demo login form enforces. */
+  @IsString()
+  @MinLength(MIN_PASSWORD, { message: `Пароль должен быть не короче ${MIN_PASSWORD} символов` })
+  password!: string;
 }

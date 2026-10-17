@@ -4,10 +4,10 @@ import { useEffect, useMemo, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import { clientById, duplicatePhones, formatDateTime } from "@wedom/shared";
 import { Button, DataTable, KpiGrid, PageHeader, Panel, type DataColumn } from "@wedom/ui";
+import { run } from "@/lib/action-feedback";
+import { useCan } from "@/lib/permissions";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
 import { PhoneActions } from "@/features/sales/phone-actions";
-
-const PORTAL_URL = "http://localhost:3000/lk";
 
 type DuplicateRow = { phone: string; names: string; count: number };
 type SessionRow = { clientId: string; name: string; phone: string; lastSeen: string; devices: number };
@@ -15,7 +15,14 @@ type SessionRow = { clientId: string; name: string; phone: string; lastSeen: str
 export default function ClientPortalPage() {
   const state = useDemo();
   const actions = useDemoActions();
+  const can = useCan("client-portal");
   const [copied, setCopied] = useState(false);
+  // The QR has to point at this host; reading window during SSR or the static export would mismatch.
+  const [portalUrl, setPortalUrl] = useState("/lk");
+
+  useEffect(() => {
+    setPortalUrl(`${window.location.origin}/lk`);
+  }, []);
 
   useEffect(() => {
     if (!copied) return;
@@ -64,17 +71,24 @@ export default function ClientPortalPage() {
     {
       id: "close",
       header: "",
-      cell: (row) => (
-        <Button variant="danger" className="h-6 px-2 text-[12px]" onClick={() => actions.closePortalSession(row.clientId)}>
-          Закрыть доступ
-        </Button>
-      ),
+      cell: (row) =>
+        can.edit ? (
+          <Button
+            variant="danger"
+            className="h-6 px-2 text-[12px]"
+            onClick={async () => {
+              await run(actions.closePortalSession(row.clientId));
+            }}
+          >
+            Закрыть доступ
+          </Button>
+        ) : null,
     },
   ];
 
   async function copyLink() {
     try {
-      await navigator.clipboard.writeText(PORTAL_URL);
+      await navigator.clipboard.writeText(portalUrl);
       setCopied(true);
     } catch {
       setCopied(false);
@@ -92,14 +106,14 @@ export default function ClientPortalPage() {
       />
       <div className="mb-4 grid gap-3 lg:grid-cols-[220px_minmax(0,1fr)]">
         <Panel className="flex items-center justify-center p-4">
-          <QRCodeSVG value={PORTAL_URL} size={168} marginSize={4} bgColor="#FFFFFF" fgColor="#111315" level="M" title="QR кабинета покупателя" />
+          <QRCodeSVG value={portalUrl} size={168} marginSize={4} bgColor="#FFFFFF" fgColor="#111315" level="M" title="QR кабинета покупателя" />
         </Panel>
         <Panel className="p-4">
           <h2 className="text-[15px] font-semibold text-ink">Публичная ссылка</h2>
           <p className="mt-1 max-w-xl text-[13px] leading-5 text-secondary">Напечатайте QR на ресепшен. Покупатель открывает кабинет и входит по номеру телефона.</p>
           <div className="mt-3 flex flex-wrap items-center gap-2">
-            <a href={PORTAL_URL} className="text-[14px] font-medium text-navy">
-              {PORTAL_URL}
+            <a href={portalUrl} className="text-[14px] font-medium text-navy">
+              {portalUrl}
             </a>
             <Button variant="secondary" onClick={copyLink}>
               {copied ? "Скопировано" : "Скопировать"}

@@ -12,19 +12,20 @@ import {
   type LeadSource,
   type LeadStage,
 } from "@wedom/shared";
-import { Button, DataTable, FilterBar, KpiGrid, Modal, NumberField, PageHeader, Panel, SelectField, Tabs, TextField, type DataColumn } from "@wedom/ui";
+import { Button, DataTable, FilterBar, KpiGrid, Modal, NumberField, PageHeader, Panel, Select, SelectField, Tabs, TextField, type DataColumn } from "@wedom/ui";
+import { run } from "@/lib/action-feedback";
+import { useCan } from "@/lib/permissions";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
 import { LEAD_STAGES, SOURCE_LABEL, STAGE_LABEL, STAGE_MARK } from "@/features/sales/labels";
 import { CampaignsPanel, LinksPanel } from "@/features/sales/lead-tools";
 import { PhoneActions } from "@/features/sales/phone-actions";
-
-const MINE_ID = "emp-m1";
 
 type LeadFilter = "all" | "waiting" | "mine" | "today";
 
 export default function LeadsPage() {
   const state = useDemo();
   const actions = useDemoActions();
+  const can = useCan("leads");
   const pathname = usePathname();
   const base = pathname.startsWith("/demo") ? "/demo" : "/app";
   const [tab, setTab] = useState("funnel");
@@ -38,13 +39,14 @@ export default function LeadsPage() {
   const [overStage, setOverStage] = useState<LeadStage | null>(null);
   const waiting = state.leads.filter((lead) => lead.waiting).length;
   const reminders = state.leads.filter((lead) => lead.nextFollowupAt).length;
+  const mineId = state.users.find((user) => user.id === state.sessionUserId)?.employeeId ?? "";
   const needle = query.trim().toLocaleLowerCase("ru");
   const visible = useMemo(
     () =>
       state.leads.filter(
-        (lead) => matchLead(lead, filter, state.today) && (!needle || `${lead.clientName} ${lead.phone}`.toLocaleLowerCase("ru").includes(needle)),
+        (lead) => matchLead(lead, filter, state.today, mineId) && (!needle || `${lead.clientName} ${lead.phone}`.toLocaleLowerCase("ru").includes(needle)),
       ),
-    [state.leads, state.today, filter, needle],
+    [state.leads, state.today, filter, needle, mineId],
   );
   useEffect(() => {
     const wanted = pending.current;
@@ -52,11 +54,11 @@ export default function LeadsPage() {
     const lead = state.leads.find((row) => row.clientName === wanted.name && row.phone === wanted.phone && row.stage === "new");
     if (!lead) return;
     pending.current = null;
-    actions.moveLead(lead.id, wanted.stage);
+    void run(actions.moveLead(lead.id, wanted.stage));
   }, [state.leads, actions]);
   const toggleStage = (stage: LeadStage) => setCollapsed((list) => (list.includes(stage) ? list.filter((item) => item !== stage) : [...list, stage]));
-  const countOf = (value: LeadFilter) => state.leads.filter((lead) => matchLead(lead, value, state.today)).length;
-  const mineName = employeeById(state, MINE_ID)?.fullName;
+  const countOf = (value: LeadFilter) => state.leads.filter((lead) => matchLead(lead, value, state.today, mineId)).length;
+  const mineName = employeeById(state, mineId)?.fullName;
 
   return (
     <div>
@@ -64,15 +66,17 @@ export default function LeadsPage() {
         title="Лиды"
         description="Воронка от новой заявки до договора. Напоминания — лиды с датой следующего контакта."
         actions={
-          <Button
-            variant="primary"
-            onClick={() => {
-              setPresetStage("new");
-              setOpen(true);
-            }}
-          >
-            Новый лид
-          </Button>
+          can.create ? (
+            <Button
+              variant="primary"
+              onClick={() => {
+                setPresetStage("new");
+                setOpen(true);
+              }}
+            >
+              Новый лид
+            </Button>
+          ) : null
         }
       />
       <KpiGrid
@@ -147,7 +151,7 @@ export default function LeadsPage() {
                           event.preventDefault();
                           const lead = state.leads.find((row) => row.id === (event.dataTransfer.getData("text/plain") || dragId));
                           setDragId(null);
-                          if (lead && lead.stage !== stage) actions.moveLead(lead.id, stage);
+                          if (lead && lead.stage !== stage) void run(actions.moveLead(lead.id, stage));
                         }}
                         aria-label={`Развернуть колонку ${STAGE_LABEL[stage]}`}
                         title="Развернуть"
@@ -176,7 +180,7 @@ export default function LeadsPage() {
                         const lead = state.leads.find((row) => row.id === id);
                         setDragId(null);
                         setOverStage(null);
-                        if (lead && lead.stage !== stage) actions.moveLead(lead.id, stage);
+                        if (lead && lead.stage !== stage) void run(actions.moveLead(lead.id, stage));
                       }}
                     >
                     <Panel className={`min-w-[216px] p-2 transition-colors duration-[120ms] ${overStage === stage && dragId ? "!border-navy !bg-tint" : ""}`}>
@@ -184,19 +188,21 @@ export default function LeadsPage() {
                       <div className="mb-2 flex items-center justify-between gap-2">
                         <h2 className="min-w-0 flex-1 truncate text-[13px] font-medium text-ink">{STAGE_LABEL[stage]}</h2>
                         <span className="num text-[12px] text-secondary">{items.length}</span>
-                        <button
-                          type="button"
-                          aria-label={`Добавить лид в этап ${STAGE_LABEL[stage]}`}
-                          title="Добавить лид"
-                          className="grid h-11 w-11 place-items-center border border-line text-[15px] md:h-7 md:w-7 leading-none text-navy hover:bg-canvas"
-                          style={{ borderRadius: 4 }}
-                          onClick={() => {
-                            setPresetStage(stage);
-                            setOpen(true);
-                          }}
-                        >
-                          +
-                        </button>
+                        {can.create ? (
+                          <button
+                            type="button"
+                            aria-label={`Добавить лид в этап ${STAGE_LABEL[stage]}`}
+                            title="Добавить лид"
+                            className="grid h-11 w-11 place-items-center border border-line text-[15px] md:h-7 md:w-7 leading-none text-navy hover:bg-canvas"
+                            style={{ borderRadius: 4 }}
+                            onClick={() => {
+                              setPresetStage(stage);
+                              setOpen(true);
+                            }}
+                          >
+                            +
+                          </button>
+                        ) : null}
                         {stage === "contract" || stage === "lost" ? (
                           <button
                             type="button"
@@ -218,7 +224,8 @@ export default function LeadsPage() {
                             lead={lead}
                             projectName={projectById(state, lead.projectId)?.name ?? "—"}
                             managerName={employeeById(state, lead.managerId)?.fullName ?? "—"}
-                            onMove={(next) => actions.moveLead(lead.id, next)}
+                            canEdit={can.edit}
+                            onMove={(next) => void run(actions.moveLead(lead.id, next))}
                             dragging={dragId === lead.id}
                             onDragStart={() => setDragId(lead.id)}
                             onDragEnd={() => {
@@ -235,7 +242,13 @@ export default function LeadsPage() {
               </div>
             </div>
           ) : (
-            <ReminderTable leads={visible.filter((lead) => lead.nextFollowupAt)} state={state} onMove={actions.moveLead} />
+            <ReminderTable
+              leads={visible.filter((lead) => lead.nextFollowupAt)}
+              state={state}
+              canEdit={can.edit}
+              exportName={can.export ? "leads" : undefined}
+              onMove={(id, stage) => void run(actions.moveLead(id, stage))}
+            />
           )}
         </>
       )}
@@ -251,10 +264,10 @@ export default function LeadsPage() {
   );
 }
 
-function matchLead(lead: Lead, filter: LeadFilter, today: string) {
+function matchLead(lead: Lead, filter: LeadFilter, today: string, mineId: string) {
   if (filter === "today") return Boolean(lead.nextFollowupAt && lead.nextFollowupAt.slice(0, 10) <= today);
   if (filter === "waiting") return lead.waiting;
-  if (filter === "mine") return lead.managerId === MINE_ID;
+  if (filter === "mine") return Boolean(mineId) && lead.managerId === mineId;
   return true;
 }
 
@@ -270,6 +283,7 @@ function LeadCard({
   lead,
   projectName,
   managerName,
+  canEdit,
   onMove,
   dragging,
   onDragStart,
@@ -278,6 +292,7 @@ function LeadCard({
   lead: Lead;
   projectName: string;
   managerName: string;
+  canEdit: boolean;
   onMove: (stage: LeadStage) => void;
   dragging: boolean;
   onDragStart: () => void;
@@ -288,7 +303,7 @@ function LeadCard({
   const chip = "inline-flex h-5 items-center whitespace-nowrap border border-line bg-canvas px-1.5 text-[11px] text-secondary";
   return (
     <article
-      draggable
+      draggable={canEdit}
       onDragStart={(event) => {
         event.dataTransfer.setData("text/plain", lead.id);
         event.dataTransfer.effectAllowed = "move";
@@ -325,19 +340,20 @@ function LeadCard({
           <span className={expanded ? "min-w-0" : "min-w-0 flex-1 truncate"}>{expanded ? note : `${managerName} · ${note}`}</span>
           <span aria-hidden className="shrink-0 text-muted">{expanded ? "−" : "+"}</span>
         </button>
-        <select
+        <Select
+          size="sm"
           aria-label="Перевести лид"
           value={lead.stage}
+          disabled={!canEdit}
           onChange={(event) => onMove(event.target.value as LeadStage)}
-          className="h-9 w-[84px] shrink-0 border border-line bg-surface px-1 text-[11px] text-ink outline-none transition-[border-color,box-shadow] duration-[120ms] hover:border-strong focus:border-navy focus:shadow-[0_0_0_3px_#d2dffa] md:h-6"
-          style={{ borderRadius: 4 }}
+          className="h-9 w-[84px] shrink-0 px-1.5 text-[11px] md:h-6"
         >
           {LEAD_STAGES.map((stage) => (
             <option key={stage} value={stage}>
               {STAGE_LABEL[stage]}
             </option>
           ))}
-        </select>
+        </Select>
       </div>
       {expanded ? (
         <dl className="mt-1 grid grid-cols-[64px_minmax(0,1fr)] gap-x-2 gap-y-0.5 border-t border-line pt-1.5 text-[12px]">
@@ -354,10 +370,14 @@ function LeadCard({
 function ReminderTable({
   leads,
   state,
+  canEdit,
+  exportName,
   onMove,
 }: {
   leads: Lead[];
   state: ReturnType<typeof useDemo>;
+  canEdit: boolean;
+  exportName?: string;
   onMove: (id: string, stage: LeadStage) => void;
 }) {
   const rows = [...leads].sort((a, b) => (a.nextFollowupAt ?? "").localeCompare(b.nextFollowupAt ?? ""));
@@ -407,7 +427,7 @@ function ReminderTable({
       id: "stage",
       header: "Этап",
       cell: (lead) => (
-        <SelectField aria-label="Перевести лид" value={lead.stage} onChange={(event) => onMove(lead.id, event.target.value as LeadStage)}>
+        <SelectField aria-label="Перевести лид" value={lead.stage} disabled={!canEdit} onChange={(event) => onMove(lead.id, event.target.value as LeadStage)}>
           {LEAD_STAGES.map((stage) => (
             <option key={stage} value={stage}>
               {STAGE_LABEL[stage]}
@@ -417,7 +437,7 @@ function ReminderTable({
       ),
     },
   ];
-  return <DataTable exportName="leads" rows={rows} columns={columns} getRowId={(lead) => lead.id} empty="Нет напоминаний" />;
+  return <DataTable exportName={exportName} rows={rows} columns={columns} getRowId={(lead) => lead.id} empty="Нет напоминаний" />;
 }
 
 function LeadModal({ open, stage, onClose, onCreated }: { open: boolean; stage: LeadStage; onClose: () => void; onCreated: (name: string, phone: string, stage: LeadStage) => void }) {
@@ -429,7 +449,10 @@ function LeadModal({ open, stage, onClose, onCreated }: { open: boolean; stage: 
   const [projectId, setProjectId] = useState(state.projects[0]?.id ?? "");
   const [roomsLabel, setRoomsLabel] = useState("2 ком.");
   const [budget, setBudget] = useState("");
-  const [managerId, setManagerId] = useState(MINE_ID);
+  const [managerId, setManagerId] = useState(
+    state.users.find((user) => user.id === state.sessionUserId)?.employeeId ?? state.employees.find((employee) => employee.status === "active")?.id ?? "",
+  );
+  const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
   function close() {
@@ -437,15 +460,16 @@ function LeadModal({ open, stage, onClose, onCreated }: { open: boolean; stage: 
     onClose();
   }
 
-  function submit(event: FormEvent) {
+  async function submit(event: FormEvent) {
     event.preventDefault();
+    if (saving) return;
     const amount = Number(budget.trim().replace(/\s/g, "").replace(",", "."));
     if (!name.trim() || !phone.trim() || !projectId || !managerId || budget.trim() === "" || !Number.isFinite(amount) || amount < 0) {
       setError("Заполните имя, телефон, ЖК, бюджет и менеджера");
       return;
     }
-    onCreated(name.trim(), phone.trim(), stage);
-    actions.addLead({
+    setSaving(true);
+    const result = await actions.addLead({
       clientName: name.trim(),
       phone: phone.trim(),
       source,
@@ -454,6 +478,12 @@ function LeadModal({ open, stage, onClose, onCreated }: { open: boolean; stage: 
       budget: amount,
       managerId,
     });
+    setSaving(false);
+    if (!result.ok) {
+      setError(result.reason);
+      return;
+    }
+    onCreated(name.trim(), phone.trim(), stage);
     setName("");
     setPhone("");
     setBudget("");
@@ -469,8 +499,8 @@ function LeadModal({ open, stage, onClose, onCreated }: { open: boolean; stage: 
       footer={
         <>
           <Button onClick={close}>Отмена</Button>
-          <Button variant="primary" type="submit" form="add-lead">
-            Сохранить
+          <Button variant="primary" type="submit" form="add-lead" disabled={saving}>
+            {saving ? "Сохраняю…" : "Сохранить"}
           </Button>
         </>
       }

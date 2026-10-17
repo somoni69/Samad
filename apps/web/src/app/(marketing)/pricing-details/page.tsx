@@ -8,7 +8,7 @@ import { ActionLink, MarketingHero, Section, Sheet } from "@/features/marketing/
 
 export const metadata: Metadata = {
   title: "Разбор тарифа",
-  description: "Примеры лицензии WeDom: 80 и 200 квартир, затем снижение платежа после сдачи корпуса.",
+  description: "Примеры лицензии WeEstate: 80 и 200 квартир, затем снижение платежа после сдачи корпуса.",
 };
 
 function figures(activeUnits: number) {

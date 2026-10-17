@@ -1,5 +1,7 @@
 import { Prisma, PrismaClient } from "@prisma/client";
-import { createInitialState } from "@wedom/shared";
+import { createInitialState, DEMO_PASSWORD } from "@wedom/shared";
+// The API owns password hashing; the seed only needs the same format for the demo accounts.
+import { hashPassword } from "../../apps/api/src/common/password";
 
 const prisma = new PrismaClient();
 
@@ -19,6 +21,8 @@ async function writeChunks<T>(rows: T[], write: (chunk: T[]) => Promise<unknown>
 
 async function clearAll(tx: Tx) {
   // No onDelete: Cascade. Children must go before parents.
+  await tx.notificationRead.deleteMany();
+  await tx.appRecord.deleteMany();
   await tx.leadNote.deleteMany();
   await tx.paymentScheduleItem.deleteMany();
   await tx.clientPayment.deleteMany();
@@ -121,6 +125,7 @@ async function main() {
           phone: row.phone,
           role: row.role,
           active: row.active,
+          passwordHash: hashPassword(DEMO_PASSWORD),
         })),
         (data) => tx.user.createMany({ data }),
       );

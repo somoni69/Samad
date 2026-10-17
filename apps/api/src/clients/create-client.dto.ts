@@ -28,4 +28,20 @@ export class CreateClientDto {
   @IsOptional()
   @IsString()
   address?: string;
+
+  /** Optional and never invented: an empty string is stored when the office did not fill it in. */
+  @Transform(trim)
+  @IsOptional()
+  @IsString()
+  birthDate?: string;
+
+  @Transform(trim)
+  @IsOptional()
+  @IsString()
+  passportIssuedBy?: string;
+
+  @Transform(trim)
+  @IsOptional()
+  @IsString()
+  passportIssuedAt?: string;
 }

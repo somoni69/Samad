@@ -4,6 +4,7 @@ import type { Response } from "express";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { Public } from "../auth/public.decorator";
+import { RequirePermission } from "../auth/require-permission.decorator";
 import { FACADE_NAME, facadeDir, MIME } from "./facade-storage";
 import { SCAN_MIME, SCAN_NAME, saveScan, scanDir } from "./scan-storage";
 
@@ -14,19 +15,17 @@ class ScanDto {
 
 @Controller("files")
 export class FilesController {
-  /**
-   * Facade images are marketing material shown in <img> tags (which cannot send an Authorization header), so they are
-   * public by URL; the name is 128 random bits and changes on every upload, so it cannot be guessed or enumerated.
-   */
-  /** Signed-in users upload a scan (png/jpeg/webp/pdf, up to 1.5 MB as a data URL) and get its name back. */
+  /** Scans hold personal documents, so both ends follow the rights of the clients module. */
   @Post("scans")
+  @RequirePermission("clients", "create")
   async uploadScan(@Body() body: ScanDto) {
     const name = await saveScan(body.dataUrl);
-    if (!name) throw new BadRequestException("Unsupported or too large file");
+    if (!name) throw new BadRequestException("Формат не подходит: нужны PNG, JPEG, WebP или PDF до 1,5 МБ");
     return { name, url: `/files/scans/${name}` };
   }
 
   @Get("scans/:name")
+  @RequirePermission("clients", "view")
   scan(@Param("name") name: string, @Res() res: Response) {
     if (!SCAN_NAME.test(name)) throw new NotFoundException();
     const file = join(scanDir(), name);
@@ -37,6 +36,10 @@ export class FilesController {
     res.sendFile(file);
   }
 
+  /**
+   * Facade images are marketing material shown in <img> tags (which cannot send an Authorization header), so they are
+   * public by URL; the name is 128 random bits and changes on every upload, so it cannot be guessed or enumerated.
+   */
   @Public()
   @Get("facades/:name")
   facade(@Param("name") name: string, @Res() res: Response) {

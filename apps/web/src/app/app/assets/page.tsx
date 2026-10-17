@@ -7,6 +7,7 @@ import { downloadCsv } from "@/features/finance/csv";
 import { Money } from "@/features/finance/display";
 import { dash } from "@/features/finance/labels";
 import { employeeLabel, projectLabel } from "@/features/finance/lookup";
+import { useCan } from "@/lib/permissions";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
 
 interface AssetLine extends Asset {
@@ -43,7 +44,9 @@ function blankAsset(molId: string, projectId: string): AssetDraft {
 export default function AssetsPage() {
   const state = useDemo();
   const actions = useDemoActions();
+  const can = useCan("assets");
   const [creating, setCreating] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState("");
   const [draft, setDraft] = useState<AssetDraft>(() => blankAsset(state.employees[0]?.id ?? "", state.projects[0]?.id ?? ""));
 
@@ -131,8 +134,9 @@ export default function AssetsPage() {
     setFormError("");
   }
 
-  function submitAsset(event: FormEvent) {
+  async function submitAsset(event: FormEvent) {
     event.preventDefault();
+    if (saving) return;
     const bookValueTjs = parseDecimal(draft.bookValueTjs);
     const depreciationTjs = parseDecimal(draft.depreciationTjs);
     if (
@@ -148,7 +152,8 @@ export default function AssetsPage() {
       setFormError("Укажите наименование, инвентарный номер, МОЛ, место, баланс и износ.");
       return;
     }
-    actions.addAsset({
+    setSaving(true);
+    const result = await actions.addAsset({
       name: draft.name.trim(),
       inventoryNo: draft.inventoryNo.trim(),
       molId: draft.molId,
@@ -157,6 +162,11 @@ export default function AssetsPage() {
       bookValueTjs,
       depreciationTjs,
     });
+    setSaving(false);
+    if (!result.ok) {
+      setFormError(result.reason);
+      return;
+    }
     setDraft(blankAsset(draft.molId, draft.projectId));
     setFormError("");
     setCreating(false);
@@ -169,10 +179,12 @@ export default function AssetsPage() {
         description="Карточки основных средств. Остаток — балансовая стоимость минус износ, в сомони."
         actions={
           <>
-            <Button variant="primary" onClick={() => setCreating(true)}>
-              + Имущество
-            </Button>
-            <Button onClick={exportCsv}>CSV</Button>
+            {can.create ? (
+              <Button variant="primary" onClick={() => setCreating(true)}>
+                + Имущество
+              </Button>
+            ) : null}
+            {can.export ? <Button onClick={exportCsv}>CSV</Button> : null}
           </>
         }
       />
@@ -184,8 +196,8 @@ export default function AssetsPage() {
         footer={
           <>
             <Button onClick={closeModal}>Отмена</Button>
-            <Button type="submit" form="add-asset" variant="primary">
-              Добавить
+            <Button type="submit" form="add-asset" variant="primary" disabled={saving}>
+              {saving ? "Добавляю…" : "Добавить"}
             </Button>
           </>
         }

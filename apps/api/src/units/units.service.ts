@@ -1,30 +1,25 @@
-import { ConflictException, Injectable, NotFoundException } from "@nestjs/common";
+import { ConflictException, Injectable } from "@nestjs/common";
 import { prisma } from "@wedom/db";
 import { newId } from "../common/ids";
 import { toPlain } from "../common/plain";
 import type { ImportUnitsDto, ImportUnitRowDto } from "./import-units.dto";
 import { writeAudit } from "../common/ledger";
-import { requireTenantId } from "../common/tenant";
+import { ownedBlock, ownedUnit } from "../common/tenant-scope";
 
 @Injectable()
 export class UnitsService {
   /** demoStore.bookUnit: only a free unit can be reserved. */
-  async book(id: string): Promise<unknown> {
+  async book(tenantId: string, id: string): Promise<unknown> {
+    await ownedUnit(prisma, tenantId, id);
     const claimed = await prisma.unit.updateMany({ where: { id, status: "available" }, data: { status: "reserved" } });
-    if (claimed.count === 0) {
-      const unit = await prisma.unit.findUnique({ where: { id }, select: { id: true } });
-      if (!unit) throw new NotFoundException("Unit not found");
-      throw new ConflictException("Unit is not available");
-    }
+    if (claimed.count === 0) throw new ConflictException("Помещение уже занято");
     return toPlain(await prisma.unit.findUniqueOrThrow({ where: { id } }));
   }
 
-  /** demoStore.addUnit: one available unit in the block (no duplicate check, same as demo). */
-  async add(body: ImportUnitRowDto & { blockId: string }, actor: string): Promise<unknown> {
-    const tenantId = await requireTenantId();
+  /** demoStore.addUnit: one available unit in a block of this tenant. */
+  async add(tenantId: string, body: ImportUnitRowDto & { blockId: string }, actor: string): Promise<unknown> {
     return prisma.$transaction(async (tx) => {
-      const block = await tx.block.findUnique({ where: { id: body.blockId }, select: { id: true, projectId: true } });
-      if (!block) throw new NotFoundException("Block not found");
+      const block = await ownedBlock(tx, tenantId, body.blockId);
       const row = await tx.unit.create({
         data: {
           id: newId(`unt-${block.id}`), blockId: block.id, projectId: block.projectId, entrance: body.entrance, floor: body.floor,
@@ -37,19 +32,16 @@ export class UnitsService {
     });
   }
 
-  async list(): Promise<unknown> {
+  async list(tenantId: string): Promise<unknown> {
     const rows = await prisma.unit.findMany({
+      where: { block: { project: { tenantId } } },
       orderBy: [{ blockId: "asc" }, { entrance: "asc" }, { floor: "asc" }, { unitNumber: "asc" }],
     });
     return toPlain(rows);
   }
 
-  async importRows(body: ImportUnitsDto): Promise<{ added: number; skipped: number }> {
-    const block = await prisma.block.findUnique({
-      where: { id: body.blockId },
-      select: { id: true, projectId: true },
-    });
-    if (!block) throw new NotFoundException("Block not found");
+  async importRows(tenantId: string, body: ImportUnitsDto): Promise<{ added: number; skipped: number }> {
+    const block = await ownedBlock(prisma, tenantId, body.blockId);
 
     const existing = await prisma.unit.findMany({
       where: { blockId: block.id },

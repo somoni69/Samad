@@ -5,9 +5,12 @@ import type { AuthUser } from "../auth/auth-user";
 import { ruleActive } from "../common/ledger";
 import { forRoles, notify, userOfEmployee } from "../common/notify";
 import { toPlain } from "../common/plain";
-import { requireTenantId } from "../common/tenant";
 
-const visibleTo = (user: AuthUser) => ({ audience: { hasSome: ["all", `role:${user.role}`, `user:${user.id}`] } });
+/** A notification is visible inside its own tenant and only to the audience it was addressed to. */
+const visibleTo = (user: AuthUser) => ({
+  tenantId: user.tenantId,
+  audience: { hasSome: ["all", `role:${user.role}`, `user:${user.id}`] },
+});
 
 @Injectable()
 export class NotificationsService {
@@ -29,7 +32,7 @@ export class NotificationsService {
 
   async markRead(id: string, user: AuthUser): Promise<unknown> {
     const row = await prisma.notification.findFirst({ where: { id, ...visibleTo(user) }, select: { id: true } });
-    if (!row) throw new NotFoundException("Notification not found");
+    if (!row) throw new NotFoundException("Уведомление не найдено");
     await prisma.notificationRead.createMany({ data: [{ notificationId: id, userId: user.id }], skipDuplicates: true });
     return { ok: true };
   }
@@ -47,15 +50,14 @@ export class NotificationsService {
   }
 
   /**
-   * Overdue installments: one notification per active contract (keyed by its earliest overdue item), so repeated
-   * scans never duplicate. Gated by the installment_overdue alert rule. "Today" is the demo clock (shared TODAY).
+   * Overdue installments of one tenant: one notification per active contract (keyed by its earliest overdue item), so
+   * repeated scans never duplicate. Gated by the installment_overdue alert rule. "Today" is the demo clock (shared TODAY).
    */
-  async scanOverdue(): Promise<{ created: number; contracts: number }> {
-    const tenantId = await requireTenantId();
+  async scanOverdue(tenantId: string): Promise<{ created: number; contracts: number }> {
     return prisma.$transaction(async (tx) => {
       if (!(await ruleActive(tx, tenantId, "installment_overdue"))) return { created: 0, contracts: 0 };
       const items = await tx.paymentScheduleItem.findMany({
-        where: { dueDate: { lt: TODAY }, contract: { status: "active" } },
+        where: { dueDate: { lt: TODAY }, contract: { tenantId, status: "active" } },
         orderBy: [{ contractId: "asc" }, { installmentNumber: "asc" }],
         include: { contract: { select: { number: true, managerId: true, currency: true } } },
       });
@@ -81,5 +83,18 @@ export class NotificationsService {
       }
       return { created, contracts: byContract.size };
     });
+  }
+
+  /** The scheduler runs without a session, so it walks every tenant instead of guessing one. */
+  async scanAllTenants(): Promise<{ created: number; contracts: number }> {
+    const tenants = await prisma.tenant.findMany({ select: { id: true } });
+    let created = 0;
+    let contracts = 0;
+    for (const tenant of tenants) {
+      const result = await this.scanOverdue(tenant.id);
+      created += result.created;
+      contracts += result.contracts;
+    }
+    return { created, contracts };
   }
 }

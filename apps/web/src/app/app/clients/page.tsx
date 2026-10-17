@@ -131,6 +131,9 @@ function ClientModal({ open, onClose }: { open: boolean; onClose: () => void }) 
   const [fullName, setFullName] = useState("");
   const [phone, setPhone] = useState("");
   const [passportSeries, setPassportSeries] = useState("");
+  const [passportIssuedBy, setPassportIssuedBy] = useState("");
+  const [passportIssuedAt, setPassportIssuedAt] = useState("");
+  const [birthDate, setBirthDate] = useState("");
   const [inn, setInn] = useState("");
   const [address, setAddress] = useState("");
   const [error, setError] = useState("");
@@ -160,10 +163,13 @@ function ClientModal({ open, onClose }: { open: boolean; onClose: () => void }) 
       setError("Укажите ФИО и телефон");
       return;
     }
-    const result = actions.addClient({
+    const result = await actions.addClient({
       fullName: fullName.trim(),
       phone: phone.trim(),
       passportSeries: passportSeries.trim(),
+      passportIssuedBy: passportIssuedBy.trim(),
+      passportIssuedAt: passportIssuedAt,
+      birthDate,
       inn: inn.trim(),
       address: address.trim(),
     });
@@ -171,16 +177,21 @@ function ClientModal({ open, onClose }: { open: boolean; onClose: () => void }) 
       setError(result.reason);
       return;
     }
+    const failed: string[] = [];
     if (files.length) {
       const stored: ScanDoc["files"] = [];
       for (const file of files.slice(0, 4)) {
         const uploaded = await uploadScan(file);
         if ("name" in uploaded) stored.push({ name: uploaded.name, original: file.name });
-        else {
-          setError(`Клиент добавлен, но скан «${file.name}» не загружен: ${uploaded.error}`);
-        }
+        else failed.push(`«${file.name}»: ${uploaded.error}`);
       }
       if (stored.length) await scans.save({ phoneKey: phoneKey(phone), fullName: fullName.trim(), files: stored }, phoneKey(phone));
+    }
+    if (failed.length) {
+      // The client is saved, so the form must not silently pretend everything went through.
+      setFiles([]);
+      setError(`Клиент добавлен, но сканы не загружены — ${failed.join("; ")}`);
+      return;
     }
     setFiles([]);
     setPasted("");
@@ -188,6 +199,9 @@ function ClientModal({ open, onClose }: { open: boolean; onClose: () => void }) 
     setFullName("");
     setPhone("");
     setPassportSeries("");
+    setPassportIssuedBy("");
+    setPassportIssuedAt("");
+    setBirthDate("");
     setInn("");
     setAddress("");
     setError("");
@@ -209,11 +223,13 @@ function ClientModal({ open, onClose }: { open: boolean; onClose: () => void }) 
       }
     >
       <form id="add-client" className="grid grid-cols-2 gap-2" onSubmit={submit}>
-        <p className="col-span-2 text-[12px] leading-4 text-muted">Дата рождения и орган выдачи паспорта в новой карточке проставляются автоматически.</p>
         <TextField className="col-span-2" label="ФИО" value={fullName} onChange={(event) => setFullName(event.target.value)} />
         <TextField className="col-span-2" label="Телефон" value={phone} onChange={(event) => setPhone(event.target.value)} placeholder="+992 90 000 00 00" />
         <TextField label="Паспорт" value={passportSeries} onChange={(event) => setPassportSeries(event.target.value)} />
         <TextField label="ИНН" value={inn} onChange={(event) => setInn(event.target.value)} />
+        <TextField label="Дата рождения" type="date" value={birthDate} onChange={(event) => setBirthDate(event.target.value)} />
+        <TextField label="Паспорт выдан" type="date" value={passportIssuedAt} onChange={(event) => setPassportIssuedAt(event.target.value)} />
+        <TextField className="col-span-2" label="Орган выдачи" value={passportIssuedBy} onChange={(event) => setPassportIssuedBy(event.target.value)} />
         <TextField className="col-span-2" label="Адрес" value={address} onChange={(event) => setAddress(event.target.value)} />
         <div className="col-span-2 border border-line bg-canvas p-2" style={{ borderRadius: 6 }}>
           <p className="text-[12px] font-medium text-ink">Сканы паспорта (необязательно, до 4 файлов)</p>

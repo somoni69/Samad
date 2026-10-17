@@ -4,8 +4,11 @@ import { toPlain } from "../common/plain";
 
 @Injectable()
 export class ScheduleItemsService {
-  async list(): Promise<unknown> {
-    const rows = await prisma.paymentScheduleItem.findMany({ orderBy: [{ contractId: "asc" }, { installmentNumber: "asc" }] });
+  async list(tenantId: string): Promise<unknown> {
+    const rows = await prisma.paymentScheduleItem.findMany({
+      where: { contract: { tenantId } },
+      orderBy: [{ contractId: "asc" }, { installmentNumber: "asc" }],
+    });
     return toPlain(rows);
   }
 }

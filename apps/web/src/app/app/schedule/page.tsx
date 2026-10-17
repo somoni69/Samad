@@ -3,6 +3,8 @@
 import { useState, type FormEvent } from "react";
 import { employeeById, formatDate, formatQty, ganttModel, projectById } from "@wedom/shared";
 import { Button, FilterBar, KpiGrid, NumberField, PageHeader, Panel, Tabs } from "@wedom/ui";
+import { run } from "@/lib/action-feedback";
+import { useCan } from "@/lib/permissions";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
 import { GanttChart } from "@/features/construction/gantt-chart";
 import { StageTable } from "@/features/construction/stage-table";
@@ -16,6 +18,7 @@ function parsePct(value: string) {
 export default function SchedulePage() {
   const state = useDemo();
   const actions = useDemoActions();
+  const can = useCan("schedule");
   const [blockId, setBlockId] = useState<string | null>(null);
   const [mode, setMode] = useState<"diagram" | "list">("diagram");
   const [stageId, setStageId] = useState<string | null>(null);
@@ -40,7 +43,7 @@ export default function SchedulePage() {
     setError("");
   }
 
-  function saveProgress(event: FormEvent) {
+  async function saveProgress(event: FormEvent) {
     event.preventDefault();
     if (!stage) return;
     const pct = parsePct(draftPct);
@@ -48,7 +51,12 @@ export default function SchedulePage() {
       setError("Введите число от 0 до 100.");
       return;
     }
-    actions.updateConstruction(stage.id, pct);
+    const result = await run(actions.updateConstruction(stage.id, pct), setError);
+    if (!result.ok) {
+      // A refused write keeps the stored percentage, so the field must not show a number that was never saved.
+      setDraftPct(String(stage.progress).replace(".", ","));
+      return;
+    }
     setDraftPct(String(pct).replace(".", ","));
     setError("");
   }
@@ -111,12 +119,23 @@ export default function SchedulePage() {
             />
             <FilterBar>
               <div className="mr-auto text-[13px] text-ink">{foreman ? `${foreman.position} · ${foreman.fullName}` : "Прораб не назначен"}</div>
-              <Button onClick={() => actions.verifyBlock(block.id)}>Проверено, без изменений</Button>
+              {can.edit ? (
+                <Button
+                  onClick={async () => {
+                    await run(actions.verifyBlock(block.id));
+                  }}
+                >
+                  Проверено, без изменений
+                </Button>
+              ) : null}
               <label className="inline-flex h-8 items-center gap-2 border border-line bg-surface px-2 text-[13px] text-ink" style={{ borderRadius: 4 }}>
                 <input
                   type="checkbox"
                   checked={block.showProgressToBuyers}
-                  onChange={(event) => actions.setShowProgress(block.id, event.target.checked)}
+                  disabled={!can.edit}
+                  onChange={async (event) => {
+                    await run(actions.setShowProgress(block.id, event.target.checked));
+                  }}
                 />
                 Показывать ход стройки покупателям
               </label>
@@ -153,10 +172,12 @@ export default function SchedulePage() {
                       {formatDate(stage.start)} — {formatDate(stage.end)}
                     </div>
                   </div>
-                  <NumberField label="Готовность, %" value={draftPct} onChange={(event) => setDraftPct(event.target.value)} className="w-40" autoFocus autoComplete="off" />
-                  <Button type="submit" variant="primary">
-                    Записать
-                  </Button>
+                  <NumberField label="Готовность, %" value={draftPct} onChange={(event) => setDraftPct(event.target.value)} className="w-40" disabled={!can.edit} autoFocus autoComplete="off" />
+                  {can.edit ? (
+                    <Button type="submit" variant="primary">
+                      Записать
+                    </Button>
+                  ) : null}
                   {error ? <p className="w-full text-[12px] text-[#7F1D1D]">{error}</p> : null}
                 </form>
               ) : (

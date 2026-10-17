@@ -67,15 +67,16 @@ model Employee {
 }
 
 model User {
-  id         String   @id
-  tenantId   String
-  employeeId String   @unique
-  email      String
-  phone      String
-  role       String
-  active     Boolean
-  tenant     Tenant   @relation(fields: [tenantId], references: [id])
-  employee   Employee @relation(fields: [employeeId], references: [id])
+  id           String   @id
+  tenantId     String
+  employeeId   String   @unique
+  email        String
+  phone        String
+  role         String
+  active       Boolean
+  passwordHash String?
+  tenant       Tenant   @relation(fields: [tenantId], references: [id])
+  employee     Employee @relation(fields: [employeeId], references: [id])
 }
 
 model Project {
@@ -295,8 +296,8 @@ model WarehouseStock {
   material    String
   unit        String
   quantity    Decimal @db.Decimal(14, 3)
-  avgPriceUsd Decimal @db.Decimal(18, 2)
-  avgPriceTjs Decimal @db.Decimal(18, 2)
+  avgPriceUsd Decimal @db.Decimal(18, 4)
+  avgPriceTjs Decimal @db.Decimal(18, 4)
   tenant      Tenant  @relation(fields: [tenantId], references: [id])
 }
 

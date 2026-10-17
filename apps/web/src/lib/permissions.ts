@@ -1,35 +1,65 @@
 "use client";
 
-import { MODULES, canSee, type Role } from "@wedom/shared";
+import {
+  MODULES,
+  PERMISSION_ACTIONS,
+  permissionCell,
+  type PermissionAction,
+  type PermissionMatrix,
+  type Role,
+} from "@wedom/shared";
+import { useSyncExternalStore } from "react";
+import { serverPermissions, sliceVersion, subscribeSlice } from "@/lib/api-sync";
 import { useRecords } from "@/lib/records";
+import { useDemo } from "@/lib/use-demo";
 
-export const ACTIONS = [
-  { id: "view", label: "Смотреть" },
-  { id: "create", label: "Создавать" },
-  { id: "edit", label: "Изменять" },
-  { id: "liquidate", label: "Ликвидировать" },
-  { id: "export", label: "Выгрузка/печать" },
-] as const;
-export type ActionId = (typeof ACTIONS)[number]["id"];
-export type PermissionMatrix = Partial<Record<Role, Record<string, Partial<Record<ActionId, boolean>>>>>;
+const ACTION_LABEL: Record<PermissionAction, string> = {
+  view: "Смотреть",
+  create: "Создавать",
+  edit: "Изменять",
+  liquidate: "Ликвидировать",
+  export: "Выгрузка/печать",
+};
 
-/** Defaults come from the built-in role table (canSee); a saved matrix overrides single cells. A director always keeps users and modules. */
-export function cellOf(matrix: PermissionMatrix, role: Role, key: string, action: ActionId): boolean {
-  const saved = matrix[role]?.[key]?.[action];
-  if (role === "director" && (key === "users" || key === "modules") && action === "view") return true;
-  if (saved !== undefined) return saved;
-  return canSee(role, key);
-}
+export const ACTIONS = PERMISSION_ACTIONS.map((id) => ({ id, label: ACTION_LABEL[id] }));
+export type ActionId = PermissionAction;
+export type { PermissionMatrix };
+
+/** Cell resolver shared with the API guard: a saved flag wins over the built-in role table. */
+export const cellOf = permissionCell;
 
 export function usePermissions() {
   const records = useRecords<PermissionMatrix>("permissions");
+  // Re-renders when a session starts or its rights are re-read after the matrix is saved.
+  useSyncExternalStore(subscribeSlice, sliceVersion, sliceVersion);
   const matrix = records.items.find((row) => row.key === "matrix")?.data ?? {};
+  // With a live session the server is the authority: it resolves the same matrix, but the browser copy may be stale.
+  const server = serverPermissions();
+
+  const can = (role: Role, key: string, action: PermissionAction) =>
+    server ? (server[key]?.includes(action) ?? false) : permissionCell(matrix, role, key, action);
+
   return {
     matrix,
     ready: records.ready,
     remote: records.remote,
+    fromServer: server !== null,
     save: (next: PermissionMatrix) => records.save(next, "matrix"),
-    canView: (role: Role, key: string) => cellOf(matrix, role, key, "view"),
+    can,
+    canView: (role: Role, key: string) => can(role, key, "view"),
     sections: MODULES,
+  };
+}
+
+/** Rights of the signed-in user on one screen: what its buttons may offer. */
+export function useCan(moduleKey: string) {
+  const { can } = usePermissions();
+  const role = useDemo().role;
+  return {
+    view: can(role, moduleKey, "view"),
+    create: can(role, moduleKey, "create"),
+    edit: can(role, moduleKey, "edit"),
+    liquidate: can(role, moduleKey, "liquidate"),
+    export: can(role, moduleKey, "export"),
   };
 }

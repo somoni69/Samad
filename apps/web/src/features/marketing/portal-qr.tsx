@@ -12,7 +12,7 @@ export function PortalQr() {
 
   return (
     <figure className="w-fit border border-line bg-surface p-3" style={{ borderRadius: 6 }}>
-      <QRCodeSVG value={href} size={112} bgColor="#FFFFFF" fgColor="#111315" level="M" title="Кабинет покупателя WeDom" />
+      <QRCodeSVG value={href} size={112} bgColor="#FFFFFF" fgColor="#111315" level="M" title="Кабинет покупателя WeEstate" />
       <figcaption className="mt-2 max-w-[112px] text-[12px] leading-4 text-secondary">QR открывает /lk этого стенда</figcaption>
     </figure>
   );

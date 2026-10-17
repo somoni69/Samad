@@ -1,7 +1,28 @@
 "use client";
 
-import { useEffect, type ReactNode } from "react";
-import { Button } from "./button";
+import { useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+
+const CLOSE_MS = 140;
+const modalStack: { dialog: HTMLDivElement; trigger: HTMLElement | null }[] = [];
+let unlockBody: (() => void) | undefined;
+
+function focusableElements(dialog: HTMLDivElement) {
+  return Array.from(
+    dialog.querySelectorAll<HTMLElement>(
+      'a[href], area[href], button, input, select, textarea, iframe, summary, [tabindex], [contenteditable="true"], audio[controls], video[controls]',
+    ),
+  )
+    .filter(
+      (element) =>
+        element.tabIndex >= 0 &&
+        !element.matches(":disabled") &&
+        !element.closest('[hidden], [inert], [aria-hidden="true"]') &&
+        element.getClientRects().length > 0 &&
+        getComputedStyle(element).visibility === "visible",
+    )
+    .sort((a, b) => (a.tabIndex || Number.MAX_SAFE_INTEGER) - (b.tabIndex || Number.MAX_SAFE_INTEGER));
+}
 
 export function Modal({
   open,
@@ -16,35 +37,154 @@ export function Modal({
   children: ReactNode;
   footer?: ReactNode;
 }) {
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+  const titleId = useId();
+  const [present, setPresent] = useState(false);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLElement | null>(null);
+  const latest = useRef({ open, onClose });
+
+  useLayoutEffect(() => {
+    latest.current = { open, onClose };
   }, [open, onClose]);
 
-  if (!open) return null;
-  return (
-    <div className="wedom-modal fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-[#111315]/40 px-4 py-10" role="presentation" onMouseDown={onClose}>
+  useLayoutEffect(() => {
+    if (open) {
+      if (!present) {
+        // Capture before mounting the portal: a child's autoFocus may move focus during commit.
+        triggerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+        setPresent(true);
+      }
+      return;
+    }
+    if (!present) return;
+    const delay = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : CLOSE_MS;
+    const timer = window.setTimeout(() => setPresent(false), delay);
+    return () => window.clearTimeout(timer);
+  }, [open, present]);
+
+  useLayoutEffect(() => {
+    const dialog = dialogRef.current;
+    if (!present || !dialog) return;
+
+    if (modalStack.length === 0) {
+      const body = document.body;
+      const overflow = body.style.overflow;
+      const paddingRight = body.style.paddingRight;
+      const scrollbar = Math.max(0, window.innerWidth - document.documentElement.clientWidth);
+      const padding = parseFloat(getComputedStyle(body).paddingRight) || 0;
+      body.style.overflow = "hidden";
+      if (scrollbar > 0) body.style.paddingRight = `${padding + scrollbar}px`;
+      unlockBody = () => {
+        body.style.overflow = overflow;
+        body.style.paddingRight = paddingRight;
+      };
+    }
+
+    const entry = { dialog, trigger: triggerRef.current };
+    modalStack.push(entry);
+    if (!dialog.contains(document.activeElement)) {
+      const autofocus = dialog.querySelector<HTMLElement>("[autofocus], [data-autofocus]");
+      (autofocus ?? dialog).focus({ preventScroll: true });
+      if (!dialog.contains(document.activeElement)) dialog.focus({ preventScroll: true });
+    }
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.isComposing || modalStack[modalStack.length - 1] !== entry) return;
+      if (event.key === "Escape") {
+        event.preventDefault();
+        event.stopPropagation();
+        if (latest.current.open) latest.current.onClose();
+        return;
+      }
+      if (event.key !== "Tab") return;
+      const elements = focusableElements(dialog);
+      const first = elements[0];
+      const last = elements[elements.length - 1];
+      const active = document.activeElement;
+      if (!first || !last) {
+        event.preventDefault();
+        dialog.focus({ preventScroll: true });
+      } else if (!elements.includes(active as HTMLElement)) {
+        event.preventDefault();
+        (event.shiftKey ? last : first).focus();
+      } else if (event.shiftKey && active === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && active === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    // Bubble after React handlers so the portaled Select can consume Escape first.
+    window.addEventListener("keydown", onKeyDown);
+
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      const index = modalStack.indexOf(entry);
+      const wasTop = index === modalStack.length - 1;
+      if (index !== -1) modalStack.splice(index, 1);
+      // Preserve the original return target if a parent disappears before its child.
+      for (const modal of modalStack) {
+        if (modal.trigger && dialog.contains(modal.trigger)) modal.trigger = entry.trigger;
+      }
+      if (modalStack.length === 0) {
+        unlockBody?.();
+        unlockBody = undefined;
+      }
+      if (wasTop) {
+        const next = modalStack[modalStack.length - 1];
+        const trigger = entry.trigger;
+        if (trigger?.isConnected && (!next || next.dialog.contains(trigger))) {
+          trigger.focus({ preventScroll: true });
+        } else {
+          next?.dialog.focus({ preventScroll: true });
+        }
+      }
+    };
+  }, [present]);
+
+  if (!present) return null;
+  return createPortal(
+    <div
+      className="wedom-modal fixed inset-0 z-50 flex items-start justify-center overflow-hidden bg-[#111315]/40 px-3 py-3 sm:px-6 sm:py-8"
+      data-state={open ? "open" : "closed"}
+      role="presentation"
+      onPointerDown={(event) => {
+        if (
+          event.target === event.currentTarget &&
+          event.button === 0 &&
+          modalStack[modalStack.length - 1]?.dialog === dialogRef.current &&
+          open
+        ) onClose();
+      }}
+      onClick={(event) => event.stopPropagation()}
+    >
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
-        aria-label={title}
-        className="wedom-dialog w-full max-w-xl border border-line bg-surface"
-        style={{ borderRadius: 6, boxShadow: "0 12px 32px rgba(17, 19, 21, 0.14)" }}
-        onMouseDown={(event) => event.stopPropagation()}
+        aria-labelledby={titleId}
+        tabIndex={-1}
+        className="wedom-dialog flex max-h-[calc(100vh-1.5rem)] w-full max-w-xl flex-col overflow-hidden border border-line bg-surface outline-none supports-[height:100dvh]:max-h-[calc(100dvh-1.5rem)] sm:max-h-[calc(100vh-4rem)] sm:supports-[height:100dvh]:max-h-[calc(100dvh-4rem)]"
+        style={{ borderRadius: "var(--radius-panel, 8px)", boxShadow: "var(--shadow-popover, 0 12px 32px rgba(11, 13, 18, 0.14))" }}
       >
-        <div className="flex items-center justify-between border-b border-line px-5 py-3">
-          <h2 className="text-[16px] font-semibold tracking-[-0.01em] text-ink">{title}</h2>
-          <Button variant="ghost" onClick={onClose} aria-label="Закрыть">
-            Закрыть
-          </Button>
+        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-line px-4 py-2 sm:px-5">
+          <h2 id={titleId} className="min-w-0 break-words text-[16px] font-semibold tracking-[-0.01em] text-ink">{title}</h2>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Закрыть"
+            className="-mr-2 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-[6px] text-secondary hover:bg-canvas hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-navy"
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" aria-hidden="true">
+              <path d="m6 6 12 12M18 6 6 18" />
+            </svg>
+          </button>
         </div>
-        <div className="px-5 py-5">{children}</div>
-        {footer ? <div className="flex justify-end gap-2 border-t border-line bg-canvas px-5 py-3">{footer}</div> : null}
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-5 sm:px-5">{children}</div>
+        {footer ? <div className="flex max-h-[40vh] shrink-0 flex-wrap items-center justify-end gap-2 overflow-y-auto border-t border-line bg-canvas px-4 py-3 sm:px-5">{footer}</div> : null}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

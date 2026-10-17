@@ -3,9 +3,9 @@
 // Buyer cabinet (/lk) over the API. Separate from the staff session: its own token (sessionStorage "wedom.portal.token"),
 // its own data, built only from GET /portal/me which the API scopes to the signed-in buyer. When the API is down the
 // cabinet falls back to the demoStore, like the rest of the app.
-import { demoStore, type DemoState } from "@wedom/shared";
+import { demoStore, type ActionResult, type DemoState } from "@wedom/shared";
 import { useSyncExternalStore } from "react";
-import { API_URL, apiHealthy } from "@/lib/api-client";
+import { API_URL, apiHealthy, errorReason } from "@/lib/api-client";
 
 const KEY = "wedom.portal.token";
 
@@ -115,19 +115,19 @@ async function load(): Promise<boolean> {
 }
 
 /** null = API unavailable (caller falls back to demoStore.loginPortal); otherwise the API's verdict. */
-export async function portalLogin(phone: string): Promise<{ ok: true } | { ok: false; reason: string } | null> {
+export async function portalLogin(phone: string): Promise<ActionResult | null> {
   if (!(await apiHealthy())) return null;
   try {
     const response = await fetch(`${API_URL}/portal/login`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ phone }) });
-    if (response.status === 401) {
-      const body = (await response.json().catch(() => ({}))) as { message?: string };
-      return { ok: false, reason: body.message ?? "" };
+    if (!response.ok) {
+      // A refusal must reach the buyer. Returning null here would retry against the demo state and open
+      // a cabinet the server just denied.
+      return { ok: false, reason: errorReason(await response.json().catch(() => null), response.status) };
     }
-    if (!response.ok) return null;
     writeToken(((await response.json()) as { token: string }).token);
-    return (await load()) ? { ok: true } : null;
+    return (await load()) ? { ok: true } : { ok: false, reason: "Вход подтверждён, но кабинет не открылся. Повторите попытку." };
   } catch {
-    return null;
+    return { ok: false, reason: "Сервер недоступен. Повторите попытку." };
   }
 }
 

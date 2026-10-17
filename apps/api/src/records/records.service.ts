@@ -1,40 +1,21 @@
-import { BadRequestException, ForbiddenException, Injectable } from "@nestjs/common";
+import { BadRequestException, Injectable } from "@nestjs/common";
 import { prisma, type Prisma } from "@wedom/db";
 import type { AuthUser } from "../auth/auth-user";
 import { writeAudit } from "../common/ledger";
 import { newSeqId } from "../common/ids";
 import { toPlain } from "../common/plain";
-import { requireTenantId } from "../common/tenant";
 
-/** kind -> roles allowed to write (empty = every signed-in user). Reading is open to all signed-in users. */
-const KINDS: Record<string, string[]> = {
-  permissions: ["director"],
-  online_payment: [],
-  campaign: [],
-  link: [],
-  task_meta: [],
-  client_scan: [],
-};
-
+/** Access per kind is decided by RecordPermissionGuard from the saved role matrix; this service only stores data. */
 @Injectable()
 export class RecordsService {
-  private check(kind: string, user?: AuthUser) {
-    if (!(kind in KINDS)) throw new BadRequestException("Unknown record kind");
-    if (user && KINDS[kind].length > 0 && !KINDS[kind].includes(user.role)) throw new ForbiddenException("Only a director can change this");
-  }
-
-  async list(kind: string): Promise<unknown> {
-    this.check(kind);
-    const tenantId = await requireTenantId();
+  async list(tenantId: string, kind: string): Promise<unknown> {
     const rows = await prisma.appRecord.findMany({ where: { tenantId, kind }, orderBy: { createdAt: "asc" } });
     return toPlain(rows.map((row) => ({ id: row.id, key: row.key, data: row.data, createdBy: row.createdBy, createdAt: row.createdAt, updatedAt: row.updatedAt })));
   }
 
   /** Upsert by (kind, key); a missing key creates a new record. */
-  async save(kind: string, key: string | undefined, data: unknown, user: AuthUser): Promise<unknown> {
-    this.check(kind, user);
-    if (JSON.stringify(data ?? null).length > 60_000) throw new BadRequestException("Record is too large");
-    const tenantId = await requireTenantId();
+  async save(tenantId: string, kind: string, key: string | undefined, data: unknown, user: AuthUser): Promise<unknown> {
+    if (JSON.stringify(data ?? null).length > 60_000) throw new BadRequestException("Запись слишком большая");
     const recordKey = key || newSeqId("rk");
     return prisma.$transaction(async (tx) => {
       const existing = await tx.appRecord.findUnique({ where: { tenantId_kind_key: { tenantId, kind, key: recordKey } } });

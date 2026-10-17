@@ -3,6 +3,7 @@
 import { useState } from "react";
 import type { SmsTemplate } from "@wedom/shared";
 import { Button, DataTable, KpiGrid, Modal, PageHeader, Panel, SelectField, TextArea, TextField, type DataColumn } from "@wedom/ui";
+import { useCan } from "@/lib/permissions";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
 
 const VARIABLES = ["{client_name}", "{amount}", "{due_date}", "{contract_num}", "{lk_url}"] as const;
@@ -48,6 +49,7 @@ const COLUMNS: DataColumn<SmsRow>[] = [
 
 export default function SmsPage() {
   const state = useDemo();
+  const can = useCan("sms");
   const [open, setOpen] = useState(false);
   const rows = state.smsTemplates.map((row, index) => ({ ...row, n: index + 1 }));
 
@@ -57,9 +59,11 @@ export default function SmsPage() {
         title="SMS шаблоны"
         description="Тексты для SMS и WhatsApp."
         actions={
-          <Button variant="primary" onClick={() => setOpen(true)}>
-            + Шаблон
-          </Button>
+          can.create ? (
+            <Button variant="primary" onClick={() => setOpen(true)}>
+              + Шаблон
+            </Button>
+          ) : null
         }
       />
       <KpiGrid items={[{ label: "Шаблоны", value: String(rows.length) }]} />
@@ -71,7 +75,7 @@ export default function SmsPage() {
           </span>
         ))}
       </Panel>
-      <DataTable exportName="sms" rows={rows} columns={COLUMNS} getRowId={(row) => row.id} empty="Нет шаблонов" />
+      <DataTable exportName={can.export ? "sms" : undefined} rows={rows} columns={COLUMNS} getRowId={(row) => row.id} empty="Нет шаблонов" />
       {open ? <SmsModal onClose={() => setOpen(false)} /> : null}
     </>
   );
@@ -82,14 +86,22 @@ function SmsModal({ onClose }: { onClose: () => void }) {
   const [name, setName] = useState("");
   const [channel, setChannel] = useState<Channel>("sms");
   const [body, setBody] = useState("");
+  const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
-  function submit() {
+  async function submit() {
+    if (saving) return;
     if (!name.trim() || !body.trim()) {
       setError("Укажите название и текст.");
       return;
     }
-    actions.addSmsTemplate({ name: name.trim(), channel, body: body.trim() });
+    setSaving(true);
+    const result = await actions.addSmsTemplate({ name: name.trim(), channel, body: body.trim() });
+    setSaving(false);
+    if (!result.ok) {
+      setError(result.reason);
+      return;
+    }
     onClose();
   }
 
@@ -101,8 +113,8 @@ function SmsModal({ onClose }: { onClose: () => void }) {
       footer={
         <>
           <Button onClick={onClose}>Отмена</Button>
-          <Button variant="primary" onClick={submit}>
-            Сохранить
+          <Button variant="primary" disabled={saving} onClick={submit}>
+            {saving ? "Сохраняю…" : "Сохранить"}
           </Button>
         </>
       }

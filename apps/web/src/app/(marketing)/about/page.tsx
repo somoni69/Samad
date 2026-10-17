@@ -4,7 +4,7 @@ import { ActionLink, CARD_SHADOW, Card, CardGrid, CtaBand, Icon, IconTile, MODUL
 
 export const metadata: Metadata = {
   title: "О нас",
-  description: "WeDom: учёт застройщика от таблиц Excel до одной базы. Демо-контакты стенда.",
+  description: "WeEstate: учёт застройщика от таблиц Excel до одной базы. Демо-контакты стенда.",
 };
 
 const DEMO_PHONE = "+992 91 700 10 01";
@@ -43,7 +43,7 @@ export default function AboutPage() {
     <main>
       <MarketingHero
         title="О продукте"
-        lead="WeDom собирает шахматку, договоры, кассу в сомони и долларах, стройку и квартплату сданного дома в одну базу."
+        lead="WeEstate собирает шахматку, договоры, кассу в сомони и долларах, стройку и квартплату сданного дома в одну базу."
         actions={
           <>
             <ActionLink href="/app/today">Открыть демо</ActionLink>
@@ -95,7 +95,7 @@ export default function AboutPage() {
           <div className="border border-tint-line bg-tint p-5" style={{ borderRadius: 6 }}>
             <div className="text-[13px] font-medium text-navy">Стало</div>
             <p className="mt-3 text-[15px] leading-7 text-ink">
-              WeDom держит помещение, договор, кассу, склад, график стройки и квартплату вместе. Это самостоятельный продукт. Чужие реквизиты и чужой ИНН здесь не публикуются.
+              WeEstate держит помещение, договор, кассу, склад, график стройки и квартплату вместе. Это самостоятельный продукт. Чужие реквизиты и чужой ИНН здесь не публикуются.
             </p>
           </div>
         </div>
@@ -155,7 +155,7 @@ export default function AboutPage() {
           Это контакты демо-стенда, не карточка зарегистрированной компании. ИНН и юридический адрес здесь не указаны.
         </p>
       </Section>
-      <CtaBand title="Откройте демо" text="Демо заполнено объектами и открывается без пароля.">
+      <CtaBand title="Откройте демо" text="Демо заполнено объектами: вход по почте сотрудника, пароль показан на странице входа.">
         <ActionLink href="/app/today" tone="inverse">
           Открыть демо
         </ActionLink>

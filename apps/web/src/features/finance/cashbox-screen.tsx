@@ -11,6 +11,7 @@ import {
 } from "@wedom/shared";
 import { Badge, Button, DataTable, FilterBar, KpiGrid, Modal, NumberField, PageHeader, PeriodFilter, SelectField, Tabs, TextField, type DataColumn } from "@wedom/ui";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
+import { useCan } from "@/lib/permissions";
 import { escapeHtml, openPrint } from "@/features/print/open-print";
 import { parseAmount } from "./convert";
 import { downloadCsv } from "./csv";
@@ -49,6 +50,11 @@ const MODE_TITLE: Record<CashType, string> = {
   transfer: "Перевод",
 };
 
+/** One wording for the order status in the journal print and in the CSV export. */
+function statusLabel(tx: CashTransaction): string {
+  return tx.status === "liquidated" ? "Ликвидирован" : "Проведён";
+}
+
 export function CashboxScreen() {
   const state = useDemo();
   const actions = useDemoActions();
@@ -63,6 +69,8 @@ export function CashboxScreen() {
   const [projectFilter, setProjectFilter] = useState("");
   const [range, setRange] = useState({ from: "", to: "" });
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const can = useCan("cashbox");
 
   const rows = useMemo(() => {
     return state.cashTx
@@ -114,8 +122,8 @@ export function CashboxScreen() {
     }));
   }
 
-  function submitCash() {
-    if (!mode) return;
+  async function submitCash() {
+    if (!mode || saving) return;
     const amount = parseAmount(draft.amount);
     if (!draft.txDate) {
       setFormError("Укажите дату");
@@ -141,7 +149,8 @@ export function CashboxScreen() {
       setFormError("Второй счёт должен отличаться от первого");
       return;
     }
-    actions.postCash({
+    setSaving(true);
+    const result = await actions.postCash({
       type: mode,
       accountId: draft.accountId,
       counterAccountId: needsCounter ? draft.counterAccountId : undefined,
@@ -153,16 +162,27 @@ export function CashboxScreen() {
       purpose: draft.purpose.trim(),
       txDate: draft.txDate,
     });
+    setSaving(false);
+    if (!result.ok) {
+      setFormError(result.reason);
+      return;
+    }
     setMode(null);
   }
 
-  function submitLiquidation() {
-    if (!liquidateId) return;
+  async function submitLiquidation() {
+    if (!liquidateId || saving) return;
     if (!reason.trim()) {
       setLiquidateError("Укажите причину ликвидации");
       return;
     }
-    actions.liquidateCash(liquidateId, reason.trim());
+    setSaving(true);
+    const result = await actions.liquidateCash(liquidateId, reason.trim());
+    setSaving(false);
+    if (!result.ok) {
+      setLiquidateError(result.reason);
+      return;
+    }
     setLiquidateId(null);
     setReason("");
     setLiquidateError("");
@@ -192,17 +212,18 @@ export function CashboxScreen() {
   }
 
   function printJournal() {
+    // The journal lists liquidated orders too, so the paper copy has to say which ones are cancelled.
     const body = rows
-      .map(
-        (tx) =>
-          `<tr><td class="num">${escapeHtml(tx.number)}</td><td class="num">${escapeHtml(formatDate(tx.txDate))}</td><td>${escapeHtml(CASH_TYPE_LABEL[tx.type])}</td><td>${escapeHtml(accountLabel(state, tx.accountId) || "—")}</td><td class="num right">${escapeHtml(formatMoney(tx.amount, tx.currency))}</td><td>${escapeHtml(tx.purpose)}</td></tr>`,
-      )
+      .map((tx) => {
+        const status = tx.liquidationReason ? `${statusLabel(tx)}: ${tx.liquidationReason}` : statusLabel(tx);
+        return `<tr><td class="num">${escapeHtml(tx.number)}</td><td class="num">${escapeHtml(formatDate(tx.txDate))}</td><td>${escapeHtml(CASH_TYPE_LABEL[tx.type])}</td><td>${escapeHtml(accountLabel(state, tx.accountId) || "—")}</td><td class="num right">${escapeHtml(formatMoney(tx.amount, tx.currency))}</td><td>${escapeHtml(tx.purpose)}</td><td>${escapeHtml(status)}</td></tr>`;
+      })
       .join("");
     openPrint(
       "Журнал кассы",
       `<h1>Журнал кассы</h1>
 <table>
-<thead><tr><th>Номер</th><th>Дата</th><th>Тип</th><th>Счёт</th><th class="right">Сумма</th><th>Назначение</th></tr></thead>
+<thead><tr><th>Номер</th><th>Дата</th><th>Тип</th><th>Счёт</th><th class="right">Сумма</th><th>Назначение</th><th>Статус</th></tr></thead>
 <tbody>${body}</tbody>
 </table>`,
     );
@@ -225,7 +246,7 @@ export function CashboxScreen() {
           formatDate(tx.txDate),
           tx.number,
           CASH_TYPE_LABEL[tx.type],
-          tx.status === "liquidated" ? "Ликвидирован" : "Проведён",
+          statusLabel(tx),
           account?.name ?? "",
           projectLabel(state, tx.projectId),
           txParty(state, tx),
@@ -239,7 +260,7 @@ export function CashboxScreen() {
     ]);
   }
 
-  const columns: DataColumn<CashTransaction>[] = [
+  const allColumns: DataColumn<CashTransaction>[] = [
     {
       id: "date",
       header: "Дата",
@@ -324,6 +345,7 @@ export function CashboxScreen() {
         ),
     },
   ];
+  const columns = allColumns.filter((column) => column.id !== "action" || can.liquidate);
 
   return (
     <>
@@ -332,14 +354,22 @@ export function CashboxScreen() {
         description="Ордера прихода, расхода, обмена и перевода. Остатки показаны по каждому счёту. Ликвидация требует причину и оставляет ордер в журнале."
         actions={
           <>
-            <Button variant="primary" onClick={() => openMode("income")}>+ Приход</Button>
-            <Button onClick={() => openMode("expense")}>- Расход</Button>
-            <Button onClick={() => openMode("exchange")}>Обмен</Button>
-            <Button onClick={() => openMode("transfer")}>Перевод</Button>
-            <Button variant="secondary" onClick={printCash} disabled={printDisabled}>
-              Печать
-            </Button>
-            <Button onClick={exportCsv}>CSV</Button>
+            {can.create ? (
+              <>
+                <Button variant="primary" onClick={() => openMode("income")}>+ Приход</Button>
+                <Button onClick={() => openMode("expense")}>- Расход</Button>
+                <Button onClick={() => openMode("exchange")}>Обмен</Button>
+                <Button onClick={() => openMode("transfer")}>Перевод</Button>
+              </>
+            ) : null}
+            {can.export ? (
+              <>
+                <Button variant="secondary" onClick={printCash} disabled={printDisabled}>
+                  Печать
+                </Button>
+                <Button onClick={exportCsv}>CSV</Button>
+              </>
+            ) : null}
           </>
         }
       />
@@ -401,8 +431,8 @@ export function CashboxScreen() {
         footer={
           <>
             <Button onClick={() => setMode(null)}>Отмена</Button>
-            <Button variant="primary" type="submit" form="cash-form" disabled={!state.accounts.length}>
-              Провести
+            <Button variant="primary" type="submit" form="cash-form" disabled={!state.accounts.length || saving}>
+              {saving ? "Провожу…" : "Провести"}
             </Button>
           </>
         }
@@ -517,8 +547,8 @@ export function CashboxScreen() {
             >
               Отмена
             </Button>
-            <Button variant="danger" type="submit" form="liquidate-form">
-              Ликвидировать
+            <Button variant="danger" type="submit" form="liquidate-form" disabled={saving}>
+              {saving ? "Ликвидирую…" : "Ликвидировать"}
             </Button>
           </>
         }

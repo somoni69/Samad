@@ -34,6 +34,7 @@ function ContractBody({ contractId }: { contractId: string }) {
   const [amount, setAmount] = useState("");
   const [paidAt, setPaidAt] = useState(state.today);
   const [purpose, setPurpose] = useState("Рассрочка");
+  const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   if (!contract) return null;
 
@@ -47,20 +48,27 @@ function ContractBody({ contractId }: { contractId: string }) {
     .filter((item) => item.contractId === contract.id)
     .sort((a, b) => a.installmentNumber - b.installmentNumber);
 
-  function submit(event: FormEvent) {
+  async function submit(event: FormEvent) {
     event.preventDefault();
+    if (saving) return;
     const value = Number(amount.trim().replace(/\s/g, "").replace(",", "."));
     if (!Number.isFinite(value) || value <= 0 || !paidAt) {
       setError("Укажите сумму и дату платежа");
       return;
     }
-    actions.postPayment({
+    setSaving(true);
+    const result = await actions.postPayment({
       contractId,
       amount: value,
       paidAt,
       paymentType: "installment",
       purpose: purpose.trim() || "Рассрочка",
     });
+    setSaving(false);
+    if (!result.ok) {
+      setError(result.reason);
+      return;
+    }
     setAmount("");
     setError("");
   }
@@ -142,8 +150,8 @@ function ContractBody({ contractId }: { contractId: string }) {
             </p>
           ) : null}
           <div className="col-span-2 flex justify-end">
-            <Button variant="primary" type="submit">
-              Провести платёж
+            <Button variant="primary" type="submit" disabled={saving}>
+              {saving ? "Провожу…" : "Провести платёж"}
             </Button>
           </div>
         </form>

@@ -1,8 +1,9 @@
 "use client";
 
-import { isValidElement, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { isValidElement, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { flexRender, getCoreRowModel, getSortedRowModel, useReactTable, type ColumnDef, type SortingState } from "@tanstack/react-table";
 import { cn } from "./cn";
+import { Select } from "./select";
 
 export interface DataColumn<T> {
   id: string;
@@ -45,7 +46,7 @@ function download(filename: string, lines: string[]) {
 }
 
 const toolButton =
-  "inline-flex h-11 items-center gap-1 border border-line bg-surface px-2.5 text-[12px] text-ink transition-colors duration-[120ms] hover:border-strong hover:bg-canvas disabled:opacity-50 md:h-7";
+  "inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-[6px] border border-line bg-surface px-3 text-[12px] font-medium text-secondary transition-colors duration-[var(--motion-fast)] hover:border-strong hover:bg-canvas hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-navy disabled:pointer-events-none disabled:opacity-50 motion-reduce:transition-none md:h-8";
 
 export function DataTable<T>({
   rows,
@@ -83,15 +84,20 @@ export function DataTable<T>({
   const [totals, setTotals] = useState(true);
   const [pageSize, setPageSize] = useState(initialPageSize);
   const [page, setPage] = useState(0);
+  const [printing, setPrinting] = useState(false);
   const pickerRef = useRef<HTMLDivElement>(null);
+  const pickerButtonRef = useRef<HTMLButtonElement>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
+  const pickerId = useId();
 
   const shown = useMemo(() => columns.filter((column) => !hidden.includes(column.id)), [columns, hidden]);
   const showSearch = search ?? rows.length > 8;
   const showPicker = columnPicker ?? columns.length > 5;
+  const needsSearchText = showSearch || Boolean(query);
 
   const texts = useMemo(
     () =>
-      showSearch || query
+      needsSearchText
         ? rows.map((row) =>
             columns
               .map((column) => {
@@ -102,7 +108,7 @@ export function DataTable<T>({
               .toLowerCase(),
           )
         : null,
-    [rows, columns, showSearch, query],
+    [rows, columns, needsSearchText],
   );
   const needle = query.trim().toLowerCase();
   const filtered = useMemo(() => (needle && texts ? rows.filter((_, index) => texts[index]?.includes(needle)) : rows), [rows, texts, needle]);
@@ -133,17 +139,41 @@ export function DataTable<T>({
   const current = Math.min(page, pages - 1);
   const first = model.length === 0 ? 0 : current * pageSize + 1;
   const last = Math.min(model.length, (current + 1) * pageSize);
-  const visible = model.slice(current * pageSize, current * pageSize + pageSize);
+  const visible = printing ? model : model.slice(current * pageSize, current * pageSize + pageSize);
 
   useEffect(() => setPage(0), [needle, pageSize, sorting]);
   useEffect(() => {
+    if (!printing) return;
+    const restore = () => setPrinting(false);
+    window.addEventListener("afterprint", restore, { once: true });
+    // The extra rows must reach the DOM before the dialog opens: window.print() blocks this task.
+    const frame = requestAnimationFrame(() => {
+      window.print();
+      restore();
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("afterprint", restore);
+    };
+  }, [printing]);
+  useEffect(() => {
     if (!pickerOpen) return;
-    const close = (event: MouseEvent) => {
+    pickerRef.current?.querySelector<HTMLInputElement>("input:not(:disabled)")?.focus({ preventScroll: true });
+    const close = (event: Event) => {
       if (pickerRef.current && !pickerRef.current.contains(event.target as Node)) setPickerOpen(false);
     };
-    document.addEventListener("mousedown", close);
-    return () => document.removeEventListener("mousedown", close);
+    document.addEventListener("pointerdown", close);
+    document.addEventListener("focusin", close);
+    return () => {
+      document.removeEventListener("pointerdown", close);
+      document.removeEventListener("focusin", close);
+    };
   }, [pickerOpen]);
+
+  function clearSearch() {
+    setQuery("");
+    searchRef.current?.focus();
+  }
 
   function exportExcel() {
     const sorted = model.map((row) => row.original);
@@ -163,43 +193,71 @@ export function DataTable<T>({
 
   const hasFooter = shown.some((column) => column.footer);
   const hasTools = showSearch || showPicker || exportName || toolbar || hasFooter;
+  const showPagination = model.length > 10 || Boolean(needle) || filtered.length !== rows.length;
 
   return (
-    <div className="border border-line bg-surface" style={{ borderRadius: 6, boxShadow: "0 1px 2px rgba(11, 13, 18, 0.04)" }}>
+    <div className="min-w-0 border border-line bg-surface" style={{ borderRadius: "var(--radius-panel, 8px)", boxShadow: "var(--shadow-panel, 0 1px 2px rgba(11, 13, 18, 0.025))" }}>
       {hasTools ? (
-        <div className="flex flex-wrap items-center gap-2 border-b border-line px-2 py-1.5 print:hidden">
+        <div className="flex flex-wrap items-center gap-3 rounded-t-[8px] border-b border-line px-3 py-3 print:hidden">
           {toolbar}
           {showSearch ? (
-            <input
-              type="search"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder="Поиск"
-              aria-label="Поиск по таблице"
-              className="h-11 w-full min-w-0 border border-line bg-surface px-2 text-[13px] text-ink outline-none transition-[border-color,box-shadow] duration-[120ms] placeholder:text-muted hover:border-strong focus:border-navy focus:shadow-[0_0_0_3px_#d2dffa] sm:w-56 md:h-7 md:text-[12px]"
-              style={{ borderRadius: 6 }}
-            />
+            <div className="flex h-11 w-full min-w-0 items-center gap-2 rounded-[6px] border border-line bg-surface pl-3 transition-[border-color,box-shadow] duration-[var(--motion-fast)] focus-within:border-navy focus-within:shadow-[0_0_0_3px_#d2dffa] hover:border-strong focus-within:hover:border-navy motion-reduce:transition-none sm:w-60 md:h-8">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" aria-hidden="true" className="shrink-0 text-muted">
+                <circle cx="10.5" cy="10.5" r="6.5" />
+                <path d="m16 16 4.5 4.5" />
+              </svg>
+              <input
+                ref={searchRef}
+                type="search"
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder="Поиск по таблице"
+                aria-label="Поиск по таблице"
+                className="h-full w-full min-w-0 flex-1 bg-transparent pr-2 text-[13px] text-ink outline-none placeholder:text-muted focus-visible:outline-none md:text-[12px] [&::-webkit-search-cancel-button]:appearance-none [&::-webkit-search-decoration]:appearance-none"
+              />
+              {query ? (
+                <button type="button" onClick={clearSearch} aria-label="Очистить поиск" className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-[6px] text-secondary hover:bg-canvas hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-navy md:h-8 md:w-8">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" aria-hidden="true">
+                    <path d="m6 6 12 12M18 6 6 18" />
+                  </svg>
+                </button>
+              ) : null}
+            </div>
           ) : null}
-          <div className="ml-auto flex flex-wrap items-center gap-2">
+          <div className="relative ml-auto flex flex-wrap items-center gap-2">
             {hasFooter ? (
-              <button type="button" className={toolButton} style={{ borderRadius: 6 }} aria-pressed={totals} onClick={() => setTotals((value) => !value)}>
+              <button type="button" className={toolButton} aria-pressed={totals} onClick={() => setTotals((value) => !value)}>
                 {totals ? "Скрыть итоги" : "Показать итоги"}
               </button>
             ) : null}
             {showPicker ? (
-              <div ref={pickerRef} className="relative">
-                <button type="button" className={toolButton} style={{ borderRadius: 6 }} aria-expanded={pickerOpen} onClick={() => setPickerOpen((value) => !value)}>
+              <div
+                ref={pickerRef}
+                onKeyDown={(event) => {
+                  if (pickerOpen && event.key === "Escape") {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    setPickerOpen(false);
+                    pickerButtonRef.current?.focus();
+                  }
+                }}
+              >
+                <button ref={pickerButtonRef} type="button" className={toolButton} aria-haspopup="dialog" aria-controls={pickerOpen ? pickerId : undefined} aria-expanded={pickerOpen} onClick={() => setPickerOpen((value) => !value)}>
                   {hidden.length ? `Колонки · ${shown.length}/${columns.length}` : "Все колонки"}
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="text-muted">
+                    <path d="m6 9 6 6 6-6" />
+                  </svg>
                 </button>
                 {pickerOpen ? (
-                  <div className="absolute right-0 z-20 mt-1 max-h-72 w-56 overflow-auto border border-line bg-surface p-1.5 text-[13px]" style={{ borderRadius: 6, boxShadow: "0 8px 24px rgba(11, 13, 18, 0.12)" }}>
+                  <div id={pickerId} role="dialog" aria-label="Видимые колонки" data-state="open" className="wedom-popover absolute right-0 top-full z-20 mt-1.5 max-h-72 w-56 max-w-[calc(100vw-2rem)] origin-top-right overflow-auto overscroll-contain border border-line bg-surface p-1.5 text-[13px]" style={{ borderRadius: "var(--radius-panel, 8px)", boxShadow: "var(--shadow-popover, 0 8px 24px rgba(11, 13, 18, 0.12))" }}>
+                    <div className="px-2 py-1.5 text-[11px] font-medium text-muted">Видимые колонки</div>
                     {columns.map((column) => {
                       const on = !hidden.includes(column.id);
                       return (
-                        <label key={column.id} className="flex h-9 cursor-pointer items-center gap-2 px-1.5 hover:bg-canvas md:h-7" style={{ borderRadius: 4 }}>
+                        <label key={column.id} className="flex min-h-11 cursor-pointer items-center gap-2 rounded-[6px] px-2 hover:bg-canvas focus-within:bg-tint md:min-h-8">
                           <input
                             type="checkbox"
-                            className="h-4 w-4 accent-[#2B5ED3]"
+                            className="h-4 w-4 shrink-0 accent-[#2B5ED3] disabled:cursor-not-allowed disabled:opacity-50"
                             checked={on}
                             disabled={on && shown.length === 1}
                             onChange={() => setHidden((list) => (on ? [...list, column.id] : list.filter((id) => id !== column.id)))}
@@ -209,9 +267,11 @@ export function DataTable<T>({
                       );
                     })}
                     {hidden.length ? (
-                      <button type="button" className="mt-1 h-9 w-full text-[12px] text-navy hover:bg-canvas md:h-7" style={{ borderRadius: 4 }} onClick={() => setHidden([])}>
-                        Показать все
-                      </button>
+                      <div className="mt-1 border-t border-line pt-1">
+                        <button type="button" className="h-11 w-full rounded-[6px] text-[12px] font-medium text-navy hover:bg-tint md:h-8" onClick={() => setHidden([])}>
+                          Показать все
+                        </button>
+                      </div>
                     ) : null}
                   </div>
                 ) : null}
@@ -219,10 +279,10 @@ export function DataTable<T>({
             ) : null}
             {exportName ? (
               <>
-                <button type="button" className={toolButton} style={{ borderRadius: 6 }} onClick={exportExcel}>
+                <button type="button" className={toolButton} onClick={exportExcel}>
                   Excel
                 </button>
-                <button type="button" className={toolButton} style={{ borderRadius: 6 }} onClick={() => window.print()}>
+                <button type="button" className={toolButton} onClick={() => setPrinting(true)}>
                   Печать
                 </button>
               </>
@@ -230,8 +290,8 @@ export function DataTable<T>({
           </div>
         </div>
       ) : null}
-      <div className="overflow-auto print:max-h-none print:overflow-visible" style={{ maxHeight: "calc(100vh - 236px)" }}>
-        <table className="w-full border-separate border-spacing-0 text-left text-[13px]">
+      <div className={cn("max-h-[calc(100vh-236px)] overflow-auto print:max-h-none print:overflow-visible", !hasTools && "rounded-t-[8px]", !showPagination && "rounded-b-[8px]")}>
+        <table className="w-full border-separate border-spacing-0 text-left text-[13px] leading-5">
           <thead className="sticky top-0 z-10">
             {table.getHeaderGroups().map((group) => (
               <tr key={group.id}>
@@ -243,10 +303,10 @@ export function DataTable<T>({
                       key={header.id}
                       style={{ width: source?.width }}
                       aria-sort={dir === "asc" ? "ascending" : dir === "desc" ? "descending" : undefined}
-                      className={cn("border-b border-line bg-subtle px-2 text-[12px] font-medium text-secondary", height, source?.numeric && "num text-right")}
+                      className={cn("border-b border-line bg-canvas px-3 text-[12px] font-medium text-secondary", height, source?.numeric && "num text-right")}
                     >
                       {header.column.getCanSort() ? (
-                        <button type="button" className={cn("inline-flex min-h-11 w-full items-center gap-1 hover:text-ink md:min-h-0", source?.numeric && "justify-end")} onClick={header.column.getToggleSortingHandler()}>
+                        <button type="button" className={cn("inline-flex h-full w-full items-center gap-1.5 rounded-[6px] text-left hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-navy", dense ? "min-h-7" : "min-h-[34px]", source?.numeric && "justify-end")} onClick={header.column.getToggleSortingHandler()}>
                           {flexRender(header.column.columnDef.header, header.getContext())}
                           <span aria-hidden className={cn("text-[10px] leading-none", dir ? "text-navy" : "text-strong")}>
                             {dir === "asc" ? "▲" : dir === "desc" ? "▼" : "↕"}
@@ -264,21 +324,40 @@ export function DataTable<T>({
           <tbody>
             {model.length === 0 ? (
               <tr>
-                <td colSpan={shown.length} className="px-3 py-12 text-center text-[13px] text-secondary">
-                  {needle ? "Ничего не найдено" : empty}
+                <td colSpan={Math.max(1, shown.length)} className="px-4 py-12 text-center text-[13px] text-secondary">
+                  <div className="flex flex-col items-center gap-2">
+                    <span className="font-medium text-ink">{needle ? "Ничего не найдено" : empty}</span>
+                    {needle ? (
+                      <>
+                        <span className="text-[12px] text-muted">Измените запрос или сбросьте поиск</span>
+                        <button type="button" className={cn(toolButton, "mt-2 text-navy")} onClick={clearSearch}>Сбросить поиск</button>
+                      </>
+                    ) : null}
+                  </div>
                 </td>
               </tr>
             ) : (
               visible.map((row) => (
                 <tr
                   key={row.id}
-                  className={cn("transition-colors duration-100 even:bg-[#fafbfd] hover:bg-[#eff3fb]", onRowClick && "cursor-pointer")}
-                  onClick={onRowClick ? () => onRowClick(row.original) : undefined}
+                  tabIndex={onRowClick ? 0 : undefined}
+                  aria-keyshortcuts={onRowClick ? "Enter Space" : undefined}
+                  className={cn("even:bg-canvas/40 hover:bg-tint/60", onRowClick && "cursor-pointer focus-visible:bg-tint focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-navy")}
+                  onClick={onRowClick ? (event) => {
+                    const control = (event.target as Element).closest('a, button, input, select, textarea, label, [role="button"], [role="link"], [role="checkbox"], [role="combobox"], [contenteditable="true"], [tabindex]');
+                    if (control && control !== event.currentTarget) return;
+                    onRowClick(row.original);
+                  } : undefined}
+                  onKeyDown={onRowClick ? (event) => {
+                    if (event.target !== event.currentTarget || event.defaultPrevented || (event.key !== "Enter" && event.key !== " ")) return;
+                    event.preventDefault();
+                    onRowClick(row.original);
+                  } : undefined}
                 >
                   {row.getVisibleCells().map((cell, index) => {
                     const source = shown[index];
                     return (
-                      <td key={cell.id} className={cn("border-b border-line px-2 text-ink", height, source?.numeric && "num whitespace-nowrap text-right")}>
+                      <td key={cell.id} className={cn("border-b border-line px-3 text-ink", height, source?.numeric && "num whitespace-nowrap text-right")}>
                         {flexRender(cell.column.columnDef.cell, cell.getContext())}
                       </td>
                     );
@@ -291,7 +370,7 @@ export function DataTable<T>({
             <tfoot className="sticky bottom-0 z-10">
               <tr>
                 {shown.map((column, index) => (
-                  <td key={column.id} className={cn("border-t border-line bg-subtle px-2 font-medium text-ink", height, column.numeric && "num text-right")}>
+                  <td key={column.id} className={cn("border-t border-line bg-subtle px-3 font-medium text-ink", height, column.numeric && "num text-right")}>
                     {column.footer ? column.footer(filtered) : index === 0 ? "Итого" : null}
                   </td>
                 ))}
@@ -300,44 +379,45 @@ export function DataTable<T>({
           ) : null}
         </table>
       </div>
-      {model.length > 10 || filtered.length !== rows.length ? (
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line px-2 py-1.5 text-[12px] text-secondary print:hidden">
-          <span className="num">
+      {showPagination ? (
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-b-[8px] border-t border-line px-3 py-2.5 text-[12px] text-secondary print:hidden">
+          <span className="num" role="status" aria-live="polite" aria-atomic="true">
             {first}–{last} из {model.length}
             {filtered.length !== rows.length ? ` (всего ${rows.length})` : ""}
           </span>
           <div className="flex flex-wrap items-center gap-2">
-            <label className="flex items-center gap-1">
+            <label className="flex items-center gap-2">
               Строк
-              <select value={pageSize} onChange={(event) => setPageSize(Number(event.target.value))} className="h-11 border border-line bg-surface px-1 text-[12px] text-ink md:h-7" style={{ borderRadius: 4 }}>
+              <Select size="sm" aria-label="Строк на странице" value={pageSize} onChange={(event) => setPageSize(Number(event.target.value))} className="min-w-16">
                 {PAGE_SIZES.map((size) => (
                   <option key={size} value={size}>
                     {size}
                   </option>
                 ))}
-              </select>
+              </Select>
             </label>
-            <span className="num">
+            <span className="num whitespace-nowrap">
               Стр. {current + 1} из {pages}
             </span>
-            {([
-              ["«", 0, "Первая страница"],
-              ["‹", current - 1, "Предыдущая страница"],
-              ["›", current + 1, "Следующая страница"],
-              ["»", pages - 1, "Последняя страница"],
-            ] as const).map(([label, target, name]) => (
-              <button
-                key={label}
-                type="button"
-                aria-label={name}
-                disabled={target < 0 || target > pages - 1 || target === current}
-                onClick={() => setPage(target)}
-                className="inline-flex h-11 w-11 items-center justify-center border border-line bg-surface text-[14px] text-ink transition-colors duration-[120ms] hover:border-strong hover:bg-canvas disabled:opacity-40 md:h-7 md:w-7"
-                style={{ borderRadius: 4 }}
-              >
-                {label}
-              </button>
-            ))}
+            <nav aria-label="Страницы таблицы" className="flex items-center gap-1">
+              {([
+                ["«", 0, "Первая страница"],
+                ["‹", current - 1, "Предыдущая страница"],
+                ["›", current + 1, "Следующая страница"],
+                ["»", pages - 1, "Последняя страница"],
+              ] as const).map(([label, target, name]) => (
+                <button
+                  key={label}
+                  type="button"
+                  aria-label={name}
+                  disabled={target < 0 || target > pages - 1 || target === current}
+                  onClick={() => setPage(target)}
+                  className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-[6px] border border-line bg-surface text-[16px] text-secondary transition-colors duration-[var(--motion-fast)] hover:border-strong hover:bg-canvas hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-navy disabled:pointer-events-none disabled:opacity-40 motion-reduce:transition-none md:h-8 md:w-8"
+                >
+                  {label}
+                </button>
+              ))}
+            </nav>
           </div>
         </div>
       ) : null}

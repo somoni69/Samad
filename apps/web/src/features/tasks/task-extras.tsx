@@ -2,9 +2,10 @@
 
 import { useState } from "react";
 import type { DemoState, TaskBucket } from "@wedom/shared";
-import { Button } from "@wedom/ui";
+import { Button, Select, SelectField } from "@wedom/ui";
+import { run } from "@/lib/action-feedback";
 import { scanObjectUrl, uploadScan, useRecords, type RecordRow } from "@/lib/records";
-import { useDemoActions } from "@/lib/use-demo";
+import { useDemo, useDemoActions } from "@/lib/use-demo";
 
 export type TaskMeta = {
   taskId: string;
@@ -28,11 +29,23 @@ export function useTaskMeta() {
 }
 
 /** Start / progress / 100% / repeat / attachments for one task card. Extras live in task_meta records, the task itself stays in the task store. */
-export function TaskExtras({ task, meta, save }: { task: Task; meta?: TaskMeta; save: (data: TaskMeta, key?: string) => Promise<void> }) {
+export function TaskExtras({
+  task,
+  meta,
+  save,
+  canEdit = true,
+}: {
+  task: Task;
+  meta?: TaskMeta;
+  save: (data: TaskMeta, key?: string) => Promise<void>;
+  canEdit?: boolean;
+}) {
+  const state = useDemo();
   const actions = useDemoActions();
   const [open, setOpen] = useState(false);
   const [error, setError] = useState("");
   const current: TaskMeta = { taskId: task.id, ...EMPTY, ...meta };
+  const employees = state.employees.filter((employee) => employee.status === "active");
   const write = (patch: Partial<TaskMeta>) => save({ ...current, ...patch }, task.id).catch((failure) => setError(failure instanceof Error ? failure.message : "Не удалось сохранить"));
 
   async function attach(files: FileList | null) {
@@ -46,11 +59,14 @@ export function TaskExtras({ task, meta, save }: { task: Task; meta?: TaskMeta; 
     if (added.length) await write({ files: [...current.files, ...added].slice(0, 6) });
   }
 
-  function finish() {
+  async function finish() {
     void write({ started: true, progress: 100 });
-    if (!task.done) actions.toggleTask(task.id);
+    if (!task.done) {
+      const closed = await run(actions.toggleTask(task.id));
+      if (!closed.ok) return;
+    }
     if (current.repeat !== "none") {
-      actions.addTask({ title: task.title, category: task.category, bucket: NEXT_BUCKET[current.repeat], projectId: task.projectId ?? undefined, phone: task.phone ?? undefined });
+      await run(actions.addTask({ title: task.title, category: task.category, bucket: NEXT_BUCKET[current.repeat], projectId: task.projectId ?? undefined, phone: task.phone ?? undefined, assigneeId: task.assigneeId }));
     }
   }
 
@@ -72,15 +88,15 @@ export function TaskExtras({ task, meta, save }: { task: Task; meta?: TaskMeta; 
           </button>
         ) : null}
         {current.started && !task.done ? (
-          <select aria-label="Готовность" value={current.progress} onChange={(event) => write({ progress: Number(event.target.value) })} className={small} style={{ borderRadius: 4 }}>
+          <Select size="sm" aria-label="Готовность" value={current.progress} onChange={(event) => write({ progress: Number(event.target.value) })} className="min-w-[4.5rem]">
             {[10, 25, 50, 75, 90].map((value) => (
               <option key={value} value={value}>
                 {value}%
               </option>
             ))}
-          </select>
+          </Select>
         ) : null}
-        {!task.done ? (
+        {!task.done && canEdit ? (
           <button type="button" className={`${small} !border-navy text-navy`} style={{ borderRadius: 4 }} onClick={finish}>
             Готово 100%
           </button>
@@ -91,15 +107,29 @@ export function TaskExtras({ task, meta, save }: { task: Task; meta?: TaskMeta; 
       </div>
       {open ? (
         <div className="mt-1.5 grid gap-1.5 text-[12px]">
+          <SelectField
+            label="Исполнитель"
+            value={task.assigneeId}
+            disabled={!canEdit}
+            onChange={async (event) => {
+              await run(actions.assignTask(task.id, event.target.value));
+            }}
+          >
+            {employees.map((employee) => (
+              <option key={employee.id} value={employee.id}>
+                {employee.fullName}
+              </option>
+            ))}
+          </SelectField>
           <label className="grid gap-0.5 text-secondary">
             Повтор
-            <select value={current.repeat} onChange={(event) => write({ repeat: event.target.value as TaskMeta["repeat"] })} className={small} style={{ borderRadius: 4 }}>
+            <Select size="sm" value={current.repeat} onChange={(event) => write({ repeat: event.target.value as TaskMeta["repeat"] })} className="w-full">
               {(Object.keys(REPEAT_LABEL) as TaskMeta["repeat"][]).map((id) => (
                 <option key={id} value={id}>
                   {REPEAT_LABEL[id]}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
           {current.repeat !== "none" ? <span className="text-muted">После «Готово 100%» создастся следующая задача.</span> : null}
           <label className="grid gap-0.5 text-secondary">

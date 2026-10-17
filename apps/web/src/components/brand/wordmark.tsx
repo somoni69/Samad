@@ -16,7 +16,7 @@ export function Wordmark({ size = 22, onDark = false }: { size?: number; onDark?
           />
         </span>
       </span>
-      <span style={{ color: onDark ? "#FFFFFF" : "#0B0D12" }}>Dom</span>
+      <span style={{ color: onDark ? "#FFFFFF" : "#0B0D12" }}>Estate</span>
     </span>
   );
 }

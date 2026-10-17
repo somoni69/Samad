@@ -1,15 +1,17 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from "@nestjs/common";
 import { prisma } from "@wedom/db";
-import { buildEqualSchedule, equivalents, mul2, round2, sub2, type Currency } from "@wedom/shared";
+import { TODAY, buildEqualSchedule, equivalents, mul2, round2, sub2, type Currency } from "@wedom/shared";
 import { forRoles, notify, userOfEmployee } from "../common/notify";
-import { latestRate, reallocateContract, stamp, writeAudit } from "../common/ledger";
+import { postPaymentOrder, rateOnDate, reallocateContract, stamp, writeAudit } from "../common/ledger";
 import { toPlain } from "../common/plain";
+import { ownedClient, ownedEmployee, ownedUnit } from "../common/tenant-scope";
 import type { CreateContractDto } from "./create-contract.dto";
 
 @Injectable()
 export class ContractsService {
-  async list(): Promise<unknown> {
+  async list(tenantId: string): Promise<unknown> {
     const rows = await prisma.contract.findMany({
+      where: { tenantId },
       orderBy: [{ signedDate: "desc" }, { number: "asc" }],
       include: {
         client: { select: { id: true, fullName: true, phone: true } },
@@ -18,43 +20,47 @@ export class ContractsService {
     return toPlain(rows);
   }
 
-  async get(id: string): Promise<unknown> {
-    const contract = await prisma.contract.findUnique({
-      where: { id },
+  async get(tenantId: string, id: string): Promise<unknown> {
+    const contract = await prisma.contract.findFirst({
+      where: { id, tenantId },
       include: {
         client: true,
         schedule: { orderBy: { installmentNumber: "asc" } },
         payments: { orderBy: { paidAt: "asc" } },
       },
     });
-    if (!contract) throw new NotFoundException("Contract not found");
+    if (!contract) throw new NotFoundException("Договор не найден");
     return toPlain(contract);
   }
 
-  /** Port of demoStore.createContract: unit -> installment, schedule, down payment into the cash account, audit. */
-  async create(body: CreateContractDto, actor: string): Promise<unknown> {
+  /** Port of demoStore.createContract: unit -> installment/sold, schedule, down payment with its cash order, audit. */
+  async create(tenantId: string, body: CreateContractDto, actor: string): Promise<unknown> {
     const result = await prisma.$transaction(async (tx) => {
-      const unit = await tx.unit.findUnique({ where: { id: body.unitId } });
-      const client = await tx.client.findUnique({ where: { id: body.clientId } });
-      if (!unit) throw new NotFoundException("Unit not found");
-      if (!client) throw new NotFoundException("Client not found");
-      const tenantId = client.tenantId;
+      const unit = await ownedUnit(tx, tenantId, body.unitId);
+      const client = await ownedClient(tx, tenantId, body.clientId);
+      await ownedEmployee(tx, tenantId, body.managerId);
+
       const id = `ct-new-${unit.id}`;
       if (await tx.contract.findUnique({ where: { id }, select: { id: true } })) {
-        throw new ConflictException("Contract for this unit already exists");
+        throw new ConflictException("Договор на это помещение уже есть");
       }
-      const claimed = await tx.unit.updateMany({
-        where: { id: unit.id, status: { in: ["available", "reserved"] } },
-        data: { status: "installment" },
-      });
-      if (claimed.count === 0) throw new ConflictException("Unit is not free");
 
       const currency = unit.currency as Currency;
       const total = mul2(Number(unit.areaSqm), Number(unit.pricePerSqm));
-      if (body.downPayment > total) throw new BadRequestException("Down payment exceeds the contract total");
-      const rate = await latestRate(tx, tenantId);
+      if (body.downPayment > total) throw new BadRequestException("Взнос не может быть больше суммы договора");
+      const settled = body.downPayment >= total - 0.001;
+
+      // One atomic claim: a unit that is already sold or in another contract cannot be taken twice.
+      const claimed = await tx.unit.updateMany({
+        where: { id: unit.id, status: { in: ["available", "reserved"] } },
+        data: { status: settled ? "sold" : "installment" },
+      });
+      if (claimed.count === 0) throw new ConflictException("Помещение уже продано или оформляется");
+
+      const rate = await rateOnDate(tx, tenantId, TODAY);
       const count = await tx.contract.count({ where: { tenantId } });
       const number = `ВД-2026-${String(count + 1).padStart(3, "0")}`;
+      const signedDate = stamp().slice(0, 10);
 
       const contract = await tx.contract.create({
         data: {
@@ -64,12 +70,12 @@ export class ContractsService {
           unitId: unit.id,
           clientId: client.id,
           managerId: body.managerId,
-          signedDate: stamp().slice(0, 10),
+          signedDate,
           currency,
           exchangeRate: rate,
           totalAmount: total,
           downPayment: body.downPayment,
-          status: "active",
+          status: settled ? "completed" : "active",
         },
       });
       const rows = buildEqualSchedule(round2(sub2(total, body.downPayment)), body.installmentCount, body.firstDue);
@@ -87,14 +93,15 @@ export class ContractsService {
       }
       if (body.downPayment > 0) {
         const eq = equivalents(body.downPayment, currency, rate);
+        const paymentId = `pay-${id}-down`;
         await tx.clientPayment.create({
           data: {
-            id: `pay-${id}-down`,
+            id: paymentId,
             tenantId,
             contractId: id,
             unitId: unit.id,
             clientId: client.id,
-            paidAt: stamp().slice(0, 10),
+            paidAt: signedDate,
             paymentType: "down",
             currency,
             amount: body.downPayment,
@@ -105,8 +112,18 @@ export class ContractsService {
             status: "posted",
           },
         });
-        const account = await tx.account.findFirst({ where: { tenantId, currency, type: "cash" }, orderBy: { id: "asc" } });
-        if (account) await tx.account.update({ where: { id: account.id }, data: { balance: { increment: body.downPayment } } });
+        await postPaymentOrder(tx, tenantId, {
+          paymentId,
+          paidAt: signedDate,
+          currency,
+          amount: body.downPayment,
+          exchangeRate: rate,
+          amountUsd: eq.usd,
+          amountTjs: eq.tjs,
+          contractId: id,
+          contractNumber: number,
+          projectId: unit.projectId,
+        });
       }
       await reallocateContract(tx, id);
       await writeAudit(tx, tenantId, actor, "create_contract", "contract", id, number);

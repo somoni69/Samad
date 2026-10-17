@@ -18,7 +18,7 @@ export default function MarketingLayout({ children }: { children: React.ReactNod
       <RouteWarmup hrefs={WARM} />
       <header className="sticky top-0 z-20 border-b border-line bg-surface">
         <div className="mx-auto flex h-14 max-w-6xl items-center gap-6 px-5">
-          <Link href="/" aria-label="WeDom" className="inline-flex h-11 shrink-0 items-center">
+          <Link href="/" aria-label="WeEstate" className="inline-flex h-11 shrink-0 items-center">
             <Wordmark size={24} />
           </Link>
           <nav className="flex min-w-0 flex-1 items-center gap-5 overflow-x-auto text-[13px] text-secondary">

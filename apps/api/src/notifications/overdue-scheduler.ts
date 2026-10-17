@@ -30,7 +30,7 @@ export class OverdueScheduler implements OnModuleInit, OnModuleDestroy {
     if (this.running) return;
     this.running = true;
     try {
-      const result = await this.notifications.scanOverdue();
+      const result = await this.notifications.scanAllTenants();
       if (result.created > 0) this.log.log(`overdue scan: ${result.created} new notifications for ${result.contracts} contracts`);
     } catch (error) {
       this.log.warn(`overdue scan failed: ${error instanceof Error ? error.message : String(error)}`);

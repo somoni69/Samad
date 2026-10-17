@@ -4,6 +4,7 @@ import { JwtModule } from "@nestjs/jwt";
 import { AuthController } from "./auth.controller";
 import { AuthService } from "./auth.service";
 import { JwtAuthGuard } from "./jwt-auth.guard";
+import { PermissionsGuard } from "./permissions.guard";
 
 export function jwtSecret(): string {
   const secret = process.env.JWT_SECRET;
@@ -15,6 +16,7 @@ export function jwtSecret(): string {
 @Module({
   imports: [JwtModule.registerAsync({ useFactory: () => ({ secret: jwtSecret(), signOptions: { expiresIn: "12h" } }) })],
   controllers: [AuthController],
-  providers: [AuthService, { provide: APP_GUARD, useClass: JwtAuthGuard }],
+  // Order matters: the token is verified first, then the role matrix is applied to the route.
+  providers: [AuthService, { provide: APP_GUARD, useClass: JwtAuthGuard }, { provide: APP_GUARD, useClass: PermissionsGuard }],
 })
 export class AuthModule {}

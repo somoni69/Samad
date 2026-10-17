@@ -1,4 +1,6 @@
 import { Body, Controller, Get, Post } from "@nestjs/common";
+import { CurrentUser, type AuthUser } from "../auth/auth-user";
+import { RequirePermission } from "../auth/require-permission.decorator";
 import { AssetsService } from "./assets.service";
 import { CreateAssetDto } from "./create-asset.dto";
 
@@ -7,12 +9,14 @@ export class AssetsController {
   constructor(private readonly assets: AssetsService) {}
 
   @Get()
-  list() {
-    return this.assets.list();
+  @RequirePermission("assets", "view")
+  list(@CurrentUser() user: AuthUser) {
+    return this.assets.list(user.tenantId);
   }
 
   @Post()
-  create(@Body() body: CreateAssetDto) {
-    return this.assets.create(body);
+  @RequirePermission("assets", "create")
+  create(@Body() body: CreateAssetDto, @CurrentUser() user: AuthUser) {
+    return this.assets.create(user.tenantId, body);
   }
 }

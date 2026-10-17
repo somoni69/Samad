@@ -6,6 +6,7 @@ const staticExport = process.env.WEB_STATIC_EXPORT === "1";
 const nextConfig: NextConfig = {
   transpilePackages: ["@wedom/ui", "@wedom/shared"],
   poweredByHeader: false,
+  devIndicators: { position: "bottom-left" },
   ...(staticExport ? { output: "export" as const, images: { unoptimized: true } } : {}),
   async rewrites() {
     if (staticExport) return [];

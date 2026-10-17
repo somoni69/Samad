@@ -46,11 +46,11 @@ export interface ReportSummary {
 
 @Injectable()
 export class ReportsService {
-  async summary(): Promise<ReportSummary> {
+  async summary(tenantId: string): Promise<ReportSummary> {
     const [projects, units, contracts] = await Promise.all([
-      prisma.project.findMany({ orderBy: { name: "asc" } }),
-      prisma.unit.findMany(),
-      prisma.contract.findMany(),
+      prisma.project.findMany({ where: { tenantId }, orderBy: { name: "asc" } }),
+      prisma.unit.findMany({ where: { block: { project: { tenantId } } } }),
+      prisma.contract.findMany({ where: { tenantId } }),
     ]);
 
     const unitProject = new Map(units.map((unit) => [unit.id, unit.projectId]));

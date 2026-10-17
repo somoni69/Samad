@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* Workspace-пакет лежит за symlink'ом pnpm — без явного @source oxide не сканирует его классы. */
+@source "../../../../packages/ui/src";
+
 @theme inline {
   --font-sans: var(--font-inter), "Segoe UI", sans-serif;
   --font-mono: var(--font-jetbrains), ui-monospace, monospace;
@@ -16,11 +19,26 @@
   --color-terra: #b84a27;
   --color-tint: #eef3fd;
   --color-tint-line: #d2dffa;
+  /* Переопределяем стандартные кривые Tailwind: `ease-out` во всех утилитах теперь «живая» кривая проекта. */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+}
+
+:root {
+  --motion-fast: 120ms;
+  --motion-normal: 180ms;
+  --motion-slow: 240ms;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  --radius-panel: 8px;
+  --shadow-panel: 0 1px 2px rgba(11, 13, 18, 0.025);
+  --shadow-popover: 0 12px 32px rgba(11, 13, 18, 0.12), 0 2px 6px rgba(11, 13, 18, 0.04);
 }
 
 * {
   scrollbar-width: thin;
-  scrollbar-color: #8c95a2 transparent;
+  scrollbar-color: #bac3d1 transparent;
 }
 
 html,
@@ -43,21 +61,29 @@ body {
 }
 
 .page-enter {
-  animation: page-in 100ms cubic-bezier(0.23, 1, 0.32, 1);
+  animation: wedom-fade var(--motion-fast) var(--ease-out);
 }
 
-.wedom-modal {
-  animation: wedom-fade 160ms cubic-bezier(0.23, 1, 0.32, 1);
+.wedom-modal[data-state="open"] {
+  animation: wedom-fade var(--motion-normal) var(--ease-out) both;
 }
 
-.wedom-dialog {
-  transform-origin: center top;
-  animation: wedom-pop 180ms cubic-bezier(0.23, 1, 0.32, 1);
+.wedom-modal[data-state="open"] .wedom-dialog {
+  animation: wedom-pop var(--motion-slow) var(--ease-out) both;
 }
 
-@keyframes page-in {
-  from { opacity: 0; }
-  to { opacity: 1; }
+.wedom-modal[data-state="closed"] {
+  pointer-events: none;
+  animation: wedom-fade-out 120ms var(--ease-out) both;
+}
+
+.wedom-modal[data-state="closed"] .wedom-dialog {
+  animation: wedom-pop-out 120ms var(--ease-out) both;
+}
+
+.wedom-popover {
+  transform-origin: top right;
+  animation: wedom-pop var(--motion-normal) var(--ease-out);
 }
 
 @keyframes wedom-fade {
@@ -65,9 +91,216 @@ body {
   to { opacity: 1; }
 }
 
+@keyframes wedom-fade-out {
+  to { opacity: 0; }
+}
+
 @keyframes wedom-pop {
-  from { opacity: 0; transform: scale(0.98); }
-  to { opacity: 1; transform: scale(1); }
+  from { opacity: 0; transform: translateY(8px) scale(0.985); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes wedom-pop-out {
+  to { opacity: 0; transform: translateY(6px) scale(0.99); }
+}
+
+/* Слой выделяем только на время анимации: compositor-only (transform/opacity), без постоянного расхода VRAM. */
+.wedom-select-pop[data-state="open"] {
+  will-change: transform, opacity;
+  animation: wedom-select-in 170ms var(--ease-out) both;
+}
+
+.wedom-select-pop[data-state="closed"] {
+  pointer-events: none;
+  will-change: transform, opacity;
+  animation: wedom-select-out 110ms var(--ease-out) both;
+}
+
+.wedom-select-item {
+  animation: wedom-select-item 200ms var(--ease-out) both;
+  animation-delay: calc(var(--i, 0) * 14ms);
+}
+
+.wedom-select-check path {
+  stroke-dasharray: 22;
+  animation: wedom-select-check 260ms var(--ease-out) 60ms both;
+}
+
+/* Скелетоны: пульс через opacity (композитор), без анимации градиентов и размеров. */
+.skeleton {
+  animation: wedom-pulse 1.4s var(--ease-in-out) infinite;
+}
+
+@keyframes wedom-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.55; }
+}
+
+@keyframes wedom-select-in {
+  from { opacity: 0; transform: translateY(var(--select-shift, -6px)) scale(0.96); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes wedom-select-out {
+  from { opacity: 1; transform: none; }
+  to { opacity: 0; transform: translateY(calc(var(--select-shift, -6px) / 2)) scale(0.98); }
+}
+
+@keyframes wedom-select-item {
+  from { opacity: 0; transform: translateY(-3px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes wedom-select-check {
+  from { stroke-dashoffset: 22; }
+  to { stroke-dashoffset: 0; }
+}
+
+@layer components {
+  .shell-icon-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 44px;
+    height: 44px;
+    border-radius: 6px;
+    color: var(--color-secondary);
+    transition: transform var(--motion-fast) var(--ease-out);
+  }
+  @media (hover: hover) {
+    .shell-icon-button:hover { background: var(--color-canvas); color: var(--color-ink); }
+  }
+  .shell-icon-button:active { transform: scale(0.94); }
+  @media (min-width: 768px) {
+    .shell-icon-button { width: 32px; height: 32px; }
+  }
+}
+
+.skip-link {
+  position: fixed;
+  top: 8px;
+  left: 8px;
+  z-index: 100;
+  padding: 10px 16px;
+  border-radius: 6px;
+  background: var(--color-navy);
+  color: white;
+  transform: translateY(-160%);
+}
+.skip-link:focus { transform: none; }
+
+.erp-nav-link {
+  position: relative;
+  display: flex;
+  height: 44px;
+  align-items: center;
+  justify-content: space-between;
+  padding-inline: 10px;
+  border-radius: 6px;
+  color: var(--color-secondary);
+  font-size: 13px;
+  isolation: isolate;
+}
+.erp-nav-link::before {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--color-subtle);
+  content: "";
+  opacity: 0;
+  transition: opacity var(--motion-fast) var(--ease-out);
+}
+@media (hover: hover) {
+  .erp-nav-link:hover { color: var(--color-ink); }
+  .erp-nav-link:hover::before { opacity: 0.5; }
+}
+.erp-nav-link[aria-current="page"] { color: var(--color-navy-hover); font-weight: 600; }
+.erp-nav-link[aria-current="page"]::before { background: var(--color-tint); opacity: 1; }
+.erp-nav-link[aria-current="page"]::after {
+  position: absolute;
+  right: 0;
+  top: 12px;
+  bottom: 12px;
+  width: 2px;
+  border-radius: 2px;
+  background: var(--color-navy);
+  content: "";
+}
+
+.erp-profile-pop {
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(6px) scale(0.985);
+  transform-origin: bottom left;
+  transition: opacity var(--motion-fast) var(--ease-out), transform var(--motion-normal) var(--ease-out), visibility 0s var(--motion-normal);
+}
+.erp-profile-pop[data-open="true"] {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+  transition-delay: 0s;
+}
+.erp-backdrop {
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity var(--motion-normal) var(--ease-out), visibility 0s var(--motion-normal);
+}
+.erp-backdrop[data-open="true"] { opacity: 1; visibility: visible; transition-delay: 0s; }
+.erp-sidebar { width: 272px; }
+
+.dashboard-metric,
+.dashboard-link {
+  position: relative;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-panel);
+  background: var(--color-surface);
+  transition: transform var(--motion-normal) var(--ease-out);
+}
+.dashboard-metric::after,
+.dashboard-link::after {
+  position: absolute;
+  inset: -1px;
+  border: 1px solid var(--color-tint-line);
+  border-radius: inherit;
+  box-shadow: 0 3px 10px rgba(43, 94, 211, 0.05);
+  content: "";
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity var(--motion-normal) var(--ease-out);
+}
+.dashboard-metric:hover::after,
+.dashboard-link:hover::after { opacity: 1; }
+.dashboard-arrow { transition: transform var(--motion-normal) var(--ease-out); }
+.dashboard-link:hover .dashboard-arrow,
+.dashboard-metric:hover .dashboard-arrow { transform: translateX(3px); }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .dashboard-metric:hover { transform: translateY(-2px); }
+  .dashboard-metric:active { transform: none; }
+}
+@media (min-width: 768px) {
+  .erp-nav-link { height: 36px; }
+  .erp-sidebar { width: 248px; }
+  .erp-sidebar[data-collapsed="true"] { width: 68px; }
+  .erp-sidebar[data-collapsed="true"] .sidebar-detail { display: none; }
+  .erp-sidebar[data-collapsed="true"] .sidebar-wordmark { display: none; }
+  .erp-sidebar[data-collapsed="true"] .sidebar-brand,
+  .erp-sidebar[data-collapsed="true"] .erp-nav-link { justify-content: center; }
+  .erp-sidebar[data-collapsed="true"] .erp-profile-pop { left: 8px; }
+  /* display:none → block перезапускает анимацию, поэтому подписи мягко проявляются при раскрытии. */
+  .erp-sidebar[data-collapsed="false"] .sidebar-detail,
+  .erp-sidebar[data-collapsed="false"] .sidebar-wordmark { animation: wedom-fade var(--motion-normal) var(--ease-out) both; }
+}
+@media (max-width: 767px) {
+  .erp-sidebar {
+    visibility: hidden;
+    transform: translateX(-100%);
+    transition: transform var(--motion-slow) var(--ease-drawer), visibility 0s var(--motion-slow);
+  }
+  .erp-sidebar[data-open="true"] { visibility: visible; transform: none; transition-delay: 0s; }
+  .erp-sidebar .erp-nav-link { height: 44px; }
+  .erp-sidebar button[aria-expanded] { min-height: 44px; }
 }
 
 ::selection {

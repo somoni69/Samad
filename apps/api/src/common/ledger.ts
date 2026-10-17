@@ -1,15 +1,16 @@
 import { ConflictException } from "@nestjs/common";
 import type { Prisma } from "@wedom/db";
-import { DEFAULT_USD_TO_TJS, TODAY, allocate } from "@wedom/shared";
+import { DEFAULT_USD_TO_TJS, TODAY, allocate, sum2, type Currency, type DocStatus, type PaymentType } from "@wedom/shared";
 import { newSeqId } from "./ids";
+import type { Db } from "./tenant-scope";
 
 /** Same timestamp format as demoStore (`${today}T12:00:00`). */
 export function stamp(): string {
   return `${TODAY}T12:00:00`;
 }
 
-export function conflict(what: string): never {
-  throw new ConflictException(`${what} already liquidated`);
+export function alreadyLiquidated(what: string): never {
+  throw new ConflictException(`${what} уже ликвидирован`);
 }
 
 export async function writeAudit(
@@ -45,10 +46,34 @@ export async function ruleActive(tx: Prisma.TransactionClient, tenantId: string,
   return Boolean(rule);
 }
 
-/** Port of demo reallocate() for one contract: installment payments fill the schedule in order. */
-export async function reallocateContract(tx: Prisma.TransactionClient, contractId: string): Promise<void> {
-  const rows = await tx.paymentScheduleItem.findMany({ where: { contractId }, orderBy: { installmentNumber: "asc" } });
-  const payments = await tx.clientPayment.findMany({ where: { contractId, status: "posted", paymentType: "installment" } });
+/** Rate in effect on a document date, exactly like demo rateOnAt(): the last quote up to that day, else the default. */
+export async function rateOnDate(db: Db, tenantId: string, date: string): Promise<number> {
+  const day = date.slice(0, 10);
+  // effectiveFrom carries a time of day, so the bound is the end of that day: a quote entered this
+  // morning must already apply to a document dated today.
+  const row = await db.exchangeRate.findFirst({
+    where: { tenantId, effectiveFrom: { lte: `${day}T23:59:59` } },
+    orderBy: [{ effectiveFrom: "desc" }, { id: "desc" }],
+  });
+  const quoted = row ? Number(row.buyUsdToTjs) : 0;
+  return quoted > 0 ? quoted : DEFAULT_USD_TO_TJS;
+}
+
+/** Cash order number КО-#### continuing the tenant's own sequence. */
+export async function nextCashNumber(db: Db, tenantId: string): Promise<string> {
+  let seq = (await db.cashTransaction.count({ where: { tenantId } })) + 1;
+  let number = `КО-${String(seq).padStart(4, "0")}`;
+  while (await db.cashTransaction.findFirst({ where: { tenantId, number }, select: { id: true } })) {
+    seq += 1;
+    number = `КО-${String(seq).padStart(4, "0")}`;
+  }
+  return number;
+}
+
+/** Port of demo reallocate(): every posted payment except the down payment fills the schedule in order. */
+export async function reallocateContract(db: Db, contractId: string): Promise<void> {
+  const rows = await db.paymentScheduleItem.findMany({ where: { contractId }, orderBy: { installmentNumber: "asc" } });
+  const payments = await db.clientPayment.findMany({ where: { contractId, status: "posted" }, orderBy: { paidAt: "asc" } });
   const items = rows.map((row) => ({
     id: row.id,
     contractId: row.contractId,
@@ -57,25 +82,112 @@ export async function reallocateContract(tx: Prisma.TransactionClient, contractI
   }));
   allocate(
     items,
-    payments.map((p) => ({
-      contractId: p.contractId as string,
-      status: p.status as "posted",
-      paymentType: p.paymentType as "installment",
-      paidAt: p.paidAt,
-      amount: Number(p.amount),
+    payments.map((row) => ({
+      contractId: row.contractId,
+      status: row.status as DocStatus,
+      paymentType: row.paymentType as PaymentType,
+      paidAt: row.paidAt,
+      amount: Number(row.amount),
     })),
   );
   for (const item of items) {
-    await tx.paymentScheduleItem.update({ where: { id: item.id }, data: { paidAmount: item.paidAmount } });
+    await db.paymentScheduleItem.update({ where: { id: item.id }, data: { paidAmount: item.paidAmount } });
   }
 }
 
-/** Latest buy rate (ties on the same effectiveFrom are broken by id, newest last). Falls back to the shared default. */
-export async function latestRate(tx: Prisma.TransactionClient, tenantId: string): Promise<number> {
-  const row = await tx.exchangeRate.findFirst({
-    where: { tenantId },
-    orderBy: [{ effectiveFrom: "desc" }, { id: "desc" }],
+/** Recomputes a contract's settlement status from its posted payments, in both directions, together with its unit. */
+export async function settleContract(db: Db, contractId: string): Promise<void> {
+  const contract = await db.contract.findUnique({ where: { id: contractId } });
+  if (!contract || contract.status === "terminated") return;
+  const posted = await db.clientPayment.findMany({ where: { contractId, status: "posted" }, select: { amount: true } });
+  const settled = sum2(posted.map((row) => Number(row.amount))) >= Number(contract.totalAmount) - 0.001;
+  await db.contract.update({ where: { id: contractId }, data: { status: settled ? "completed" : "active" } });
+  // A reserved unit keeps its reservation: booking on the chess board is not the same as settlement.
+  await db.unit.updateMany({ where: { id: contract.unitId, status: { not: "reserved" } }, data: { status: settled ? "sold" : "installment" } });
+}
+
+export interface CashOrderRow {
+  id: string;
+  tenantId: string;
+  number: string;
+  type: string;
+  accountId: string;
+  counterAccountId: string | null;
+  currency: string;
+  amount: Prisma.Decimal;
+  amountUsd: Prisma.Decimal;
+  amountTjs: Prisma.Decimal;
+  status: string;
+}
+
+/** Storno of one cash order: marks it liquidated and reverses its balance effect exactly once. */
+export async function reverseCashOrder(db: Db, order: CashOrderRow, reason: string, actor: string): Promise<void> {
+  if (order.status === "liquidated") return;
+  await db.cashTransaction.update({
+    where: { id: order.id },
+    data: { status: "liquidated", liquidationReason: reason, liquidatedBy: actor },
   });
-  const quoted = row ? Number(row.buyUsdToTjs) : 0;
-  return quoted > 0 ? quoted : DEFAULT_USD_TO_TJS;
+  const amount = Number(order.amount);
+  await db.account.updateMany({
+    where: { id: order.accountId, tenantId: order.tenantId },
+    data: { balance: order.type === "income" ? { decrement: amount } : { increment: amount } },
+  });
+  if ((order.type === "transfer" || order.type === "exchange") && order.counterAccountId) {
+    const incoming = order.type === "exchange" ? (order.currency === "USD" ? Number(order.amountTjs) : Number(order.amountUsd)) : amount;
+    await db.account.updateMany({ where: { id: order.counterAccountId, tenantId: order.tenantId }, data: { balance: { decrement: incoming } } });
+  }
+}
+
+export interface PaymentOrderInput {
+  paymentId: string;
+  paidAt: string;
+  currency: Currency;
+  amount: number;
+  exchangeRate: number;
+  amountUsd: number;
+  amountTjs: number;
+  contractId: string;
+  contractNumber: string;
+  projectId: string | null;
+  /** Booked to this account when given, otherwise to the first cash account in the payment currency. */
+  accountId?: string | null;
+}
+
+/**
+ * Books the cash order behind a client payment and returns the account it went to, so the journal and the payment
+ * cannot drift apart. Null when the tenant has no account in that currency, as in the demo.
+ */
+export async function postPaymentOrder(db: Db, tenantId: string, input: PaymentOrderInput): Promise<string | null> {
+  const account = input.accountId
+    ? await db.account.findFirst({ where: { id: input.accountId, tenantId } })
+    : await db.account.findFirst({ where: { tenantId, currency: input.currency, type: "cash" }, orderBy: { id: "asc" } });
+  if (!account) return null;
+  await db.account.update({ where: { id: account.id }, data: { balance: { increment: input.amount } } });
+  const after = await db.account.findUniqueOrThrow({ where: { id: account.id }, select: { balance: true } });
+  await db.cashTransaction.create({
+    data: {
+      // Same derivation as the demo (`cash-<payment id>`), so the order is recognisable as the payment's cash leg.
+      id: `cash-${input.paymentId}`,
+      tenantId,
+      number: await nextCashNumber(db, tenantId),
+      txDate: input.paidAt,
+      type: "income",
+      accountId: account.id,
+      counterAccountId: null,
+      projectId: input.projectId,
+      categoryId: null,
+      contractId: input.contractId,
+      counterpartyId: null,
+      currency: input.currency,
+      amount: input.amount,
+      exchangeRate: input.exchangeRate,
+      amountUsd: input.amountUsd,
+      amountTjs: input.amountTjs,
+      balanceAfter: after.balance,
+      purpose: `Платёж по договору ${input.contractNumber}`,
+      status: "posted",
+      paymentId: input.paymentId,
+    },
+  });
+  return account.id;
 }

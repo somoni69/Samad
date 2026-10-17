@@ -4,6 +4,8 @@ import { useState } from "react";
 import { formatMoney, payrollNet, sum2, type PayrollRow } from "@wedom/shared";
 import { Badge, Button, DataTable, FilterBar, PageHeader, PeriodFilter, Tabs, type DataColumn } from "@wedom/ui";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
+import { useCan } from "@/lib/permissions";
+import { run } from "@/lib/action-feedback";
 import { downloadCsv } from "./csv";
 import { Money } from "./display";
 import { periodLabel } from "./labels";
@@ -14,6 +16,7 @@ export function PayrollScreen() {
   const actions = useDemoActions();
   const [tab, setTab] = useState("all");
   const [range, setRange] = useState({ from: "", to: "" });
+  const can = useCan("payroll");
   const scoped = state.payroll.filter((row) => (!range.from || row.period.slice(0, 7) >= range.from.slice(0, 7)) && (!range.to || row.period.slice(0, 7) <= range.to.slice(0, 7)));
   const rows = scoped.filter((row) => tab === "all" || (tab === "paid") === row.paid).sort((a, b) => employeeLabel(state, a.employeeId).localeCompare(employeeLabel(state, b.employeeId), "ru"));
 
@@ -82,9 +85,11 @@ export function PayrollScreen() {
         ) : (
           <span className="inline-flex items-center gap-2 whitespace-nowrap">
             <Badge tone="neutral">Не выплачено</Badge>
-            <Button variant="primary" className="h-7 px-2" onClick={() => actions.payPayroll(row.id)}>
-              Выплатить
-            </Button>
+            {can.edit ? (
+              <Button variant="primary" className="h-7 px-2" onClick={() => void run(actions.payPayroll(row.id))}>
+                Выплатить
+              </Button>
+            ) : null}
           </span>
         ),
     },
@@ -111,7 +116,7 @@ export function PayrollScreen() {
       <PageHeader
         title="Ведомость"
         description="Начисления в сомони. Выплата доступна, пока строка не оплачена: она отмечает ведомость и проводит расход по расчётному счёту."
-        actions={<Button onClick={exportCsv}>CSV</Button>}
+        actions={can.export ? <Button onClick={exportCsv}>CSV</Button> : null}
       />
       <Tabs
         tabs={[

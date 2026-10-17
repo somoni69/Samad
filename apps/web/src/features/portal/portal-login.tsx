@@ -12,7 +12,7 @@ export function PortalLogin() {
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const result = (await portalLogin(phone)) ?? actions.loginPortal(phone);
+    const result = (await portalLogin(phone)) ?? (await actions.loginPortal(phone));
     setReason(result.ok ? null : result.reason);
   }
 

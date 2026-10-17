@@ -1,4 +1,6 @@
 import { Body, Controller, Get, Post } from "@nestjs/common";
+import { CurrentUser, type AuthUser } from "../auth/auth-user";
+import { RequirePermission } from "../auth/require-permission.decorator";
 import { CreateCounterpartyDto } from "./create-counterparty.dto";
 import { CounterpartiesService } from "./counterparties.service";
 
@@ -7,12 +9,14 @@ export class CounterpartiesController {
   constructor(private readonly service: CounterpartiesService) {}
 
   @Get()
-  list() {
-    return this.service.list();
+  @RequirePermission("counterparties", "view")
+  list(@CurrentUser() user: AuthUser) {
+    return this.service.list(user.tenantId);
   }
 
   @Post()
-  create(@Body() body: CreateCounterpartyDto) {
-    return this.service.create(body);
+  @RequirePermission("counterparties", "create")
+  create(@Body() body: CreateCounterpartyDto, @CurrentUser() user: AuthUser) {
+    return this.service.create(user.tenantId, body);
   }
 }

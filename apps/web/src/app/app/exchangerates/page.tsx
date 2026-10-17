@@ -4,6 +4,7 @@ import { useState } from "react";
 import { currentRate, formatDateTime, formatRate, type ExchangeRate } from "@wedom/shared";
 import { Button, DataTable, FilterBar, KpiGrid, Modal, NumberField, PageHeader, PeriodFilter, Tabs, type DataColumn } from "@wedom/ui";
 import { parseDecimal } from "@/features/directories/parse";
+import { useCan } from "@/lib/permissions";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
 
 type RateRow = ExchangeRate & { n: number };
@@ -49,6 +50,7 @@ const COLUMNS: DataColumn<RateRow>[] = [
 
 export default function ExchangeRatesPage() {
   const state = useDemo();
+  const can = useCan("exchangerates");
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState("all");
   const [range, setRange] = useState({ from: "", to: "" });
@@ -66,9 +68,11 @@ export default function ExchangeRatesPage() {
         title="Курс валют"
         description="Новый курс применяется только к новым операциям."
         actions={
-          <Button variant="primary" onClick={() => setOpen(true)}>
-            + Курс
-          </Button>
+          can.create ? (
+            <Button variant="primary" onClick={() => setOpen(true)}>
+              + Курс
+            </Button>
+          ) : null
         }
       />
       <KpiGrid
@@ -90,7 +94,7 @@ export default function ExchangeRatesPage() {
       <FilterBar>
         <PeriodFilter today={state.today} from={range.from} to={range.to} onChange={setRange} />
       </FilterBar>
-      <DataTable exportName="exchangerates" rows={rows} columns={COLUMNS} getRowId={(row) => row.id} empty="Нет курсов" />
+      <DataTable exportName={can.export ? "exchangerates" : undefined} rows={rows} columns={COLUMNS} getRowId={(row) => row.id} empty="Нет курсов" />
       {open ? <RateModal onClose={() => setOpen(false)} /> : null}
     </>
   );
@@ -99,15 +103,23 @@ export default function ExchangeRatesPage() {
 function RateModal({ onClose }: { onClose: () => void }) {
   const actions = useDemoActions();
   const [buy, setBuy] = useState("");
+  const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
-  function submit() {
+  async function submit() {
+    if (saving) return;
     const buyUsdToTjs = parseDecimal(buy);
     if (buyUsdToTjs == null || buyUsdToTjs <= 0) {
       setError("Укажите курс покупки больше нуля.");
       return;
     }
-    actions.addExchangeRate(buyUsdToTjs);
+    setSaving(true);
+    const result = await actions.addExchangeRate(buyUsdToTjs);
+    setSaving(false);
+    if (!result.ok) {
+      setError(result.reason);
+      return;
+    }
     onClose();
   }
 
@@ -119,8 +131,8 @@ function RateModal({ onClose }: { onClose: () => void }) {
       footer={
         <>
           <Button onClick={onClose}>Отмена</Button>
-          <Button variant="primary" onClick={submit}>
-            Сохранить
+          <Button variant="primary" disabled={saving} onClick={submit}>
+            {saving ? "Сохраняю…" : "Сохранить"}
           </Button>
         </>
       }

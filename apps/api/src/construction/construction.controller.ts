@@ -1,5 +1,6 @@
 import { Body, Controller, Get, HttpCode, HttpStatus, Param, Post } from "@nestjs/common";
 import { CurrentUser, type AuthUser } from "../auth/auth-user";
+import { RequirePermission } from "../auth/require-permission.decorator";
 import { ConstructionService } from "./construction.service";
 import { ProgressDto } from "./progress.dto";
 
@@ -8,13 +9,15 @@ export class ConstructionController {
   constructor(private readonly service: ConstructionService) {}
 
   @Get()
-  list() {
-    return this.service.list();
+  @RequirePermission("schedule", "view")
+  list(@CurrentUser() user: AuthUser) {
+    return this.service.list(user.tenantId);
   }
 
   @Post(":id/progress")
   @HttpCode(HttpStatus.OK)
+  @RequirePermission("schedule", "edit")
   setProgress(@Param("id") id: string, @Body() body: ProgressDto, @CurrentUser() user: AuthUser) {
-    return this.service.setProgress(id, body.progressPct, user.name);
+    return this.service.setProgress(user.tenantId, id, body.progressPct, user.name);
   }
 }

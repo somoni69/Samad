@@ -1,6 +1,7 @@
 import { Injectable, NotFoundException } from "@nestjs/common";
 import { prisma } from "@wedom/db";
 import { formatArea, formatDate, formatMoney, formatQty, sum2, type Currency } from "@wedom/shared";
+import { tenantUnitIds } from "../common/tenant-scope";
 import type { PrintDoc } from "./document";
 
 const CATEGORY: Record<string, string> = { apartment: "Квартира", penthouse: "Пентхаус", commercial: "Коммерческое", parking: "Паркинг", storage: "Кладовая" };
@@ -19,19 +20,24 @@ const num = (value: unknown) => Number(value);
 /** Builds the printable forms from the database, mirroring the HTML forms of the web print buttons. */
 @Injectable()
 export class DocumentsService {
-  async build(kind: string, id: string, period?: string): Promise<PrintDoc> {
-    if (kind === "reconciliation") return this.reconciliation(id, period);
-    if (kind === "contract") return this.contract(id);
-    if (kind === "cash") return this.cash(id);
-    if (kind === "receipt") return this.receipt(id);
-    if (kind === "requisition") return this.requisition(id);
-    throw new NotFoundException("Unknown document kind");
+  /** Every document is read inside the tenant of the signed-in user: printing is not a way around isolation. */
+  async build(kind: string, id: string, tenantId: string, period?: string): Promise<PrintDoc> {
+    if (kind === "reconciliation") return this.reconciliation(id, tenantId, period);
+    if (kind === "contract") return this.contract(id, tenantId);
+    if (kind === "cash") return this.cash(id, tenantId);
+    if (kind === "receipt") return this.receipt(id, tenantId);
+    if (kind === "requisition") return this.requisition(id, tenantId);
+    throw new NotFoundException("Неизвестный вид документа");
   }
 
-  private async contract(id: string): Promise<PrintDoc> {
-    const contract = await prisma.contract.findUnique({ where: { id }, include: { client: true } });
-    if (!contract) throw new NotFoundException("Contract not found");
-    const unit = await prisma.unit.findUniqueOrThrow({ where: { id: contract.unitId }, include: { block: { include: { project: true } } } });
+  private async contract(id: string, tenantId: string): Promise<PrintDoc> {
+    const contract = await prisma.contract.findFirst({ where: { id, tenantId }, include: { client: true } });
+    if (!contract) throw new NotFoundException("Договор не найден");
+    const unit = await prisma.unit.findFirst({
+      where: { id: contract.unitId, block: { project: { tenantId } } },
+      include: { block: { include: { project: true } } },
+    });
+    if (!unit) throw new NotFoundException("Помещение не найдено");
     const [schedule, payments] = await Promise.all([
       prisma.paymentScheduleItem.findMany({ where: { contractId: id }, orderBy: [{ installmentNumber: "asc" }, { dueDate: "asc" }] }),
       prisma.clientPayment.findMany({ where: { contractId: id, status: "posted" }, select: { amount: true } }),
@@ -64,14 +70,14 @@ export class DocumentsService {
   }
 
   /** Act of reconciliation with a supplier: invoices and payments up to the end of the month, balance per currency. */
-  private async reconciliation(counterpartyId: string, period?: string): Promise<PrintDoc> {
-    const party = await prisma.counterparty.findUnique({ where: { id: counterpartyId } });
-    if (!party) throw new NotFoundException("Counterparty not found");
+  private async reconciliation(counterpartyId: string, tenantId: string, period?: string): Promise<PrintDoc> {
+    const party = await prisma.counterparty.findFirst({ where: { id: counterpartyId, tenantId } });
+    if (!party) throw new NotFoundException("Контрагент не найден");
     const month = /^\d{4}-\d{2}$/.test(period ?? "") ? (period as string) : new Date().toISOString().slice(0, 7);
     const end = `${month}-31`;
     const [invoices, payments] = await Promise.all([
-      prisma.supplierInvoice.findMany({ where: { counterpartyId, status: "posted", date: { lte: end } }, orderBy: { date: "asc" } }),
-      prisma.cashTransaction.findMany({ where: { counterpartyId, type: "expense", status: "posted", txDate: { lte: end } }, orderBy: { txDate: "asc" } }),
+      prisma.supplierInvoice.findMany({ where: { tenantId, counterpartyId, status: "posted", date: { lte: end } }, orderBy: { date: "asc" } }),
+      prisma.cashTransaction.findMany({ where: { tenantId, counterpartyId, type: "expense", status: "posted", txDate: { lte: end } }, orderBy: { txDate: "asc" } }),
     ]);
     const events = [
       ...invoices.map((row) => ({ date: row.date, text: `Накладная ${row.number} (${row.supplierDoc})${row.settlement === "debt" ? ", в долг" : ", оплачена сразу"}`, currency: row.currency as Currency, charge: row.settlement === "debt" ? num(row.amount) : 0, paid: 0 })),
@@ -97,10 +103,10 @@ export class DocumentsService {
     };
   }
 
-  private async cash(id: string): Promise<PrintDoc> {
-    const tx = await prisma.cashTransaction.findUnique({ where: { id } });
-    if (!tx) throw new NotFoundException("Cash order not found");
-    const account = await prisma.account.findUnique({ where: { id: tx.accountId }, select: { name: true } });
+  private async cash(id: string, tenantId: string): Promise<PrintDoc> {
+    const tx = await prisma.cashTransaction.findFirst({ where: { id, tenantId } });
+    if (!tx) throw new NotFoundException("Ордер не найден");
+    const account = await prisma.account.findFirst({ where: { id: tx.accountId, tenantId }, select: { name: true } });
     const heading = tx.type === "income" ? "ПКО" : tx.type === "expense" ? "РКО" : (CASH_TYPE[tx.type] ?? tx.type);
     return {
       title: `${heading} ${tx.number}`,
@@ -117,12 +123,13 @@ export class DocumentsService {
     };
   }
 
-  private async receipt(id: string): Promise<PrintDoc> {
-    const charge = await prisma.housingCharge.findUnique({ where: { id } });
-    if (!charge) throw new NotFoundException("Charge not found");
+  private async receipt(id: string, tenantId: string): Promise<PrintDoc> {
+    const unitIds = await tenantUnitIds(prisma, tenantId);
+    const charge = await prisma.housingCharge.findFirst({ where: { id, unitId: { in: unitIds } } });
+    if (!charge) throw new NotFoundException("Начисление не найдено");
     const [unit, owner] = await Promise.all([
-      prisma.unit.findUnique({ where: { id: charge.unitId }, include: { block: { include: { project: true } } } }),
-      prisma.client.findUnique({ where: { id: `cl-${charge.unitId}` }, select: { fullName: true } }),
+      prisma.unit.findFirst({ where: { id: charge.unitId, block: { project: { tenantId } } }, include: { block: { include: { project: true } } } }),
+      prisma.client.findFirst({ where: { id: `cl-${charge.unitId}`, tenantId }, select: { fullName: true } }),
     ]);
     const place = unit ? [unit.block.project.name, unit.block.name].filter(Boolean).join(" · ") : "";
     const caption = unit ? `${place}${place ? ", " : ""}кв. ${unit.unitNumber}, подъезд ${unit.entrance}, эт. ${unit.floor}` : charge.unitId;
@@ -145,10 +152,10 @@ export class DocumentsService {
     };
   }
 
-  private async requisition(id: string): Promise<PrintDoc> {
-    const row = await prisma.requisition.findUnique({ where: { id }, include: { lines: true } });
-    if (!row) throw new NotFoundException("Requisition not found");
-    const from = await prisma.project.findUnique({ where: { id: row.fromProjectId }, select: { name: true } });
+  private async requisition(id: string, tenantId: string): Promise<PrintDoc> {
+    const row = await prisma.requisition.findFirst({ where: { id, tenantId }, include: { lines: true } });
+    if (!row) throw new NotFoundException("Заявка не найдена");
+    const from = await prisma.project.findFirst({ where: { id: row.fromProjectId, tenantId }, select: { name: true } });
     return {
       title: row.number,
       heading: row.number,

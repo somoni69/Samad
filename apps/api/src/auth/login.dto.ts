@@ -6,4 +6,18 @@ export class LoginDto {
   @IsString()
   @IsNotEmpty()
   email!: string;
+
+  @IsString()
+  @IsNotEmpty()
+  password!: string;
+}
+
+export class ChangePasswordDto {
+  @IsString()
+  @IsNotEmpty()
+  current!: string;
+
+  @IsString()
+  @IsNotEmpty()
+  next!: string;
 }

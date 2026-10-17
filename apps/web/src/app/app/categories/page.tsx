@@ -3,6 +3,7 @@
 import { useState } from "react";
 import type { CashCategory } from "@wedom/shared";
 import { Button, DataTable, KpiGrid, Modal, PageHeader, SelectField, Tabs, TextField, type DataColumn } from "@wedom/ui";
+import { useCan } from "@/lib/permissions";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
 
 type Kind = "income" | "expense";
@@ -39,6 +40,7 @@ const COLUMNS: DataColumn<CategoryRow>[] = [
 
 export default function CategoriesPage() {
   const state = useDemo();
+  const can = useCan("categories");
   const [kind, setKind] = useState<Kind>("income");
   const [open, setOpen] = useState(false);
   const income = state.categories.filter((row) => row.kind === "income").length;
@@ -51,9 +53,11 @@ export default function CategoriesPage() {
         title="Категории"
         description="Статьи прихода и расхода."
         actions={
-          <Button variant="primary" onClick={() => setOpen(true)}>
-            + Статья
-          </Button>
+          can.create ? (
+            <Button variant="primary" onClick={() => setOpen(true)}>
+              + Статья
+            </Button>
+          ) : null
         }
       />
       <KpiGrid
@@ -70,7 +74,7 @@ export default function CategoriesPage() {
         value={kind}
         onChange={(id) => setKind(id as Kind)}
       />
-      <DataTable exportName="categories" rows={rows} columns={COLUMNS} getRowId={(row) => row.id} empty="Нет статей" />
+      <DataTable exportName={can.export ? "categories" : undefined} rows={rows} columns={COLUMNS} getRowId={(row) => row.id} empty="Нет статей" />
       {open ? <CategoryModal preset={kind} onClose={() => setOpen(false)} /> : null}
     </>
   );
@@ -80,14 +84,22 @@ function CategoryModal({ preset, onClose }: { preset: Kind; onClose: () => void 
   const actions = useDemoActions();
   const [name, setName] = useState("");
   const [kind, setKind] = useState<Kind>(preset);
+  const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
-  function submit() {
+  async function submit() {
+    if (saving) return;
     if (!name.trim()) {
       setError("Укажите название статьи.");
       return;
     }
-    actions.addCategory({ name: name.trim(), kind });
+    setSaving(true);
+    const result = await actions.addCategory({ name: name.trim(), kind });
+    setSaving(false);
+    if (!result.ok) {
+      setError(result.reason);
+      return;
+    }
     onClose();
   }
 
@@ -99,8 +111,8 @@ function CategoryModal({ preset, onClose }: { preset: Kind; onClose: () => void 
       footer={
         <>
           <Button onClick={onClose}>Отмена</Button>
-          <Button variant="primary" onClick={submit}>
-            Сохранить
+          <Button variant="primary" disabled={saving} onClick={submit}>
+            {saving ? "Сохраняю…" : "Сохранить"}
           </Button>
         </>
       }

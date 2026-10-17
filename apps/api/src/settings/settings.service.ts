@@ -4,16 +4,16 @@ import { MODULES } from "@wedom/shared";
 import { newId } from "../common/ids";
 import { writeAudit } from "../common/ledger";
 import { toPlain } from "../common/plain";
-import { requireTenantId } from "../common/tenant";
 import type { CreateSmsTemplateDto, UpdateRuleDto } from "./settings.dto";
 
 @Injectable()
 export class SettingsService {
-  async get(): Promise<unknown> {
+  /** Module flags are needed by every signed-in screen, so this read has no right of its own. */
+  async get(tenantId: string): Promise<unknown> {
     const [modules, rules, smsTemplates] = await Promise.all([
-      prisma.tenantModule.findMany(),
-      prisma.alertRule.findMany({ orderBy: { id: "asc" } }),
-      prisma.smsTemplate.findMany({ orderBy: { id: "asc" } }),
+      prisma.tenantModule.findMany({ where: { tenantId } }),
+      prisma.alertRule.findMany({ where: { tenantId }, orderBy: { id: "asc" } }),
+      prisma.smsTemplate.findMany({ where: { tenantId }, orderBy: { id: "asc" } }),
     ]);
     const flags: Record<string, boolean> = {};
     for (const item of MODULES) flags[item.key] = true;
@@ -22,9 +22,8 @@ export class SettingsService {
   }
 
   /** demoStore.toggleModule */
-  async toggleModule(key: string, enabled: boolean, actor: string): Promise<unknown> {
-    const tenantId = await requireTenantId();
-    if (!MODULES.some((item) => item.key === key)) throw new NotFoundException("Module not found");
+  async toggleModule(tenantId: string, key: string, enabled: boolean, actor: string): Promise<unknown> {
+    if (!MODULES.some((item) => item.key === key)) throw new NotFoundException("Модуль не найден");
     await prisma.$transaction(async (tx) => {
       await tx.tenantModule.upsert({
         where: { tenantId_moduleKey: { tenantId, moduleKey: key } },
@@ -37,11 +36,10 @@ export class SettingsService {
   }
 
   /** demoStore.toggleRule / setRuleThreshold */
-  async updateRule(id: string, body: UpdateRuleDto, actor: string): Promise<unknown> {
-    const tenantId = await requireTenantId();
+  async updateRule(tenantId: string, id: string, body: UpdateRuleDto, actor: string): Promise<unknown> {
     return prisma.$transaction(async (tx) => {
       const rule = await tx.alertRule.findFirst({ where: { id, tenantId } });
-      if (!rule) throw new NotFoundException("Rule not found");
+      if (!rule) throw new NotFoundException("Правило не найдено");
       const data: { active?: boolean; thresholdUsd?: number } = {};
       if (body.active !== undefined) data.active = body.active;
       if (body.thresholdUsd !== undefined) data.thresholdUsd = body.thresholdUsd;
@@ -53,8 +51,7 @@ export class SettingsService {
   }
 
   /** demoStore.addSmsTemplate: stores the template only. */
-  async addSmsTemplate(body: CreateSmsTemplateDto, actor: string): Promise<unknown> {
-    const tenantId = await requireTenantId();
+  async addSmsTemplate(tenantId: string, body: CreateSmsTemplateDto, actor: string): Promise<unknown> {
     return prisma.$transaction(async (tx) => {
       const row = await tx.smsTemplate.create({ data: { id: newId("sms"), tenantId, name: body.name, channel: body.channel, body: body.body } });
       await writeAudit(tx, tenantId, actor, "add_sms_template", "sms_template", row.id, row.name);

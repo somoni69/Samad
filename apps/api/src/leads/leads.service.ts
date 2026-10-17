@@ -1,21 +1,26 @@
-import { Injectable, NotFoundException } from "@nestjs/common";
+import { Injectable } from "@nestjs/common";
 import { prisma } from "@wedom/db";
 import { TODAY } from "@wedom/shared";
 import { newId } from "../common/ids";
 import { toPlain } from "../common/plain";
-import { requireTenantId } from "../common/tenant";
+import { ownedEmployee, ownedLead, ownedProject } from "../common/tenant-scope";
 import type { CreateLeadDto } from "./lead.dto";
 
 @Injectable()
 export class LeadsService {
-  async list(): Promise<unknown> {
-    const rows = await prisma.lead.findMany({ orderBy: [{ clientName: "asc" }, { id: "asc" }], include: { notes: { orderBy: { at: "desc" } } } });
+  async list(tenantId: string): Promise<unknown> {
+    const rows = await prisma.lead.findMany({
+      where: { tenantId },
+      orderBy: [{ clientName: "asc" }, { id: "asc" }],
+      include: { notes: { orderBy: { at: "desc" } } },
+    });
     return toPlain(rows);
   }
 
-  /** Same defaults as demoStore.addLead. */
-  async create(body: CreateLeadDto): Promise<unknown> {
-    const tenantId = await requireTenantId();
+  /** Same defaults as demoStore.addLead; the project and the manager must belong to this tenant. */
+  async create(tenantId: string, body: CreateLeadDto): Promise<unknown> {
+    await ownedProject(prisma, tenantId, body.projectId);
+    await ownedEmployee(prisma, tenantId, body.managerId);
     const created = await prisma.lead.create({
       data: {
         id: newId("ld"),
@@ -37,9 +42,9 @@ export class LeadsService {
     return toPlain(created);
   }
 
-  async move(id: string, stage: string): Promise<unknown> {
-    const found = await prisma.lead.updateMany({ where: { id }, data: { stage } });
-    if (found.count === 0) throw new NotFoundException("Lead not found");
+  async move(tenantId: string, id: string, stage: string): Promise<unknown> {
+    await ownedLead(prisma, tenantId, id);
+    await prisma.lead.update({ where: { id }, data: { stage } });
     const lead = await prisma.lead.findUniqueOrThrow({ where: { id }, include: { notes: true } });
     return toPlain(lead);
   }

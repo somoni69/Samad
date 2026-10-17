@@ -20,17 +20,17 @@ export class JwtAuthGuard implements CanActivate {
     const request = context.switchToHttp().getRequest<{ headers: Record<string, string | undefined>; user?: AuthUser }>();
     const header = request.headers.authorization ?? "";
     const [scheme, token] = header.split(" ");
-    if (scheme !== "Bearer" || !token) throw new UnauthorizedException("Missing bearer token");
+    if (scheme !== "Bearer" || !token) throw new UnauthorizedException("Нет токена доступа");
 
     let sub: string;
     try {
       sub = (await this.jwt.verifyAsync<{ sub: string }>(token)).sub;
     } catch {
-      throw new UnauthorizedException("Invalid or expired token");
+      throw new UnauthorizedException("Токен недействителен или истёк");
     }
 
     const user = await prisma.user.findUnique({ where: { id: sub }, include: { employee: true } });
-    if (!user || !user.active) throw new UnauthorizedException("User is not active");
+    if (!user || !user.active) throw new UnauthorizedException("Пользователь отключён");
     request.user = {
       id: user.id,
       tenantId: user.tenantId,

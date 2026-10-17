@@ -2,11 +2,14 @@
 
 import { canSee, MODULES, NAV_GROUPS } from "@wedom/shared";
 import { Badge, Button, KpiGrid, PageHeader, Panel } from "@wedom/ui";
+import { run } from "@/lib/action-feedback";
+import { useCan } from "@/lib/permissions";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
 
 export default function ModulesPage() {
   const state = useDemo();
   const actions = useDemoActions();
+  const can = useCan("modules");
   const allowed = canSee(state.role, "modules");
   const toggleable = MODULES.filter((item) => item.toggleable);
   const enabled = toggleable.filter((item) => state.modules[item.key] !== false).length;
@@ -40,13 +43,17 @@ export default function ModulesPage() {
                             <div className="num mt-0.5 text-[12px] text-muted">{item.href}</div>
                           </div>
                           {item.toggleable ? (
-                            <Button
-                              variant={on ? "secondary" : "primary"}
-                              aria-pressed={on}
-                              onClick={() => actions.toggleModule(item.key, !on)}
-                            >
-                              {on ? "Выключить" : "Включить"}
-                            </Button>
+                            can.edit ? (
+                              <Button
+                                variant={on ? "secondary" : "primary"}
+                                aria-pressed={on}
+                                onClick={async () => {
+                                  await run(actions.toggleModule(item.key, !on));
+                                }}
+                              >
+                                {on ? "Выключить" : "Включить"}
+                              </Button>
+                            ) : null
                           ) : (
                             <Badge>Системный</Badge>
                           )}

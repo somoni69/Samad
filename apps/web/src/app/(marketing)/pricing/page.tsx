@@ -5,7 +5,7 @@ import { LicenseCalculator } from "@/features/marketing/license-calculator";
 
 export const metadata: Metadata = {
   title: "Тариф",
-  description: "Калькулятор годовой лицензии WeDom: 70 сомони за квартиру в стройке, минимум 9 900 сомони.",
+  description: "Калькулятор годовой лицензии WeEstate: 70 сомони за квартиру в стройке, минимум 9 900 сомони.",
 };
 
 const ONBOARDING = 5900;
@@ -96,7 +96,7 @@ export default function PricingPage() {
           <TextLink href="/pricing-details">Разбор на цифрах: 80 и 200 квартир, затем сдача корпуса</TextLink>
         </div>
       </Section>
-      <CtaBand title="Проверьте расчёт на демо" text="Демо заполнено объектами и открывается без пароля.">
+      <CtaBand title="Проверьте расчёт на демо" text="Демо заполнено объектами: вход по почте сотрудника, пароль показан на странице входа.">
         <ActionLink href="/app/today" tone="inverse">
           Открыть демо
         </ActionLink>
