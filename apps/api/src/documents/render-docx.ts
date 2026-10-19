@@ -32,6 +32,6 @@ export function renderDocx(doc: PrintDoc): Promise<Buffer> {
       }),
     );
   }
-  const document = new Document({ creator: "WeEstate", title: doc.title, styles: { default: { document: { run: { font: "Arial" } } } }, sections: [{ children }] });
+  const document = new Document({ creator: "Samad", title: doc.title, styles: { default: { document: { run: { font: "Arial" } } } }, sections: [{ children }] });
   return Packer.toBuffer(document);
 }

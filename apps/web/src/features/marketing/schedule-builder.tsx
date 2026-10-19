@@ -1,8 +1,8 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, type CSSProperties } from "react";
 import { TODAY, addMonths, buildEqualSchedule, formatDate, formatMoney } from "@wedom/shared";
-import { CARD_SHADOW } from "@/features/marketing/frame";
+import { CARD_SHADOW, rangeFill } from "@/features/marketing/frame";
 
 const ROW_LIMIT = 8;
 
@@ -20,7 +20,7 @@ export function ScheduleBuilder() {
         <li className="border-line p-4 pb-1.5">
           <div className="flex items-baseline justify-between gap-3">
             <span className="text-[11px] font-medium uppercase tracking-[0.08em] text-muted">Цена квартиры</span>
-            <span className="num text-[15px] font-medium text-ink">{formatMoney(amount, "TJS")}</span>
+            <span className="num shrink-0 whitespace-nowrap text-[15px] font-medium text-ink">{formatMoney(amount, "TJS")}</span>
           </div>
           <input
             type="range"
@@ -30,7 +30,8 @@ export function ScheduleBuilder() {
             value={amount}
             onChange={(event) => setAmount(Number(event.target.value))}
             aria-label="Цена квартиры в сомони"
-            className="mt-1.5 h-11 w-full cursor-pointer accent-navy"
+            className="wedom-range mt-1.5 w-full"
+            style={{ "--range-fill": rangeFill(30_000, 300_000, amount) } as CSSProperties}
           />
           <div className="num mt-0 flex justify-between text-[11px] text-muted">
             <span>30 000</span>
@@ -40,7 +41,7 @@ export function ScheduleBuilder() {
         <li className="border-line border-t p-4 pb-1.5 sm:border-l sm:border-t-0">
           <div className="flex items-baseline justify-between gap-3">
             <span className="text-[11px] font-medium uppercase tracking-[0.08em] text-muted">Срок рассрочки</span>
-            <span className="num text-[15px] font-medium text-ink">{months} мес</span>
+            <span className="num shrink-0 whitespace-nowrap text-[15px] font-medium text-ink">{months} мес</span>
           </div>
           <input
             type="range"
@@ -50,7 +51,8 @@ export function ScheduleBuilder() {
             value={months}
             onChange={(event) => setMonths(Number(event.target.value))}
             aria-label="Срок рассрочки в месяцах"
-            className="mt-1.5 h-11 w-full cursor-pointer accent-navy"
+            className="wedom-range mt-1.5 w-full"
+            style={{ "--range-fill": rangeFill(6, 24, months) } as CSSProperties}
           />
           <div className="num mt-0 flex justify-between text-[11px] text-muted">
             <span>6</span>

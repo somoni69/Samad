@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { formatDate, projectById, type LeadStage } from "@wedom/shared";
-import { Button, DataTable, Modal, Panel, SelectField, TextField, type DataColumn } from "@wedom/ui";
+import { Button, DataTable, Modal, Panel, SelectField, TextArea, TextField, type DataColumn } from "@wedom/ui";
 import { useRecords, type RecordRow } from "@/lib/records";
 import { useDemo } from "@/lib/use-demo";
 import { LEAD_STAGES, STAGE_LABEL } from "./labels";
@@ -117,10 +117,7 @@ export function CampaignsPanel() {
               </option>
             ))}
           </SelectField>
-          <label className="col-span-2 grid gap-1 text-[12px] text-secondary">
-            Текст
-            <textarea value={text} onChange={(event) => setText(event.target.value)} rows={4} className="border border-line bg-surface px-2 py-1.5 text-[13px] text-ink outline-none focus:border-navy" style={{ borderRadius: 6 }} />
-          </label>
+          <TextArea className="col-span-2" label="Текст" rows={4} value={text} onChange={(event) => setText(event.target.value)} />
           {error ? <p className="col-span-2 text-[12px] text-bad-ink">{error}</p> : null}
         </div>
       </Modal>

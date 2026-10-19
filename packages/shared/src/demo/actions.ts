@@ -5,7 +5,7 @@ import type { ConstructionTask, Currency, DemoState, LeadStage, PaymentType, Rol
 import { createInitialState, rateOn, rateOnAt, reallocate } from "./generate";
 
 /** Password every seeded demo user signs in with; a real deployment replaces it per user. */
-export const DEMO_PASSWORD = "wedom-demo";
+export const DEMO_PASSWORD = "samad-demo";
 
 export const MIN_PASSWORD = 8;
 
@@ -896,7 +896,7 @@ export const demoStore: DemoStore = {
         effectiveFrom: `${draft.today}T12:00:00`,
         buyUsdToTjs,
         sellTjsToUsd: round2(1 / buyUsdToTjs) === 0 ? 0.09 : round2(10000 / buyUsdToTjs) / 10000,
-        createdBy: user?.email ?? "director@weestate.demo",
+        createdBy: user?.email ?? "director@samad.demo",
       });
       draft.audit.unshift({
         id: `au-${draft.audit.length + 1}`,

@@ -2,7 +2,7 @@
 
 import { useMemo, useState, type FormEvent } from "react";
 import { formatDate, type Client } from "@wedom/shared";
-import { Button, DataTable, FilterBar, Modal, PageHeader, TextField, type DataColumn } from "@wedom/ui";
+import { Button, DataTable, FileField, FilterBar, Modal, PageHeader, TextArea, TextField, type DataColumn } from "@wedom/ui";
 import { scanObjectUrl, uploadScan, useRecords } from "@/lib/records";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
 import { PhoneActions } from "@/features/sales/phone-actions";
@@ -234,25 +234,24 @@ function ClientModal({ open, onClose }: { open: boolean; onClose: () => void }) 
         <div className="col-span-2 border border-line bg-canvas p-2" style={{ borderRadius: 6 }}>
           <p className="text-[12px] font-medium text-ink">Сканы паспорта (необязательно, до 4 файлов)</p>
           <p className="mt-0.5 text-[12px] text-muted">PNG, JPEG, WebP или PDF до 1,4 МБ. Файлы хранятся на сервере и открываются только после входа.</p>
-          <input
-            type="file"
+          <FileField
+            className="mt-1.5"
             multiple
             accept="image/png,image/jpeg,image/webp,application/pdf"
             aria-label="Сканы паспорта"
-            className="mt-1.5 block w-full text-[12px] text-secondary file:mr-2 file:h-8 file:border file:border-line file:bg-surface file:px-2 file:text-[12px] file:text-ink"
+            text="Выбрать файлы"
+            names={files.map((file) => file.name)}
             onChange={(event) => setFiles(Array.from(event.target.files ?? []).slice(0, 4))}
           />
-          {files.length ? <p className="mt-1 text-[12px] text-secondary">Выбрано: {files.map((file) => file.name).join(", ")}</p> : null}
         </div>
         <div className="col-span-2 border border-line bg-canvas p-2" style={{ borderRadius: 6 }}>
           <p className="text-[12px] font-medium text-ink">Разбор текста документа</p>
           <p className="mt-0.5 text-[12px] text-muted">Распознавания по фотографии нет. Вставьте текст из документа или сообщения, поля заполнятся по шаблону, проверьте их.</p>
-          <textarea
+          <TextArea
+            className="mt-1.5"
+            rows={2}
             value={pasted}
             onChange={(event) => setPasted(event.target.value)}
-            rows={2}
-            className="mt-1.5 w-full border border-line bg-surface px-2 py-1.5 text-[13px] text-ink outline-none focus:border-navy"
-            style={{ borderRadius: 6 }}
             aria-label="Текст документа"
           />
           <div className="mt-1.5 flex items-center gap-2">

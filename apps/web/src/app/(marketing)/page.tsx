@@ -28,7 +28,7 @@ export default function HomePage() {
   const cashOps = state.cashTx.filter((tx) => tx.status === "posted").length;
 
   return (
-    <main>
+    <main data-wedom-home>
       <section className="border-b border-line bg-surface" style={{ backgroundImage: GRID_BG }}>
         <div className="mx-auto max-w-6xl px-5 py-12 md:py-16">
           <div className="min-w-0">

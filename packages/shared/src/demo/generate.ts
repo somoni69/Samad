@@ -82,16 +82,16 @@ export function createInitialState(): DemoState {
   ];
 
   const users = [
-    { id: "usr-dir", employeeId: "emp-dir", email: "director@weestate.demo", phone: "+992 91 700 10 01", role: "director" as const, active: true },
-    { id: "usr-acc", employeeId: "emp-acc", email: "buh@weestate.demo", phone: "+992 91 700 10 02", role: "accountant" as const, active: true },
-    { id: "usr-cash", employeeId: "emp-cash", email: "kassa@weestate.demo", phone: "+992 91 700 10 03", role: "cashier" as const, active: true },
-    { id: "usr-rop", employeeId: "emp-rop", email: "rop@weestate.demo", phone: "+992 91 700 10 04", role: "sales_head" as const, active: true },
-    { id: "usr-m1", employeeId: "emp-m1", email: "manager1@weestate.demo", phone: "+992 91 700 10 05", role: "sales_manager" as const, active: true },
-    { id: "usr-m2", employeeId: "emp-m2", email: "manager2@weestate.demo", phone: "+992 91 700 10 06", role: "sales_manager" as const, active: true },
-    { id: "usr-sup", employeeId: "emp-sup", email: "supply@weestate.demo", phone: "+992 91 700 10 07", role: "supply" as const, active: true },
-    { id: "usr-wh", employeeId: "emp-wh", email: "sklad@weestate.demo", phone: "+992 91 700 10 08", role: "storekeeper" as const, active: true },
-    { id: "usr-for", employeeId: "emp-for", email: "prorab@weestate.demo", phone: "+992 91 700 10 09", role: "foreman" as const, active: true },
-    { id: "usr-uk", employeeId: "emp-uk", email: "uk@weestate.demo", phone: "+992 91 700 10 10", role: "housing" as const, active: true },
+    { id: "usr-dir", employeeId: "emp-dir", email: "director@samad.demo", phone: "+992 91 700 10 01", role: "director" as const, active: true },
+    { id: "usr-acc", employeeId: "emp-acc", email: "buh@samad.demo", phone: "+992 91 700 10 02", role: "accountant" as const, active: true },
+    { id: "usr-cash", employeeId: "emp-cash", email: "kassa@samad.demo", phone: "+992 91 700 10 03", role: "cashier" as const, active: true },
+    { id: "usr-rop", employeeId: "emp-rop", email: "rop@samad.demo", phone: "+992 91 700 10 04", role: "sales_head" as const, active: true },
+    { id: "usr-m1", employeeId: "emp-m1", email: "manager1@samad.demo", phone: "+992 91 700 10 05", role: "sales_manager" as const, active: true },
+    { id: "usr-m2", employeeId: "emp-m2", email: "manager2@samad.demo", phone: "+992 91 700 10 06", role: "sales_manager" as const, active: true },
+    { id: "usr-sup", employeeId: "emp-sup", email: "supply@samad.demo", phone: "+992 91 700 10 07", role: "supply" as const, active: true },
+    { id: "usr-wh", employeeId: "emp-wh", email: "sklad@samad.demo", phone: "+992 91 700 10 08", role: "storekeeper" as const, active: true },
+    { id: "usr-for", employeeId: "emp-for", email: "prorab@samad.demo", phone: "+992 91 700 10 09", role: "foreman" as const, active: true },
+    { id: "usr-uk", employeeId: "emp-uk", email: "uk@samad.demo", phone: "+992 91 700 10 10", role: "housing" as const, active: true },
   ];
 
   const projects = [
@@ -101,8 +101,8 @@ export function createInitialState(): DemoState {
   ];
 
   const blocks: Block[] = [
-    { id: "blk-park-a", projectId: "prj-park", name: "Блок А", floors: 9, entrances: 2, constructionStatus: "building", plannedCompletion: "2026-12-20", commissionedAt: null, showProgressToBuyers: true, readinessPct: 57, delayDays: 24, currentStage: "Кладка", foremanId: "emp-for", lastVerifiedAt: "2026-10-12", plannedBudgetTjs: 4200000, facadeImageUrl: null },
-    { id: "blk-park-b", projectId: "prj-park", name: "Блок Б", floors: 6, entrances: 1, constructionStatus: "building", plannedCompletion: "2027-04-30", commissionedAt: null, showProgressToBuyers: false, readinessPct: 27, delayDays: 0, currentStage: "Фундамент", foremanId: "emp-for", lastVerifiedAt: "2026-10-10", plannedBudgetTjs: 1800000, facadeImageUrl: null },
+    { id: "blk-park-a", projectId: "prj-park", name: "Блок А", floors: 9, entrances: 2, constructionStatus: "building", plannedCompletion: "2026-12-20", commissionedAt: null, showProgressToBuyers: true, readinessPct: 57, delayDays: 24, currentStage: "Кладка", foremanId: "emp-for", lastVerifiedAt: "2026-10-12", plannedBudgetTjs: 4200000, facadeImageUrl: "/img/facade/facade-park-a.png" },
+    { id: "blk-park-b", projectId: "prj-park", name: "Блок Б", floors: 6, entrances: 1, constructionStatus: "building", plannedCompletion: "2027-04-30", commissionedAt: null, showProgressToBuyers: false, readinessPct: 27, delayDays: 0, currentStage: "Фундамент", foremanId: "emp-for", lastVerifiedAt: "2026-10-10", plannedBudgetTjs: 1800000, facadeImageUrl: "/img/facade/facade-park-b.png" },
     { id: "blk-sample", projectId: "prj-sample", name: "Блок 1", floors: 12, entrances: 2, constructionStatus: "building", plannedCompletion: "2027-08-15", commissionedAt: null, showProgressToBuyers: true, readinessPct: 29, delayDays: 0, currentStage: "Котлован", foremanId: "emp-for", lastVerifiedAt: "2026-10-08", plannedBudgetTjs: 6100000, facadeImageUrl: null },
     { id: "blk-example", projectId: "prj-example", name: "Блок 1", floors: 5, entrances: 2, constructionStatus: "commissioned", plannedCompletion: "2026-05-30", commissionedAt: "2026-06-01", showProgressToBuyers: true, readinessPct: 100, delayDays: 0, currentStage: "Сдан", foremanId: "emp-uk", lastVerifiedAt: "2026-06-01", plannedBudgetTjs: 2400000, facadeImageUrl: null },
   ];
@@ -768,7 +768,7 @@ export function createInitialState(): DemoState {
   const smsTemplates = [
     { id: "sms-1", name: "Напоминание за 3 дня", channel: "sms" as const, body: "{client_name}, взнос {amount} по договору {contract_num} до {due_date}. Кабинет: {lk_url}" },
     { id: "sms-2", name: "Просрочка", channel: "whatsapp" as const, body: "{client_name}, по договору {contract_num} просрочено {amount}. Оплатить можно в офисе или через {lk_url}" },
-    { id: "sms-3", name: "Подтверждение оплаты", channel: "sms" as const, body: "WeEstate: принят платёж {amount} по договору {contract_num}. Спасибо." },
+    { id: "sms-3", name: "Подтверждение оплаты", channel: "sms" as const, body: "Samad: принят платёж {amount} по договору {contract_num}. Спасибо." },
     { id: "sms-4", name: "Приглашение в кабинет", channel: "whatsapp" as const, body: "{client_name}, ваш кабинет покупателя: {lk_url}" },
   ];
 
@@ -803,7 +803,7 @@ export function createInitialState(): DemoState {
     portalClientId: null,
     tenant: {
       id: "ten-demo",
-      name: "WeEstate Демо",
+      name: "Samad Демо",
       inn: "020000001",
       city: "Душанбе",
       baseCurrency: "TJS",
@@ -828,10 +828,10 @@ export function createInitialState(): DemoState {
     counterparties,
     cashTx,
     rates: [
-      { id: "fx-1", effectiveFrom: "2026-07-01T09:00:00", buyUsdToTjs: 10.72, sellTjsToUsd: 0.0916, createdBy: "buh@weestate.demo" },
-      { id: "fx-2", effectiveFrom: "2026-08-15T09:00:00", buyUsdToTjs: 10.78, sellTjsToUsd: 0.0912, createdBy: "buh@weestate.demo" },
-      { id: "fx-3", effectiveFrom: "2026-09-20T09:00:00", buyUsdToTjs: 10.81, sellTjsToUsd: 0.091, createdBy: "director@weestate.demo" },
-      { id: "fx-4", effectiveFrom: "2026-10-10T09:30:00", buyUsdToTjs: RATE, sellTjsToUsd: 0.0909, createdBy: "buh@weestate.demo" },
+      { id: "fx-1", effectiveFrom: "2026-07-01T09:00:00", buyUsdToTjs: 10.72, sellTjsToUsd: 0.0916, createdBy: "buh@samad.demo" },
+      { id: "fx-2", effectiveFrom: "2026-08-15T09:00:00", buyUsdToTjs: 10.78, sellTjsToUsd: 0.0912, createdBy: "buh@samad.demo" },
+      { id: "fx-3", effectiveFrom: "2026-09-20T09:00:00", buyUsdToTjs: 10.81, sellTjsToUsd: 0.091, createdBy: "director@samad.demo" },
+      { id: "fx-4", effectiveFrom: "2026-10-10T09:30:00", buyUsdToTjs: RATE, sellTjsToUsd: 0.0909, createdBy: "buh@samad.demo" },
     ],
     stocks,
     invoices,

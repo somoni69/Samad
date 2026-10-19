@@ -160,9 +160,9 @@ export default function TodayPage() {
                         >
                           <div className="flex items-center justify-between gap-2">
                             <span className="task-chip" data-tone={task.category}>
-                              {CATEGORY_LABEL[task.category]}
+                              <span className="min-w-0 truncate">{CATEGORY_LABEL[task.category]}</span>
                             </span>
-                            <span className="task-chip num" data-tone={overdue ? "overdue" : "date"}>
+                            <span className="task-chip num shrink-0" data-tone={overdue ? "overdue" : "date"}>
                               <CalendarDays size={11} aria-hidden />
                               {formatDate(task.dueDate)}
                             </span>

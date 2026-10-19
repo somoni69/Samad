@@ -4,7 +4,7 @@ import { ChessSlice, ChessStats } from "@/features/marketing/demo-slices";
 
 export const metadata: Metadata = {
   title: "Шахматка продаж",
-  description: "Три режима шахматки WeEstate: сетка, интерактивный фасад и презентация во весь экран.",
+  description: "Три режима шахматки Samad: сетка, интерактивный фасад и презентация во весь экран.",
 };
 
 const MODE_ICON: IconName[] = ["grid", "layers", "building"];

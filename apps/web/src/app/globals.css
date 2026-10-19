@@ -48,6 +48,14 @@
   scrollbar-color: #bac3d1 transparent;
 }
 
+/* Горизонтальный скролл шапки: полоса под логотипом читается как дефект вёрстки. */
+.no-bar {
+  scrollbar-width: none;
+}
+.no-bar::-webkit-scrollbar {
+  display: none;
+}
+
 html,
 body {
   background: #f4f6fa;
@@ -468,8 +476,56 @@ body {
   body { background: #fff; }
 }
 
-/* ???????: ????? ?????? ????? ??? ?????? ??????? (???????: ?????????) ? swap ???????????
-   ??????? ??? ????? ??????/???????? (??????? ??? ? ????: 100ms). ?????? transform/opacity. */
+/* Нативный индикатор даты/месяца глушим: поле задаёт тон, а не браузерный календарь. */
+.wedom-date { color-scheme: light; }
+.wedom-date::-webkit-calendar-picker-indicator { opacity: 0.45; cursor: pointer; transition: opacity var(--motion-fast) var(--ease-out); }
+.wedom-date:hover::-webkit-calendar-picker-indicator,
+.wedom-date:focus::-webkit-calendar-picker-indicator { opacity: 0.9; }
+
+/* Ползунок: трек-прогресс заливается по --range-fill, чтобы значение читалось без цифры рядом. */
+.wedom-range {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 100%;
+  height: 44px;
+  background: transparent;
+  cursor: pointer;
+}
+.wedom-range::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 999px;
+  background: linear-gradient(to right, var(--color-navy) var(--range-fill, 0%), var(--color-subtle) var(--range-fill, 0%));
+}
+.wedom-range::-webkit-slider-thumb {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 16px;
+  height: 16px;
+  margin-top: -6px;
+  border: 2px solid var(--color-navy);
+  border-radius: 999px;
+  background: var(--color-surface);
+  box-shadow: 0 1px 3px rgba(11, 13, 18, 0.2);
+  transition: transform var(--motion-fast) var(--ease-out), box-shadow var(--motion-fast) var(--ease-out);
+}
+.wedom-range:active::-webkit-slider-thumb { transform: scale(1.14); }
+.wedom-range:focus-visible { outline: none; }
+.wedom-range:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px var(--color-tint-line); }
+.wedom-range::-moz-range-track { height: 4px; border-radius: 999px; background: var(--color-subtle); }
+.wedom-range::-moz-range-progress { height: 4px; border-radius: 999px; background: var(--color-navy); }
+.wedom-range::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--color-navy);
+  border-radius: 999px;
+  background: var(--color-surface);
+}
+.wedom-range:disabled { cursor: not-allowed; opacity: 0.5; }
+@media (min-width: 768px) {
+  .wedom-range { height: 24px; }
+}
+
+/* Появление блоков: ступенчатое Rise с шагом 60ms, смена содержимого — короткий Swap (100ms). Только transform/opacity. */
 .wedom-rise { animation: wedom-rise 160ms var(--ease-out) both; }
 .wedom-rise-2 { animation: wedom-rise 160ms var(--ease-out) 60ms both; }
 .wedom-rise-3 { animation: wedom-rise 160ms var(--ease-out) 120ms both; }

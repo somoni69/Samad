@@ -5,7 +5,7 @@ import { LicenseCalculator } from "@/features/marketing/license-calculator";
 
 export const metadata: Metadata = {
   title: "Тариф",
-  description: "Калькулятор годовой лицензии WeEstate: 70 сомони за квартиру в стройке, минимум 9 900 сомони.",
+  description: "Калькулятор годовой лицензии Samad: 70 сомони за квартиру в стройке, минимум 9 900 сомони.",
 };
 
 const ONBOARDING = 5900;
@@ -32,7 +32,7 @@ export default function PricingPage() {
             <div className="border-b border-line p-5">
               <div className="text-[13px] text-secondary">Годовая лицензия</div>
               <div className="mt-1 flex items-baseline gap-2">
-                <span className="num text-[34px] font-medium leading-none tracking-[-0.02em] text-ink">{formatMoney(unitPrice, "TJS")}</span>
+                <span className="num whitespace-nowrap text-[34px] font-medium leading-none tracking-[-0.02em] text-ink">{formatMoney(unitPrice, "TJS")}</span>
                 <span className="text-[13px] text-secondary">за квартиру в стройке в год</span>
               </div>
             </div>

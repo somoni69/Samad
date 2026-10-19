@@ -5,7 +5,7 @@ import { DeveloperBlocks, ReadinessPanel } from "@/features/marketing/demo-slice
 
 export const metadata: Metadata = {
   title: "Программа для застройщика",
-  description: "Сценарий WeEstate: жилой комплекс, шахматка, график стройки, себестоимость и движение денег.",
+  description: "Сценарий Samad: жилой комплекс, шахматка, график стройки, себестоимость и движение денег.",
 };
 
 const ICON_OF: Record<string, IconName> = { "01": "building", "02": "grid", "03": "bars", "04": "chart" };

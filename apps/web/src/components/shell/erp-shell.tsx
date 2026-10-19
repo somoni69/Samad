@@ -42,7 +42,7 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
   const license = licenseOf(state);
   const unread = unreadCount(state);
   const critical = criticalCount(state);
-  const [email, setEmail] = useState("director@weestate.demo");
+  const [email, setEmail] = useState("director@samad.demo");
   const [password, setPassword] = useState("");
   const [loginError, setLoginError] = useState("");
   const [signingIn, setSigningIn] = useState(false);
@@ -250,35 +250,22 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
           }}
         >
           <Wordmark size={28} />
-          <h1 className="mt-4 text-[20px] font-semibold tracking-[-0.02em] text-ink">Вход в WeEstate</h1>
+          <h1 className="mt-4 text-[20px] font-semibold tracking-[-0.02em] text-ink">Вход в Samad</h1>
           <p className="mt-1 text-[13px] leading-5 text-secondary">
             {apiUp === false
-              ? `API не запущен: работают учебные данные в этом браузере. Почта сотрудника — director@weestate.demo, пароль — ${DEMO_PASSWORD}.`
+              ? `API не запущен: работают учебные данные в этом браузере. Почта сотрудника — director@samad.demo, пароль — ${DEMO_PASSWORD}.`
               : "Войдите почтой сотрудника и паролем. Пароль выдаёт директор на экране «Пользователи и роли»."}
           </p>
-          <label className="mt-4 flex flex-col gap-1 text-[12px] text-secondary">
-            Почта
-            <input value={email} onChange={(event) => setEmail(event.target.value)} className="h-11 border border-line bg-surface px-2 text-[13px] text-ink outline-none transition-[border-color,box-shadow] duration-[120ms] hover:border-strong focus:border-navy focus:shadow-[0_0_0_3px_#d2dffa] md:h-9" style={{ borderRadius: 6 }} autoComplete="username" />
-          </label>
-          <label className="mt-3 flex flex-col gap-1 text-[12px] text-secondary">
-            Пароль
-            <input
-              type="password"
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              className="h-11 border border-line bg-surface px-2 text-[13px] text-ink outline-none transition-[border-color,box-shadow] duration-[120ms] hover:border-strong focus:border-navy focus:shadow-[0_0_0_3px_#d2dffa] md:h-9"
-              style={{ borderRadius: 6 }}
-              autoComplete="current-password"
-            />
-          </label>
+          <TextField className="mt-4" label="Почта" value={email} onChange={(event) => setEmail(event.target.value)} autoComplete="username" />
+          <TextField className="mt-3" label="Пароль" type="password" value={password} onChange={(event) => setPassword(event.target.value)} autoComplete="current-password" />
           {loginError ? (
-            <p className="mt-2 text-[13px] text-[#7F1D1D]" role="alert">
+            <p className="mt-2 text-[13px] text-bad-ink" role="alert">
               {loginError}
             </p>
           ) : null}
-          <button type="submit" disabled={signingIn} className="mt-4 h-11 w-full bg-navy text-[13px] font-medium text-white transition-colors duration-[120ms] hover:bg-navy-hover disabled:opacity-60 md:h-9" style={{ borderRadius: 6 }}>
+          <Button type="submit" variant="primary" className="mt-4 w-full" disabled={signingIn}>
             {signingIn ? "Проверяю…" : "Войти"}
-          </button>
+          </Button>
         </form>
       </div>
     );
@@ -306,7 +293,7 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
       >
         <div className="border-b border-line px-3 pb-3.5 pt-4">
           <div className="sidebar-brand flex items-center justify-between gap-2">
-            <Link href="/" aria-label="WeEstate" className="sidebar-wordmark">
+            <Link href="/" aria-label="Samad" className="sidebar-wordmark">
               <Wordmark size={24} />
             </Link>
             <button
@@ -365,7 +352,7 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
                   type="button"
                   onClick={() => toggleGroup(group.id)}
                   aria-expanded={!closedGroups.includes(group.id)}
-                  className="sidebar-detail group/head flex h-9 w-full items-center justify-between rounded-md px-2.5 text-[11px] font-semibold text-muted transition-colors duration-100 hover:text-ink"
+                  className="sidebar-detail group/head flex h-9 w-full items-center justify-between rounded-md px-2.5 text-[13px] font-semibold text-muted transition-colors duration-100 hover:text-ink"
                 >
                   <span>{group.title}</span>
                   <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" aria-hidden className={`transition-transform duration-200 ease-out ${closedGroups.includes(group.id) ? "-rotate-90" : ""}`}><path d="M6 9l6 6 6-6" /></svg>
@@ -392,7 +379,7 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
                             <span className="sidebar-detail truncate">{item.title}</span>
                           </span>
                           {item.key === "notifications" && unread > 0 ? (
-                            <span className="sidebar-detail num rounded-full bg-[#FEE2E2] px-1.5 text-[11px] font-medium leading-5 text-[#7F1D1D]">{critical || unread}</span>
+                            <span className="sidebar-detail num rounded-full bg-bad-bg px-1.5 text-[11px] font-medium leading-5 text-bad-ink">{critical || unread}</span>
                           ) : null}
                         </Link>
                       );
@@ -480,7 +467,7 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
           </div>
         ) : null}
         {actionError ? (
-          <div role="alert" className="flex items-center gap-2 border-b border-line bg-[#FEF2F2] px-3 py-1.5 text-[13px] leading-5 text-[#7F1D1D] print:hidden md:px-5">
+          <div role="alert" className="flex items-center gap-2 border-b border-line bg-bad-bg px-3 py-1.5 text-[13px] leading-5 text-bad-ink print:hidden md:px-5">
             <span className="min-w-0 flex-1">Операция не выполнена, данные не изменены: {actionError}</span>
             <button type="button" onClick={clearActionMessage} className="h-7 shrink-0 px-2 text-[12px] underline underline-offset-2 hover:no-underline">
               Скрыть
@@ -552,7 +539,7 @@ function PasswordModal({ onClose }: { onClose: () => void }) {
         <TextField label="Новый пароль" type="password" value={next} onChange={(event) => setNext(event.target.value)} autoComplete="new-password" hint={`Не короче ${MIN_PASSWORD} символов`} />
         <TextField label="Повторите новый" type="password" value={repeat} onChange={(event) => setRepeat(event.target.value)} autoComplete="new-password" />
         {error ? (
-          <p className="text-[12px] text-[#7F1D1D]" role="alert">
+          <p className="text-[12px] text-bad-ink" role="alert">
             {error}
           </p>
         ) : null}

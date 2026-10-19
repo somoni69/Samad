@@ -3,6 +3,7 @@
 import { isValidElement, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { flexRender, getCoreRowModel, getSortedRowModel, useReactTable, type ColumnDef, type SortingState } from "@tanstack/react-table";
 import { cn } from "./cn";
+import { Checkbox } from "./checkbox";
 import { Select } from "./select";
 
 export interface DataColumn<T> {
@@ -201,7 +202,7 @@ export function DataTable<T>({
         <div className="flex flex-wrap items-center gap-3 rounded-t-[8px] border-b border-line px-3 py-3 print:hidden">
           {toolbar}
           {showSearch ? (
-            <div className="flex h-11 w-full min-w-0 items-center gap-2 rounded-[6px] border border-line bg-surface pl-3 transition-[border-color,box-shadow] duration-[var(--motion-fast)] focus-within:border-navy focus-within:shadow-[0_0_0_3px_#d2dffa] hover:border-strong focus-within:hover:border-navy motion-reduce:transition-none sm:w-60 md:h-8">
+            <div className="flex h-11 w-full min-w-0 items-center gap-2 rounded-[6px] border border-line bg-surface pl-3 transition-[border-color,box-shadow] duration-[var(--motion-fast)] focus-within:border-navy focus-within:shadow-[0_0_0_3px_var(--color-tint-line)] hover:border-strong focus-within:hover:border-navy motion-reduce:transition-none sm:w-60 md:h-8">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" aria-hidden="true" className="shrink-0 text-muted">
                 <circle cx="10.5" cy="10.5" r="6.5" />
                 <path d="m16 16 4.5 4.5" />
@@ -254,16 +255,14 @@ export function DataTable<T>({
                     {columns.map((column) => {
                       const on = !hidden.includes(column.id);
                       return (
-                        <label key={column.id} className="flex min-h-11 cursor-pointer items-center gap-2 rounded-[6px] px-2 hover:bg-canvas focus-within:bg-tint md:min-h-8">
-                          <input
-                            type="checkbox"
-                            className="h-4 w-4 shrink-0 accent-[#2B5ED3] disabled:cursor-not-allowed disabled:opacity-50"
-                            checked={on}
-                            disabled={on && shown.length === 1}
-                            onChange={() => setHidden((list) => (on ? [...list, column.id] : list.filter((id) => id !== column.id)))}
-                          />
-                          <span className="truncate">{column.header || column.id}</span>
-                        </label>
+                        <Checkbox
+                          key={column.id}
+                          className="min-h-11 rounded-[6px] px-2 hover:bg-canvas focus-within:bg-tint md:min-h-8"
+                          checked={on}
+                          disabled={on && shown.length === 1}
+                          onChange={() => setHidden((list) => (on ? [...list, column.id] : list.filter((id) => id !== column.id)))}
+                          label={<span className="truncate">{column.header || column.id}</span>}
+                        />
                       );
                     })}
                     {hidden.length ? (

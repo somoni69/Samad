@@ -1,4 +1,4 @@
-// Thin client for the WeEstate API. Every call may fail: callers must show the server's reason
+// Thin client for the Samad API. Every call may fail: callers must show the server's reason
 // instead of applying the change locally and pretending it was saved.
 export const API_URL = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000/api").replace(/\/+$/, "");
 const TOKEN_KEY = "wedom.token";

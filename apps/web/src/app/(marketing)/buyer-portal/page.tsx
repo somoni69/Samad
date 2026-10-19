@@ -5,7 +5,7 @@ import { PortalQr } from "@/features/marketing/portal-qr";
 
 export const metadata: Metadata = {
   title: "Кабинет покупателя",
-  description: "Кабинет покупателя WeEstate: вход по телефону и QR, платежи, остаток долга и ход стройки.",
+  description: "Кабинет покупателя Samad: вход по телефону и QR, платежи, остаток долга и ход стройки.",
 };
 
 export default function BuyerPortalPage() {

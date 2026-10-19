@@ -14,7 +14,7 @@ export default function LkLayout({ children }: { children: React.ReactNode }) {
         style={{ borderRadius: 6 }}
       >
         <header className="flex h-12 shrink-0 items-center gap-3 border-b border-line px-4 sm:px-5">
-          <Link href="/" aria-label="WeEstate" className="shrink-0">
+          <Link href="/" aria-label="Samad" className="shrink-0">
             <Wordmark size={22} />
           </Link>
           <div className="min-w-0 truncate text-[13px] text-secondary">Кабинет покупателя</div>

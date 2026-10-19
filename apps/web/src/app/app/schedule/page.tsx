@@ -11,7 +11,7 @@ import {
   projectById,
   type GanttRow,
 } from "@wedom/shared";
-import { Button, FilterBar, KpiGrid, NumberField, PageHeader, Panel, Select, SelectField, Tabs, TextArea, TextField } from "@wedom/ui";
+import { Button, FilterBar, KpiGrid, NumberField, PageHeader, Panel, Select, SelectField, Switch, Tabs, TextArea, TextField } from "@wedom/ui";
 import { run } from "@/lib/action-feedback";
 import { useCan } from "@/lib/permissions";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
@@ -206,16 +206,15 @@ export default function SchedulePage() {
                     key={item.id}
                     type="button"
                     onClick={() => chooseBlock(item.id)}
-                    className="w-full border-b border-line px-3 py-2 text-left last:border-b-0"
-                    style={{ background: active ? "#E7EEFB" : "#FFFFFF", color: active ? "#1E4BB5" : undefined }}
+                    className={`w-full border-b border-line px-3 py-2 text-left transition-colors duration-[var(--motion-fast)] last:border-b-0 ${active ? "bg-tint text-navy-hover" : "bg-surface text-ink hover:bg-canvas"}`}
                     aria-pressed={active}
                   >
                     <div className="text-[12px] text-secondary">{projectName}</div>
                     <div className="mt-0.5 flex items-baseline justify-between gap-2">
-                      <span className="text-[13px] font-medium text-ink">{item.name}</span>
+                      <span className={`text-[13px] font-medium ${active ? "text-navy-hover" : "text-ink"}`}>{item.name}</span>
                       <span className="num text-[13px] text-ink">{formatQty(item.readinessPct)}%</span>
                     </div>
-                    <div className="num mt-0.5 text-[12px]" style={{ color: item.delayDays > 0 ? "#7F1D1D" : "#7A828E" }}>
+                    <div className={`num mt-0.5 text-[12px] ${item.delayDays > 0 ? "text-bad-ink" : "text-muted"}`}>
                       {item.delayDays > 0 ? `+${item.delayDays} дн.` : "по графику"}
                       {item.constructionStatus === "commissioned" ? " · сдан" : itemForecast ? ` · до ${formatDate(itemForecast)}` : ""}
                     </div>
@@ -291,17 +290,14 @@ export default function SchedulePage() {
                 <Button onClick={model ? () => setFull(true) : undefined} disabled={!model}>
                   Во весь экран
                 </Button>
-                <label className="inline-flex h-8 items-center gap-2 border border-line bg-surface px-2 text-[13px] text-ink" style={{ borderRadius: 4 }}>
-                  <input
-                    type="checkbox"
-                    checked={block.showProgressToBuyers}
-                    disabled={!can.edit}
-                    onChange={async (event) => {
-                      await run(actions.setShowProgress(block.id, event.target.checked));
-                    }}
-                  />
-                  Показывать ход стройки покупателям
-                </label>
+                <Switch
+                  checked={block.showProgressToBuyers}
+                  disabled={!can.edit}
+                  label="Показывать ход стройки покупателям"
+                  onChange={async (value) => {
+                    await run(actions.setShowProgress(block.id, value));
+                  }}
+                />
               </FilterBar>
 
               {model ? (

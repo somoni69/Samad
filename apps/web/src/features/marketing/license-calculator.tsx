@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 import { annualLicenseFee, formatMoney } from "@wedom/shared";
 import { NumberField } from "@wedom/ui";
+import { rangeFill } from "@/features/marketing/frame";
 
 function somoni(value: number) {
   return formatMoney(value, "TJS");
@@ -53,8 +54,8 @@ export function LicenseCalculator() {
               step={1}
               value={active}
               onChange={(event) => setActiveText(event.target.value)}
-              className="mt-3 h-11 w-full md:h-6"
-              style={{ accentColor: "#2B5ED3" }}
+              className="wedom-range mt-3 w-full"
+              style={{ "--range-fill": rangeFill(20, 400, active) } as CSSProperties}
             />
             <div className="flex justify-between text-[12px] text-muted">
               <span className="num">20</span>

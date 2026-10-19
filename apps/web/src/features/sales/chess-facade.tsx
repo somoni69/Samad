@@ -53,7 +53,7 @@ export function ChessFacade({
         role="img"
         aria-label="Фасад блока"
       >
-        <polygon points={`${left},${ROOF_H} ${left + 16},4 ${left + innerW - 16},4 ${left + innerW},${ROOF_H}`} fill="#2B5ED3" />
+        <polygon points={`${left},${ROOF_H} ${left + 16},4 ${left + innerW - 16},4 ${left + innerW},${ROOF_H}`} fill={facadeImageUrl ? "#122440" : "#2B5ED3"} />
         <rect x={left} y={ROOF_H - 4} width={innerW} height={4} fill="#122440" />
         {facadeImageUrl ? (
           <image
@@ -102,7 +102,7 @@ export function ChessFacade({
                     );
                   })}
               {facadeImageUrl ? (
-                <rect x={left} y={y} width={innerW} height={FLOOR_H} fill="none" stroke="#122440" strokeWidth={1} pointerEvents="none" />
+                <rect x={left} y={y} width={innerW} height={FLOOR_H} fill="none" stroke="#122440" strokeOpacity={0.35} strokeWidth={1} pointerEvents="none" />
               ) : (
                 <line x1={left} x2={left + innerW} y1={y + FLOOR_H} y2={y + FLOOR_H} stroke="#D8DCE2" />
               )}

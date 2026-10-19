@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState, type ChangeEvent } from "react";
 import { clientById, type UnitStatus } from "@wedom/shared";
-import { Button, FilterBar, KpiGrid, PageHeader, SelectField, STATUS_LABEL, Tabs, TextField } from "@wedom/ui";
+import { Button, FileField, FilterBar, KpiGrid, PageHeader, SelectField, STATUS_LABEL, Tabs, TextField } from "@wedom/ui";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
 import { ChessFacade } from "@/features/sales/chess-facade";
 import { FloorPlan } from "@/features/sales/floor-plan";
@@ -224,10 +224,10 @@ export default function ChessPage() {
             </p>
           </div>
           <div className="mb-3 flex flex-wrap items-end gap-2">
-            <TextField
+            <FileField
               className="w-64"
               label="Рендер фасада"
-              type="file"
+              text="Выбрать рендер"
               accept="image/webp,image/png,image/jpeg"
               onChange={onFacadeFile}
             />

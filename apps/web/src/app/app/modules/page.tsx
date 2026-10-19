@@ -1,7 +1,7 @@
 "use client";
 
 import { canSee, MODULES, NAV_GROUPS } from "@wedom/shared";
-import { Badge, Button, KpiGrid, PageHeader, Panel } from "@wedom/ui";
+import { Badge, KpiGrid, PageHeader, Panel, Switch } from "@wedom/ui";
 import { run } from "@/lib/action-feedback";
 import { useCan } from "@/lib/permissions";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
@@ -44,16 +44,16 @@ export default function ModulesPage() {
                           </div>
                           {item.toggleable ? (
                             can.edit ? (
-                              <Button
-                                variant={on ? "secondary" : "primary"}
-                                aria-pressed={on}
-                                onClick={async () => {
-                                  await run(actions.toggleModule(item.key, !on));
+                              <Switch
+                                checked={on}
+                                aria-label={`${item.title}: ${on ? "включён" : "выключен"}`}
+                                onChange={async (value) => {
+                                  await run(actions.toggleModule(item.key, value));
                                 }}
-                              >
-                                {on ? "Выключить" : "Включить"}
-                              </Button>
-                            ) : null
+                              />
+                            ) : (
+                              <Badge tone={on ? "sold" : "neutral"}>{on ? "Включён" : "Скрыт"}</Badge>
+                            )
                           ) : (
                             <Badge>Системный</Badge>
                           )}
@@ -74,7 +74,7 @@ export default function ModulesPage() {
           })}
         </>
       ) : (
-        <Panel className="px-4 py-6 text-[13px] text-secondary">Раздел доступен только директору.</Panel>
+        <Panel className="px-4 py-6 text-[13px] text-secondary">Нет прав на этот раздел. Их выдаёт директор во вкладке «Права ролей».</Panel>
       )}
     </>
   );

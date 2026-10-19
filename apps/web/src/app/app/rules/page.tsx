@@ -2,18 +2,18 @@
 
 import { useEffect, useState } from "react";
 import { canSee, type RuleEvent } from "@wedom/shared";
-import { Badge, Button, KpiGrid, NumberField, PageHeader, Panel } from "@wedom/ui";
+import { Badge, KpiGrid, NumberField, PageHeader, Panel, Switch } from "@wedom/ui";
 import { parseDecimal } from "@/features/directories/parse";
 import { run } from "@/lib/action-feedback";
 import { useCan } from "@/lib/permissions";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
 
 const EVENT_LABEL: Record<RuleEvent, string> = {
-  payment_liquidated: "ликвидация платежа",
-  cash_order_liquidated: "ликвидация ордера",
-  large_expense: "крупный расход",
-  large_income: "крупный приход",
-  installment_overdue: "просрочка рассрочки",
+  payment_liquidated: "Ликвидация платежа",
+  cash_order_liquidated: "Ликвидация ордера",
+  large_expense: "Крупный расход",
+  large_income: "Крупный приход",
+  installment_overdue: "Просрочка рассрочки",
 };
 
 const THRESHOLD_EVENTS = new Set<RuleEvent>(["large_expense", "large_income"]);
@@ -46,20 +46,19 @@ export default function RulesPage() {
                     {rule.notifyInApp ? <Badge>В приложении</Badge> : null}
                     {rule.notifyWhatsapp ? <Badge>WhatsApp</Badge> : null}
                     {rule.notifyTelegram ? <Badge>Telegram</Badge> : null}
-                    <Badge tone={rule.active ? "sold" : "neutral"}>{rule.active ? "Включено" : "Выключено"}</Badge>
+                    {can.edit ? null : <Badge tone={rule.active ? "sold" : "neutral"}>{rule.active ? "Включено" : "Выключено"}</Badge>}
                   </div>
                 </div>
                 <div className="flex flex-wrap items-end gap-2">
                   {THRESHOLD_EVENTS.has(rule.eventType) ? <ThresholdField id={rule.id} value={rule.thresholdUsd} disabled={!can.edit} /> : null}
                   {can.edit ? (
-                    <Button
-                      aria-pressed={rule.active}
-                      onClick={async () => {
-                        await run(actions.toggleRule(rule.id, !rule.active));
+                    <Switch
+                      checked={rule.active}
+                      aria-label={EVENT_LABEL[rule.eventType]}
+                      onChange={async (value) => {
+                        await run(actions.toggleRule(rule.id, value));
                       }}
-                    >
-                      {rule.active ? "Выключить" : "Включить"}
-                    </Button>
+                    />
                   ) : null}
                 </div>
               </Panel>
@@ -67,7 +66,7 @@ export default function RulesPage() {
           </div>
         </>
       ) : (
-        <Panel className="px-4 py-6 text-[13px] text-secondary">Раздел доступен только директору.</Panel>
+        <Panel className="px-4 py-6 text-[13px] text-secondary">Нет прав на этот раздел. Их выдаёт директор во вкладке «Права ролей».</Panel>
       )}
     </>
   );

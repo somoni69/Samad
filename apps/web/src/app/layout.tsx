@@ -29,7 +29,7 @@ const mono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: { default: "WeEstate", template: "%s · WeEstate" },
+  title: { default: "Samad", template: "%s · Samad" },
   description: "Система учёта для застройщика. Весь дом на одних цифрах.",
   icons: { icon: "/icon.svg" },
 };

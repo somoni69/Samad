@@ -4,7 +4,7 @@ import { ActionLink, CARD_SHADOW, CtaBand, MarketingHero, Section, TextLink } fr
 
 export const metadata: Metadata = {
   title: "Журнал обновлений",
-  description: "Инженерный журнал WeEstate со ссылками в демо-стенд.",
+  description: "Инженерный журнал Samad со ссылками в демо-стенд.",
 };
 
 const EXTRA = [

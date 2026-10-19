@@ -7,7 +7,8 @@ const nextConfig: NextConfig = {
   transpilePackages: ["@wedom/ui", "@wedom/shared"],
   poweredByHeader: false,
   devIndicators: { position: "bottom-left" },
-  ...(staticExport ? { output: "export" as const, images: { unoptimized: true } } : {}),
+  // A dev server may be running in this directory; the export must not share its .next cache.
+  ...(staticExport ? { output: "export" as const, distDir: ".next/static-build", images: { unoptimized: true } } : {}),
   async rewrites() {
     if (staticExport) return [];
     return [{ source: "/demo", destination: "/app/today" }, { source: "/demo/:path*", destination: "/app/:path*" }];

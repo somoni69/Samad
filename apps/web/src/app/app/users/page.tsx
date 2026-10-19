@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { MIN_PASSWORD, MODULES, NAV_GROUPS, employeeById, ROLE_LABEL, telHref, type Role } from "@wedom/shared";
-import { Badge, Button, DataTable, KpiGrid, Modal, PageHeader, Panel, SelectField, Tabs, TextField, type DataColumn } from "@wedom/ui";
+import { Badge, Button, Checkbox, DataTable, KpiGrid, Modal, PageHeader, Panel, SelectField, Tabs, TextField, type DataColumn } from "@wedom/ui";
 import { ACTIONS, cellOf, usePermissions, type ActionId, type PermissionMatrix } from "@/lib/permissions";
 import { refreshPermissions } from "@/lib/api-sync";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
@@ -181,7 +181,7 @@ function RoleMatrix({ editable }: { editable: boolean }) {
       <Panel className="overflow-auto">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-3 py-2">
           <p className="text-[12px] text-secondary">
-            {editable ? "Отметьте, что разрешено роли. Сохраняется в базе, изменение попадает в журнал." : "Права видны для просмотра. Менять их может только директор."}
+            {editable ? "Отметьте, что разрешено роли. После сохранения права проверяют меню, кнопки и запросы к API." : "Права видны для просмотра. Менять их может только директор."}
           </p>
           {editable ? (
             <div className="flex gap-2">
@@ -217,18 +217,16 @@ function RoleMatrix({ editable }: { editable: boolean }) {
                   </td>
                 </tr>,
                 ...items.map((item) => (
-                  <tr key={item.key} className="even:bg-[#fafbfd]">
+                  <tr key={item.key} className="even:bg-canvas/40">
                     <td className="h-9 border-b border-line px-2 text-ink">{item.title}</td>
                     {ACTIONS.map((action) => (
                       <td key={action.id} className="h-9 border-b border-line px-2 text-center">
                         {applies(item.key, action.id) ? (
-                          <input
-                            type="checkbox"
-                            className="h-4 w-4 accent-[#2B5ED3]"
+                          <Checkbox
                             checked={cellOf(shown, role, item.key, action.id)}
                             disabled={!editable || (role === "director" && action.id === "view" && (item.key === "users" || item.key === "modules"))}
                             aria-label={`${item.title}: ${action.label}`}
-                            onChange={(event) => toggle(item.key, action.id, event.target.checked)}
+                            onChange={(value) => toggle(item.key, action.id, value)}
                           />
                         ) : (
                           <span className="text-strong">—</span>

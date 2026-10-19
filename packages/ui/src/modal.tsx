@@ -146,7 +146,7 @@ export function Modal({
   if (!present) return null;
   return createPortal(
     <div
-      className="wedom-modal fixed inset-0 z-50 flex items-start justify-center overflow-hidden bg-[#111315]/40 px-3 py-3 sm:px-6 sm:py-8"
+      className="wedom-modal fixed inset-0 z-50 flex items-start justify-center overflow-hidden bg-ink/40 px-3 py-3 sm:px-6 sm:py-8"
       data-state={open ? "open" : "closed"}
       role="presentation"
       onPointerDown={(event) => {

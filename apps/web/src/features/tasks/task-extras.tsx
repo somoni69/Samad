@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import type { DemoState, TaskBucket } from "@wedom/shared";
-import { Button, Select, SelectField } from "@wedom/ui";
+import { Button, FileField, Select, SelectField } from "@wedom/ui";
 import { run } from "@/lib/action-feedback";
 import { scanObjectUrl, uploadScan, useRecords, type RecordRow } from "@/lib/records";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
@@ -136,10 +136,13 @@ export function TaskExtras({
             </Select>
           </label>
           {current.repeat !== "none" ? <span className="text-muted">После «Готово 100%» создастся следующая задача.</span> : null}
-          <label className="grid gap-0.5 text-secondary">
-            Вложения (PDF, PNG, JPEG, WebP)
-            <input type="file" multiple accept="image/png,image/jpeg,image/webp,application/pdf" onChange={(event) => void attach(event.target.files)} className="text-[12px] file:mr-2 file:h-9 md:file:h-7 file:border file:border-line file:bg-surface file:px-2" />
-          </label>
+          <FileField
+            label="Вложения (PDF, PNG, JPEG, WebP)"
+            text="Прикрепить файлы"
+            multiple
+            accept="image/png,image/jpeg,image/webp,application/pdf"
+            onChange={(event) => void attach(event.target.files)}
+          />
           {current.files.length ? (
             <div className="flex flex-wrap gap-1">
               {current.files.map((file) => (

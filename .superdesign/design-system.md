@@ -1,12 +1,12 @@
-# WeEstate design system
+# Samad design system
 
-Product: WeEstate, a Russian-language ERP/CRM for residential developers in Tajikistan. Studio: WeBrand (webrand.tj). The product copies the jobs of a developer ledger (chessboard, contracts, bicurrency cash, warehouse, construction schedule, housing), not its look.
+Product: Samad, a Russian-language ERP/CRM for residential developers in Tajikistan. Studio: WeBrand (webrand.tj). The product copies the jobs of a developer ledger (chessboard, contracts, bicurrency cash, warehouse, construction schedule, housing), not its look.
 
 ## What this is not
 
-Do not restyle WeEstate into LegoBPM. That reference is dark slate, a letterspaced LEGO mark, a yellow warning strip, a greeting, and a field of pastel rounded icon tiles. Do not use that canvas, that logo, those rainbow icons, glass, blur, gradients, neon, purple, or decorative blobs.
+Do not restyle Samad into LegoBPM. That reference is dark slate, a letterspaced LEGO mark, a yellow warning strip, a greeting, and a field of pastel rounded icon tiles. Do not use that canvas, that logo, those rainbow icons, glass, blur, gradients, neon, purple, or decorative blobs.
 
-Do not invent a second brand. The only mark is the WeEstate wordmark: “We” in #2B5ED3 with a small blue dot over the e, “Estate” in #0B0D12. On a dark chip, “Estate” is white. Never replace it with initials, an emoji, or a generic building icon.
+Do not invent a second brand. The only mark is the Samad wordmark: “Sa” in #2B5ED3 with a small blue dot over the a, “mad” in #0B0D12. On a dark chip, “mad” is white and the accent lightens to #7f9fe6. Never replace it with initials, an emoji, or a generic building icon.
 
 ## Color
 

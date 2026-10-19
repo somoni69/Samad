@@ -14,7 +14,7 @@ const HEAD = "#E8ECF3";
 
 export function renderPdf(doc: PrintDoc): Promise<Buffer> {
   return new Promise((resolve, reject) => {
-    const pdf = new PDFDocument({ size: "A4", margin: 48, info: { Title: doc.title, Producer: "WeEstate" } });
+    const pdf = new PDFDocument({ size: "A4", margin: 48, info: { Title: doc.title, Producer: "Samad" } });
     const chunks: Buffer[] = [];
     pdf.on("data", (chunk: Buffer) => chunks.push(chunk));
     pdf.on("end", () => resolve(Buffer.concat(chunks)));

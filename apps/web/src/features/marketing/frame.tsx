@@ -10,6 +10,9 @@ export const GRID_BG =
 
 export const CARD_SHADOW = "0 1px 2px rgba(11, 13, 18, 0.04)";
 
+/** Доля залитой части трека для `input.wedom-range`: значение видно без цифры рядом. */
+export const rangeFill = (min: number, max: number, value: number) => `${(((value - min) / (max - min)) * 100).toFixed(2)}%`;
+
 export function MarketingHero({
   title,
   lead,
