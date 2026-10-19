@@ -1,6 +1,7 @@
 import { Controller, Get } from "@nestjs/common";
 import { prisma } from "@wedom/db";
 import { Public } from "./auth/public.decorator";
+import { mailStatus } from "./common/mailer";
 
 @Controller("health")
 export class HealthController {
@@ -14,6 +15,6 @@ export class HealthController {
     } catch {
       db = false;
     }
-    return { service: "wedom-api", ok: true, db };
+    return { service: "wedom-api", ok: true, db, mail: mailStatus() };
   }
 }

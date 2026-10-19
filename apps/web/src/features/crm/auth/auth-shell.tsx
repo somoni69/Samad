@@ -90,6 +90,18 @@ export function FormError({ children }: { children: ReactNode }) {
   );
 }
 
+export function AuthNotice({ children }: { children: ReactNode }) {
+  return (
+    <p
+      role="status"
+      className="border border-tint-line bg-tint px-3 py-2 text-[13px] leading-5 text-secondary"
+      style={{ borderRadius: 6 }}
+    >
+      {children}
+    </p>
+  );
+}
+
 export function DevCodeHint({ code }: { code: string }) {
   return (
     <p

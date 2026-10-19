@@ -166,6 +166,17 @@ export function apiChangePassword(current: string, next: string): Promise<{ ok: 
   return request("/auth/password", { method: "POST", body: JSON.stringify({ current, next }) });
 }
 
+/** Google sign-in only appears when the API has both OAuth credentials and a redirect URI. */
+export function apiGoogleStatus(): Promise<{ enabled: boolean }> {
+  return request("/auth/google/status", {}, 4_000);
+}
+
+/** A full-page navigation: the callback must set the httpOnly session cookie on the API origin. */
+export function googleStartUrl(next: string): string {
+  const params = new URLSearchParams({ next, origin: window.location.origin });
+  return `${API_URL}/auth/google/start?${params.toString()}`;
+}
+
 export function apiGet<T>(path: string): Promise<T> {
   return request<T>(path);
 }

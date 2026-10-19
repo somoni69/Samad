@@ -1,13 +1,14 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Button, TextField } from "@wedom/ui";
-import { apiLogin, apiOtpRequest, apiOtpVerify, reasonOf } from "@/lib/api-client";
+import { apiGoogleStatus, apiLogin, apiOtpRequest, apiOtpVerify, googleStartUrl, reasonOf } from "@/lib/api-client";
 import {
   AUTH_ERROR_ID,
   AuthCard,
   AuthFooterLink,
+  AuthNotice,
   CodeField,
   DevCodeHint,
   FormError,
@@ -18,10 +19,19 @@ import { clearPendingEmail, isEmail, readPendingEmail, rememberPendingEmail } fr
 type Mode = "password" | "code";
 type Step = "email" | "code";
 type Field = "email" | "password" | "code";
-type Busy = "password" | "request" | "resend" | "verify" | null;
+type Busy = "password" | "request" | "resend" | "verify" | "google" | null;
+
+const GOOGLE_MESSAGES: Record<string, string> = {
+  unconfigured: "Вход через Google ещё не настроен на сервере.",
+  denied: "Вход через Google отменён.",
+  failed: "Не удалось войти через Google. Попробуйте ещё раз.",
+  no_email: "Google не передал подтверждённую почту. Войдите другим способом.",
+  no_account: "Этот Google-аккаунт не зарегистрирован в CRM. Зарегистрируйте компанию или войдите почтой.",
+};
 
 export function LoginScreen() {
   const router = useRouter();
+  const params = useSearchParams();
   const target = useCrmTarget();
   useRedirectIfSignedIn(target);
 
@@ -34,6 +44,8 @@ export function LoginScreen() {
   const [error, setError] = useState("");
   const [errorField, setErrorField] = useState<Field | null>(null);
   const [busy, setBusy] = useState<Busy>(null);
+  const [googleReady, setGoogleReady] = useState(false);
+  const [googleNotice, setGoogleNotice] = useState(GOOGLE_MESSAGES[params.get("google") ?? ""] ?? "");
   const countdown = useResendCountdown();
 
   // Only the address and the step survive a reload: passwords and codes never touch storage.
@@ -43,6 +55,20 @@ export function LoginScreen() {
     setEmail(pendingEmail);
     setMode("code");
     setStep("code");
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    void apiGoogleStatus()
+      .then((status) => {
+        if (active) setGoogleReady(status.enabled);
+      })
+      .catch(() => {
+        // The password and e-mail code paths work even when the provider check fails.
+      });
+    return () => {
+      active = false;
+    };
   }, []);
 
   const pending = busy !== null;
@@ -62,6 +88,15 @@ export function LoginScreen() {
     clearPendingEmail();
     router.replace(target);
     router.refresh();
+  }
+
+  function startGoogle() {
+    if (pending) return;
+    setBusy("google");
+    setError("");
+    setErrorField(null);
+    setGoogleNotice("");
+    window.location.assign(googleStartUrl(target));
   }
 
   async function submitPassword(event: FormEvent<HTMLFormElement>) {
@@ -150,6 +185,7 @@ export function LoginScreen() {
     setDevCode("");
     setError("");
     setErrorField(null);
+    setGoogleNotice("");
     countdown.reset();
     clearPendingEmail();
   }
@@ -161,6 +197,7 @@ export function LoginScreen() {
     setDevCode("");
     setError("");
     setErrorField(null);
+    setGoogleNotice("");
     countdown.reset();
     clearPendingEmail();
   }
@@ -171,9 +208,24 @@ export function LoginScreen() {
     setDevCode("");
     setError("");
     setErrorField(null);
+    setGoogleNotice("");
     countdown.reset();
     clearPendingEmail();
   }
+
+  const googleBlock = googleReady ? (
+    <>
+      <div className="my-3 flex items-center gap-2 text-[12px] leading-5 text-muted" aria-hidden="true">
+        <span className="h-px flex-1 bg-line" />
+        <span>или</span>
+        <span className="h-px flex-1 bg-line" />
+      </div>
+      <Button type="button" variant="secondary" className="w-full" disabled={pending} onClick={startGoogle}>
+        <GoogleMark />
+        {busy === "google" ? "Перехожу…" : "Войти через Google"}
+      </Button>
+    </>
+  ) : null;
 
   const title = mode === "password" ? "Вход в CRM" : step === "email" ? "Вход по коду" : "Введите код";
   const description =
@@ -194,6 +246,11 @@ export function LoginScreen() {
       description={description}
       footer={<AuthFooterLink href="/crm/register">Зарегистрировать компанию</AuthFooterLink>}
     >
+      {googleNotice ? (
+        <div className="mb-3">
+          <AuthNotice>{googleNotice}</AuthNotice>
+        </div>
+      ) : null}
       {mode === "password" ? (
         <>
           <form className="flex flex-col gap-3" onSubmit={submitPassword} noValidate>
@@ -235,6 +292,7 @@ export function LoginScreen() {
               {busy === "password" ? "Проверяю…" : "Войти"}
             </Button>
           </form>
+          {googleBlock}
           <Button
             type="button"
             variant="ghost"
@@ -278,6 +336,7 @@ export function LoginScreen() {
               {busy === "request" ? "Отправляю…" : "Получить код"}
             </Button>
           </form>
+          {googleBlock}
           <Button
             type="button"
             variant="ghost"
@@ -336,5 +395,28 @@ export function LoginScreen() {
         </>
       )}
     </AuthCard>
+  );
+}
+
+function GoogleMark() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 18 18" aria-hidden="true" focusable="false">
+      <path
+        fill="#4285F4"
+        d="M17.64 9.2045c0-.638-.0573-1.2518-.1636-1.8409H9v3.4818h4.8436c-.2086 1.125-.8427 2.0782-1.7963 2.7163v2.2582h2.9082c1.7018-1.5668 2.6845-3.8741 2.6845-6.6154z"
+      />
+      <path
+        fill="#34A853"
+        d="M9 18c2.43 0 4.4673-.8059 5.9564-2.1809l-2.9082-2.2582c-.8059.54-1.8368.8591-3.0482.8591-2.3441 0-4.3282-1.5832-5.0364-3.71H.9573v2.3318C2.4382 15.9832 5.4818 18 9 18z"
+      />
+      <path
+        fill="#FBBC05"
+        d="M3.9636 10.71c-.18-.54-.2827-1.1168-.2827-1.71s.1027-1.17.2827-1.71V4.9582H.9573C.3477 6.1732 0 7.5477 0 9s.3477 2.8268.9573 4.0418L3.9636 10.71z"
+      />
+      <path
+        fill="#EA4335"
+        d="M9 3.5809c1.3214 0 2.5077.4541 3.4418 1.3468l2.5814-2.5814C13.4632.8918 11.4259 0 9 0 5.4818 0 2.4382 2.0168.9573 4.9582L3.9636 7.29C4.6718 5.1632 6.6559 3.5809 9 3.5809z"
+      />
+    </svg>
   );
 }

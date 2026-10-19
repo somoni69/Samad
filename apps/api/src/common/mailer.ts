@@ -1,21 +1,60 @@
 import { BadGatewayException } from "@nestjs/common";
+import nodemailer, { type Transporter } from "nodemailer";
 
 const RESEND_URL = "https://api.resend.com/emails";
 const SEND_TIMEOUT_MS = 10_000;
 const DEFAULT_FROM = "Samad <no-reply@samad.tj>";
+const MAIL_ERROR = "Не удалось отправить письмо. Попробуйте позже.";
 
 export type MailPurpose = "register" | "login";
+export type MailMode = "resend" | "smtp" | "console" | "unconfigured";
 
-/** MAIL_MODE wins when set; otherwise a Resend key means Resend, and no key means the local console. */
-function mailMode(): "resend" | "console" {
-  const configured = process.env.MAIL_MODE?.trim().toLowerCase();
-  if (configured === "resend") return "resend";
+function env(name: string): string | undefined {
+  return process.env[name]?.trim() || undefined;
+}
+
+interface SmtpConfig {
+  host: string;
+  port: number;
+  secure: boolean;
+  user?: string;
+  pass?: string;
+}
+
+function smtpConfig(): SmtpConfig | null {
+  const host = env("SMTP_HOST");
+  if (!host) return null;
+  const port = Number(env("SMTP_PORT") ?? "465");
+  return {
+    host,
+    port: Number.isFinite(port) && port > 0 ? port : 465,
+    secure: (env("SMTP_SECURE") ?? "true").toLowerCase() !== "false",
+    user: env("SMTP_USER"),
+    pass: env("SMTP_PASS"),
+  };
+}
+
+/** MAIL_MODE wins when set; otherwise SMTP, then Resend, then the development console. */
+function mailMode(): MailMode {
+  const configured = env("MAIL_MODE")?.toLowerCase();
+  if (process.env.NODE_ENV === "production" && configured === "console") return "unconfigured";
+  if (configured === "resend" || configured === "smtp") return configured;
   if (configured === "console") return "console";
-  return process.env.RESEND_API_KEY ? "resend" : "console";
+  if (smtpConfig()) return "smtp";
+  if (env("RESEND_API_KEY")) return "resend";
+  return process.env.NODE_ENV === "production" ? "unconfigured" : "console";
 }
 
 export function isConsoleMail(): boolean {
   return mailMode() === "console";
+}
+
+/** Safe diagnostics for /health: whether a real provider is selected and has its required settings. */
+export function mailStatus(): { mode: MailMode; ready: boolean } {
+  const mode = mailMode();
+  const ready =
+    mode === "smtp" ? Boolean(smtpConfig()) : mode === "resend" ? Boolean(env("RESEND_API_KEY")) : false;
+  return { mode, ready };
 }
 
 function message(purpose: MailPurpose, code: string): { subject: string; text: string } {
@@ -31,41 +70,76 @@ function message(purpose: MailPurpose, code: string): { subject: string; text: s
   };
 }
 
-/**
- * Sends the one-time code through Resend, or prints it to the API console when no mail provider is configured.
- * Only the code and the recipient are passed in; the caller stores a hash, never the plain code.
- */
-export async function sendAuthCode(email: string, code: string, purpose: MailPurpose): Promise<void> {
-  if (mailMode() === "console") {
-    console.info(`[mail] ${purpose} code for ${email}: ${code}`);
-    return;
+function fromAddress(): string {
+  return env("MAIL_FROM") ?? (env("SMTP_USER") ? `Samad <${env("SMTP_USER")}>` : DEFAULT_FROM);
+}
+
+let smtpTransport: Transporter | null = null;
+
+function transport(): Transporter {
+  if (smtpTransport) return smtpTransport;
+  const config = smtpConfig();
+  if (!config) throw new BadGatewayException(MAIL_ERROR);
+  smtpTransport = nodemailer.createTransport({
+    host: config.host,
+    port: config.port,
+    secure: config.secure,
+    auth: config.user ? { user: config.user, pass: config.pass ?? "" } : undefined,
+    connectionTimeout: SEND_TIMEOUT_MS,
+    greetingTimeout: SEND_TIMEOUT_MS,
+    socketTimeout: 20_000,
+  });
+  return smtpTransport;
+}
+
+async function sendSmtp(email: string, subject: string, text: string): Promise<void> {
+  try {
+    await transport().sendMail({ from: fromAddress(), to: email, subject, text });
+  } catch {
+    throw new BadGatewayException(MAIL_ERROR);
   }
+}
 
-  const key = process.env.RESEND_API_KEY;
-  if (!key) throw new BadGatewayException("Не удалось отправить письмо. Попробуйте позже.");
+async function sendResend(email: string, subject: string, text: string): Promise<void> {
+  const key = env("RESEND_API_KEY");
+  if (!key) throw new BadGatewayException(MAIL_ERROR);
 
-  const { subject, text } = message(purpose, code);
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), SEND_TIMEOUT_MS);
   try {
     const response = await fetch(RESEND_URL, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${key}`,
-      },
-      body: JSON.stringify({
-        from: process.env.MAIL_FROM?.trim() || DEFAULT_FROM,
-        to: [email],
-        subject,
-        text,
-      }),
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
+      body: JSON.stringify({ from: fromAddress(), to: [email], subject, text }),
       signal: controller.signal,
     });
     if (!response.ok) throw new Error(`Resend responded with ${response.status}`);
   } catch {
-    throw new BadGatewayException("Не удалось отправить письмо. Попробуйте позже.");
+    throw new BadGatewayException(MAIL_ERROR);
   } finally {
     clearTimeout(timer);
   }
+}
+
+/**
+ * Sends the one-time code through SMTP or Resend. The console mode only exists on local stands;
+ * production refuses to silently log codes and refuses to run without a provider.
+ */
+export async function sendAuthCode(email: string, code: string, purpose: MailPurpose): Promise<void> {
+  const mode = mailMode();
+  if (mode === "console") {
+    console.info(`[mail] ${purpose} code for ${email}: ${code}`);
+    return;
+  }
+
+  const { subject, text } = message(purpose, code);
+  if (mode === "smtp") {
+    await sendSmtp(email, subject, text);
+    return;
+  }
+  if (mode === "resend") {
+    await sendResend(email, subject, text);
+    return;
+  }
+  throw new BadGatewayException(MAIL_ERROR);
 }
