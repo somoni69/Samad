@@ -14,15 +14,18 @@ import {
 import {
   API_URL,
   apiChangePassword,
+  apiDelete,
   apiGet,
   apiHealthy,
   apiLogin,
+  apiLogout,
   apiMe,
+  apiPatch,
   apiPost,
-  getToken,
+  hasSession,
   isSessionError,
+  markSession,
   reasonOf,
-  setToken,
   type PermissionMap,
 } from "@/lib/api-client";
 
@@ -340,6 +343,12 @@ let permissions: PermissionMap | null = null;
 let version = 0;
 const listeners = new Set<() => void>();
 
+/**
+ * The CRM runs on the same screens as the demo, but its base state holds only the signed-in
+ * company and empty collections: nothing from the demo seed may leak into real data.
+ */
+let liveBase: DemoState | null = null;
+
 function bump() {
   version += 1;
   for (const listener of listeners) listener();
@@ -360,9 +369,22 @@ export function activeSlice(): Partial<DemoState> | null {
   return slice;
 }
 
+export function setLiveBase(base: DemoState | null): void {
+  liveBase = base;
+  bump();
+}
+
+export function liveBaseState(): DemoState | null {
+  return liveBase;
+}
+
+export function isLiveMode(): boolean {
+  return liveBase !== null;
+}
+
 /** True while the screens are showing database data rather than the built-in demo state. */
 export function isApiBacked(): boolean {
-  return slice !== null;
+  return slice !== null || liveBase !== null;
 }
 
 /** Domains that stayed on demo data although a session exists; the shell warns about them. */
@@ -380,7 +402,7 @@ let notificationPoll: ReturnType<typeof setInterval> | null = null;
 function startNotificationPoll() {
   if (notificationPoll || typeof window === "undefined") return;
   notificationPoll = setInterval(async () => {
-    if (!apiDomains.has("notifications") || !getToken() || document.visibilityState !== "visible") return;
+    if (!apiDomains.has("notifications") || !hasSession() || document.visibilityState !== "visible") return;
     try {
       const next = (await apiGet<Row[]>("/notifications")).map(adaptNotification);
       const signature = (rows: { id: string; read: boolean }[]) => rows.map((item) => `${item.id}${item.read ? 1 : 0}`).join();
@@ -394,16 +416,16 @@ function startNotificationPoll() {
   }, 30_000);
 }
 
-/** Loads every domain this session may read; a domain that refuses or fails simply stays on demo data. */
-export async function hydrate(healthChecked = false): Promise<void> {
-  if (!getToken()) return;
+/** Loads every domain this session may read; a domain that refuses or fails stays empty in the CRM and on demo data in /app. */
+export async function hydrate(healthChecked = false, knownProfile?: { permissions?: PermissionMap }): Promise<void> {
+  if (!hasSession()) return;
   if (!healthChecked && !slice && !(await apiHealthy())) return;
   const results = await Promise.all(
     GROUPS.map(async (group) => {
       try {
         return { domain: group.domain, part: await group.load() };
       } catch (error) {
-        if (isSessionError(error)) setToken(null);
+        if (isSessionError(error)) markSession(false);
         return { domain: group.domain, part: null };
       }
     }),
@@ -419,13 +441,22 @@ export async function hydrate(healthChecked = false): Promise<void> {
     Object.assign(next, result.part);
     loaded.add(result.domain);
   }
+  if (liveBase && next.notifications) {
+    next.notifications = next.notifications.map((item) =>
+      item.href.startsWith("/app") ? { ...item, href: `/crm${item.href.slice("/app".length)}` } : item,
+    );
+  }
   slice = loaded.size > 0 ? next : null;
   apiDomains = loaded;
   missingDomains = slice ? missing : [];
-  try {
-    permissions = (await apiMe()).permissions ?? null;
-  } catch {
-    permissions = null;
+  if (knownProfile) {
+    permissions = knownProfile.permissions ?? null;
+  } else {
+    try {
+      permissions = (await apiMe()).permissions ?? null;
+    } catch {
+      permissions = null;
+    }
   }
   if (loaded.size > 0) startNotificationPoll();
   bump();
@@ -435,7 +466,7 @@ const inflight = new Set<string>();
 
 /** Re-reads the rights the server resolved for this session; needed right after the matrix is saved. */
 export async function refreshPermissions(): Promise<void> {
-  if (!getToken()) return;
+  if (!hasSession()) return;
   try {
     permissions = (await apiMe()).permissions ?? null;
   } catch {
@@ -445,11 +476,12 @@ export async function refreshPermissions(): Promise<void> {
 }
 
 function canRoute(domains: DomainKey[]): boolean {
-  return Boolean(slice) && Boolean(getToken()) && domains.every((domain) => apiDomains.has(domain));
+  return Boolean(slice) && hasSession() && domains.every((domain) => apiDomains.has(domain));
 }
 
 /**
  * One write: to the API when the data it touches is database-backed, otherwise to the demo store.
+ * The CRM never falls back to demo mutations: an unreachable section refuses the write and says so.
  * A server refusal is returned as-is and nothing is changed locally.
  */
 function write(
@@ -458,14 +490,16 @@ function write(
   api: (() => Promise<unknown>) | null,
   local: () => ActionResult | Promise<ActionResult>,
 ): Promise<ActionResult> {
-  if (!api || !canRoute(domains)) return Promise.resolve(local());
+  if (!api || !canRoute(domains)) {
+    return Promise.resolve(isLiveMode() ? fail("Раздел сейчас недоступен. Обновите страницу и повторите.") : local());
+  }
   if (inflight.has(key)) return Promise.resolve(fail("Операция уже выполняется, дождитесь результата"));
   inflight.add(key);
   return api()
     .then(() => hydrate(true))
     .then(() => ok)
     .catch((error) => {
-      if (isSessionError(error)) setToken(null);
+      if (isSessionError(error)) markSession(false);
       return fail(reasonOf(error));
     })
     .finally(() => inflight.delete(key));
@@ -476,10 +510,11 @@ const CONTRACT_DOMAINS: DomainKey[] = ["contracts", "structure", "payments", "ca
 
 function wrap(store: DemoStore): DemoStore {
   const out = { ...store } as Record<string, unknown>;
-  const current = <K extends keyof DemoState>(key: K): DemoState[K] => (slice?.[key] ?? store.getState()[key]) as DemoState[K];
+  const baseState = (): DemoState => liveBase ?? store.getState();
+  const current = <K extends keyof DemoState>(key: K): DemoState[K] => (slice?.[key] ?? baseState()[key]) as DemoState[K];
 
   // Screens that read a just-written row back must see the database copy, not the demo one.
-  out.getState = () => (slice ? ({ ...store.getState(), ...slice } as DemoState) : store.getState());
+  out.getState = () => (slice ? ({ ...baseState(), ...slice } as DemoState) : baseState());
 
   out.markNotificationRead = (id: string) =>
     write(`markNotificationRead:${id}`, ["notifications"], () => apiPost(`/notifications/${encodeURIComponent(id)}/read`, {}), () => store.markNotificationRead(id));
@@ -528,7 +563,7 @@ function wrap(store: DemoStore): DemoStore {
       await hydrate(true);
       return { ok: true, added: Number(result.added ?? 0), skipped: Number(result.skipped ?? 0) };
     } catch (error) {
-      if (isSessionError(error)) setToken(null);
+      if (isSessionError(error)) markSession(false);
       return { ok: false, reason: reasonOf(error) };
     }
   };
@@ -544,7 +579,7 @@ function wrap(store: DemoStore): DemoStore {
       await hydrate(true);
       return { ok: true, id: text(created.id) };
     } catch (error) {
-      if (isSessionError(error)) setToken(null);
+      if (isSessionError(error)) markSession(false);
       return { ok: false, reason: reasonOf(error) };
     }
   };
@@ -587,6 +622,18 @@ function wrap(store: DemoStore): DemoStore {
 
   out.updateConstruction = (id: string, progressPct: number) =>
     write(`updateConstruction:${id}`, ["construction", "structure"], () => apiPost(`/construction/${encodeURIComponent(id)}/progress`, { progressPct }), () => store.updateConstruction(id, progressPct));
+  out.addWork = (input: Parameters<DemoStore["addWork"]>[0]) =>
+    write("addWork", ["construction", "structure"], () => apiPost("/construction", input), () => store.addWork(input));
+  out.updateWork = (id: string, input: Parameters<DemoStore["updateWork"]>[1]) =>
+    write(`updateWork:${id}`, ["construction", "structure"], () => apiPatch(`/construction/${encodeURIComponent(id)}`, input), () => store.updateWork(id, input));
+  out.deleteWork = (id: string) =>
+    write(`deleteWork:${id}`, ["construction", "structure"], () => apiDelete(`/construction/${encodeURIComponent(id)}`), () => store.deleteWork(id));
+  out.moveWork = (id: string, deltaDays: number) =>
+    write(`moveWork:${id}:${deltaDays}`, ["construction", "structure"], () => apiPost(`/construction/${encodeURIComponent(id)}/move`, { deltaDays }), () => store.moveWork(id, deltaDays));
+  out.setBlockForeman = (blockId: string, employeeId: string | null) =>
+    write(`setBlockForeman:${blockId}:${employeeId ?? ""}`, ["structure"], () => apiPost(`/projects/blocks/${encodeURIComponent(blockId)}/foreman`, { employeeId }), () => store.setBlockForeman(blockId, employeeId));
+  out.addTypicalSchedule = (blockId: string) =>
+    write(`addTypicalSchedule:${blockId}`, ["construction", "structure"], () => apiPost(`/construction/blocks/${encodeURIComponent(blockId)}/typical`, {}), () => store.addTypicalSchedule(blockId));
 
   out.toggleModule = (key: string, enabled: boolean) =>
     write(`toggleModule:${key}`, ["settings"], () => apiPost(`/settings/modules/${encodeURIComponent(key)}`, { enabled }), () => store.toggleModule(key, enabled));
@@ -600,12 +647,11 @@ function wrap(store: DemoStore): DemoStore {
     if (await apiHealthy()) {
       try {
         const session = await apiLogin(email, password);
-        setToken(session.token);
         store.signIn({ id: session.user.id, email: session.user.email, role: session.user.role as Parameters<DemoStore["signIn"]>[0]["role"], name: session.user.name });
         await hydrate(true);
         return ok;
       } catch (error) {
-        setToken(null);
+        markSession(false);
         return fail(reasonOf(error));
       }
     }
@@ -614,7 +660,7 @@ function wrap(store: DemoStore): DemoStore {
   };
 
   out.changePassword = async (current: string, next: string): Promise<ActionResult> => {
-    if (!getToken()) return store.changePassword(current, next);
+    if (!hasSession()) return store.changePassword(current, next);
     try {
       await apiChangePassword(current, next);
       return ok;
@@ -624,13 +670,18 @@ function wrap(store: DemoStore): DemoStore {
   };
 
   out.logout = () => {
-    setToken(null);
-    slice = null;
-    apiDomains = new Set();
-    missingDomains = [];
-    permissions = null;
-    bump();
-    store.logout();
+    const finish = () => {
+      slice = null;
+      apiDomains = new Set();
+      missingDomains = [];
+      permissions = null;
+      markSession(false);
+      bump();
+      store.logout();
+      if (typeof window !== "undefined") window.dispatchEvent(new Event("samad:session-ended"));
+    };
+    if (hasSession()) void apiLogout().finally(finish);
+    else finish();
   };
 
   out.reset = () => {
@@ -647,9 +698,23 @@ function wrap(store: DemoStore): DemoStore {
 
 export const syncedStore: DemoStore = wrap(demoStore);
 
-// A reload keeps the tab's token (sessionStorage) but drops the in-memory slice: pick the API data up again once the page has loaded.
-if (typeof window !== "undefined" && getToken()) {
-  const restore = () => void hydrate();
+// The session cookie survives reloads but the in-memory slice does not. The CRM restores its own
+// session before mounting screens, so only the demo area probes the cookie here.
+if (typeof window !== "undefined" && !window.location.pathname.startsWith("/crm")) {
+  const restore = async () => {
+    try {
+      const profile = await apiMe();
+      demoStore.signIn({
+        id: profile.id,
+        email: profile.email,
+        role: profile.role as Parameters<DemoStore["signIn"]>[0]["role"],
+        name: profile.name,
+      });
+      await hydrate(true, profile);
+    } catch {
+      markSession(false);
+    }
+  };
   if (document.readyState === "complete") setTimeout(restore, 0);
   else window.addEventListener("load", restore, { once: true });
 }

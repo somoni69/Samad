@@ -103,6 +103,7 @@ export function createInitialState(): DemoState {
   const blocks: Block[] = [
     { id: "blk-park-a", projectId: "prj-park", name: "Блок А", floors: 9, entrances: 2, constructionStatus: "building", plannedCompletion: "2026-12-20", commissionedAt: null, showProgressToBuyers: true, readinessPct: 57, delayDays: 24, currentStage: "Кладка", foremanId: "emp-for", lastVerifiedAt: "2026-10-12", plannedBudgetTjs: 4200000, facadeImageUrl: "/img/facade/facade-park-a.png" },
     { id: "blk-park-b", projectId: "prj-park", name: "Блок Б", floors: 6, entrances: 1, constructionStatus: "building", plannedCompletion: "2027-04-30", commissionedAt: null, showProgressToBuyers: false, readinessPct: 27, delayDays: 0, currentStage: "Фундамент", foremanId: "emp-for", lastVerifiedAt: "2026-10-10", plannedBudgetTjs: 1800000, facadeImageUrl: "/img/facade/facade-park-b.png" },
+    { id: "blk-park-c", projectId: "prj-park", name: "Блок В", floors: 8, entrances: 2, constructionStatus: "building", plannedCompletion: "2027-08-30", commissionedAt: null, showProgressToBuyers: false, readinessPct: 12, delayDays: 0, currentStage: "Котлован", foremanId: "emp-for", lastVerifiedAt: "2026-10-09", plannedBudgetTjs: 5200000, facadeImageUrl: "/img/facade/facade-park-c.png" },
     { id: "blk-sample", projectId: "prj-sample", name: "Блок 1", floors: 12, entrances: 2, constructionStatus: "building", plannedCompletion: "2027-08-15", commissionedAt: null, showProgressToBuyers: true, readinessPct: 29, delayDays: 0, currentStage: "Котлован", foremanId: "emp-for", lastVerifiedAt: "2026-10-08", plannedBudgetTjs: 6100000, facadeImageUrl: null },
     { id: "blk-example", projectId: "prj-example", name: "Блок 1", floors: 5, entrances: 2, constructionStatus: "commissioned", plannedCompletion: "2026-05-30", commissionedAt: "2026-06-01", showProgressToBuyers: true, readinessPct: 100, delayDays: 0, currentStage: "Сдан", foremanId: "emp-uk", lastVerifiedAt: "2026-06-01", plannedBudgetTjs: 2400000, facadeImageUrl: null },
   ];
@@ -110,6 +111,7 @@ export function createInitialState(): DemoState {
   const layouts: Record<string, { perEntrance: number }> = {
     "blk-park-a": { perEntrance: 4 },
     "blk-park-b": { perEntrance: 4 },
+    "blk-park-c": { perEntrance: 3 },
     "blk-sample": { perEntrance: 3 },
     "blk-example": { perEntrance: 2 },
   };

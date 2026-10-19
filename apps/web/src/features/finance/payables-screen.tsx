@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { API_URL, getToken } from "@/lib/api-client";
+import { API_URL } from "@/lib/api-client";
 import { counterpartyById, formatDate, formatMoney, payableRows, sum2 } from "@wedom/shared";
 import { Button, DataTable, KpiGrid, PageHeader, type DataColumn } from "@wedom/ui";
 import { useDemo } from "@/lib/use-demo";
@@ -21,7 +21,7 @@ function shiftMonth(month: string, delta: number) {
 
 async function openAct(counterpartyId: string, month: string, format: "pdf" | "docx", onError: (message: string) => void) {
   try {
-    const response = await fetch(`${API_URL}/documents/reconciliation/${encodeURIComponent(counterpartyId)}?format=${format}&period=${month}`, { headers: { Authorization: `Bearer ${getToken()}` } });
+    const response = await fetch(`${API_URL}/documents/reconciliation/${encodeURIComponent(counterpartyId)}?format=${format}&period=${month}`, { credentials: "include" });
     if (!response.ok) throw new Error(String(response.status));
     const url = URL.createObjectURL(await response.blob());
     if (format === "pdf") window.open(url, "_blank", "noopener");

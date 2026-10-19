@@ -1,7 +1,7 @@
-// Thin client for the Samad API. Every call may fail: callers must show the server's reason
-// instead of applying the change locally and pretending it was saved.
+// Thin client for the Samad API. The staff session lives in an httpOnly cookie, so no token is ever
+// readable from JavaScript. Every call may fail: callers must show the server's reason instead of
+// applying the change locally and pretending it was saved.
 export const API_URL = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000/api").replace(/\/+$/, "");
-const TOKEN_KEY = "wedom.token";
 
 /** A refused request with the message the API returned, ready to be shown to the user. */
 export class ApiError extends Error {
@@ -13,28 +13,23 @@ export class ApiError extends Error {
   }
 }
 
-let memoryToken: string | null = null;
+let sessionActive = false;
+let sessionChecked = false;
 
-export function getToken(): string | null {
-  if (memoryToken) return memoryToken;
-  if (typeof window === "undefined") return null;
-  try {
-    memoryToken = window.sessionStorage.getItem(TOKEN_KEY);
-  } catch {
-    memoryToken = null;
-  }
-  return memoryToken;
+/** True once this tab has seen a valid session cookie (set by /auth/me or a successful sign-in). */
+export function hasSession(): boolean {
+  return sessionActive;
 }
 
-export function setToken(token: string | null): void {
-  memoryToken = token;
-  if (typeof window === "undefined") return;
-  try {
-    if (token) window.sessionStorage.setItem(TOKEN_KEY, token);
-    else window.sessionStorage.removeItem(TOKEN_KEY);
-  } catch {
-    // storage unavailable: the in-memory token is enough
-  }
+export function sessionKnown(): boolean {
+  return sessionChecked;
+}
+
+export function markSession(active: boolean): void {
+  const ended = sessionActive && !active;
+  sessionActive = active;
+  sessionChecked = true;
+  if (ended && typeof window !== "undefined") window.dispatchEvent(new Event("samad:session-ended"));
 }
 
 /** The user-facing reason behind a refused response body. Exported for the buyer portal, which uses its own token. */
@@ -56,11 +51,19 @@ async function request<T>(path: string, init: RequestInit = {}, timeoutMs = 10_0
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const headers: Record<string, string> = { ...(init.headers as Record<string, string> | undefined) };
-    const token = getToken();
-    if (token) headers.Authorization = `Bearer ${token}`;
     if (init.body) headers["Content-Type"] = "application/json";
-    const response = await fetch(`${API_URL}${path}`, { ...init, headers, signal: controller.signal });
-    if (!response.ok) throw new ApiError(response.status, errorReason(await response.json().catch(() => null), response.status));
+    const response = await fetch(`${API_URL}${path}`, {
+      ...init,
+      headers,
+      credentials: "include",
+      cache: "no-store",
+      signal: controller.signal,
+    });
+    if (!response.ok) {
+      if (response.status === 401) markSession(false);
+      throw new ApiError(response.status, errorReason(await response.json().catch(() => null), response.status));
+    }
+    if (response.status === 204) return undefined as T;
     return (await response.json()) as T;
   } catch (error) {
     if (error instanceof ApiError) throw error;
@@ -72,12 +75,42 @@ async function request<T>(path: string, init: RequestInit = {}, timeoutMs = 10_0
 
 export type PermissionMap = Record<string, string[]>;
 
-export interface ApiProfile {
+export interface ApiTenant {
+  id: string;
+  name: string;
+  inn: string;
+  city: string;
+  baseCurrency: "TJS";
+  secondaryCurrency: "USD";
+  tariffPerUnit: number;
+  minAnnualFee: number;
+  status: "active";
+}
+
+export interface ApiUser {
   id: string;
   name: string;
   email: string;
   role: string;
+}
+
+export interface ApiProfile extends ApiUser {
   permissions?: PermissionMap;
+  tenant?: ApiTenant;
+  employee?: { id: string; position: string; department: string; phone: string };
+  modules?: Record<string, boolean>;
+}
+
+export interface AuthResult {
+  user: ApiUser;
+  tenant?: ApiTenant;
+}
+
+export interface AuthCodeResult {
+  ok: true;
+  email?: string;
+  /** Present only on a local stand whose mail is printed to the API console. Never sent in production. */
+  devCode?: string;
 }
 
 export async function apiHealthy(): Promise<boolean> {
@@ -89,12 +122,44 @@ export async function apiHealthy(): Promise<boolean> {
   }
 }
 
-export function apiLogin(email: string, password: string): Promise<{ token: string; user: ApiProfile }> {
-  return request("/auth/login", { method: "POST", body: JSON.stringify({ email, password }) });
+export async function apiLogin(email: string, password: string): Promise<AuthResult> {
+  const result = await request<AuthResult>("/auth/login", { method: "POST", body: JSON.stringify({ email, password }) });
+  markSession(true);
+  return result;
 }
 
-export function apiMe(): Promise<ApiProfile> {
-  return request("/auth/me");
+export async function apiMe(): Promise<ApiProfile> {
+  const profile = await request<ApiProfile>("/auth/me");
+  markSession(true);
+  return profile;
+}
+
+export async function apiLogout(): Promise<{ ok: boolean }> {
+  try {
+    return await request<{ ok: boolean }>("/auth/logout", { method: "POST", body: "{}" });
+  } finally {
+    markSession(false);
+  }
+}
+
+export function apiRegisterStart(input: { name: string; company: string; email: string; password: string }): Promise<AuthCodeResult> {
+  return request("/auth/register/start", { method: "POST", body: JSON.stringify(input) });
+}
+
+export async function apiRegisterVerify(email: string, code: string): Promise<AuthResult> {
+  const result = await request<AuthResult>("/auth/register/verify", { method: "POST", body: JSON.stringify({ email, code }) });
+  markSession(true);
+  return result;
+}
+
+export function apiOtpRequest(email: string): Promise<AuthCodeResult> {
+  return request("/auth/otp/request", { method: "POST", body: JSON.stringify({ email }) });
+}
+
+export async function apiOtpVerify(email: string, code: string): Promise<AuthResult> {
+  const result = await request<AuthResult>("/auth/otp/verify", { method: "POST", body: JSON.stringify({ email, code }) });
+  markSession(true);
+  return result;
 }
 
 export function apiChangePassword(current: string, next: string): Promise<{ ok: boolean }> {
@@ -113,6 +178,14 @@ export function apiPut<T>(path: string, body: unknown): Promise<T> {
   return request<T>(path, { method: "PUT", body: JSON.stringify(body) });
 }
 
+export function apiPatch<T>(path: string, body: unknown): Promise<T> {
+  return request<T>(path, { method: "PATCH", body: JSON.stringify(body) });
+}
+
+export function apiDelete<T>(path: string): Promise<T> {
+  return request<T>(path, { method: "DELETE" });
+}
+
 /** The reason behind any failed call, in one user-facing sentence. */
 export function reasonOf(error: unknown): string {
   if (error instanceof ApiError) return error.message;
@@ -120,7 +193,7 @@ export function reasonOf(error: unknown): string {
   return "Не удалось выполнить операцию";
 }
 
-/** A refused or expired session drops the token so the next render asks for sign-in again. */
+/** A refused or expired session drops the session flag so the next render asks for sign-in again. */
 export function isSessionError(error: unknown): boolean {
   return error instanceof ApiError && error.status === 401;
 }

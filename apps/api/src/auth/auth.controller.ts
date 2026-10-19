@@ -1,28 +1,88 @@
-import { Body, Controller, Get, HttpCode, HttpException, HttpStatus, Ip, Post } from "@nestjs/common";
+import { Body, Controller, Get, Headers, HttpCode, HttpStatus, Ip, Post, Req, Res } from "@nestjs/common";
+import type { Response } from "express";
+import { clearSessionCookie, sessionTokenFromCookie, setSessionCookie } from "../common/session";
 import { AuthService } from "./auth.service";
 import { CurrentUser, type AuthUser } from "./auth-user";
-import { ChangePasswordDto, LoginDto } from "./login.dto";
+import { ChangePasswordDto, LoginDto, OtpRequestDto, RegisterStartDto, VerifyCodeDto } from "./login.dto";
 import { Public } from "./public.decorator";
-import { clearFailures, recordFailure, throttled } from "../common/login-throttle";
+
+interface CookieRequest {
+  headers: { cookie?: string };
+}
 
 @Controller("auth")
 export class AuthController {
   constructor(private readonly auth: AuthService) {}
 
   @Public()
+  @Post("register/start")
+  @HttpCode(HttpStatus.OK)
+  startRegistration(@Body() body: RegisterStartDto, @Ip() ip: string) {
+    return this.auth.startRegistration(body, ip);
+  }
+
+  @Public()
+  @Post("register/verify")
+  @HttpCode(HttpStatus.OK)
+  async verifyRegistration(
+    @Body() body: VerifyCodeDto,
+    @Ip() ip: string,
+    @Headers("user-agent") userAgent: string | undefined,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    const result = await this.auth.verifyRegistration(body.email, body.code, { ip, userAgent });
+    setSessionCookie(response, result.token);
+    return result.body;
+  }
+
+  @Public()
   @Post("login")
   @HttpCode(HttpStatus.OK)
-  async login(@Body() body: LoginDto, @Ip() ip: string) {
-    const key = `staff:${ip}:${body.email.trim().toLowerCase()}`;
-    if (throttled(key)) throw new HttpException("Слишком много попыток входа. Повторите через 15 минут.", HttpStatus.TOO_MANY_REQUESTS);
+  async login(
+    @Body() body: LoginDto,
+    @Ip() ip: string,
+    @Headers("user-agent") userAgent: string | undefined,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    const result = await this.auth.login(body.email, body.password, { ip, userAgent });
+    setSessionCookie(response, result.token);
+    return result.body;
+  }
+
+  @Public()
+  @Post("otp/request")
+  @HttpCode(HttpStatus.OK)
+  requestLoginCode(@Body() body: OtpRequestDto, @Ip() ip: string) {
+    return this.auth.requestLoginCode(body.email, ip);
+  }
+
+  @Public()
+  @Post("otp/verify")
+  @HttpCode(HttpStatus.OK)
+  async verifyLoginCode(
+    @Body() body: VerifyCodeDto,
+    @Ip() ip: string,
+    @Headers("user-agent") userAgent: string | undefined,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    const result = await this.auth.verifyLoginCode(body.email, body.code, { ip, userAgent });
+    setSessionCookie(response, result.token);
+    return result.body;
+  }
+
+  @Public()
+  @Post("logout")
+  @HttpCode(HttpStatus.OK)
+  async logout(@Req() request: CookieRequest, @Res({ passthrough: true }) response: Response) {
+    const token = sessionTokenFromCookie(request.headers.cookie);
     try {
-      const result = await this.auth.login(body.email, body.password);
-      clearFailures(key);
-      return result;
-    } catch (error) {
-      recordFailure(key);
-      throw error;
+      await this.auth.logout(token);
+    } catch {
+      // Sign-out is best-effort: the cookie is cleared even if the database row could not be touched.
+    } finally {
+      clearSessionCookie(response);
     }
+    return { ok: true };
   }
 
   @Get("me")

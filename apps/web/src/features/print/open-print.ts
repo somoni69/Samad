@@ -1,4 +1,4 @@
-import { API_URL, getToken } from "@/lib/api-client";
+import { API_URL, hasSession } from "@/lib/api-client";
 
 /** Server-built form (PDF) behind a print button: GET /documents/:kind/:id. */
 export interface PrintDocRef {
@@ -9,13 +9,13 @@ export interface PrintDocRef {
 export function openPrint(title: string, bodyHtml: string, doc?: PrintDocRef) {
   const popup = window.open("", "_blank", "width=840,height=720");
   if (!popup) return;
-  const token = getToken();
-  if (!doc || !token) {
+  const signedIn = hasSession();
+  if (!doc || !signedIn) {
     printHtml(popup, title, bodyHtml);
     return;
   }
   // With the API on, the PDF comes from the server; any failure (demo ids, API down) falls back to the local HTML form.
-  fetch(`${API_URL}/documents/${doc.kind}/${encodeURIComponent(doc.id)}?format=pdf`, { headers: { Authorization: `Bearer ${token}` } })
+  fetch(`${API_URL}/documents/${doc.kind}/${encodeURIComponent(doc.id)}?format=pdf`, { credentials: "include" })
     .then((response) => (response.ok ? response.blob() : Promise.reject(new Error(String(response.status)))))
     .then((blob) => {
       popup.location.href = URL.createObjectURL(blob);

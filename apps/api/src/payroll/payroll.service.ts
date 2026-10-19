@@ -1,6 +1,7 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from "@nestjs/common";
 import { prisma } from "@wedom/db";
-import { TODAY, payrollNet, round2 } from "@wedom/shared";
+import { payrollNet, round2 } from "@wedom/shared";
+import { todayIso } from "../common/clock";
 import { rateOnDate, stamp, writeAudit } from "../common/ledger";
 import { toPlain } from "../common/plain";
 import { ownedPayrollRow } from "../common/tenant-scope";
@@ -42,7 +43,7 @@ export class PayrollService {
       await tx.payrollItem.update({ where: { id }, data: { paid: true } });
       await tx.account.update({ where: { id: account.id }, data: { balance: { decrement: net } } });
       const after = await tx.account.findUniqueOrThrow({ where: { id: account.id }, select: { balance: true } });
-      const rate = await rateOnDate(tx, tenantId, TODAY);
+      const rate = await rateOnDate(tx, tenantId, todayIso());
 
       // Upsert: liquidating the order makes the row payable again, so the same id is reused for the second payout.
       const cashId = `cash-payr-${row.id}`;

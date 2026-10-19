@@ -125,6 +125,7 @@ async function main() {
           phone: row.phone,
           role: row.role,
           active: row.active,
+          emailVerified: true,
           passwordHash: hashPassword(DEMO_PASSWORD),
         })),
         (data) => tx.user.createMany({ data }),

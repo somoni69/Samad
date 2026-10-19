@@ -1,6 +1,6 @@
 import { Injectable } from "@nestjs/common";
 import { prisma } from "@wedom/db";
-import { TODAY } from "@wedom/shared";
+import { todayIso } from "../common/clock";
 import { newId } from "../common/ids";
 import { toPlain } from "../common/plain";
 import { ownedEmployee, ownedLead, ownedProject } from "../common/tenant-scope";
@@ -34,7 +34,7 @@ export class LeadsService {
         budget: body.budget,
         budgetCurrency: "USD",
         managerId: body.managerId,
-        nextFollowupAt: TODAY,
+        nextFollowupAt: todayIso(),
         waiting: true,
       },
       include: { notes: true },

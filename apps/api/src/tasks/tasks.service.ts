@@ -1,6 +1,7 @@
 import { Injectable } from "@nestjs/common";
 import { prisma } from "@wedom/db";
-import { TODAY, bucketDueDate, type TaskBucket } from "@wedom/shared";
+import { bucketDueDate, type TaskBucket } from "@wedom/shared";
+import { todayIso } from "../common/clock";
 import type { AuthUser } from "../auth/auth-user";
 import { writeAudit } from "../common/ledger";
 import { notify, userOfEmployee } from "../common/notify";
@@ -30,7 +31,7 @@ export class TasksService {
       await ownedTask(tx, tenantId, id);
       const row = await tx.workTask.update({
         where: { id },
-        data: { bucket, dueDate: bucketDueDate(TODAY, bucket as TaskBucket) },
+        data: { bucket, dueDate: bucketDueDate(todayIso(), bucket as TaskBucket) },
       });
       await writeAudit(tx, tenantId, actor, "move_task", "task", id, bucket);
       return toPlain(row);
@@ -61,7 +62,7 @@ export class TasksService {
       const row = await tx.workTask.create({
         data: {
           id, tenantId, title: body.title, category: body.category, bucket: body.bucket,
-          dueDate: bucketDueDate(TODAY, body.bucket as TaskBucket), done: false,
+          dueDate: bucketDueDate(todayIso(), body.bucket as TaskBucket), done: false,
           projectId: body.projectId || null, blockId: null, phone: body.phone || null,
           assigneeId, mine: assigneeId === (await employeeIdOf(tx, actor.id)),
         },

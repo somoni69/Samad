@@ -5,6 +5,7 @@ import { ArrowUpRight, ChevronRight } from "lucide-react";
 import { MODULES, NAV_GROUPS, ROLE_LABEL } from "@wedom/shared";
 import { NavIcon } from "@/components/shell/nav-icons";
 import { usePermissions } from "@/lib/permissions";
+import { useAppHref } from "@/lib/data-mode";
 import { useDemo } from "@/lib/use-demo";
 
 const whole = (value: number, suffix: string) => `${Math.round(value).toLocaleString("ru-RU")} ${suffix}`;
@@ -21,6 +22,7 @@ function greeting(hour: number) {
 export default function HomePage() {
   const state = useDemo();
   const perms = usePermissions();
+  const appHref = useAppHref();
   const user = state.users.find((item) => item.id === state.sessionUserId);
   const employee = state.employees.find((item) => item.id === user?.employeeId);
   const now = new Date();
@@ -61,7 +63,7 @@ export default function HomePage() {
       </header>
       <div className="mb-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5">
         {tiles.map((tile) => (
-          <Link key={tile.key} href={tile.href} className="dashboard-metric group flex min-w-0 flex-col p-4">
+          <Link key={tile.key} href={appHref(tile.href)} className="dashboard-metric group flex min-w-0 flex-col p-4">
             <span className="flex items-center justify-between gap-2 text-[12px] text-secondary">
               <span className="flex items-center gap-2"><NavIcon name={tile.key} size={15} />{tile.title}</span>
               <ArrowUpRight size={14} className="dashboard-arrow text-strong group-hover:text-navy" aria-hidden />
@@ -94,7 +96,7 @@ export default function HomePage() {
               </div>
               <div className="p-1.5">
                 {items.map((item) => (
-                  <Link key={item.key} href={item.href} className="group flex min-h-11 items-center gap-3 rounded-md px-2.5 py-2 text-[13px] text-secondary hover:bg-tint hover:text-navy-hover">
+                  <Link key={item.key} href={appHref(item.href)} className="group flex min-h-11 items-center gap-3 rounded-md px-2.5 py-2 text-[13px] text-secondary hover:bg-tint hover:text-navy-hover">
                     <NavIcon name={item.key} size={16} />
                     <span className="min-w-0 flex-1">{item.title}</span>
                     <ChevronRight size={14} className="dashboard-arrow text-strong group-hover:text-navy" aria-hidden />

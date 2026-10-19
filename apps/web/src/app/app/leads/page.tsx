@@ -30,7 +30,7 @@ export default function LeadsPage() {
   const actions = useDemoActions();
   const can = useCan("leads");
   const pathname = usePathname();
-  const base = pathname.startsWith("/demo") ? "/demo" : "/app";
+  const base = pathname.startsWith("/crm") ? "/crm" : pathname.startsWith("/demo") ? "/demo" : "/app";
   const [tab, setTab] = useState("funnel");
   const [filter, setFilter] = useState<LeadFilter>("all");
   const [open, setOpen] = useState(false);

@@ -3,10 +3,12 @@
 import Link from "next/link";
 import { ASSISTANT_STEPS } from "@wedom/shared";
 import { PageHeader, Panel } from "@wedom/ui";
+import { useAppHref } from "@/lib/data-mode";
 
 const STEP_HREFS = ["/app/projects", "/app/cashbox", "/app/chess", "/app/rules", "/app/client-portal"] as const;
 
 export default function AssistantPage() {
+  const appHref = useAppHref();
   return (
     <>
       <PageHeader title="Помощник" description="Запуск учёта: объект, касса, договор, правила, кабинет." />
@@ -26,7 +28,7 @@ export default function AssistantPage() {
                   <div className="text-[13px] font-medium text-ink">{step.title}</div>
                   <p className="mt-1 text-[13px] leading-5 text-secondary">{step.text}</p>
                   {href ? (
-                    <Link href={href} className="mt-2 inline-flex items-center gap-2 text-[13px] font-medium text-navy">
+                    <Link href={appHref(href)} className="mt-2 inline-flex items-center gap-2 text-[13px] font-medium text-navy">
                       Открыть раздел
                       <span className="num font-normal text-muted">{href}</span>
                     </Link>

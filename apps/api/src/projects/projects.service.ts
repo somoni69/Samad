@@ -5,7 +5,7 @@ import { newId } from "../common/ids";
 import { removeFacade, saveDataUrl } from "../files/facade-storage";
 import { stamp, writeAudit, writeNotification } from "../common/ledger";
 import { toPlain } from "../common/plain";
-import { ownedBlock, ownedProject } from "../common/tenant-scope";
+import { ownedBlock, ownedEmployee, ownedProject } from "../common/tenant-scope";
 import type { CreateBlockDto, CreateProjectDto } from "./structure.dto";
 
 const MAX_FACADE = 1_500_000;
@@ -83,6 +83,17 @@ export class ProjectsService {
       await ownedBlock(tx, tenantId, id);
       const row = await tx.block.update({ where: { id }, data: { plannedBudgetTjs: value } });
       await writeAudit(tx, tenantId, actor, "set_planned_budget", "block", id, String(value));
+      return toPlain(row);
+    });
+  }
+
+  /** demoStore.setBlockForeman: only the block foreman changes; existing works keep their responsible. */
+  async setForeman(tenantId: string, id: string, employeeId: string | null, actor: string): Promise<unknown> {
+    return prisma.$transaction(async (tx) => {
+      await ownedBlock(tx, tenantId, id);
+      if (employeeId) await ownedEmployee(tx, tenantId, employeeId);
+      const row = await tx.block.update({ where: { id }, data: { foremanId: employeeId ?? "" } });
+      await writeAudit(tx, tenantId, actor, "set_foreman", "block", id, employeeId ?? "cleared");
       return toPlain(row);
     });
   }

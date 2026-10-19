@@ -2,7 +2,14 @@ import { Body, Controller, Get, HttpCode, HttpStatus, Param, Post } from "@nestj
 import { CurrentUser, type AuthUser } from "../auth/auth-user";
 import { RequirePermission } from "../auth/require-permission.decorator";
 import { ProjectsService } from "./projects.service";
-import { CreateBlockDto, CreateProjectDto, FacadeDto, PlannedBudgetDto, ShowProgressDto } from "./structure.dto";
+import {
+  CreateBlockDto,
+  CreateProjectDto,
+  FacadeDto,
+  PlannedBudgetDto,
+  SetForemanDto,
+  ShowProgressDto,
+} from "./structure.dto";
 
 @Controller("projects")
 export class ProjectsController {
@@ -58,5 +65,12 @@ export class ProjectsController {
   @RequirePermission("projects", "edit")
   facade(@Param("id") id: string, @Body() body: FacadeDto, @CurrentUser() user: AuthUser) {
     return this.projects.setFacade(user.tenantId, id, body.dataUrl ?? null, user.name);
+  }
+
+  @Post("blocks/:id/foreman")
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission("schedule", "edit")
+  foreman(@Param("id") id: string, @Body() body: SetForemanDto, @CurrentUser() user: AuthUser) {
+    return this.projects.setForeman(user.tenantId, id, body.employeeId, user.name);
   }
 }

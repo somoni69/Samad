@@ -27,16 +27,20 @@ import { apiHealthy } from "@/lib/api-client";
 import { clearActionMessage, useActionMessage } from "@/lib/action-feedback";
 import { demoOnlyDomains, hydrate, isApiBacked, sliceVersion, subscribeSlice } from "@/lib/api-sync";
 import { MODULE_HINTS } from "@/lib/module-hints";
+import { useDataMode } from "@/lib/data-mode";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
 
 const ROLES = Object.keys(ROLE_LABEL) as Role[];
 
 export function ErpShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  // Static hosting serves deep links as "/crm/today.html"; navigation logic must see the clean route.
+  const path = pathname.replace(/\.html$/, "");
   const router = useRouter();
   const state = useDemo();
   const actions = useDemoActions();
-  const base = pathname.startsWith("/demo") ? "/demo" : "/app";
+  const live = useDataMode() === "live";
+  const base = path.startsWith("/crm") ? "/crm" : path.startsWith("/demo") ? "/demo" : "/app";
   const hrefs = useMemo(() => MODULES.map((item) => item.href.replace("/app", base)), [base]);
   const rate = currentRate(state);
   const license = licenseOf(state);
@@ -66,13 +70,13 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
   const profileButtonRef = useRef<HTMLButtonElement>(null);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const closeMenuRef = useRef<HTMLButtonElement>(null);
-  const activeModule = MODULES.find((item) => pathname === item.href.replace("/app", base));
+  const activeModule = MODULES.find((item) => path === item.href.replace("/app", base));
   // Re-renders whenever the API slice changes: the status line and the role switcher depend on it.
   useSyncExternalStore(subscribeSlice, sliceVersion, sliceVersion);
   const actionError = useActionMessage();
   const apiBacked = isApiBacked();
   const demoOnly = demoOnlyDomains();
-  const moduleKey = pathname.split("/")[2] ?? "";
+  const moduleKey = path.split("/")[2] ?? "";
   const hint = MODULE_HINTS[moduleKey];
 
   useEffect(() => {
@@ -234,6 +238,13 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
   }, [menuOpen]);
 
   if (!state.sessionUserId) {
+    if (live) {
+      return (
+        <div className="flex min-h-screen items-center justify-center bg-canvas px-4">
+          <p className="text-[13px] text-secondary" role="status" aria-live="polite">Восстанавливаю сессию…</p>
+        </div>
+      );
+    }
     return (
       <div className="flex min-h-screen items-center justify-center bg-canvas px-4">
         <form
@@ -337,7 +348,7 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
           </dl>
         </div>
         <nav aria-label="Разделы" className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 py-3">
-          <Link href="/app" prefetch={false} aria-current={pathname === "/app" ? "page" : undefined} title="Главная" className="erp-nav-link mb-3">
+          <Link href={base} prefetch={false} aria-current={path === base ? "page" : undefined} title="Главная" className="erp-nav-link mb-3">
             <span className="flex min-w-0 items-center gap-2.5">
               <NavIcon name="home" size={17} />
               <span className="sidebar-detail">Главная</span>
@@ -361,7 +372,7 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
                   <div className="erp-group-items">
                     {items.map((item) => {
                       const href = item.href.replace("/app", base);
-                      const active = pathname === href || pathname.startsWith(`${href}/`);
+                      const active = path === href || path.startsWith(`${href}/`);
                       return (
                         <Link
                           key={item.key}
@@ -392,7 +403,7 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
         </nav>
         <div ref={profileRef} className="relative border-t border-line p-2">
             <div id="profile-menu" inert={!profileOpen} data-open={profileOpen} className="erp-profile-pop absolute bottom-full left-2 mb-2 w-[232px] rounded-lg border border-line bg-surface p-2" style={{ boxShadow: "var(--shadow-popover)" }}>
-              {apiBacked ? null : (
+              {apiBacked || live ? null : (
                 <label className="flex flex-col gap-1 px-1 text-[11px] text-secondary">
                   Роль демо
                   <Select value={state.role} onChange={(event) => actions.setRole(event.target.value as Role)}>
@@ -407,7 +418,7 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
               <button type="button" onClick={() => setPasswordOpen(true)} className="mt-2 h-11 w-full border border-line text-[13px] text-ink transition-colors duration-100 hover:bg-canvas md:h-8" style={{ borderRadius: 6 }}>
                 Сменить пароль
               </button>
-              {apiBacked ? null : (
+              {apiBacked || live ? null : (
                 <button type="button" onClick={() => actions.reset()} className="mt-2 h-11 w-full border border-line text-[13px] text-ink transition-colors duration-100 hover:bg-canvas md:h-8" style={{ borderRadius: 6 }}>
                   Сбросить демо
                 </button>
@@ -448,9 +459,9 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
             <ChevronRight size={12} className="hidden shrink-0 text-strong md:block" aria-hidden />
             <span className="truncate font-medium text-ink">{activeModule?.title ?? "Главная"}</span>
           </div>
-          <span className="hidden shrink-0 items-center gap-1.5 rounded-md border border-line px-2 py-1 text-[11px] sm:inline-flex" title={!apiBacked ? "Учебные данные в этом браузере. API не подключён." : "Данные компании из базы."}>
+          <span className="hidden shrink-0 items-center gap-1.5 rounded-md border border-line px-2 py-1 text-[11px] sm:inline-flex" title={!apiBacked && !live ? "Учебные данные в этом браузере. API не подключён." : "Данные компании из базы."}>
             <span className="h-1.5 w-1.5 rounded-full bg-navy" aria-hidden />
-            {!apiBacked ? "Демо-режим" : "База компании"}
+            {!apiBacked && !live ? "Демо-режим" : "База компании"}
           </span>
           {hint ? (
             <Button variant="ghost" className="shrink-0 px-2" aria-label="Памятка" title="Памятка" onClick={() => setHintOpen(true)}>
@@ -461,7 +472,7 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
             <RefreshCw size={15} className={refreshing ? "animate-spin" : ""} aria-hidden /><span className="hidden lg:inline">Обновить</span>
           </Button>
         </header>
-        {!apiBacked || demoOnly.length > 0 ? (
+        {!live && (!apiBacked || demoOnly.length > 0) ? (
           <div className="border-b border-line px-4 py-2 text-[11px] leading-4 text-secondary print:hidden md:px-6">
             {!apiBacked ? "Учебные данные в этом браузере: API не подключён. Сброс — в меню профиля." : `Часть разделов осталась на учебных данных: ${demoOnly.join(", ")}.`}
           </div>

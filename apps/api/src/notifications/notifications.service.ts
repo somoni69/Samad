@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException } from "@nestjs/common";
 import { prisma } from "@wedom/db";
-import { TODAY } from "@wedom/shared";
+import { todayIso } from "../common/clock";
 import type { AuthUser } from "../auth/auth-user";
 import { ruleActive } from "../common/ledger";
 import { forRoles, notify, userOfEmployee } from "../common/notify";
@@ -51,13 +51,13 @@ export class NotificationsService {
 
   /**
    * Overdue installments of one tenant: one notification per active contract (keyed by its earliest overdue item), so
-   * repeated scans never duplicate. Gated by the installment_overdue alert rule. "Today" is the demo clock (shared TODAY).
+   * repeated scans never duplicate. Gated by the installment_overdue alert rule. "Today" is the demo clock (shared todayIso()).
    */
   async scanOverdue(tenantId: string): Promise<{ created: number; contracts: number }> {
     return prisma.$transaction(async (tx) => {
       if (!(await ruleActive(tx, tenantId, "installment_overdue"))) return { created: 0, contracts: 0 };
       const items = await tx.paymentScheduleItem.findMany({
-        where: { dueDate: { lt: TODAY }, contract: { tenantId, status: "active" } },
+        where: { dueDate: { lt: todayIso() }, contract: { tenantId, status: "active" } },
         orderBy: [{ contractId: "asc" }, { installmentNumber: "asc" }],
         include: { contract: { select: { number: true, managerId: true, currency: true } } },
       });

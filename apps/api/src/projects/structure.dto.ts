@@ -1,5 +1,5 @@
 import { Transform, Type } from "class-transformer";
-import { IsBoolean, IsInt, IsNotEmpty, IsNumber, IsOptional, IsString, Min } from "class-validator";
+import { IsBoolean, IsInt, IsNotEmpty, IsNumber, IsOptional, IsString, Min, ValidateIf } from "class-validator";
 
 const trim = ({ value }: { value: unknown }) => (typeof value === "string" ? value.trim() : value);
 
@@ -46,4 +46,11 @@ export class FacadeDto {
   @IsOptional()
   @IsString()
   dataUrl?: string | null;
+}
+
+export class SetForemanDto {
+  /** null clears the foreman, as demoStore.setBlockForeman stores an empty id. */
+  @ValidateIf((_, value) => value !== null)
+  @IsString()
+  employeeId!: string | null;
 }

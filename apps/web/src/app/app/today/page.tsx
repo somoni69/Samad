@@ -15,6 +15,7 @@ import { TaskExtras, useTaskMeta } from "@/features/tasks/task-extras";
 import { run } from "@/lib/action-feedback";
 import { useCan } from "@/lib/permissions";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
+import { useDataMode } from "@/lib/data-mode";
 
 const BUCKETS: { id: TaskBucket; label: string }[] = [
   { id: "overdue", label: "ПРОСРОЧЕНО" },
@@ -44,6 +45,7 @@ const BUCKET_LABEL: Record<TaskBucket, string> = {
 export default function TodayPage() {
   const state = useDemo();
   const actions = useDemoActions();
+  const live = useDataMode() === "live";
   const can = useCan("today");
   const [scope, setScope] = useState<"mine" | "all">("all");
   const [showDone, setShowDone] = useState(true);
@@ -92,7 +94,7 @@ export default function TodayPage() {
       />
       <FilterBar>
         <span className="pb-1 text-[12px] text-secondary">
-          {scope === "mine" ? "Только задачи с отметкой «мои»." : "Все задачи демо-контура."}{" "}
+          {scope === "mine" ? "Только задачи с отметкой «мои»." : live ? "Все задачи компании." : "Все задачи демо-контура."}{" "}
           {showDone ? "Выполненные на доске." : "Выполненные скрыты."} Перетащите карточку в другую колонку, и срок перенесётся сам.
         </span>
       </FilterBar>

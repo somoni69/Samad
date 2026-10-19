@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { API_URL, apiGet, apiPost, apiPut, getToken, reasonOf } from "@/lib/api-client";
+import { API_URL, apiGet, apiPost, apiPut, hasSession, reasonOf } from "@/lib/api-client";
 
 /** Small JSON documents (permissions, online payments, campaigns, links, task extras, scan metadata). API-backed with a token, browser storage otherwise. */
 export type RecordKind = "permissions" | "online_payment" | "campaign" | "link" | "task_meta" | "client_scan";
@@ -22,13 +22,16 @@ function readLocal<T>(kind: RecordKind): RecordRow<T>[] {
   }
 }
 
+import { useDataMode } from "@/lib/data-mode";
+
 export function useRecords<T>(kind: RecordKind) {
+  const live = useDataMode() === "live";
   const [items, setItems] = useState<RecordRow<T>[]>([]);
   const [ready, setReady] = useState(false);
   const [remote, setRemote] = useState(false);
 
   const reload = useCallback(async () => {
-    if (getToken()) {
+    if (hasSession()) {
       try {
         const rows = await apiGet<{ key: string; data: T; createdAt: string }[]>(`/records/${kind}`);
         setItems(rows.map((row) => ({ key: row.key, data: row.data, createdAt: row.createdAt })));
@@ -36,13 +39,19 @@ export function useRecords<T>(kind: RecordKind) {
         setReady(true);
         return;
       } catch {
-        /* a refused or unreachable API falls back to browser storage */
+        // The CRM never shows browser-storage leftovers as if they were company data.
+        if (live) {
+          setRemote(false);
+          setItems([]);
+          setReady(true);
+          return;
+        }
       }
     }
     setRemote(false);
     setItems(readLocal<T>(kind));
     setReady(true);
-  }, [kind]);
+  }, [kind, live]);
 
   useEffect(() => {
     void reload();
@@ -59,6 +68,8 @@ export function useRecords<T>(kind: RecordKind) {
       if (remote) {
         if (key) await apiPut(`/records/${kind}/${encodeURIComponent(key)}`, { data });
         else await apiPost(`/records/${kind}`, { data });
+      } else if (live) {
+        throw new Error("Сервер недоступен: запись не сохранена.");
       } else {
         const list = readLocal<T>(kind);
         const id = key ?? `loc-${Date.now().toString(36)}`;
@@ -67,7 +78,7 @@ export function useRecords<T>(kind: RecordKind) {
       }
       window.dispatchEvent(new CustomEvent(EVENT, { detail: kind }));
     },
-    [kind, remote],
+    [kind, remote, live],
   );
 
   return { items, ready, remote, save, reload };
@@ -75,7 +86,7 @@ export function useRecords<T>(kind: RecordKind) {
 
 /** Uploads a file (png/jpeg/webp/pdf up to 1.5 MB) to the API scan storage; null without an API session. */
 export async function uploadScan(file: File): Promise<{ name: string } | { error: string }> {
-  if (!getToken()) return { error: "Загрузка файлов работает при подключённом API." };
+  if (!hasSession()) return { error: "Загрузка файлов работает при подключённом API." };
   if (file.size > 1_400_000) return { error: "Файл больше 1,4 МБ." };
   const dataUrl = await new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
@@ -93,7 +104,7 @@ export async function uploadScan(file: File): Promise<{ name: string } | { error
 /** Authenticated download of a stored scan as an object URL. */
 export async function scanObjectUrl(name: string): Promise<string | null> {
   try {
-    const response = await fetch(`${API_URL}/files/scans/${name}`, { headers: { Authorization: `Bearer ${getToken()}` } });
+    const response = await fetch(`${API_URL}/files/scans/${name}`, { credentials: "include" });
     if (!response.ok) return null;
     return URL.createObjectURL(await response.blob());
   } catch {

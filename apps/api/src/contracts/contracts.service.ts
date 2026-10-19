@@ -1,6 +1,7 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from "@nestjs/common";
 import { prisma } from "@wedom/db";
-import { TODAY, buildEqualSchedule, equivalents, mul2, round2, sub2, type Currency } from "@wedom/shared";
+import { buildEqualSchedule, equivalents, mul2, round2, sub2, type Currency } from "@wedom/shared";
+import { todayIso } from "../common/clock";
 import { forRoles, notify, userOfEmployee } from "../common/notify";
 import { postPaymentOrder, rateOnDate, reallocateContract, stamp, writeAudit } from "../common/ledger";
 import { toPlain } from "../common/plain";
@@ -57,7 +58,7 @@ export class ContractsService {
       });
       if (claimed.count === 0) throw new ConflictException("Помещение уже продано или оформляется");
 
-      const rate = await rateOnDate(tx, tenantId, TODAY);
+      const rate = await rateOnDate(tx, tenantId, todayIso());
       const count = await tx.contract.count({ where: { tenantId } });
       const number = `ВД-2026-${String(count + 1).padStart(3, "0")}`;
       const signedDate = stamp().slice(0, 10);

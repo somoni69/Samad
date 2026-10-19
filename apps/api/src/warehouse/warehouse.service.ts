@@ -1,6 +1,7 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from "@nestjs/common";
 import { prisma } from "@wedom/db";
-import { mul2, round3, round4, sum2, TODAY } from "@wedom/shared";
+import { mul2, round3, round4, sum2 } from "@wedom/shared";
+import { todayIso } from "../common/clock";
 import { newId, newSeqId } from "../common/ids";
 import { writeAudit } from "../common/ledger";
 import { toPlain } from "../common/plain";
@@ -56,7 +57,7 @@ export class WarehouseService {
           id: newSeqId("req"),
           tenantId,
           number,
-          date: TODAY,
+          date: todayIso(),
           type: body.type,
           fromProjectId: body.fromProjectId,
           toLabel: body.toLabel,

@@ -1,0 +1,91 @@
+"use client";
+
+import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { Button } from "@wedom/ui";
+import { Wordmark } from "@/components/brand/wordmark";
+import { apiMe, hasSession, isSessionError, reasonOf } from "@/lib/api-client";
+import { activeSlice, hydrate, setLiveBase } from "@/lib/api-sync";
+import { DataModeProvider } from "@/lib/data-mode";
+import { createLiveBase } from "@/lib/live-state";
+import { getScope, setScope } from "@/lib/project-scope";
+
+type Status = "checking" | "ready" | "error" | "unauthorized";
+
+/**
+ * Restores the httpOnly cookie session before any CRM screen mounts, then loads every domain
+ * the role may read. Unauthenticated visitors are sent to the login screen; an unreachable API
+ * shows a retry instead of pretending the company has no data.
+ */
+export function LiveSession({ children }: { children: ReactNode }) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const [status, setStatus] = useState<Status>("checking");
+  const [message, setMessage] = useState("");
+
+  const load = useCallback(async () => {
+    setStatus("checking");
+    setMessage("");
+    try {
+      const profile = await apiMe();
+      setLiveBase(createLiveBase(profile));
+      await hydrate(true, profile);
+      if (!hasSession()) {
+        setStatus("unauthorized");
+        router.replace(`/crm/login?next=${encodeURIComponent(pathname)}`);
+        return;
+      }
+      // A complex picked in the demo must not silently filter the company's real projects.
+      const scope = getScope();
+      if (scope && !(activeSlice()?.projects ?? []).some((project) => project.id === scope)) setScope("");
+      setStatus("ready");
+    } catch (error) {
+      if (isSessionError(error)) {
+        setStatus("unauthorized");
+        router.replace(`/crm/login?next=${encodeURIComponent(pathname)}`);
+        return;
+      }
+      setStatus("error");
+      setMessage(reasonOf(error));
+    }
+  }, [pathname, router]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  useEffect(() => {
+    const onEnded = () => router.replace("/crm/login");
+    window.addEventListener("samad:session-ended", onEnded);
+    return () => window.removeEventListener("samad:session-ended", onEnded);
+  }, [router]);
+
+  useEffect(() => () => setLiveBase(null), []);
+
+  if (status === "ready") {
+    return <DataModeProvider mode="live">{children}</DataModeProvider>;
+  }
+
+  return (
+    <div className="flex min-h-screen items-center justify-center bg-canvas px-5">
+      <div className="w-full max-w-sm">
+        <Wordmark size={28} />
+        {status === "error" ? (
+          <div className="mt-5 border border-line bg-surface p-5" style={{ borderRadius: 6, boxShadow: "0 8px 24px rgba(17, 19, 21, 0.08)" }} role="alert">
+            <h1 className="text-[16px] font-semibold text-ink">Сервер недоступен</h1>
+            <p className="mt-2 text-[13px] leading-5 text-secondary">
+              Не удалось открыть рабочее пространство компании. {message}
+            </p>
+            <Button variant="primary" className="mt-4 w-full" onClick={() => void load()}>
+              Повторить
+            </Button>
+          </div>
+        ) : (
+          <p className="mt-4 text-[13px] text-secondary" role="status" aria-live="polite">
+            {status === "unauthorized" ? "Перенаправляю на вход…" : "Открываю рабочее пространство…"}
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}

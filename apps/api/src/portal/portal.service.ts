@@ -1,7 +1,8 @@
 import { Injectable, NotFoundException, UnauthorizedException } from "@nestjs/common";
 import { JwtService } from "@nestjs/jwt";
 import { prisma } from "@wedom/db";
-import { TODAY, phoneDigits } from "@wedom/shared";
+import { phoneDigits } from "@wedom/shared";
+import { todayIso } from "../common/clock";
 import { writeAudit } from "../common/ledger";
 import { toPlain } from "../common/plain";
 import { portalSecret } from "./portal.guard";
@@ -25,7 +26,7 @@ export class PortalService {
     if (matches.length > 1) throw new UnauthorizedException("Номер-дубль. Вход закрыт, пока офис не разведёт карточки.");
     const client = matches[0];
     if (!client.portalActive) throw new UnauthorizedException("Кабинет для этого номера ещё не открыт");
-    const lastSeen = `${TODAY}T12:30:00`;
+    const lastSeen = `${todayIso()}T12:30:00`;
     await prisma.portalSession.upsert({
       where: { clientId: client.id },
       update: { lastSeen },
@@ -58,7 +59,7 @@ export class PortalService {
     const projects = await prisma.project.findMany({ where: { id: { in: [...new Set(units.map((row) => row.projectId))] } } });
 
     return toPlain({
-      today: TODAY,
+      today: todayIso(),
       client,
       contracts: contracts.map((row) => ({
         id: row.id, number: row.number, unitId: row.unitId, clientId: row.clientId, signedDate: row.signedDate, currency: row.currency,

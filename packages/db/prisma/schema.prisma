@@ -67,16 +67,67 @@ model Employee {
 }
 
 model User {
-  id           String   @id
-  tenantId     String
-  employeeId   String   @unique
-  email        String
-  phone        String
-  role         String
-  active       Boolean
-  passwordHash String?
-  tenant       Tenant   @relation(fields: [tenantId], references: [id])
-  employee     Employee @relation(fields: [employeeId], references: [id])
+  id            String   @id
+  tenantId      String
+  employeeId    String   @unique
+  email         String   @unique
+  phone         String
+  role          String
+  active        Boolean
+  emailVerified Boolean  @default(false)
+  passwordHash  String?
+  createdAt     DateTime @default(now())
+  tenant        Tenant   @relation(fields: [tenantId], references: [id])
+  employee      Employee @relation(fields: [employeeId], references: [id])
+  sessions      StaffSession[]
+}
+
+model StaffSession {
+  id         String    @id
+  userId     String
+  tokenHash  String    @unique
+  createdAt  DateTime  @default(now())
+  lastSeenAt DateTime  @default(now())
+  expiresAt  DateTime
+  revokedAt  DateTime?
+  ip         String    @default("")
+  userAgent  String    @default("")
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model LoginCode {
+  id         String    @id
+  email      String
+  purpose    String
+  codeHash   String
+  attempts   Int       @default(0)
+  expiresAt  DateTime
+  consumedAt DateTime?
+  createdAt  DateTime  @default(now())
+  ip         String    @default("")
+
+  @@index([email, purpose])
+  @@index([expiresAt])
+}
+
+model PendingRegistration {
+  email        String   @id
+  name         String
+  company      String
+  passwordHash String
+  codeHash     String
+  attempts     Int      @default(0)
+  expiresAt    DateTime
+  createdAt    DateTime @default(now())
+  ip           String   @default("")
+}
+
+model AuthAttempt {
+  key     String   @id
+  count   Int      @default(0)
+  resetAt DateTime
 }
 
 model Project {
@@ -417,15 +468,21 @@ model NotificationRead {
 }
 
 model ConstructionTask {
-  id            String @id
+  id            String   @id
   blockId       String
   stageName     String
   plannedStart  String
   plannedEnd    String
-  progressPct   Decimal @db.Decimal(6, 2)
+  progressPct   Decimal  @db.Decimal(6, 2)
   delayDays     Int
   responsibleId String
-  block         Block  @relation(fields: [blockId], references: [id])
+  factStart     String?
+  factEnd       String?
+  afterId       String?
+  offsetDays    Int      @default(0)
+  note          String?
+  costTjs       Decimal? @db.Decimal(18, 2)
+  block         Block    @relation(fields: [blockId], references: [id])
 }
 
 model Asset {

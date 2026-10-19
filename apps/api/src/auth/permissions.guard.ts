@@ -7,7 +7,7 @@ import { PERMISSION_KEY, type RequiredPermission } from "./require-permission.de
 
 /**
  * Enforces the saved role matrix on the server: hiding a button in the UI is not access control.
- * Routes without @RequirePermission only need a valid staff token (the global JwtAuthGuard).
+ * Routes without @RequirePermission only need a live staff session (the global JwtAuthGuard).
  */
 @Injectable()
 export class PermissionsGuard implements CanActivate {

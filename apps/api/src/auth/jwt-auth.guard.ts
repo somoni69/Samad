@@ -1,42 +1,43 @@
 import { CanActivate, ExecutionContext, Injectable, UnauthorizedException } from "@nestjs/common";
 import { Reflector } from "@nestjs/core";
-import { JwtService } from "@nestjs/jwt";
-import { prisma } from "@wedom/db";
 import type { Role } from "@wedom/shared";
 import type { AuthUser } from "./auth-user";
 import { IS_PUBLIC_KEY } from "./public.decorator";
+import { resolveStaffSession, sessionTokenFromCookie } from "../common/session";
 
+interface RequestWithSession {
+  headers: { cookie?: string };
+  user?: AuthUser;
+}
+
+/**
+ * Staff authentication is an opaque httpOnly cookie backed by a revocable StaffSession row.
+ * The class keeps its historical name because the global APP_GUARD registration and imports use it.
+ * Tenant, role and employee are reloaded from the database on every request, never read from the cookie.
+ */
 @Injectable()
 export class JwtAuthGuard implements CanActivate {
-  constructor(
-    private readonly reflector: Reflector,
-    private readonly jwt: JwtService,
-  ) {}
+  constructor(private readonly reflector: Reflector) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const isPublic = this.reflector.getAllAndOverride<boolean>(IS_PUBLIC_KEY, [context.getHandler(), context.getClass()]);
     if (isPublic) return true;
 
-    const request = context.switchToHttp().getRequest<{ headers: Record<string, string | undefined>; user?: AuthUser }>();
-    const header = request.headers.authorization ?? "";
-    const [scheme, token] = header.split(" ");
-    if (scheme !== "Bearer" || !token) throw new UnauthorizedException("Нет токена доступа");
+    const request = context.switchToHttp().getRequest<RequestWithSession>();
+    const token = sessionTokenFromCookie(request.headers.cookie);
+    if (!token) throw new UnauthorizedException("Нет активной сессии. Войдите.");
 
-    let sub: string;
-    try {
-      sub = (await this.jwt.verifyAsync<{ sub: string }>(token)).sub;
-    } catch {
-      throw new UnauthorizedException("Токен недействителен или истёк");
-    }
+    const session = await resolveStaffSession(token);
+    if (!session) throw new UnauthorizedException("Сессия недействительна или истекла. Войдите снова.");
 
-    const user = await prisma.user.findUnique({ where: { id: sub }, include: { employee: true } });
-    if (!user || !user.active) throw new UnauthorizedException("Пользователь отключён");
     request.user = {
-      id: user.id,
-      tenantId: user.tenantId,
-      name: user.employee.fullName,
-      email: user.email,
-      role: user.role as Role,
+      id: session.user.id,
+      tenantId: session.user.tenantId,
+      employeeId: session.user.employeeId,
+      name: session.user.employee.fullName,
+      email: session.user.email,
+      role: session.user.role as Role,
+      sessionId: session.id,
     };
     return true;
   }

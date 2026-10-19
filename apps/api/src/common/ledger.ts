@@ -1,12 +1,13 @@
 import { ConflictException } from "@nestjs/common";
 import type { Prisma } from "@wedom/db";
-import { DEFAULT_USD_TO_TJS, TODAY, allocate, sum2, type Currency, type DocStatus, type PaymentType } from "@wedom/shared";
+import { DEFAULT_USD_TO_TJS, allocate, sum2, type Currency, type DocStatus, type PaymentType } from "@wedom/shared";
 import { newSeqId } from "./ids";
+import { nowStamp } from "./clock";
 import type { Db } from "./tenant-scope";
 
-/** Same timestamp format as demoStore (`${today}T12:00:00`). */
+/** Timestamps of real tenant records, in the same `YYYY-MM-DDTHH:mm:ss` shape the UI expects. */
 export function stamp(): string {
-  return `${TODAY}T12:00:00`;
+  return nowStamp();
 }
 
 export function alreadyLiquidated(what: string): never {

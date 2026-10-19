@@ -80,6 +80,7 @@ export function ChessFacade({
             <g key={floor}>
               {!facadeImageUrl && hot ? <rect x={left} y={y} width={innerW} height={FLOOR_H} fill="#ECEEF1" /> : null}
               {activeFloor === floor ? <rect x={left} y={y} width={3} height={FLOOR_H} fill="#B84A27" /> : null}
+              {facadeImageUrl && activeFloor === floor ? <rect x={left} y={y} width={innerW} height={FLOOR_H} fill="#FFFFFF" fillOpacity={0.38} pointerEvents="none" /> : null}
               <text className="num" x={8} y={y + FLOOR_H / 2} dominantBaseline="middle" fontSize={11} fill="#4A5058">
                 {floor}
               </text>
@@ -102,7 +103,7 @@ export function ChessFacade({
                     );
                   })}
               {facadeImageUrl ? (
-                <rect x={left} y={y} width={innerW} height={FLOOR_H} fill="none" stroke="#122440" strokeOpacity={0.35} strokeWidth={1} pointerEvents="none" />
+                <line x1={left} x2={left + innerW} y1={y} y2={y} stroke="#FFFFFF" strokeOpacity={0.3} strokeWidth={1} pointerEvents="none" />
               ) : (
                 <line x1={left} x2={left + innerW} y1={y + FLOOR_H} y2={y + FLOOR_H} stroke="#D8DCE2" />
               )}
@@ -129,15 +130,14 @@ export function ChessFacade({
             </g>
           );
         })}
-        {facadeImageUrl && hover != null ? (
+        {facadeImageUrl && hover != null && hover !== activeFloor ? (
           <rect
             x={left}
             y={ROOF_H + (floors - hover) * FLOOR_H}
             width={innerW}
             height={FLOOR_H}
-            fill="none"
-            stroke="#2B5ED3"
-            strokeWidth={1}
+            fill="#FFFFFF"
+            fillOpacity={0.28}
             pointerEvents="none"
           />
         ) : null}
