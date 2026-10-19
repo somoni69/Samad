@@ -1,11 +1,42 @@
 import { BadRequestException, Injectable } from "@nestjs/common";
 import { prisma } from "@wedom/db";
-import { add2, mul2, round2, sub2, sum2 } from "@wedom/shared";
-import { newSeqId } from "../common/ids";
-import { stamp, writeAudit } from "../common/ledger";
+import { add2, equivalents, mul2, round2, sub2, sum2 } from "@wedom/shared";
+import { todayIso } from "../common/clock";
+import { newId, newSeqId } from "../common/ids";
+import { nextCashNumber, rateOnDate, stamp, writeAudit } from "../common/ledger";
 import { toPlain } from "../common/plain";
-import { ownedCharge, ownedHousingRequest, ownedUnit, tenantUnitIds } from "../common/tenant-scope";
+import { ownedAccount, ownedCharge, ownedHousingRequest, ownedUnit, tenantUnitIds, type Db } from "../common/tenant-scope";
 import type { AccrueHousingDto, CreateHousingRequestDto, PayHousingDto } from "./housing.dto";
+
+/** Owner of a unit is the client of its latest live contract; demo seed also kept clients under `cl-<unitId>`. */
+async function ownerOfUnit(tx: Db, tenantId: string, unitId: string) {
+  return tx.contract.findFirst({
+    where: { tenantId, unitId, status: { not: "terminated" } },
+    orderBy: { signedDate: "desc" },
+    select: { client: { select: { fullName: true } } },
+  });
+}
+
+/** Money for utilities lands in a TJS account chosen by the cashier, a cash desk by default. */
+async function housingAccount(tx: Db, tenantId: string, requested?: string) {
+  if (requested) {
+    const account = await ownedAccount(tx, tenantId, requested);
+    if (account.currency !== "TJS") throw new BadRequestException(`Счёт «${account.name}» не в TJS`);
+    return account;
+  }
+  const cash = await tx.account.findFirst({ where: { tenantId, currency: "TJS", type: "cash" }, orderBy: { id: "asc" } });
+  const account = cash ?? (await tx.account.findFirst({ where: { tenantId, currency: "TJS" }, orderBy: { id: "asc" } }));
+  if (!account) throw new BadRequestException("Нет счёта в TJS для зачисления квартплаты");
+  return account;
+}
+
+async function housingCategoryId(tx: Db, tenantId: string): Promise<string | null> {
+  for (const name of ["Квартплата", "Поступления от клиентов", "Прочие поступления"]) {
+    const row = await tx.cashCategory.findFirst({ where: { tenantId, kind: "income", name }, select: { id: true } });
+    if (row) return row.id;
+  }
+  return null;
+}
 
 @Injectable()
 export class HousingService {
@@ -58,14 +89,47 @@ export class HousingService {
     });
   }
 
-  /** demoStore.payHousing: paid grows up to the charged amount (no cash entry, as in the demo). */
+  /** demoStore.payHousing: the charge grows and the same amount is posted as cash income. */
   async pay(tenantId: string, id: string, body: PayHousingDto, actor: string): Promise<unknown> {
     if (!(body.amount > 0)) throw new BadRequestException("Сумма должна быть больше нуля");
     const result = await prisma.$transaction(async (tx) => {
       const row = await ownedCharge(tx, tenantId, id);
       const debt = round2(sub2(Number(row.charged), Number(row.paid)));
       if (body.amount > debt + 0.001) throw new BadRequestException(`Сумма больше долга: осталось ${debt.toFixed(2)} TJS`);
+      const account = await housingAccount(tx, tenantId, body.accountId);
+      const unit = await tx.unit.findFirst({ where: { id: row.unitId }, select: { projectId: true } });
+      const rate = await rateOnDate(tx, tenantId, todayIso());
+      const eq = equivalents(body.amount, "TJS", rate);
+      const categoryId = await housingCategoryId(tx, tenantId);
+
       await tx.housingCharge.update({ where: { id }, data: { paid: round2(add2(Number(row.paid), body.amount)) } });
+      await tx.account.update({ where: { id: account.id }, data: { balance: { increment: body.amount } } });
+      const after = await tx.account.findUniqueOrThrow({ where: { id: account.id }, select: { balance: true } });
+      await tx.cashTransaction.create({
+        data: {
+          id: newId("cash-house"),
+          tenantId,
+          number: await nextCashNumber(tx, tenantId),
+          txDate: todayIso(),
+          type: "income",
+          accountId: account.id,
+          counterAccountId: null,
+          projectId: unit?.projectId ?? null,
+          categoryId,
+          contractId: null,
+          counterpartyId: null,
+          currency: "TJS",
+          amount: body.amount,
+          exchangeRate: rate,
+          amountUsd: eq.usd,
+          amountTjs: eq.tjs,
+          balanceAfter: after.balance,
+          purpose: `Квартплата за ${row.period}`,
+          status: "posted",
+          // The cash leg points back at its charge so liquidation can reverse the paid amount.
+          paymentId: `housing:${id}`,
+        },
+      });
       await writeAudit(tx, tenantId, actor, "pay_housing", "housing", id, String(body.amount));
       return tx.housingCharge.findUniqueOrThrow({ where: { id } });
     });
@@ -74,13 +138,13 @@ export class HousingService {
 
   async addRequest(tenantId: string, body: CreateHousingRequestDto): Promise<unknown> {
     const unit = await ownedUnit(prisma, tenantId, body.unitId);
-    const client = await prisma.client.findFirst({ where: { id: `cl-${unit.id}`, tenantId }, select: { fullName: true } });
+    const contract = await ownerOfUnit(prisma, tenantId, unit.id);
     const row = await prisma.housingRequest.create({
       data: {
         id: newSeqId("hr"),
         unitId: unit.id,
         at: stamp(),
-        author: client?.fullName ?? "Собственник",
+        author: contract?.client.fullName ?? "Собственник",
         phone: body.phone,
         text: body.text,
         status: "open",

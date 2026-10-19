@@ -39,15 +39,20 @@ export class ProjectsService {
     });
   }
 
-  /** demoStore.addBlock: building, planned 2027-12-31, foreman emp-for, readiness 0. */
+  /** demoStore.addBlock: building, planned 2027-12-31, foreman is the tenant's first active employee. */
   async addBlock(tenantId: string, projectId: string, body: CreateBlockDto, actor: string): Promise<unknown> {
     return prisma.$transaction(async (tx) => {
       await ownedProject(tx, tenantId, projectId);
+      const foreman = await tx.employee.findFirst({
+        where: { tenantId, status: "active" },
+        orderBy: { id: "asc" },
+        select: { id: true },
+      });
       const row = await tx.block.create({
         data: {
           id: newId("blk"), projectId, name: body.name, floors: body.floors, entrances: body.entrances,
           constructionStatus: "building", plannedCompletion: "2027-12-31", commissionedAt: null, showProgressToBuyers: false,
-          readinessPct: 0, delayDays: 0, currentStage: "Проектирование", foremanId: "emp-for", lastVerifiedAt: null,
+          readinessPct: 0, delayDays: 0, currentStage: "Проектирование", foremanId: foreman?.id ?? "", lastVerifiedAt: null,
           plannedBudgetTjs: 0, facadeImageUrl: null,
         },
       });

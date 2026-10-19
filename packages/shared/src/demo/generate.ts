@@ -645,15 +645,15 @@ export function createInitialState(): DemoState {
   }
 
   const invoices: SupplierInvoice[] = [
-    invoice("inv-1", "2026-09-28", "prj-park", "СЧ-441", "cp-arm", "debt", "USD", 18600, "Арматура на каркас блока А", [
+    invoice("inv-1", "2026-09-28", "prj-park", "СЧ-441", "cp-arm", "debt", "USD", "Арматура на каркас блока А", [
       { material: "Арматура 12 мм", unit: "т", quantity: 12, price: 780, currency: "USD" },
       { material: "Арматура 16 мм", unit: "т", quantity: 6, price: 820, currency: "USD" },
     ]),
-    invoice("inv-2", "2026-10-02", "prj-park", "Накл-88", "cp-beton", "paid", "TJS", 96400, "Бетон М300, плита перекрытия", [
+    invoice("inv-2", "2026-10-02", "prj-park", "Накл-88", "cp-beton", "paid", "TJS", "Бетон М300, плита перекрытия", [
       { material: "Бетон М300", unit: "м³", quantity: 80, price: 820, currency: "TJS" },
       { material: "Песок", unit: "м³", quantity: 24, price: 180, currency: "TJS" },
     ]),
-    invoice("inv-3", "2026-10-11", "prj-sample", "КР-19", "cp-brick", "debt", "TJS", 54000, "Кирпич на кладку", [
+    invoice("inv-3", "2026-10-11", "prj-sample", "КР-19", "cp-brick", "debt", "TJS", "Кирпич на кладку", [
       { material: "Кирпич облицовочный", unit: "шт", quantity: 18000, price: 3, currency: "TJS" },
     ]),
   ];
@@ -944,10 +944,10 @@ function invoice(
   counterpartyId: string,
   settlement: SupplierInvoice["settlement"],
   currency: SupplierInvoice["currency"],
-  amount: number,
   note: string,
   lines: InvoiceLine[],
 ): SupplierInvoice {
+  const amount = lines.reduce((sum, line) => add2(sum, mul2(line.quantity, line.price)), 0);
   const eq = equivalents(amount, currency, RATE);
   return {
     id,

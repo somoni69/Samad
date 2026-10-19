@@ -8,7 +8,7 @@ export interface PlannedInstallment {
 }
 
 export function buildEqualSchedule(principal: number, count: number, firstDue: string): PlannedInstallment[] {
-  if (count <= 0) return [];
+  if (count <= 0 || principal <= 0) return [];
   const base = round2(principal / count);
   const items: PlannedInstallment[] = [];
   let allocated = 0;

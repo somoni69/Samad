@@ -14,6 +14,7 @@ const PAYROLL_ACCOUNT_ID = "acc-bank-tjs";
 
 /** Result of a write: applied, or refused with a reason the UI must show instead of pretending it worked. */
 export type ActionResult = { ok: true } | { ok: false; reason: string };
+export type PortalAccessResult = { ok: true; code: string | null } | { ok: false; reason: string };
 export type ContractResult = { ok: true; id: string } | { ok: false; reason: string };
 export type ImportResult = { ok: true; added: number; skipped: number } | { ok: false; reason: string };
 
@@ -42,7 +43,7 @@ export interface DemoStore {
   liquidateCash: (id: string, reason: string) => Promise<ActionResult>;
   addRequisition: (input: { type: DemoState["requisitions"][number]["type"]; fromProjectId: string; toLabel: string; material: string; unit: string; quantity: number }) => Promise<ActionResult>;
   issueRequisition: (id: string) => Promise<ActionResult>;
-  postInvoice: (input: { projectId: string; counterpartyId: string; supplierDoc: string; settlement: "debt" | "paid"; currency: Currency; material: string; unit: string; quantity: number; price: number; date: string; lines?: { material: string; unit: string; quantity: number; price: number }[] }) => Promise<ActionResult>;
+  postInvoice: (input: { projectId: string; counterpartyId: string; supplierDoc: string; settlement: "debt" | "paid"; currency: Currency; material: string; unit: string; quantity: number; price: number; date: string; lines?: { material: string; unit: string; quantity: number; price: number }[]; accountId?: string }) => Promise<ActionResult>;
   cancelRequisition: (id: string) => Promise<ActionResult>;
   addAsset: (input: { name: string; inventoryNo: string; molId: string; location: string; projectId: string | null; bookValueTjs: number; depreciationTjs: number }) => Promise<ActionResult>;
   setPlannedBudget: (blockId: string, plannedBudgetTjs: number) => Promise<ActionResult>;
@@ -63,12 +64,13 @@ export interface DemoStore {
   addExchangeRate: (buyUsdToTjs: number) => Promise<ActionResult>;
   payPayroll: (rowId: string) => Promise<ActionResult>;
   accrueHousing: (period: string, tariff: number) => Promise<ActionResult>;
-  payHousing: (chargeId: string, amount: number) => Promise<ActionResult>;
+  payHousing: (chargeId: string, amount: number, accountId?: string) => Promise<ActionResult>;
   addHousingRequest: (input: { unitId: string; text: string; phone: string }) => Promise<ActionResult>;
   closeHousingRequest: (id: string) => Promise<ActionResult>;
   loginPortal: (phone: string) => Promise<ActionResult>;
   logoutPortal: () => void;
   closePortalSession: (clientId: string) => Promise<ActionResult>;
+  issuePortalAccess: (clientId: string) => Promise<PortalAccessResult>;
   addProject: (input: { name: string; address: string }) => Promise<ActionResult>;
   addBlock: (input: { projectId: string; name: string; floors: number; entrances: number }) => Promise<ActionResult>;
   addUnit: (input: { blockId: string; entrance: number; floor: number; unitNumber: string; category: DemoState["units"][number]["category"]; rooms: number; areaSqm: number; pricePerSqm: number; currency: Currency }) => Promise<ActionResult>;
@@ -453,6 +455,11 @@ export const demoStore: DemoStore = {
     const contract = state.contracts.find((row) => row.id === input.contractId);
     if (!contract) return fail("Договор не найден");
     if (contract.status === "terminated") return fail("Договор расторгнут: платежи не принимаются");
+    const paid = state.payments
+      .filter((row) => row.contractId === contract.id && row.status === "posted")
+      .reduce((acc, row) => add2(acc, row.amount), 0);
+    const remaining = Math.max(0, round2(sub2(contract.totalAmount, paid)));
+    if (input.amount > remaining + 0.001) return fail(`Сумма больше остатка по договору: осталось ${remaining.toFixed(2)} ${contract.currency}`);
     const accountId = input.accountId ?? paymentAccount(state, contract.currency)?.id;
     if (!accountId) return fail(`Нет кассового счёта в ${contract.currency}. Добавьте его в справочнике «Счета».`);
     let posted = false;
@@ -623,6 +630,10 @@ export const demoStore: DemoStore = {
       if (!tx) return;
       const actor = actorName();
       liquidateOrder(draft, tx, text, actor);
+      if (tx.paymentId?.startsWith("housing:")) {
+        const charge = draft.housingCharges.find((row) => row.id === tx.paymentId?.slice("housing:".length));
+        if (charge) charge.paid = round2(Math.max(0, sub2(charge.paid, tx.amount)));
+      }
       // The order is the cash leg of a payment or a payroll payout: cancelling it cancels that record too.
       if (tx.paymentId) {
         const payment = draft.payments.find((row) => row.id === tx.paymentId);
@@ -741,13 +752,24 @@ export const demoStore: DemoStore = {
     }
     if (!state.projects.some((row) => row.id === input.projectId)) return fail("Объект не найден");
     if (!state.counterparties.some((row) => row.id === input.counterpartyId)) return fail("Контрагент не найден");
+    const rate = rateOnAt(state, input.date);
+    const amount = sourceLines.reduce((sum, line) => add2(sum, mul2(line.quantity, line.price)), 0);
+    const eq = equivalents(amount, input.currency, rate);
+    const account = input.settlement === "paid"
+      ? (input.accountId ? state.accounts.find((row) => row.id === input.accountId) : state.accounts.find((row) => row.currency === input.currency && row.type === "cash") ?? state.accounts.find((row) => row.currency === input.currency))
+      : null;
+    if (input.settlement === "paid") {
+      if (!account) return fail(`Нет счёта в ${input.currency} для оплаты накладной`);
+      if (account.currency !== input.currency) return fail(`Счёт «${account.name}» в ${account.currency}, накладная в ${input.currency}`);
+      if (account.balance < amount - 0.001) return fail(`Недостаточно средств на счёте «${account.name}»: есть ${account.balance.toFixed(2)} ${input.currency}`);
+    }
+    const seq = state.invoices.length + 10;
+    const invoiceId = `inv-${seq}`;
+    const number = `ПН-${String(seq).padStart(3, "0")}`;
     patch((draft) => {
-      const rate = rateOnAt(draft, input.date);
-      const amount = sourceLines.reduce((sum, line) => add2(sum, mul2(line.quantity, line.price)), 0);
-      const eq = equivalents(amount, input.currency, rate);
       draft.invoices.unshift({
-        id: `inv-${draft.invoices.length + 10}`,
-        number: `ПН-${String(draft.invoices.length + 10).padStart(3, "0")}`,
+        id: invoiceId,
+        number,
         date: input.date,
         projectId: input.projectId,
         supplierDoc: input.supplierDoc,
@@ -783,6 +805,33 @@ export const demoStore: DemoStore = {
           stock.avgPriceTjs = round4((stock.quantity * stock.avgPriceTjs + line.quantity * priceTjs) / nextQty);
           stock.quantity = nextQty;
         }
+      }
+      if (account) {
+        const target = draft.accounts.find((row) => row.id === account.id);
+        if (target) target.balance = round2(sub2(target.balance, amount));
+        draft.cashTx.unshift({
+          id: `cash-inv-${invoiceId}`,
+          number: nextCashNumber(draft),
+          txDate: input.date,
+          type: "expense",
+          accountId: account.id,
+          counterAccountId: null,
+          projectId: input.projectId,
+          categoryId: "cat-mat",
+          contractId: null,
+          counterpartyId: input.counterpartyId,
+          currency: input.currency,
+          amount,
+          exchangeRate: rate,
+          amountUsd: eq.usd,
+          amountTjs: eq.tjs,
+          balanceAfter: target?.balance ?? 0,
+          purpose: `Оплата накладной ${number} (${input.supplierDoc.trim()})`,
+          status: "posted",
+          liquidationReason: null,
+          liquidatedBy: null,
+          paymentId: null,
+        });
       }
     });
     return ok;
@@ -822,6 +871,8 @@ export const demoStore: DemoStore = {
         stock.avgPriceTjs = round4((stock.quantity * stock.avgPriceTjs - line.quantity * priceTjs) / restQty);
         stock.quantity = restQty;
       }
+      const cashOrder = draft.cashTx.find((row) => row.id === `cash-inv-${id}`);
+      if (cashOrder) liquidateOrder(draft, cashOrder, text, actorName());
       draft.audit.unshift({
         id: `au-${draft.audit.length + 1}`,
         at: `${draft.today}T12:00:00`,
@@ -983,15 +1034,50 @@ export const demoStore: DemoStore = {
     });
     return created > 0 ? ok : fail(`Начисление за ${period} уже выполнено`);
   },
-  payHousing: async (chargeId, amount) => {
+  payHousing: async (chargeId, amount, accountId) => {
     if (!(amount > 0)) return fail("Сумма должна быть больше нуля");
     const row = state.housingCharges.find((item) => item.id === chargeId);
     if (!row) return fail("Начисление не найдено");
     const debt = round2(sub2(row.charged, row.paid));
     if (amount > debt + 0.001) return fail(`Сумма больше долга: осталось ${debt.toFixed(2)} TJS`);
+    const account = accountId
+      ? state.accounts.find((item) => item.id === accountId)
+      : state.accounts.find((item) => item.currency === "TJS" && item.type === "cash") ?? state.accounts.find((item) => item.currency === "TJS");
+    if (!account) return fail("Нет счёта в TJS для зачисления квартплаты");
+    if (account.currency !== "TJS") return fail(`Счёт «${account.name}» не в TJS`);
     patch((draft) => {
       const current = draft.housingCharges.find((item) => item.id === chargeId);
-      if (current) current.paid = round2(add2(current.paid, amount));
+      if (!current) return;
+      current.paid = round2(add2(current.paid, amount));
+      const target = draft.accounts.find((item) => item.id === account.id);
+      if (!target) return;
+      target.balance = add2(target.balance, amount);
+      const unit = draft.units.find((item) => item.id === current.unitId);
+      const rate = rateOn(draft);
+      draft.cashTx.unshift({
+        id: `cash-house-${chargeId}-${draft.cashTx.length + 1}`,
+        number: nextCashNumber(draft),
+        txDate: draft.today,
+        type: "income",
+        accountId: target.id,
+        counterAccountId: null,
+        projectId: unit?.projectId ?? null,
+        categoryId: "cat-other-in",
+        contractId: null,
+        counterpartyId: null,
+        currency: "TJS",
+        amount,
+        exchangeRate: rate,
+        amountUsd: round2(amount / rate),
+        amountTjs: amount,
+        balanceAfter: target.balance,
+        purpose: `Квартплата за ${current.period}`,
+        status: "posted",
+        liquidationReason: null,
+        liquidatedBy: null,
+        // The cash leg points back at its charge so liquidation can reverse the paid amount.
+        paymentId: `housing:${chargeId}`,
+      });
     });
     return ok;
   },
@@ -1047,6 +1133,17 @@ export const demoStore: DemoStore = {
       if (draft.portalClientId === clientId) draft.portalClientId = null;
     });
     return ok;
+  },
+  issuePortalAccess: async (clientId) => {
+    if (!state.clients.some((item) => item.id === clientId)) return { ok: false, reason: "Покупатель не найден" };
+    patch((draft) => {
+      const client = draft.clients.find((item) => item.id === clientId);
+      if (client) client.portalActive = true;
+      draft.portalSessions = draft.portalSessions.filter((item) => item.clientId !== clientId);
+      if (draft.portalClientId === clientId) draft.portalClientId = null;
+    });
+    // The demo sandbox still signs in by phone; a live tenant gets a one-off code from the API.
+    return { ok: true, code: null };
   },
   addProject: async (input) => {
     if (!input.name.trim()) return fail("Нужно название ЖК");

@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, Injectable } from "@nestjs/common";
 import { prisma } from "@wedom/db";
-import { equivalents, type Currency } from "@wedom/shared";
+import { equivalents, round2, sub2, type Currency } from "@wedom/shared";
 import {
   alreadyLiquidated,
   postPaymentOrder,
@@ -56,6 +56,14 @@ export class PaymentsService {
       const contract = await ownedContract(tx, tenantId, body.contractId);
       if (contract.status === "terminated") throw new ConflictException("Договор расторгнут: платежи не принимаются");
       const currency = contract.currency as Currency;
+      const paidAgg = await tx.clientPayment.aggregate({
+        where: { contractId: contract.id, status: "posted" },
+        _sum: { amount: true },
+      });
+      const remaining = Math.max(0, round2(sub2(Number(contract.totalAmount), Number(paidAgg._sum.amount ?? 0))));
+      if (body.amount > remaining + 0.001) {
+        throw new BadRequestException(`Сумма больше остатка по договору: осталось ${remaining.toFixed(2)} ${currency}`);
+      }
       const account = await paymentAccount(tx, tenantId, body.accountId, currency);
       const rate = await rateOnDate(tx, tenantId, body.paidAt);
       const eq = equivalents(body.amount, currency, rate);

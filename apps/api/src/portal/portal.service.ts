@@ -1,32 +1,57 @@
+import { randomInt } from "node:crypto";
 import { Injectable, NotFoundException, UnauthorizedException } from "@nestjs/common";
 import { JwtService } from "@nestjs/jwt";
 import { prisma } from "@wedom/db";
 import { phoneDigits } from "@wedom/shared";
 import { todayIso } from "../common/clock";
-import { writeAudit } from "../common/ledger";
+import { newSeqId } from "../common/ids";
+import { stamp, writeAudit } from "../common/ledger";
+import { hashPassword, verifyPassword } from "../common/password";
 import { toPlain } from "../common/plain";
 import { portalSecret } from "./portal.guard";
+
+/** The seeded sandbox keeps phone-only entry; every real tenant needs the office-issued code. */
+const DEMO_TENANT_ID = "ten-demo";
 
 @Injectable()
 export class PortalService {
   constructor(private readonly jwt: JwtService) {}
 
   /**
-   * DEMO ONLY: passwordless phone login (there is no SMS gateway), same rules as demoStore.loginPortal: 9+ digits,
-   * the number must be unique among buyers and the cabinet must be open. The tenant follows from the matched buyer.
+   * Live buyers sign in with a phone and a 6-digit code issued by the office. The code is stored as a scrypt
+   * hash in a tenant AppRecord, so a phone shared by two companies cannot open the wrong cabinet.
    */
-  async login(phone: string): Promise<unknown> {
+  async login(phone: string, codeRaw?: string): Promise<unknown> {
     const needle = phoneDigits(phone);
-    if (needle.length < 9) throw new UnauthorizedException("Номер не найден среди покупателей");
+    if (needle.length < 9) throw new UnauthorizedException("Телефон или код доступа неверны");
     const clients = await prisma.client.findMany({
-      select: { id: true, fullName: true, phone: true, portalActive: true },
+      select: { id: true, tenantId: true, fullName: true, phone: true, portalActive: true },
     });
-    const matches = clients.filter((client) => phoneDigits(client.phone) === needle);
-    if (matches.length === 0) throw new UnauthorizedException("Номер не найден среди покупателей");
-    if (matches.length > 1) throw new UnauthorizedException("Номер-дубль. Вход закрыт, пока офис не разведёт карточки.");
-    const client = matches[0];
-    if (!client.portalActive) throw new UnauthorizedException("Кабинет для этого номера ещё не открыт");
-    const lastSeen = `${todayIso()}T12:30:00`;
+    const matches = clients.filter((client) => client.portalActive && phoneDigits(client.phone) === needle);
+    if (matches.length === 0) throw new UnauthorizedException("Телефон или код доступа неверны");
+
+    const code = codeRaw?.trim() ?? "";
+    const demoOnly = matches.every((client) => client.tenantId === DEMO_TENANT_ID);
+    let client: (typeof matches)[number];
+    if (demoOnly && code === "") {
+      if (matches.length > 1) throw new UnauthorizedException("Номер-дубль. Вход закрыт, пока офис не разведёт карточки.");
+      client = matches[0];
+    } else {
+      if (!code) throw new UnauthorizedException("Введите код доступа");
+      const records = await prisma.appRecord.findMany({
+        where: { kind: "portal_access", key: { in: matches.map((row) => row.id) } },
+        select: { tenantId: true, key: true, data: true },
+      });
+      const hashes = new Map(records.map((row) => [`${row.tenantId}:${row.key}`, row.data]));
+      const verified = matches.filter((row) => {
+        const data = hashes.get(`${row.tenantId}:${row.id}`) as { hash?: unknown } | undefined;
+        return typeof data?.hash === "string" && verifyPassword(code, data.hash);
+      });
+      if (verified.length !== 1) throw new UnauthorizedException("Телефон или код доступа неверны");
+      client = verified[0];
+    }
+
+    const lastSeen = stamp();
     await prisma.portalSession.upsert({
       where: { clientId: client.id },
       update: { lastSeen },
@@ -34,6 +59,32 @@ export class PortalService {
     });
     const token = await this.jwt.signAsync({ sub: client.id, typ: "portal" }, { secret: portalSecret(), expiresIn: "12h" });
     return { token, client: { id: client.id, fullName: client.fullName } };
+  }
+
+  /** Staff action: opens the cabinet and rotates the access code, invalidating every old session. */
+  async issueAccess(tenantId: string, clientId: string, actor: string): Promise<unknown> {
+    const client = await prisma.client.findFirst({ where: { id: clientId, tenantId }, select: { id: true, fullName: true } });
+    if (!client) throw new NotFoundException("Покупатель не найден");
+    const code = String(randomInt(0, 1_000_000)).padStart(6, "0");
+    const hash = hashPassword(code);
+    await prisma.$transaction(async (tx) => {
+      await tx.appRecord.upsert({
+        where: { tenantId_kind_key: { tenantId, kind: "portal_access", key: clientId } },
+        create: {
+          id: newSeqId("ar"),
+          tenantId,
+          kind: "portal_access",
+          key: clientId,
+          data: { hash, issuedAt: stamp(), issuedBy: actor },
+          createdBy: actor,
+        },
+        update: { data: { hash, issuedAt: stamp(), issuedBy: actor } },
+      });
+      await tx.client.update({ where: { id: clientId }, data: { portalActive: true } });
+      await tx.portalSession.deleteMany({ where: { clientId } });
+      await writeAudit(tx, tenantId, actor, "issue_portal_access", "client", clientId, null);
+    });
+    return { clientId, fullName: client.fullName, code, portalActive: true };
   }
 
   /**
@@ -108,6 +159,7 @@ export class PortalService {
       if (!client) throw new NotFoundException("Покупатель не найден");
       await tx.client.update({ where: { id: clientId }, data: { portalActive: false } });
       await tx.portalSession.deleteMany({ where: { clientId } });
+      await tx.appRecord.deleteMany({ where: { tenantId, kind: "portal_access", key: clientId } });
       await writeAudit(tx, tenantId, actor, "close_portal_session", "client", clientId, null);
       return { clientId, portalActive: false };
     });

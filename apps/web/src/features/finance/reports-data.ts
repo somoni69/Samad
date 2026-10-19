@@ -187,17 +187,22 @@ export interface SettlementModel {
     doc: string;
     currency: Currency;
     amount: number;
+    paid: number;
+    remaining: number;
     viewAmount: number;
   }[];
 }
 
 export function settlementModel(state: DemoState, view: Currency, rate: number): SettlementModel {
-  const debts = debtRows(state);
+  // debtRows is the whole debt register and already carries supplier invoices; the payables block below
+  // repeats them, so receivables must be counted from customer debts only.
+  const debts = debtRows(state).filter((row) => row.kind !== "поставщик");
   const payables = payableRows(state)
+    .filter((row) => row.remaining > 0.001)
     .slice()
     .sort((a, b) => b.date.localeCompare(a.date));
   const debtTotal = sum2(debts.map((row) => toCurrency(row.remaining, row.currency, view, rate)));
-  const payableTotal = sum2(payables.map((row) => toCurrency(row.amount, row.currency, view, rate)));
+  const payableTotal = sum2(payables.map((row) => toCurrency(row.remaining, row.currency, view, rate)));
   return {
     debtTotal,
     payableTotal,
@@ -219,7 +224,9 @@ export function settlementModel(state: DemoState, view: Currency, rate: number):
       doc: `${row.number} · ${row.supplierDoc}`,
       currency: row.currency,
       amount: row.amount,
-      viewAmount: toCurrency(row.amount, row.currency, view, rate),
+      paid: row.paid,
+      remaining: row.remaining,
+      viewAmount: toCurrency(row.remaining, row.currency, view, rate),
     })),
   };
 }
@@ -234,7 +241,7 @@ export function settlementCsv(model: SettlementModel, view: Currency) {
     ["Тип", "Документов", `Остаток, ${view}`],
     ...model.kinds.map((row) => [row.kind, formatCount(row.count), formatMoney(row.amount, view)]),
     [],
-    ["Поставщик", "Объект", "Дата", "Документ", "Валюта", "Сумма", `В валюте отчёта, ${view}`],
+    ["Поставщик", "Объект", "Дата", "Документ", "Валюта", "Начислено", "Оплачено", "Остаток", `Остаток в ${view}`],
     ...model.payables.map((row) => [
       row.supplier,
       row.projectName,
@@ -242,6 +249,8 @@ export function settlementCsv(model: SettlementModel, view: Currency) {
       row.doc,
       row.currency,
       formatMoney(row.amount, row.currency),
+      formatMoney(row.paid, row.currency),
+      formatMoney(row.remaining, row.currency),
       formatMoney(row.viewAmount, view),
     ]),
   ];
@@ -362,15 +371,16 @@ export function factModel(state: DemoState): FactModel {
     factTjs.set(tx.projectId, add2(factTjs.get(tx.projectId) ?? 0, tx.amountTjs));
   }
 
-  const drafted = state.blocks
-    .map((block) => {
-      const project = projectLabel(state, block.projectId) || "—";
-      const plan = block.plannedBudgetTjs;
-      const fact = factTjs.get(block.projectId) ?? 0;
+  // Cash orders carry projectId only, so both plan and fact are reported per project: repeating the
+  // project's fact on every block would make per-row variances and their sum disagree with the total.
+  const rows = [...new Set(state.blocks.map((block) => block.projectId))]
+    .map((projectId) => {
+      const plan = sum2(state.blocks.filter((block) => block.projectId === projectId).map((block) => block.plannedBudgetTjs));
+      const fact = factTjs.get(projectId) ?? 0;
       return {
-        id: block.id,
-        projectId: block.projectId,
-        label: `${project} · ${block.name}`,
+        id: projectId,
+        projectId,
+        label: projectLabel(state, projectId) || "—",
         plan,
         fact,
         variance: sub2(fact, plan),
@@ -378,24 +388,17 @@ export function factModel(state: DemoState): FactModel {
     })
     .sort((a, b) => a.label.localeCompare(b.label, "ru"));
 
-  const plan = sum2(drafted.map((row) => row.plan));
-  const seen = new Set<string>();
-  const distinctFacts: number[] = [];
-  for (const row of drafted) {
-    if (seen.has(row.projectId)) continue;
-    seen.add(row.projectId);
-    distinctFacts.push(row.fact);
-  }
-  const fact = sum2(distinctFacts);
+  const plan = sum2(rows.map((row) => row.plan));
+  const fact = sum2(rows.map((row) => row.fact));
   return {
-    rows: drafted.map((row) => ({ id: row.id, label: row.label, plan: row.plan, fact: row.fact, variance: row.variance })),
+    rows,
     totals: { plan, fact, variance: sub2(fact, plan) },
   };
 }
 
 export function factCsv(model: FactModel) {
   return [
-    ["ЖК · блок", "План, TJS", "Факт, TJS", "Отклонение, TJS"],
+    ["ЖК", "План, TJS", "Факт, TJS", "Отклонение, TJS"],
     ...model.rows.map((row) => [row.label, formatMoney(row.plan, "TJS"), formatMoney(row.fact, "TJS"), formatMoney(row.variance, "TJS")]),
     ["Итого", formatMoney(model.totals.plan, "TJS"), formatMoney(model.totals.fact, "TJS"), formatMoney(model.totals.variance, "TJS")],
   ];

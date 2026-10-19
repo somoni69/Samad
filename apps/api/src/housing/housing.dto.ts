@@ -1,5 +1,5 @@
 import { Transform, Type } from "class-transformer";
-import { IsNotEmpty, IsNumber, IsString, Min } from "class-validator";
+import { IsNotEmpty, IsNumber, IsOptional, IsString, Min } from "class-validator";
 
 const trim = ({ value }: { value: unknown }) => (typeof value === "string" ? value.trim() : value);
 
@@ -20,6 +20,10 @@ export class PayHousingDto {
   @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0.01)
   amount!: number;
+
+  @IsOptional()
+  @IsString()
+  accountId?: string;
 }
 
 export class CreateHousingRequestDto {

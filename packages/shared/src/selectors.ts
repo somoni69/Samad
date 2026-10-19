@@ -148,40 +148,77 @@ export function debtRows(state: DemoState): DebtRow[] {
       href: "/app/contracts",
     });
   }
-  for (const invoice of state.invoices) {
-    if (invoice.status !== "posted" || invoice.settlement !== "debt") continue;
-    const supplier = counterpartyById(state, invoice.counterpartyId);
-    const project = projectById(state, invoice.projectId);
+  for (const invoice of payableRows(state)) {
+    if (invoice.remaining <= 0) continue;
     rows.push({
       id: invoice.id,
       status: "open",
       date: invoice.date,
-      projectName: project?.name ?? "",
-      counterparty: supplier?.name ?? "",
-      phone: supplier?.phone ?? "",
+      projectName: invoice.projectName,
+      counterparty: invoice.supplier,
+      phone: counterpartyById(state, invoice.counterpartyId)?.phone ?? "",
       kind: "поставщик",
       currency: invoice.currency,
       amount: invoice.amount,
-      paid: 0,
-      paidPercent: 0,
-      deviation: round2(-invoice.amount),
+      paid: invoice.paid,
+      paidPercent: invoice.amount > 0 ? round2((invoice.paid / invoice.amount) * 100) : 0,
+      deviation: round2(-invoice.remaining),
       days: Math.max(0, daysBetween(invoice.date, state.today)),
-      dueNow: invoice.amount,
-      remaining: invoice.amount,
+      dueNow: invoice.remaining,
+      remaining: invoice.remaining,
       href: "/app/payables",
     });
   }
   return rows.sort((a, b) => b.days - a.days);
 }
 
+/**
+ * Supplier invoices on debt with the part already covered by posted cash expenses to the same counterparty
+ * in the same currency. Payments fill the oldest invoice first; the cash leg of an invoice paid on the spot
+ * (`cash-inv-…`) is excluded because that invoice is not in this register.
+ */
 export function payableRows(state: DemoState) {
-  return state.invoices
+  const invoices = state.invoices
     .filter((invoice) => invoice.status === "posted" && invoice.settlement === "debt")
-    .map((invoice) => ({
+    .sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
+
+  const pools = new Map<string, { date: string; id: string; left: number }[]>();
+  for (const tx of state.cashTx) {
+    if (tx.type !== "expense" || tx.status !== "posted" || !tx.counterpartyId) continue;
+    if (tx.id.startsWith("cash-inv-")) continue;
+    const key = `${tx.counterpartyId}|${tx.currency}`;
+    const list = pools.get(key) ?? [];
+    list.push({ date: tx.txDate, id: tx.id, left: tx.amount });
+    pools.set(key, list);
+  }
+  for (const list of pools.values()) list.sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
+
+  const paidById = new Map<string, number>();
+  for (const invoice of invoices) {
+    const list = pools.get(`${invoice.counterpartyId}|${invoice.currency}`) ?? [];
+    let left = invoice.amount;
+    let paid = 0;
+    for (const payment of list) {
+      if (left <= 0.001) break;
+      if (payment.left <= 0.001) continue;
+      const take = round2(Math.min(payment.left, left));
+      payment.left = round2(sub2(payment.left, take));
+      left = round2(sub2(left, take));
+      paid = add2(paid, take);
+    }
+    paidById.set(invoice.id, paid);
+  }
+
+  return invoices.map((invoice) => {
+    const paid = round2(paidById.get(invoice.id) ?? 0);
+    return {
       ...invoice,
       supplier: counterpartyById(state, invoice.counterpartyId)?.name ?? "",
       projectName: projectById(state, invoice.projectId)?.name ?? "",
-    }));
+      paid,
+      remaining: round2(Math.max(0, sub2(invoice.amount, paid))),
+    };
+  });
 }
 
 export interface ProjectSummaryRow {
@@ -208,11 +245,11 @@ export function projectSummary(state: DemoState): ProjectSummaryRow[] {
   const rate = currentRate(state)?.buyUsdToTjs ?? 10.85;
   return state.blocks.map((block) => {
     const project = projectById(state, block.projectId);
-    const units = state.units.filter((unit) => unit.blockId === block.id && unit.category !== "parking");
+    const units = state.units.filter((unit) => unit.blockId === block.id);
     const fundArea = sum2(units.map((unit) => unit.areaSqm));
     const sold = units.filter((unit) => unit.status === "sold" || unit.status === "installment");
     const free = units.filter((unit) => unit.status === "available" || unit.status === "reserved");
-    const contracts = state.contracts.filter((contract) => unitById(state, contract.unitId)?.blockId === block.id);
+    const contracts = state.contracts.filter((contract) => contract.status !== "terminated" && unitById(state, contract.unitId)?.blockId === block.id);
     const contractSumUsd = sum2(contracts.map((contract) => toUsd(contract.totalAmount, contract.currency, rate)));
     const paidUsd = sum2(contracts.map((contract) => toUsd(contractFacts(state, contract).paid, contract.currency, rate)));
     const debtUsd = sum2(contracts.map((contract) => toUsd(contractFacts(state, contract).remaining, contract.currency, rate)));
@@ -303,6 +340,7 @@ export interface GanttRow {
 export interface GanttModel {
   start: string;
   end: string;
+  today: string;
   todayPct: number;
   readiness: number;
   rows: GanttRow[];
@@ -361,6 +399,7 @@ export function ganttModel(state: DemoState, blockId: string): GanttModel | null
   return {
     start,
     end,
+    today: state.today,
     todayPct,
     readiness,
     rows: tasks.map((task) => {
@@ -420,9 +459,16 @@ export function stockValue(state: DemoState) {
 export function housingSummary(state: DemoState) {
   const charged = sum2(state.housingCharges.map((row) => row.charged));
   const collected = sum2(state.housingCharges.map((row) => row.paid));
+  // Live tenants create their own category ids, so the house-maintenance expense is matched by name.
+  const houseCategoryIds = new Set(
+    state.categories
+      .filter((category) => category.name.trim().toLocaleLowerCase("ru") === "обслуживание дома")
+      .map((category) => category.id),
+  );
+  houseCategoryIds.add("cat-house");
   const spent = sum2(
     state.cashTx
-      .filter((tx) => tx.status === "posted" && tx.type === "expense" && tx.categoryId === "cat-house")
+      .filter((tx) => tx.status === "posted" && tx.type === "expense" && houseCategoryIds.has(tx.categoryId ?? ""))
       .map((tx) => tx.amountTjs),
   );
   return { charged, collected, spent, debt: round2(sub2(charged, collected)) };

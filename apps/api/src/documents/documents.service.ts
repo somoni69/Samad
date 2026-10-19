@@ -79,9 +79,11 @@ export class DocumentsService {
       prisma.supplierInvoice.findMany({ where: { tenantId, counterpartyId, status: "posted", date: { lte: end } }, orderBy: { date: "asc" } }),
       prisma.cashTransaction.findMany({ where: { tenantId, counterpartyId, type: "expense", status: "posted", txDate: { lte: end } }, orderBy: { txDate: "asc" } }),
     ]);
+    // An invoice paid on the spot has no charge in this act, so its own cash leg must not count as a payment either.
+    const debtPayments = payments.filter((row) => !row.id.startsWith("cash-inv-"));
     const events = [
       ...invoices.map((row) => ({ date: row.date, text: `Накладная ${row.number} (${row.supplierDoc})${row.settlement === "debt" ? ", в долг" : ", оплачена сразу"}`, currency: row.currency as Currency, charge: row.settlement === "debt" ? num(row.amount) : 0, paid: 0 })),
-      ...payments.map((row) => ({ date: row.txDate, text: `Оплата ${row.number}`, currency: row.currency as Currency, charge: 0, paid: num(row.amount) })),
+      ...debtPayments.map((row) => ({ date: row.txDate, text: `Оплата ${row.number}`, currency: row.currency as Currency, charge: 0, paid: num(row.amount) })),
     ].sort((a, b) => a.date.localeCompare(b.date));
     const balance = new Map<Currency, number>();
     for (const event of events) balance.set(event.currency, (balance.get(event.currency) ?? 0) + event.charge - event.paid);
@@ -127,9 +129,13 @@ export class DocumentsService {
     const unitIds = await tenantUnitIds(prisma, tenantId);
     const charge = await prisma.housingCharge.findFirst({ where: { id, unitId: { in: unitIds } } });
     if (!charge) throw new NotFoundException("Начисление не найдено");
-    const [unit, owner] = await Promise.all([
+    const [unit, contract] = await Promise.all([
       prisma.unit.findFirst({ where: { id: charge.unitId, block: { project: { tenantId } } }, include: { block: { include: { project: true } } } }),
-      prisma.client.findFirst({ where: { id: `cl-${charge.unitId}`, tenantId }, select: { fullName: true } }),
+      prisma.contract.findFirst({
+        where: { tenantId, unitId: charge.unitId, status: { not: "terminated" } },
+        orderBy: { signedDate: "desc" },
+        select: { client: { select: { fullName: true } } },
+      }),
     ]);
     const place = unit ? [unit.block.project.name, unit.block.name].filter(Boolean).join(" · ") : "";
     const caption = unit ? `${place}${place ? ", " : ""}кв. ${unit.unitNumber}, подъезд ${unit.entrance}, эт. ${unit.floor}` : charge.unitId;
@@ -141,7 +147,7 @@ export class DocumentsService {
       heading: "Квитанция",
       rows: [
         ["Квартира", caption],
-        ["Собственник", owner?.fullName ?? ""],
+        ["Собственник", contract?.client.fullName ?? ""],
         ["Период", period],
         ["Площадь", formatArea(num(charge.areaSqm))],
         ["Тариф", formatMoney(num(charge.tariffPerSqm), "TJS")],

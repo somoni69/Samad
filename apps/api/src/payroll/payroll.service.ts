@@ -6,9 +6,6 @@ import { rateOnDate, stamp, writeAudit } from "../common/ledger";
 import { toPlain } from "../common/plain";
 import { ownedPayrollRow } from "../common/tenant-scope";
 
-/** Salary is paid from the TJS bank account, as in the seeded chart of accounts. */
-const BANK_ACCOUNT_ID = "acc-bank-tjs";
-
 @Injectable()
 export class PayrollService {
   async list(tenantId: string): Promise<unknown> {
@@ -35,8 +32,16 @@ export class PayrollService {
       });
       if (net <= 0) throw new BadRequestException("Нечего выплачивать: итог строки нулевой или отрицательный");
 
-      const account = await tx.account.findFirst({ where: { id: BANK_ACCOUNT_ID, tenantId } });
+      // The payout goes through the tenant's own TJS bank account; live tenants get random account ids.
+      const account = await tx.account.findFirst({
+        where: { tenantId, currency: "TJS", type: "bank" },
+        orderBy: [{ name: "asc" }, { id: "asc" }],
+      });
       if (!account) throw new BadRequestException("Нет банковского счёта в TJS для выплаты");
+      const salaryCategory = await tx.cashCategory.findFirst({
+        where: { tenantId, kind: "expense", name: "Зарплата" },
+        select: { id: true },
+      });
       const balance = Number(account.balance);
       if (balance < net - 0.001) throw new BadRequestException(`Недостаточно средств на счёте: есть ${balance.toFixed(2)} TJS`);
 
@@ -52,10 +57,10 @@ export class PayrollService {
         number: `КО-ЗП-${row.employeeId}`,
         txDate: stamp().slice(0, 10),
         type: "expense",
-        accountId: BANK_ACCOUNT_ID,
+        accountId: account.id,
         counterAccountId: null,
         projectId: null,
-        categoryId: "cat-salary",
+        categoryId: salaryCategory?.id ?? null,
         contractId: null,
         counterpartyId: null,
         currency: "TJS",

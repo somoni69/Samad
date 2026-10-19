@@ -30,6 +30,7 @@ interface InvoiceDraft {
   supplierDoc: string;
   settlement: InvoiceSettlement;
   currency: Currency;
+  accountId: string;
   date: string;
   lines: InvoiceLineDraft[];
 }
@@ -53,6 +54,7 @@ function blankInvoice(today: string, projectId: string, counterpartyId: string):
     supplierDoc: "",
     settlement: "debt",
     currency: "USD",
+    accountId: "",
     date: today,
     lines: [blankLine()],
   };
@@ -77,6 +79,8 @@ export default function InvoicesPage() {
 
   const opened = state.invoices.find((row) => row.id === openedId) ?? null;
   const liquidateTarget = state.invoices.find((row) => row.id === liquidateId) ?? null;
+  const paidAccounts = state.accounts.filter((account) => account.currency === draft.currency);
+  const paidAccountId = draft.accountId || (paidAccounts.find((account) => account.type === "cash") ?? paidAccounts[0])?.id || "";
 
   function patchDraft(partial: Partial<InvoiceDraft>) {
     setDraft((current) => ({ ...current, ...partial }));
@@ -230,6 +234,10 @@ export default function InvoicesPage() {
     }
     const first = lines[0];
     if (!first) return;
+    if (draft.settlement === "paid" && !paidAccountId) {
+      setFormError("Выберите счёт оплаты накладной");
+      return;
+    }
     setSaving(true);
     const result = await actions.postInvoice({
       projectId: draft.projectId,
@@ -237,6 +245,7 @@ export default function InvoicesPage() {
       supplierDoc: draft.supplierDoc.trim(),
       settlement: draft.settlement,
       currency: draft.currency,
+      accountId: draft.settlement === "paid" ? paidAccountId : undefined,
       material: first.material,
       unit: first.unit,
       quantity: first.quantity,
@@ -276,10 +285,14 @@ export default function InvoicesPage() {
     <>
       <PageHeader
         title="Накладные"
-        description="Приход от поставщика. Проведение само увеличивает склад, ликвидация списывает ту же строку."
+        description="Приход от поставщика. Проведение увеличивает склад; «оплачено» сразу проводит расход по выбранному счёту. Ликвидация возвращает и склад, и кассу."
         actions={
           can.create ? (
-            <Button variant="primary" onClick={() => setCreating(true)}>
+            <Button variant="primary" onClick={() => {
+              setDraft(blankInvoice(state.today, state.projects[0]?.id ?? "", state.counterparties[0]?.id ?? ""));
+              setFormError("");
+              setCreating(true);
+            }}>
               + Накладная
             </Button>
           ) : null
@@ -362,10 +375,20 @@ export default function InvoicesPage() {
             <option value="debt">в долг</option>
             <option value="paid">оплачено</option>
           </SelectField>
-          <SelectField label="Валюта" value={draft.currency} onChange={(event) => patchDraft({ currency: event.target.value as Currency })}>
+          <SelectField label="Валюта" value={draft.currency} onChange={(event) => patchDraft({ currency: event.target.value as Currency, accountId: "" })}>
             <option value="USD">USD</option>
             <option value="TJS">TJS</option>
           </SelectField>
+          {draft.settlement === "paid" ? (
+            <SelectField className="col-span-2" label="Счёт оплаты" value={paidAccountId} onChange={(event) => patchDraft({ accountId: event.target.value })}>
+              {paidAccounts.length === 0 ? <option value="">Нет счёта в {draft.currency}</option> : null}
+              {paidAccounts.map((account) => (
+                <option key={account.id} value={account.id}>
+                  {account.name} · {account.balance.toFixed(2)}
+                </option>
+              ))}
+            </SelectField>
+          ) : null}
           <div className="col-span-2 flex flex-col gap-3">
             {draft.lines.map((line, index) => (
               <div key={line.key} className="grid grid-cols-2 gap-3 border border-line p-3" style={{ borderRadius: 6 }}>

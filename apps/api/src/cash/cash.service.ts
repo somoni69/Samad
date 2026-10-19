@@ -20,6 +20,7 @@ import {
   ownedCategory,
   ownedCounterparty,
   ownedProject,
+  tenantUnitIds,
 } from "../common/tenant-scope";
 import type { CreateAccountDto, CreateCategoryDto, CreateRateDto, PostCashDto } from "./cash.dto";
 import { toPlain } from "../common/plain";
@@ -48,7 +49,23 @@ export class CashService {
     const result = await prisma.$transaction(async (tx) => {
       const order = await ownedCashOrder(tx, tenantId, id);
       if (order.status === "liquidated") alreadyLiquidated("Кассовый ордер");
+      if (order.id.startsWith("cash-inv-")) {
+        throw new BadRequestException("Оплата накладной сторнируется вместе с накладной: откройте раздел «Накладные»");
+      }
       await reverseCashOrder(tx, order, text, actor);
+
+      if (order.paymentId?.startsWith("housing:")) {
+        const chargeId = order.paymentId.slice("housing:".length);
+        const charge = await tx.housingCharge.findFirst({
+          where: { id: chargeId, unitId: { in: await tenantUnitIds(tx, tenantId) } },
+        });
+        if (charge) {
+          await tx.housingCharge.update({
+            where: { id: charge.id },
+            data: { paid: round2(Math.max(0, Number(charge.paid) - Number(order.amount))) },
+          });
+        }
+      }
 
       if (order.paymentId) {
         const payment = await tx.clientPayment.findFirst({ where: { id: order.paymentId, tenantId } });

@@ -9,7 +9,7 @@ export * from "./billing";
 export * from "./selectors";
 export { allocate, createInitialState, rateOn, rateOnAt, reallocate } from "./demo/generate";
 export { demoStore, DEMO_PASSWORD, MIN_PASSWORD } from "./demo/actions";
-export type { DemoStore, ActionResult, ContractResult, ImportResult } from "./demo/actions";
+export type { DemoStore, ActionResult, ContractResult, ImportResult, PortalAccessResult } from "./demo/actions";
 
 export const RELEASES = [
   {

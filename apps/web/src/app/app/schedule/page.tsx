@@ -11,7 +11,7 @@ import {
   projectById,
   type GanttRow,
 } from "@wedom/shared";
-import { Button, FilterBar, KpiGrid, NumberField, PageHeader, Panel, Select, SelectField, Switch, Tabs, TextArea, TextField } from "@wedom/ui";
+import { Button, cn, FilterBar, KpiGrid, NumberField, PageHeader, Panel, Select, SelectField, Switch, Tabs, TextArea, TextField } from "@wedom/ui";
 import { run } from "@/lib/action-feedback";
 import { useCan } from "@/lib/permissions";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
@@ -28,6 +28,12 @@ function parseAmount(value: string) {
   const parsed = Number(value.replace(/\s/g, "").replace(",", "."));
   return Number.isFinite(parsed) && parsed >= 0 ? parsed : null;
 }
+
+const GANTT_UNITS: { id: GanttUnit; label: string }[] = [
+  { id: "week", label: "Недели" },
+  { id: "month", label: "Месяцы" },
+  { id: "quarter", label: "Кварталы" },
+];
 
 interface WorkDraft {
   name: string;
@@ -247,7 +253,7 @@ export default function SchedulePage() {
               />
               <FilterBar>
                 {can.edit ? (
-                  <label className="mr-auto inline-flex h-8 items-center gap-2 text-[13px] text-secondary">
+                  <label className="mr-auto inline-flex h-11 items-center gap-2 text-[13px] text-secondary md:h-8">
                     Отвечает за график:
                     <SelectField
                       className="min-w-56"
@@ -267,63 +273,79 @@ export default function SchedulePage() {
                     </SelectField>
                   </label>
                 ) : null}
-                {can.edit ? (
-                  <>
-                    <Button onClick={async () => await run(actions.verifyBlock(block.id))}>Проверено, без изменений</Button>
-                    <Button
-                      onClick={() => {
-                        if (!model) {
-                          void run(actions.addTypicalSchedule(block.id));
-                          return;
-                        }
-                        const anchor = stage;
-                        setStageId(null);
-                        setCreating(true);
-                        setDraft({ ...draftFromRow(null, state.today), planStart: anchor?.end ?? state.today, planEnd: anchor?.end ?? state.today, afterId: anchor?.id ?? "" });
-                        setError("");
-                      }}
-                    >
-                      {model ? "Новая работа" : "Добавить типовой график"}
-                    </Button>
-                  </>
-                ) : null}
-                <Button onClick={model ? () => setFull(true) : undefined} disabled={!model}>
-                  Во весь экран
-                </Button>
-                <Switch
-                  checked={block.showProgressToBuyers}
-                  disabled={!can.edit}
-                  label="Показывать ход стройки покупателям"
-                  onChange={async (value) => {
-                    await run(actions.setShowProgress(block.id, value));
-                  }}
-                />
+                <div className="ml-auto flex flex-wrap items-center gap-2">
+                  {can.edit ? (
+                    <>
+                      <Button onClick={async () => await run(actions.verifyBlock(block.id))}>Проверено, без изменений</Button>
+                      <Button
+                        onClick={() => {
+                          if (!model) {
+                            void run(actions.addTypicalSchedule(block.id));
+                            return;
+                          }
+                          const anchor = stage;
+                          setStageId(null);
+                          setCreating(true);
+                          setDraft({ ...draftFromRow(null, state.today), planStart: anchor?.end ?? state.today, planEnd: anchor?.end ?? state.today, afterId: anchor?.id ?? "" });
+                          setError("");
+                        }}
+                      >
+                        {model ? "Новая работа" : "Добавить типовой график"}
+                      </Button>
+                    </>
+                  ) : null}
+                  <Button onClick={model ? () => setFull(true) : undefined} disabled={!model}>
+                    Во весь экран
+                  </Button>
+                  <Switch
+                    className="h-11 md:h-8"
+                    checked={block.showProgressToBuyers}
+                    disabled={!can.edit}
+                    label="Показывать ход стройки покупателям"
+                    onChange={async (value) => {
+                      await run(actions.setShowProgress(block.id, value));
+                    }}
+                  />
+                </div>
               </FilterBar>
 
               {model ? (
                 <>
-                  {mode === "diagram" ? (
-                    <div className="flex flex-wrap items-center gap-2 pb-2 text-[13px] text-secondary">
-                      <span className="mr-1">Ось:</span>
-                      <Tabs
-                        tabs={[
-                          { id: "week", label: "Недели" },
-                          { id: "month", label: "Месяцы" },
-                          { id: "quarter", label: "Кварталы" },
-                        ]}
-                        value={unit}
-                        onChange={(id) => setUnit(id as GanttUnit)}
-                      />
-                    </div>
-                  ) : null}
-                  <Tabs
-                    tabs={[
-                      { id: "diagram", label: "Диаграмма" },
-                      { id: "list", label: "Список" },
-                    ]}
-                    value={mode}
-                    onChange={(id) => setMode(id === "list" ? "list" : "diagram")}
-                  />
+                  <div className="mb-2 flex flex-col gap-1 border-b border-line md:flex-row md:flex-wrap md:items-center md:justify-between md:gap-x-4 md:gap-y-1">
+                    <Tabs
+                      className="mb-0 min-w-0 border-b-0 md:flex-1"
+                      tabs={[
+                        { id: "diagram", label: "Диаграмма" },
+                        { id: "list", label: "Список" },
+                      ]}
+                      value={mode}
+                      onChange={(id) => setMode(id === "list" ? "list" : "diagram")}
+                    />
+                    {mode === "diagram" ? (
+                      <div className="flex shrink-0 items-center gap-2 self-start pb-1 text-[12px] text-secondary md:self-auto md:pb-0">
+                        <span className="font-medium">Ось</span>
+                        <div role="group" aria-label="Масштаб оси" className="inline-flex overflow-hidden border border-line bg-surface" style={{ borderRadius: 6 }}>
+                          {GANTT_UNITS.map((item) => {
+                            const active = unit === item.id;
+                            return (
+                              <button
+                                key={item.id}
+                                type="button"
+                                aria-pressed={active}
+                                onClick={() => setUnit(item.id)}
+                                className={cn(
+                                  "inline-flex h-11 min-w-16 items-center justify-center border-l border-line px-2.5 text-[12px] font-medium outline-none transition-colors duration-[var(--motion-fast)] first:border-l-0 focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-navy md:h-8",
+                                  active ? "bg-tint text-navy-hover" : "text-secondary hover:bg-canvas hover:text-ink",
+                                )}
+                              >
+                                {item.label}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    ) : null}
+                  </div>
                   {mode === "diagram" ? (
                     <GanttChart
                       model={model}
@@ -460,9 +482,7 @@ export default function SchedulePage() {
                     </div>
                   </form>
                 </Panel>
-              ) : (
-                <Panel className="mt-3 px-3 py-3 text-[13px] text-secondary">Выберите работу на диаграмме или в списке, чтобы открыть её.</Panel>
-              )}
+              ) : null}
             </div>
           </div>
         </>

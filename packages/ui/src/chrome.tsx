@@ -52,10 +52,12 @@ export function Tabs({
   tabs,
   value,
   onChange,
+  className,
 }: {
   tabs: { id: string; label: string; count?: number }[];
   value: string;
   onChange: (id: string) => void;
+  className?: string;
 }) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const trackRef = useRef<HTMLDivElement>(null);
@@ -129,7 +131,7 @@ export function Tabs({
   }
 
   return (
-    <div ref={scrollRef} role="group" aria-label="Разделы" className="mb-4 max-w-full overflow-x-auto overscroll-x-contain border-b border-line">
+    <div ref={scrollRef} role="group" aria-label="Разделы" className={cn("mb-4 max-w-full overflow-x-auto overscroll-x-contain border-b border-line", className)}>
       <div ref={trackRef} className="relative flex w-max min-w-full gap-1">
         {tabs.map((tab, index) => {
           const active = tab.id === value;

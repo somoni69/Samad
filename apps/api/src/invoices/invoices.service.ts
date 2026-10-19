@@ -2,10 +2,33 @@ import { BadRequestException, ConflictException, Injectable, NotFoundException }
 import { prisma, type Prisma } from "@wedom/db";
 import { add2, equivalents, mul2, round2, round3, round4, type Currency } from "@wedom/shared";
 import { newId, newSeqId } from "../common/ids";
-import { alreadyLiquidated, rateOnDate, writeAudit, writeNotification } from "../common/ledger";
+import { alreadyLiquidated, nextCashNumber, rateOnDate, reverseCashOrder, writeAudit, writeNotification } from "../common/ledger";
 import { toPlain } from "../common/plain";
-import { ownedCounterparty, ownedProject } from "../common/tenant-scope";
+import { ownedCounterparty, ownedProject, type Db } from "../common/tenant-scope";
 import type { CreateInvoiceDto, InvoiceLineDto } from "./create-invoice.dto";
+
+/** Account for a purchase paid on the spot: the chosen one or the tenant's first cash desk in that currency. */
+async function paidInvoiceAccount(tx: Db, tenantId: string, requested: string | undefined, currency: Currency) {
+  if (requested) {
+    const account = await tx.account.findFirst({ where: { id: requested, tenantId } });
+    if (!account) throw new BadRequestException("Счёт оплаты не найден");
+    if (account.currency !== currency) throw new BadRequestException(`Счёт «${account.name}» в ${account.currency}, накладная в ${currency}`);
+    return account;
+  }
+  const cash = await tx.account.findFirst({ where: { tenantId, currency, type: "cash" }, orderBy: { id: "asc" } });
+  const account = cash ?? (await tx.account.findFirst({ where: { tenantId, currency }, orderBy: { id: "asc" } }));
+  if (!account) throw new BadRequestException(`Нет счёта в ${currency} для оплаты накладной`);
+  return account;
+}
+
+/** Preference order covers live tenants ("Стройматериалы") and the demo chart of accounts ("Материалы"). */
+async function purchaseCategoryId(tx: Db, tenantId: string): Promise<string | null> {
+  for (const name of ["Стройматериалы", "Материалы", "Прочие расходы"]) {
+    const row = await tx.cashCategory.findFirst({ where: { tenantId, kind: "expense", name }, select: { id: true } });
+    if (row) return row.id;
+  }
+  return null;
+}
 
 @Injectable()
 export class InvoicesService {
@@ -19,6 +42,11 @@ export class InvoicesService {
       const currency = body.currency;
       const amount = lines.reduce((sum, line) => add2(sum, mul2(line.quantity, line.price)), 0);
       const amounts = equivalents(amount, currency, rate);
+      const paidAccount = body.settlement === "paid" ? await paidInvoiceAccount(tx, tenantId, body.accountId, currency) : null;
+      if (paidAccount && Number(paidAccount.balance) < amount - 0.001) {
+        throw new BadRequestException(`Недостаточно средств на счёте «${paidAccount.name}»: есть ${Number(paidAccount.balance).toFixed(2)} ${currency}`);
+      }
+      const categoryId = paidAccount ? await purchaseCategoryId(tx, tenantId) : null;
       const seq = (await tx.supplierInvoice.count({ where: { tenantId } })) + 10;
 
       const invoice = await tx.supplierInvoice.create({
@@ -55,6 +83,34 @@ export class InvoicesService {
         await applyStock(tx, tenantId, body.projectId, currency, rate, line);
       }
 
+      if (paidAccount) {
+        await tx.account.update({ where: { id: paidAccount.id }, data: { balance: { decrement: amount } } });
+        const after = await tx.account.findUniqueOrThrow({ where: { id: paidAccount.id }, select: { balance: true } });
+        await tx.cashTransaction.create({
+          data: {
+            id: `cash-inv-${invoice.id}`,
+            tenantId,
+            number: await nextCashNumber(tx, tenantId),
+            txDate: body.date,
+            type: "expense",
+            accountId: paidAccount.id,
+            counterAccountId: null,
+            projectId: body.projectId,
+            categoryId,
+            contractId: null,
+            counterpartyId: body.counterpartyId,
+            currency,
+            amount,
+            exchangeRate: rate,
+            amountUsd: amounts.usd,
+            amountTjs: amounts.tjs,
+            balanceAfter: after.balance,
+            purpose: `Оплата накладной ${invoice.number} (${invoice.supplierDoc})`,
+            status: "posted",
+          },
+        });
+      }
+
       return toPlain(invoice);
     });
   }
@@ -80,6 +136,8 @@ export class InvoicesService {
       }
 
       await tx.supplierInvoice.update({ where: { id }, data: { status: "liquidated", liquidationReason: text } });
+      const cashOrder = await tx.cashTransaction.findFirst({ where: { id: `cash-inv-${id}`, tenantId } });
+      if (cashOrder) await reverseCashOrder(tx, cashOrder, text, actor);
 
       for (const line of invoice.lines) {
         // Re-read per line: one invoice may contain the same material twice.

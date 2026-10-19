@@ -41,9 +41,9 @@ type ReportTab = (typeof TABS)[number]["id"];
 const NOTES: Record<ReportTab, string> = {
   projects: "Суммы договоров, оплаты и долга в сводке хранятся в долларах. Для сомони они умножаются на текущий курс покупки. Проценты от валюты не зависят.",
   cashflow: "Приход и расход взяты из проведённых ордеров: в долларах и сомони так, как они уже записаны. Переключатель выбирает эту пару, без повторного пересчёта.",
-  settlements: "Каждая строка переводится из валюты документа по текущему курсу покупки. Накладные поставщиков входят и в дебиторку, и в кредиторку, поэтому разница списков — не сальдо взаиморасчётов.",
+  settlements: "Дебиторка — остатки по договорам дольщиков, кредиторка — непогашенный остаток накладных «в долг». Проведённые оплаты поставщику уменьшают его старшие накладные в той же валюте. Строки переводятся по текущему курсу покупки.",
   stock: "Склад показан по учётной цене остатка в выбранной валюте. Имущество хранится в сомони; в доллары балансовая стоимость делится на текущий курс.",
-  fact: "План — бюджет блока в сомони, факт — сумма проведённых расходных ордеров этого ЖК в сомони. Отклонение равно факту минус план. В итоге план складывается по блокам, факт одного ЖК входит один раз.",
+  fact: "План — сумма бюджетов блоков ЖК в сомони, факт — сумма проведённых расходных ордеров этого ЖК в сомони. Отклонение равно факту минус план, строки складываются в итог.",
   forecast: "Ожидаемые поступления по непогашенным взносам активных договоров. Обе валюты уже посчитаны по текущему курсу.",
 };
 
@@ -141,10 +141,12 @@ function SettlementReport({ view, rate }: { view: Currency; rate: number }) {
     { id: "date", header: "Дата", cell: (row) => <span className="num whitespace-nowrap">{formatDate(row.date)}</span> },
     { id: "doc", header: "Документ", cell: (row) => row.doc },
     { id: "currency", header: "Валюта", cell: (row) => row.currency },
-    { id: "amount", header: "Сумма", numeric: true, cell: (row) => <Money value={row.amount} currency={row.currency} /> },
+    { id: "amount", header: "Начислено", numeric: true, cell: (row) => <Money value={row.amount} currency={row.currency} /> },
+    { id: "paid", header: "Оплачено", numeric: true, cell: (row) => <Money value={row.paid} currency={row.currency} /> },
+    { id: "remaining", header: "Остаток", numeric: true, cell: (row) => <Money value={row.remaining} currency={row.currency} /> },
     {
       id: "view",
-      header: `В отчёте, ${view}`,
+      header: `Остаток, ${view}`,
       numeric: true,
       footer: () => <Money value={model.payableTotal} currency={view} />,
       cell: (row) => <Money value={row.viewAmount} currency={view} />,
@@ -155,7 +157,7 @@ function SettlementReport({ view, rate }: { view: Currency; rate: number }) {
       <KpiGrid
         items={[
           { label: "Дебиторка", value: formatMoney(model.debtTotal, view), hint: "остаток реестра долгов" },
-          { label: "Кредиторка", value: formatMoney(model.payableTotal, view), hint: "накладные со способом «долг»" },
+          { label: "Кредиторка", value: formatMoney(model.payableTotal, view), hint: "непогашенный остаток" },
           { label: "Дебиторка минус кредиторка", value: formatMoney(model.delta, view) },
         ]}
       />
@@ -217,7 +219,7 @@ function FactReport() {
   const columns: DataColumn<FactLine>[] = [
     {
       id: "label",
-      header: "ЖК · блок",
+      header: "ЖК",
       sortValue: (row) => row.label,
       footer: () => "Итого",
       cell: (row) => <span className="whitespace-nowrap">{row.label}</span>,

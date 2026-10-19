@@ -50,6 +50,12 @@ export function unitCaption(state: DemoState, unitId: string) {
   return `${place}${place ? ", " : ""}кв. ${unit.unitNumber}, подъезд ${unit.entrance}, эт. ${unit.floor}`;
 }
 
+/** Owner comes from the unit's live contract; the demo seed keeps a client under `cl-<unitId>` as a fallback. */
+export function ownerOfUnit(state: DemoState, unitId: string) {
+  const contract = state.contracts.find((item) => item.unitId === unitId && item.status !== "terminated");
+  return clientById(state, contract?.clientId) ?? clientById(state, `cl-${unitId}`);
+}
+
 export function ownerName(state: DemoState, unitId: string) {
-  return clientById(state, `cl-${unitId}`)?.fullName ?? "";
+  return ownerOfUnit(state, unitId)?.fullName ?? "";
 }

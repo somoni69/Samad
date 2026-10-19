@@ -115,10 +115,10 @@ async function load(): Promise<boolean> {
 }
 
 /** null = API unavailable (caller falls back to demoStore.loginPortal); otherwise the API's verdict. */
-export async function portalLogin(phone: string): Promise<ActionResult | null> {
+export async function portalLogin(phone: string, code: string): Promise<ActionResult | null> {
   if (!(await apiHealthy())) return null;
   try {
-    const response = await fetch(`${API_URL}/portal/login`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ phone }) });
+    const response = await fetch(`${API_URL}/portal/login`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ phone, code }) });
     if (!response.ok) {
       // A refusal must reach the buyer. Returning null here would retry against the demo state and open
       // a cabinet the server just denied.

@@ -27,8 +27,12 @@ export class PortalGuard implements CanActivate {
       throw new UnauthorizedException("Токен недействителен или истёк");
     }
     if (payload.typ !== "portal") throw new UnauthorizedException("Токен недействителен");
-    const client = await prisma.client.findUnique({ where: { id: payload.sub }, select: { id: true, portalActive: true } });
-    if (!client || !client.portalActive) throw new UnauthorizedException("Кабинет покупателя закрыт");
+    const client = await prisma.client.findUnique({
+      where: { id: payload.sub },
+      select: { id: true, portalActive: true, portalSession: { select: { clientId: true } } },
+    });
+    // Issuing a new code or closing the cabinet deletes the session row, so old buyer tokens stop working.
+    if (!client || !client.portalActive || !client.portalSession) throw new UnauthorizedException("Кабинет покупателя закрыт");
     request.portal = { clientId: client.id };
     return true;
   }

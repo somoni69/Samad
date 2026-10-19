@@ -9,9 +9,6 @@ import { toPlain } from "../common/plain";
 import { ownedEmployee, ownedProject, ownedTask, type Db } from "../common/tenant-scope";
 import type { CreateTaskDto } from "./create-task.dto";
 
-/** Without an explicit assignee a new task goes to the director, as in the demo seed. */
-const DEFAULT_ASSIGNEE = "emp-dir";
-
 /** The employee behind a signed-in user: a task assigned to them is «моя». */
 async function employeeIdOf(db: Db, userId: string): Promise<string | null> {
   const user = await db.user.findUnique({ where: { id: userId }, select: { employeeId: true } });
@@ -58,17 +55,23 @@ export class TasksService {
       const requested = body.assigneeId?.trim() ?? "";
       if (requested) await ownedEmployee(tx, tenantId, requested);
       if (body.projectId) await ownedProject(tx, tenantId, body.projectId);
-      const assigneeId = requested || DEFAULT_ASSIGNEE;
+      // No explicit assignee: the task goes to the signed-in employee, else to the tenant's first active one.
+      const actorEmployeeId = await employeeIdOf(tx, actor.id);
+      const assigneeId = requested
+        || actorEmployeeId
+        || (await tx.employee.findFirst({ where: { tenantId, status: "active" }, orderBy: { id: "asc" }, select: { id: true } }))?.id
+        || "";
+      const mine = assigneeId !== "" && assigneeId === actorEmployeeId;
       const row = await tx.workTask.create({
         data: {
           id, tenantId, title: body.title, category: body.category, bucket: body.bucket,
           dueDate: bucketDueDate(todayIso(), body.bucket as TaskBucket), done: false,
           projectId: body.projectId || null, blockId: null, phone: body.phone || null,
-          assigneeId, mine: assigneeId === (await employeeIdOf(tx, actor.id)),
+          assigneeId, mine,
         },
       });
       await writeAudit(tx, tenantId, actor.name, "add_task", "task", id, body.title);
-      const audience = (await userOfEmployee(tx, assigneeId)).filter((entry) => entry !== `user:${actor.id}`);
+      const audience = assigneeId ? (await userOfEmployee(tx, assigneeId)).filter((entry) => entry !== `user:${actor.id}`) : [];
       if (audience.length > 0) {
         await notify(tx, tenantId, { author: actor.name, title: "Назначена задача", body: body.title, href: "/app/today", audience });
       }

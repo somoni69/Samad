@@ -540,6 +540,21 @@ function wrap(store: DemoStore): DemoStore {
   };
   out.closePortalSession = (clientId: string) =>
     write(`closePortalSession:${clientId}`, ["clients"], () => apiPost(`/portal/sessions/${encodeURIComponent(clientId)}/close`, {}), () => store.closePortalSession(clientId));
+  out.issuePortalAccess = async (clientId: string) => {
+    if (!canRoute(["clients"])) {
+      return isLiveMode()
+        ? { ok: false as const, reason: "Раздел сейчас недоступен. Обновите страницу и повторите." }
+        : store.issuePortalAccess(clientId);
+    }
+    try {
+      const result = await apiPost<{ code?: string }>(`/portal/clients/${encodeURIComponent(clientId)}/access`, {});
+      await hydrate(true);
+      return { ok: true as const, code: typeof result.code === "string" ? result.code : null };
+    } catch (error) {
+      if (isSessionError(error)) markSession(false);
+      return { ok: false as const, reason: reasonOf(error) };
+    }
+  };
 
   out.bookUnit = (unitId: string) => write(`bookUnit:${unitId}`, ["structure"], () => apiPost(`/units/${encodeURIComponent(unitId)}/book`, {}), () => store.bookUnit(unitId));
   out.addProject = (input: Parameters<DemoStore["addProject"]>[0]) => write("addProject", ["structure"], () => apiPost("/projects", input), () => store.addProject(input));
@@ -591,7 +606,7 @@ function wrap(store: DemoStore): DemoStore {
 
   out.postCash = (input: Parameters<DemoStore["postCash"]>[0]) => write("postCash", CASH_DOMAINS, () => apiPost("/cash", input), () => store.postCash(input));
   out.liquidateCash = (id: string, reason: string) =>
-    write(`liquidateCash:${id}`, ["cash", "audit", "notifications"], () => apiPost(`/cash/${encodeURIComponent(id)}/liquidate`, { reason }), () => store.liquidateCash(id, reason));
+    write(`liquidateCash:${id}`, ["cash", "housing", "audit", "notifications"], () => apiPost(`/cash/${encodeURIComponent(id)}/liquidate`, { reason }), () => store.liquidateCash(id, reason));
   out.addExchangeRate = (buyUsdToTjs: number) =>
     write(`addExchangeRate:${buyUsdToTjs}`, ["cash", "audit"], () => apiPost("/cash/rates", { buyUsdToTjs }), () => store.addExchangeRate(buyUsdToTjs));
   out.addAccount = (input: Parameters<DemoStore["addAccount"]>[0]) => write("addAccount", ["cash"], () => apiPost("/cash/accounts", input), () => store.addAccount(input));
@@ -604,13 +619,18 @@ function wrap(store: DemoStore): DemoStore {
     write(`issueRequisition:${id}`, ["warehouse"], () => apiPost(`/warehouse/requisitions/${encodeURIComponent(id)}/issue`, {}), () => store.issueRequisition(id));
   out.cancelRequisition = (id: string) =>
     write(`cancelRequisition:${id}`, ["warehouse"], () => apiPost(`/warehouse/requisitions/${encodeURIComponent(id)}/cancel`, {}), () => store.cancelRequisition(id));
-  out.postInvoice = (input: Parameters<DemoStore["postInvoice"]>[0]) => write("postInvoice", ["warehouse"], () => apiPost("/invoices", input), () => store.postInvoice(input));
+  out.postInvoice = (input: Parameters<DemoStore["postInvoice"]>[0]) => write("postInvoice", ["warehouse", "cash"], () => apiPost("/invoices", input), () => store.postInvoice(input));
   out.liquidateInvoice = (id: string, reason: string) =>
-    write(`liquidateInvoice:${id}`, ["warehouse", "audit", "notifications"], () => apiPost(`/invoices/${encodeURIComponent(id)}/liquidate`, { reason }), () => store.liquidateInvoice(id, reason));
+    write(`liquidateInvoice:${id}`, ["warehouse", "cash", "audit", "notifications"], () => apiPost(`/invoices/${encodeURIComponent(id)}/liquidate`, { reason }), () => store.liquidateInvoice(id, reason));
 
   out.accrueHousing = (period: string, tariff: number) => write(`accrueHousing:${period}`, ["housing"], () => apiPost("/housing/accrue", { period, tariff }), () => store.accrueHousing(period, tariff));
-  out.payHousing = (chargeId: string, amount: number) =>
-    write(`payHousing:${chargeId}`, ["housing"], () => apiPost(`/housing/charges/${encodeURIComponent(chargeId)}/pay`, { amount }), () => store.payHousing(chargeId, amount));
+  out.payHousing = (chargeId: string, amount: number, accountId?: string) =>
+    write(
+      `payHousing:${chargeId}`,
+      ["housing", "cash"],
+      () => apiPost(`/housing/charges/${encodeURIComponent(chargeId)}/pay`, { amount, accountId }),
+      () => store.payHousing(chargeId, amount, accountId),
+    );
   out.addHousingRequest = (input: Parameters<DemoStore["addHousingRequest"]>[0]) => write("addHousingRequest", ["housing"], () => apiPost("/housing/requests", input), () => store.addHousingRequest(input));
   out.closeHousingRequest = (id: string) =>
     write(`closeHousingRequest:${id}`, ["housing"], () => apiPost(`/housing/requests/${encodeURIComponent(id)}/close`, {}), () => store.closeHousingRequest(id));

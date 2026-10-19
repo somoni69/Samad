@@ -79,4 +79,8 @@ export class CreateInvoiceDto {
   @IsOptional()
   @IsString()
   note?: string;
+
+  @IsOptional()
+  @IsString()
+  accountId?: string;
 }

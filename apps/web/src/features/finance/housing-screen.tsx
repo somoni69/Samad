@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import {
-  clientById,
   formatArea,
   formatDateTime,
   formatMoney,
@@ -21,7 +20,7 @@ import { parseAmount } from "./convert";
 import { downloadCsv } from "./csv";
 import { Area, Money, PhoneLinks } from "./display";
 import { dash, periodLabel } from "./labels";
-import { ownerName, unitCaption } from "./lookup";
+import { ownerName, ownerOfUnit, unitCaption } from "./lookup";
 
 interface HousingUnitRow {
   id: string;
@@ -41,6 +40,7 @@ export function HousingScreen() {
   const [tab, setTab] = useState<"charges" | "requests">("charges");
   const [payId, setPayId] = useState<string | null>(null);
   const [payAmount, setPayAmount] = useState("");
+  const [payAccountId, setPayAccountId] = useState("");
   const [payError, setPayError] = useState("");
   const [accrueOpen, setAccrueOpen] = useState(false);
   const [period, setPeriod] = useState(state.today.slice(0, 7));
@@ -84,12 +84,15 @@ export function HousingScreen() {
   const requests = [...state.housingRequests].sort((a, b) => b.at.localeCompare(a.at));
   const paying = state.housingCharges.find((row) => row.id === payId);
   const payingDebt = paying ? sub2(paying.charged, paying.paid) : 0;
+  const payAccounts = state.accounts.filter((account) => account.currency === "TJS");
+  const defaultPayAccount = payAccounts.find((account) => account.type === "cash") ?? payAccounts[0];
   const receipt = state.housingCharges.find((row) => row.id === receiptId) ?? null;
 
   function openPay(charge: HousingCharge) {
     setPayId(charge.id);
     setReceiptId(charge.id);
     setPayAmount(String(sub2(charge.charged, charge.paid)));
+    setPayAccountId(defaultPayAccount?.id ?? "");
     setPayError("");
   }
 
@@ -120,8 +123,12 @@ export function HousingScreen() {
       setPayError("Укажите сумму больше нуля");
       return;
     }
+    if (!payAccountId) {
+      setPayError("Выберите счёт зачисления");
+      return;
+    }
     setSaving(true);
-    const result = await actions.payHousing(paying.id, payable);
+    const result = await actions.payHousing(paying.id, payable, payAccountId);
     setSaving(false);
     if (!result.ok) {
       setPayError(result.reason);
@@ -162,7 +169,7 @@ export function HousingScreen() {
   function openRequest() {
     const first = units[0];
     setUnitId(first?.id ?? "");
-    setPhone(first ? (clientById(state, `cl-${first.id}`)?.phone ?? "") : "");
+    setPhone(first ? (ownerOfUnit(state, first.id)?.phone ?? "") : "");
     setText("");
     setRequestError("");
     setRequestOpen(true);
@@ -416,7 +423,7 @@ export function HousingScreen() {
               Печать
             </Button>
             <Button onClick={() => setPayId(null)}>Отмена</Button>
-            <Button variant="primary" type="submit" form="housing-pay" disabled={saving}>
+            <Button variant="primary" type="submit" form="housing-pay" disabled={saving || !payAccountId}>
               {saving ? "Провожу…" : "Оплатить"}
             </Button>
           </>
@@ -444,6 +451,14 @@ export function HousingScreen() {
               </div>
             </div>
             <NumberField label="Сумма, с." value={payAmount} onChange={(event) => setPayAmount(event.currentTarget.value)} autoFocus />
+            <SelectField label="Счёт зачисления" value={payAccountId} onChange={(event) => setPayAccountId(event.currentTarget.value)}>
+              {payAccounts.length === 0 ? <option value="">Нет счёта в TJS</option> : null}
+              {payAccounts.map((account) => (
+                <option key={account.id} value={account.id}>
+                  {account.name}
+                </option>
+              ))}
+            </SelectField>
             {payError ? <p className="text-[12px] text-bad-ink">{payError}</p> : null}
           </form>
         ) : null}
@@ -504,7 +519,7 @@ export function HousingScreen() {
             onChange={(event) => {
               const next = event.currentTarget.value;
               setUnitId(next);
-              setPhone(clientById(state, `cl-${next}`)?.phone ?? "");
+              setPhone(ownerOfUnit(state, next)?.phone ?? "");
             }}
           >
             <option value="">Выберите квартиру</option>

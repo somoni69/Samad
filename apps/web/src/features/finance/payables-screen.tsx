@@ -47,7 +47,7 @@ export function PayablesScreen() {
     .filter((currency) => rows.some((row) => row.currency === currency))
     .map((currency) => ({
       label: `К оплате, ${currency}`,
-      value: formatMoney(sum2(rows.filter((row) => row.currency === currency).map((row) => row.amount)), currency),
+      value: formatMoney(sum2(rows.filter((row) => row.currency === currency).map((row) => row.remaining)), currency),
     }));
 
   const columns: DataColumn<Payable>[] = [
@@ -73,11 +73,27 @@ export function PayablesScreen() {
     { id: "currency", header: "Валюта", width: "72px", sortValue: (row) => row.currency, cell: (row) => row.currency },
     {
       id: "amount",
-      header: "Сумма",
+      header: "Начислено",
       numeric: true,
       sortValue: (row) => row.amount,
       footer: (items) => formatCurrencyTotals(items.map((row) => ({ currency: row.currency, amount: row.amount }))),
       cell: (row) => <Money value={row.amount} currency={row.currency} />,
+    },
+    {
+      id: "paid",
+      header: "Оплачено",
+      numeric: true,
+      sortValue: (row) => row.paid,
+      footer: (items) => formatCurrencyTotals(items.map((row) => ({ currency: row.currency, amount: row.paid }))),
+      cell: (row) => <Money value={row.paid} currency={row.currency} />,
+    },
+    {
+      id: "remaining",
+      header: "Остаток",
+      numeric: true,
+      sortValue: (row) => row.remaining,
+      footer: (items) => formatCurrencyTotals(items.map((row) => ({ currency: row.currency, amount: row.remaining }))),
+      cell: (row) => <Money value={row.remaining} currency={row.currency} />,
     },
     {
       id: "act",
@@ -105,7 +121,7 @@ export function PayablesScreen() {
 
   function exportCsv() {
     downloadCsv("кредиторка.csv", [
-      ["Поставщик", "Объект", "Дата", "№ накладной", "Документ поставщика", "Валюта", "Сумма", "Телефон"],
+      ["Поставщик", "Объект", "Дата", "№ накладной", "Документ поставщика", "Валюта", "Начислено", "Оплачено", "Остаток", "Телефон"],
       ...rows.map((row) => [
         row.supplier,
         row.projectName,
@@ -114,6 +130,8 @@ export function PayablesScreen() {
         row.supplierDoc,
         row.currency,
         formatMoney(row.amount, row.currency),
+        formatMoney(row.paid, row.currency),
+        formatMoney(row.remaining, row.currency),
         counterpartyById(state, row.counterpartyId)?.phone ?? "",
       ]),
     ]);
@@ -123,7 +141,7 @@ export function PayablesScreen() {
     <>
       <PageHeader
         title="Кредиторка"
-        description="Накладные поставщиков со способом расчёта «долг»."
+        description="Накладные поставщиков «в долг». Проведённые оплаты уменьшают долг от старших накладных в той же валюте."
         actions={<Button onClick={exportCsv}>CSV</Button>}
       />
       <div className="mb-3 flex flex-wrap items-center gap-1" role="group" aria-label="Месяц">
