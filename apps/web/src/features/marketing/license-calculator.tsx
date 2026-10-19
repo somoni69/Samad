@@ -32,9 +32,9 @@ export function LicenseCalculator() {
 
   return (
     <section id="calc" className="scroll-mt-16">
-      <div className="mx-auto max-w-6xl px-5 py-9 md:py-12">
-        <h2 className="text-[22px] font-semibold leading-tight tracking-[-0.02em] text-ink">Расчёт на год</h2>
-        <p className="mt-2 max-w-2xl text-[14px] leading-6 text-secondary">
+      <div className="mx-auto max-w-6xl px-5 py-11 md:py-14">
+        <h2 className="text-[25px] text-ink md:text-[28px]">Расчёт на год</h2>
+        <p className="mt-3 max-w-2xl text-[14px] leading-6 text-secondary">
           Ползунок и поле задают квартиры в стройке. К оплате идёт большая из двух сумм: расчёт и минимум. Сданные квартиры в эту сумму не входят.
         </p>
         <div className="mt-5 grid gap-4 lg:grid-cols-[minmax(0,1fr)_380px] lg:items-stretch">

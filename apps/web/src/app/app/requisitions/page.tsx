@@ -301,7 +301,7 @@ export default function RequisitionsPage() {
             <option value="мешок" />
             <option value="м" />
           </datalist>
-          {error ? <p className="col-span-2 text-[12px] text-[#7F1D1D]">{error}</p> : null}
+          {error ? <p className="col-span-2 text-[12px] text-bad-ink">{error}</p> : null}
         </form>
       </Modal>
     </>

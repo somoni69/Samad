@@ -93,7 +93,7 @@ export default function DeveloperPage() {
       >
         <DeveloperBlocks />
       </Section>
-      <CtaBand title="Откройте демо" text="Демо открывается по почте сотрудника: пароль показан на странице входа.">
+      <CtaBand title="Откройте демо" text="Демо открывается по почте сотрудника, пароль не нужен.">
         <ActionLink href="/app/today" tone="inverse">
           Открыть демо
         </ActionLink>

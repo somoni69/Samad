@@ -112,7 +112,7 @@ export default function ClientPortalPage() {
           <h2 className="text-[15px] font-semibold text-ink">Публичная ссылка</h2>
           <p className="mt-1 max-w-xl text-[13px] leading-5 text-secondary">Напечатайте QR на ресепшен. Покупатель открывает кабинет и входит по номеру телефона.</p>
           <div className="mt-3 flex flex-wrap items-center gap-2">
-            <a href={portalUrl} className="text-[14px] font-medium text-navy">
+            <a href={portalUrl} className="text-[13px] font-medium text-navy">
               {portalUrl}
             </a>
             <Button variant="secondary" onClick={copyLink}>

@@ -305,7 +305,7 @@ function UserModal({ onClose }: { onClose: () => void }) {
           hint={`Не короче ${MIN_PASSWORD} символов. Сотрудник сможет сменить его в меню профиля.`}
         />
         {error ? (
-          <p className="text-[12px] text-[#7F1D1D]" role="alert">
+          <p className="text-[12px] text-bad-ink" role="alert">
             {error}
           </p>
         ) : null}

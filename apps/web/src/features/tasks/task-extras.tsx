@@ -70,26 +70,30 @@ export function TaskExtras({
     }
   }
 
-  const small = "h-11 min-w-11 border border-line bg-surface px-2 text-[12px] text-ink hover:bg-canvas md:h-7";
+  const small = "inline-flex h-11 min-w-11 items-center justify-center rounded-md border border-line bg-surface px-2.5 text-[12px] font-medium text-secondary transition-[background-color,border-color,color,transform] duration-[var(--motion-fast)] ease-out hover:border-strong hover:bg-canvas hover:text-ink active:scale-[0.97] md:h-7";
+  const percent = task.done ? 100 : current.progress;
   return (
-    <div className="mt-2 border-t border-line pt-2" onClick={(event) => event.stopPropagation()}>
+    <div className="mt-3 border-t border-line pt-2.5" onClick={(event) => event.stopPropagation()}>
       {current.started || task.done ? (
-        <div className="mb-1.5" role="progressbar" aria-valuenow={task.done ? 100 : current.progress} aria-valuemin={0} aria-valuemax={100} aria-label="Готовность задачи">
-          <div className="h-1.5 w-full bg-canvas" style={{ borderRadius: 3 }}>
-            <div className="h-1.5 bg-navy" style={{ width: `${task.done ? 100 : current.progress}%`, borderRadius: 3 }} />
+        <div className="mb-2.5 flex items-center gap-2" role="progressbar" aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100} aria-label="Готовность задачи">
+          <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-subtle">
+            <div
+              className={`h-full w-full origin-left rounded-full transition-transform duration-300 ease-out ${percent === 100 ? "bg-ok" : "bg-navy"}`}
+              style={{ transform: `scaleX(${percent / 100})` }}
+            />
           </div>
-          <div className="num mt-0.5 text-[11px] text-secondary">{task.done ? 100 : current.progress}%</div>
+          <span className="num w-9 text-right text-[11px] text-secondary">{percent}%</span>
         </div>
       ) : null}
-      <div className="flex flex-wrap gap-1">
+      <div className="flex flex-wrap gap-1.5">
         {!current.started && !task.done ? (
-          <button type="button" className={small} style={{ borderRadius: 4 }} onClick={() => write({ started: true, progress: 10 })}>
+          <button type="button" className={small} onClick={() => write({ started: true, progress: 10 })}>
             Начали
           </button>
         ) : null}
         {current.started && !task.done ? (
           <Select size="sm" aria-label="Готовность" value={current.progress} onChange={(event) => write({ progress: Number(event.target.value) })} className="min-w-[4.5rem]">
-            {[10, 25, 50, 75, 90].map((value) => (
+            {[10, 25, 50, 75, 90, 100].map((value) => (
               <option key={value} value={value}>
                 {value}%
               </option>
@@ -97,11 +101,11 @@ export function TaskExtras({
           </Select>
         ) : null}
         {!task.done && canEdit ? (
-          <button type="button" className={`${small} !border-navy text-navy`} style={{ borderRadius: 4 }} onClick={finish}>
+          <button type="button" className={`${small} !border-tint-line !bg-tint !text-navy-hover hover:!border-navy hover:!bg-[#e3ecfc]`} onClick={finish}>
             Готово 100%
           </button>
         ) : null}
-        <button type="button" className={small} style={{ borderRadius: 4 }} aria-expanded={open} onClick={() => setOpen((value) => !value)}>
+        <button type="button" className={small} aria-expanded={open} onClick={() => setOpen((value) => !value)}>
           Ещё{current.files.length ? ` · ${current.files.length}` : ""}
         </button>
       </div>
@@ -153,7 +157,7 @@ export function TaskExtras({
               ))}
             </div>
           ) : null}
-          {error ? <span className="text-[#7F1D1D]">{error}</span> : null}
+          {error ? <span className="text-bad-ink">{error}</span> : null}
         </div>
       ) : null}
     </div>

@@ -21,7 +21,7 @@ export function TextField({
   );
 }
 
-export function NumberField(props: InputHTMLAttributes<HTMLInputElement> & { label?: string }) {
+export function NumberField(props: InputHTMLAttributes<HTMLInputElement> & { label?: string; hint?: string }) {
   return <TextField {...props} inputMode="decimal" className={cn("num", props.className)} />;
 }
 

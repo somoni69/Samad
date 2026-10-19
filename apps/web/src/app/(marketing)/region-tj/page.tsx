@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { ActionLink, MarketingHero, Section } from "@/features/marketing/frame";
+import { ActionLink, CtaBand, MarketingHero, Section } from "@/features/marketing/frame";
 import { RegionSlice } from "@/features/marketing/demo-slices";
 
 export const metadata: Metadata = {
@@ -32,6 +32,14 @@ export default function RegionPage() {
           <RegionSlice />
         </div>
       </Section>
+      <CtaBand title="Проверьте курс и кассу в демо" text="Обмен, перевод и журнал курсов: всё считается по настоящим правилам.">
+        <ActionLink href="/app/cashbox" tone="inverse">
+          Открыть кассу
+        </ActionLink>
+        <ActionLink href="/pricing" tone="outline-inverse">
+          Посмотреть тариф
+        </ActionLink>
+      </CtaBand>
     </main>
   );
 }

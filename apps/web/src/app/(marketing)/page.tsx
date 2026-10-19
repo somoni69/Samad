@@ -1,172 +1,251 @@
 "use client";
 
-import Link from "next/link";
-import { Badge, STATUS_LABEL, type BadgeTone } from "@wedom/ui";
-import { MODULES, NAV_GROUPS, RELEASES, formatArea, formatMoney, licenseOf, projectSummary, unitTotal } from "@wedom/shared";
+import { formatMoney, licenseOf } from "@wedom/shared";
 import { useDemo } from "@/lib/use-demo";
+import {
+  ActionLink,
+  CARD_SHADOW,
+  CtaBand,
+  GRID_BG,
+  MODULE_COUNT,
+  Section,
+  TextLink,
+} from "@/features/marketing/frame";
+import { ModuleExplorer } from "@/features/marketing/module-explorer";
+import { ScheduleBuilder } from "@/features/marketing/schedule-builder";
+import { CompaniesSlice, RolesSlice } from "@/features/marketing/companies-slice";
+import {
+  ContactsStrip,
+  DemoOpenCards,
+  DocumentsGrid,
+  HomeNews,
+  MigrationSteps,
+} from "@/features/marketing/demo-pieces";
 
 export default function HomePage() {
   const state = useDemo();
   const license = licenseOf(state);
-  const summary = projectSummary(state);
-  const preview = state.units.filter((unit) => unit.blockId === "blk-park-a" && unit.floor >= 5);
-  const floors = [...new Set(preview.map((unit) => unit.floor))].sort((a, b) => b - a);
+  const cashOps = state.cashTx.filter((tx) => tx.status === "posted").length;
 
   return (
-    <main data-wedom-home>
-      <section className="border-b border-line bg-surface">
-        <div className="mx-auto grid max-w-6xl gap-8 px-5 py-10 lg:grid-cols-[minmax(0,1fr)_420px] lg:items-start">
-          <div>
-            <h1 className="max-w-xl text-[40px] font-semibold leading-[1.12] tracking-[-0.03em] text-ink">
-              Весь дом на одних цифрах
-            </h1>
-            <p className="mt-4 max-w-lg text-[16px] leading-7 text-secondary">
-              Шахматка, договоры, касса в долларах и сомони, склад и квартплата сданного дома. Без регистрации в демо.
+    <main>
+      <section className="border-b border-line bg-surface" style={{ backgroundImage: GRID_BG }}>
+        <div className="mx-auto max-w-6xl px-5 py-12 md:py-16">
+          <div className="min-w-0">
+            <p className="wedom-rise text-[12px] font-medium uppercase tracking-[0.09em] text-muted">
+              Учётная система для застройщиков Таджикистана
             </p>
-            <div className="mt-6 flex flex-wrap gap-2">
-              <Link href="/app/today" className="inline-flex h-10 items-center bg-navy px-4 text-[14px] font-medium text-white" style={{ borderRadius: 6 }}>
-                Открыть демо
-              </Link>
-              <Link href="/pricing" className="inline-flex h-10 items-center border border-line bg-surface px-4 text-[14px] text-ink" style={{ borderRadius: 6 }}>
+            <h1 className="wedom-rise-2 mt-4 max-w-2xl text-[35px] text-ink md:text-[50px]">
+              Весь дом на одних <em>цифрах</em>
+            </h1>
+            <p className="wedom-rise-3 mt-5 max-w-2xl text-[16px] leading-7 text-secondary md:text-[17px]">
+              Шахматка продаж, договоры с графиками платежей, касса в долларах и сомони, склад и квартплата сданного
+              дома. Одна база вместо таблиц Excel и кассовых тетрадей.
+            </p>
+            <div className="wedom-rise-4 mt-7 flex flex-wrap gap-2">
+              <ActionLink href="/app/today">Открыть демо</ActionLink>
+              <ActionLink href="/pricing" tone="secondary">
                 Посчитать лицензию
-              </Link>
+              </ActionLink>
             </div>
-            <dl className="mt-8 grid grid-cols-3 border border-line" style={{ borderRadius: 6 }}>
-              <Stat label="Квартир в стройке" value={String(license.activeUnits)} />
-              <Stat label="Лицензия в год" value={`${license.annual.toLocaleString("ru-RU")} с.`} />
-              <Stat label="Сданные дома" value={`${license.commissionedUnits} кв. · 0 с.`} />
-            </dl>
+            <p className="wedom-rise-5 mt-4 max-w-2xl text-[13px] leading-6 text-muted">
+              <span className="text-secondary">Шахматка · Договоры · Касса · Склад · Квартплата · Отчёты</span>
+              <span aria-hidden> / </span>
+              ещё <span className="num">{MODULE_COUNT - 6}</span> разделов откроются в меню демо.
+            </p>
+            <p className="mt-1.5 max-w-2xl text-[13px] leading-6 text-secondary">
+              Вход по почте сотрудника, пароль не нужен. Сломать демо нельзя: сохранять там нечего, расчёты настоящие.
+            </p>
           </div>
-          <div className="border border-line bg-canvas p-3" style={{ borderRadius: 6 }}>
-            <div className="mb-2 flex items-center justify-between text-[12px] text-secondary">
-              <span>ЖК Демо-Парк · Блок А</span>
-              <span className="num">этажи 5–9</span>
-            </div>
-            <div className="space-y-1">
-              {floors.map((floor) => (
-                <div key={floor} className="flex items-center gap-1">
-                  <div className="num w-8 shrink-0 text-[11px] text-muted">эт. {floor}</div>
-                  <div className="flex flex-wrap gap-1">
-                    {preview
-                      .filter((unit) => unit.floor === floor)
-                      .map((unit) => (
-                        <div
-                          key={unit.id}
-                          title={`${unit.unitNumber} · ${formatArea(unit.areaSqm)} · ${formatMoney(unitTotal(unit), unit.currency)}`}
-                          className="flex h-7 w-10 items-center justify-center border text-[10px]"
-                          style={{
-                            borderRadius: 4,
-                            background: tone(unit.status).background,
-                            borderColor: tone(unit.status).border,
-                            color: tone(unit.status).color,
-                            boxShadow: unit.status === "available" ? "inset 2px 0 0 #0F766E" : undefined,
-                          }}
-                        >
-                          <span className="num">{unit.unitNumber.slice(-2)}</span>
-                        </div>
-                      ))}
-                  </div>
+        </div>
+      </section>
+
+      <section>
+        <div className="mx-auto max-w-6xl px-5 pt-9 md:pt-11">
+          <div
+            className="grid grid-cols-2 border border-line bg-surface sm:grid-cols-4"
+            style={{ borderRadius: 6, boxShadow: CARD_SHADOW }}
+          >
+            {(
+              [
+                ["Жилых комплексов", String(state.projects.length)],
+                ["Квартир в системе", String(state.units.length)],
+                ["Договоров", String(state.contracts.length)],
+                ["Операций в кассе", String(cashOps)],
+              ] as const
+            ).map(([label, value], index) => (
+              <div
+                key={label}
+                className={`min-w-0 p-4 md:p-5 ${
+                  index === 0
+                    ? "border-line border-r border-b sm:border-b-0"
+                    : index === 1
+                      ? "border-line border-b sm:border-b-0"
+                      : index === 2
+                        ? "border-r sm:border-r"
+                        : ""
+                }`}
+              >
+                <div className="num text-[34px] font-medium leading-none tracking-[-0.03em] text-ink md:text-[44px]">
+                  {value}
                 </div>
-              ))}
-            </div>
+                <div className="mt-2 text-[13px] leading-5 text-secondary">{label}</div>
+              </div>
+            ))}
           </div>
-        </div>
-      </section>
-
-      <section className="mx-auto max-w-6xl px-5 py-8">
-        <h2 className="text-[18px] font-semibold tracking-tight text-ink">28 модулей, семь контуров</h2>
-        <div className="mt-4 grid border border-line bg-surface md:grid-cols-2" style={{ borderRadius: 6 }}>
-          {NAV_GROUPS.map((group) => (
-            <div key={group.id} className="border-b border-line p-4 last:border-b-0 md:odd:border-r">
-              <h3 className="text-[13px] font-medium text-ink">{group.title}</h3>
-              <ul className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[13px] text-secondary">
-                {MODULES.filter((item) => item.group === group.id).map((item) => (
-                  <li key={item.key}>{item.title}</li>
-                ))}
-              </ul>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      <section className="border-y border-line bg-surface">
-        <div className="mx-auto max-w-6xl px-5 py-8">
-          <h2 className="text-[18px] font-semibold tracking-tight text-ink">Сводка демо-объектов</h2>
-          <div className="mt-4 overflow-auto border border-line">
-            <table className="w-full text-left text-[13px]">
-              <thead className="bg-subtle text-[12px] font-medium text-secondary">
-                <tr>
-                  {["Объект", "Фонд", "Продано", "Свободно", "Договоры", "Оплачено", "Долг"].map((cell) => (
-                    <th key={cell} className="h-9 px-2 font-medium">{cell}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {summary.map((row) => (
-                  <tr key={row.id} className="border-t border-line">
-                    <td className="h-9 px-2">{row.label}</td>
-                    <td className="num px-2">{row.fundCount} / {row.fundArea.toLocaleString("ru-RU")} м²</td>
-                    <td className="num px-2">{row.soldCount} · {row.soldPercent}%</td>
-                    <td className="num px-2">{row.freeCount}</td>
-                    <td className="num px-2">{formatMoney(row.contractSumUsd, "USD")}</td>
-                    <td className="num px-2">{formatMoney(row.paidUsd, "USD")}</td>
-                    <td className="num px-2">{formatMoney(row.debtUsd, "USD")}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </section>
-
-      <section className="mx-auto grid max-w-6xl gap-6 px-5 py-8 md:grid-cols-[minmax(0,1fr)_280px]">
-        <div>
-          <h2 className="text-[18px] font-semibold tracking-tight text-ink">Как устроен тариф</h2>
-          <p className="mt-2 max-w-2xl text-[14px] leading-6 text-secondary">
-            {license.pricePerUnit} сомони в год за квартиру в строящемся блоке. Минимум {license.minimum.toLocaleString("ru-RU")} сомони.
-            После статуса «Сдан» квартиры этого блока стоят 0 сомони, архив и ЖКХ остаются.
-            Сейчас расчёт {license.calculated.toLocaleString("ru-RU")} с., к оплате {license.annual.toLocaleString("ru-RU")} с.
+          <p className="mt-2.5 max-w-2xl text-[13px] leading-6 text-secondary">
+            Цифры демо-стенда, а не маркетинг: считаются из тех же данных, которые откроются вам в программе.
           </p>
-          <div className="mt-4 flex flex-wrap gap-2">
-            {(["available", "reserved", "installment", "sold"] as const).map((status) => (
-              <Badge key={status} tone={status as BadgeTone}>{STATUS_LABEL[status]}</Badge>
-            ))}
-          </div>
-        </div>
-        <div className="border border-line bg-surface p-4" style={{ borderRadius: 6 }}>
-          <h2 className="text-[13px] font-medium text-ink">Журнал</h2>
-          <ul className="mt-3 space-y-3">
-            {RELEASES.map((release) => (
-              <li key={release.version}>
-                <div className="flex items-baseline justify-between gap-3">
-                  <span className="text-[13px] text-ink">{release.title}</span>
-                  <span className="num text-[12px] text-muted">{release.version}</span>
-                </div>
-                <div className="text-[12px] text-secondary">{release.date.split("-").reverse().join(".")}</div>
-              </li>
-            ))}
-          </ul>
-          <Link href="/changelog" className="mt-3 inline-block text-[13px] text-navy">
-            Весь журнал
-          </Link>
         </div>
       </section>
+
+      <Section
+        title={`${MODULE_COUNT} модулей, и все входят в цену`}
+        intro="Отдельной платы за модуль нет и не будет: она означала бы, что вы платите за разговоры о том, какие модули вам считать. Администратор включает компании те разделы, которыми она пользуется, на счёт это не влияет."
+        band
+      >
+        <ModuleExplorer />
+      </Section>
+
+      <Section
+        title="Одно число: в договоре, в кассе и в отчёте"
+        intro="Ползунки справа считают по той же формуле, что и договор в демо: поставьте цену и срок, график построится сам."
+      >
+        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_520px] lg:items-start lg:gap-10">
+          <div className="max-w-xl min-w-0">
+            <p className="text-[15px] leading-7 text-secondary">
+              План и факт по договору, отклонение от графика, остаток и просрочка считаются в одном расчёте. То же число
+              печатается в договоре, его видит кассир при приёме денег и берёт отчёт за месяц.
+            </p>
+            <ul className="mt-5 border border-line bg-surface" style={{ borderRadius: 6, boxShadow: CARD_SHADOW }}>
+              {[
+                ["Договор", "Печатается с графиком платежей и остатком на дату печати."],
+                ["Касса", "При приёме взноса кассир видит ближайший платёж и отклонение по договору."],
+                ["Отчёт", "Должники собираются из тех же строк, без пересчёта руками."],
+              ].map(([title, text], index) => (
+                <li key={title} className={`flex gap-3.5 p-4 ${index > 0 ? "border-t border-line" : ""}`}>
+                  <span className="num mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center border border-tint-line bg-tint text-[12px] text-navy" style={{ borderRadius: 4 }}>
+                    {index + 1}
+                  </span>
+                  <div className="min-w-0">
+                    <div className="text-[14px] font-medium text-ink">{title}</div>
+                    <p className="mt-0.5 text-[13px] leading-6 text-secondary">{text}</p>
+                  </div>
+                </li>
+              ))}
+            </ul>
+            <div className="mt-4">
+              <TextLink href="/installments">Как считается график и отклонение</TextLink>
+            </div>
+          </div>
+          <div className="min-w-0">
+            <ScheduleBuilder />
+          </div>
+        </div>
+      </Section>
+
+      <Section
+        title="Несколько ООО и жилых комплексов в одном окне"
+        intro="Жилых комплексов столько, сколько нужно: комплекс не входит в счёт, потому что тариф считает квартиры, а не дома. Если фирм несколько, переключение между ними прямо в программе, тем же селектором в углу."
+        band
+      >
+        <CompaniesSlice />
+      </Section>
+
+      <Section title="Документы из системы, а не из папки" split>
+        <div className="min-w-0">
+          <DocumentsGrid />
+        </div>
+      </Section>
+
+      <Section
+        title="Каждый видит своё"
+        intro="Права выдаются по роли и по жилому комплексу. Меню подстраивается под роль, лишние разделы не мешают и не подсказывают чужие цифры."
+        band
+      >
+        <RolesSlice />
+      </Section>
+
+      <Section
+        title="Не верьте на слово, откройте"
+        intro="По адресам ниже работает та же программа, что и у застройщиков, только компания в ней вымышленная. Регистрации нет, заявку оставлять не нужно, сломать нельзя."
+      >
+        <DemoOpenCards />
+      </Section>
+
+      <Section
+        title="Переезд с таблиц: наша работа, а не ваша"
+        intro="Смену программы откладывают не из-за цены, а из-за накопленного: шахматка в Excel, договоры в папке, платежи в тетради. Переносить это вручную никто не станет, поэтому переносим мы."
+        band
+        split
+      >
+        <div className="min-w-0">
+          <MigrationSteps />
+          <div className="mt-3">
+            <TextLink href="/pricing">Подробно про подключение и цену</TextLink>
+          </div>
+        </div>
+      </Section>
+
+      <Section title="Один тариф на всех, без полос и порогов">
+        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_440px] lg:items-start lg:gap-10">
+          <div className="max-w-xl min-w-0">
+            <div className="flex items-baseline gap-3">
+              <span className="num text-[56px] font-medium leading-none tracking-[-0.03em] text-ink">{license.pricePerUnit}</span>
+              <span className="text-[15px] leading-6 text-secondary">
+                сомони в год
+                <br />
+                за одну квартиру в строящемся блоке
+              </span>
+            </div>
+            <p className="mt-5 text-[15px] leading-7 text-secondary">
+              Квартиры сданного блока стоят <span className="num">0</span> навсегда: платите за то, что строится и
+              продаётся. В демо сдан ЖК Пример, поэтому его <span className="num">{license.commissionedUnits}</span> квартир
+              в расчёт не попадают: расчёт <span className="num">{formatMoney(license.calculated, "TJS")}</span>, к оплате{" "}
+              <span className="num">{formatMoney(license.annual, "TJS")}</span>.
+            </p>
+            <div className="mt-5 flex flex-wrap gap-2">
+              <ActionLink href="/pricing">Посчитать свою цену</ActionLink>
+              <ActionLink href="/pricing-details" tone="secondary">
+                Разбор на примерах
+              </ActionLink>
+            </div>
+          </div>
+          <dl className="min-w-0 border border-line bg-surface text-[14px]" style={{ borderRadius: 6, boxShadow: CARD_SHADOW }}>
+            {[
+              ["Квартир в стройке в демо", String(license.activeUnits)],
+              ["Минимальный счёт за год", formatMoney(license.minimum, "TJS")],
+              ["Внедрение, один раз", formatMoney(5900, "TJS")],
+              ["Сотрудники и модули", "включены, без доплаты"],
+            ].map(([label, value], index) => (
+              <div key={label} className={`flex items-center justify-between gap-4 px-5 py-3.5 ${index > 0 ? "border-t border-line" : ""}`}>
+                <dt className="min-w-0 text-secondary">{label}</dt>
+                <dd className="num shrink-0 font-medium text-ink">{value}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      </Section>
+
+      <Section title="Новости" intro="Что изменилось и где это посмотреть в демо." band>
+        <HomeNews />
+        <div className="mt-4">
+          <TextLink href="/changelog">Все новости журнала</TextLink>
+        </div>
+      </Section>
+
+      <Section title="Остались вопросы: позвоните или напишите">
+        <ContactsStrip />
+      </Section>
+
+      <CtaBand title="Откройте демо прямо сейчас" text="Демо заполнено тремя ЖК: вход по почте сотрудника, пароль не нужен.">
+        <ActionLink href="/app/today" tone="inverse">
+          Открыть демо
+        </ActionLink>
+        <ActionLink href="/pricing" tone="outline-inverse">
+          Посмотреть тариф
+        </ActionLink>
+      </CtaBand>
     </main>
   );
-}
-
-function Stat({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="border-l border-line px-3 py-2 first:border-l-0">
-      <dt className="text-[12px] text-secondary">{label}</dt>
-      <dd className="num mt-1 text-[16px] text-ink">{value}</dd>
-    </div>
-  );
-}
-
-function tone(status: string) {
-  if (status === "reserved") return { background: "#FEF9C3", border: "#CA8A04", color: "#713F12" };
-  if (status === "installment") return { background: "#E0F2FE", border: "#0369A1", color: "#0C4A6E" };
-  if (status === "sold") return { background: "#DCFCE7", border: "#15803D", color: "#14532D" };
-  return { background: "#FFFFFF", border: "#94A3B8", color: "#1E293B" };
 }

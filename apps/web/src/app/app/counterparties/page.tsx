@@ -137,7 +137,7 @@ function CounterpartyModal({ onClose }: { onClose: () => void }) {
         </div>
         <TextField label="Контактное лицо" value={contact} onChange={(event) => setContact(event.target.value)} />
         <TextField label="Специализация" value={specialty} onChange={(event) => setSpecialty(event.target.value)} />
-        {error ? <p className="text-[12px] text-[#7F1D1D]">{error}</p> : null}
+        {error ? <p className="text-[12px] text-bad-ink">{error}</p> : null}
       </div>
     </Modal>
   );

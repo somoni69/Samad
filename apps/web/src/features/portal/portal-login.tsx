@@ -40,7 +40,7 @@ export function PortalLogin() {
           hint="Подойдёт номер из карточки: с плюсом и пробелами или одними цифрами."
         />
         {reason ? (
-          <p className="text-[13px] leading-5 text-[#7F1D1D]" role="alert">
+          <p className="text-[13px] leading-5 text-bad-ink" role="alert">
             {reason}
           </p>
         ) : null}

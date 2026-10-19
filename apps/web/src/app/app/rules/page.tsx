@@ -41,7 +41,7 @@ export default function RulesPage() {
             {state.rules.map((rule) => (
               <Panel key={rule.id} className="flex flex-wrap items-end justify-between gap-3 p-3">
                 <div className="min-w-0">
-                  <div className="text-[14px] font-medium text-ink">{EVENT_LABEL[rule.eventType]}</div>
+                  <div className="text-[13px] font-medium text-ink">{EVENT_LABEL[rule.eventType]}</div>
                   <div className="mt-2 flex flex-wrap gap-1">
                     {rule.notifyInApp ? <Badge>В приложении</Badge> : null}
                     {rule.notifyWhatsapp ? <Badge>WhatsApp</Badge> : null}

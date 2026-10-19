@@ -1,7 +1,7 @@
-import { bucketDueDate, monthKey } from "../dates";
+import { bucketDueDate, daysBetween, monthKey, shiftDays } from "../dates";
 import { add2, equivalents, mul2, phoneDigits, round2, round3, round4, sub2 } from "../money";
 import { buildEqualSchedule } from "../schedule";
-import type { Currency, DemoState, LeadStage, PaymentType, Role, RuleEvent } from "../types";
+import type { ConstructionTask, Currency, DemoState, LeadStage, PaymentType, Role, RuleEvent } from "../types";
 import { createInitialState, rateOn, rateOnAt, reallocate } from "./generate";
 
 /** Password every seeded demo user signs in with; a real deployment replaces it per user. */
@@ -78,6 +78,13 @@ export interface DemoStore {
   addCategory: (input: { name: string; kind: "income" | "expense" }) => Promise<ActionResult>;
   addSmsTemplate: (input: { name: string; channel: "sms" | "whatsapp"; body: string }) => Promise<ActionResult>;
   updateConstruction: (id: string, progressPct: number) => Promise<ActionResult>;
+  addWork: (input: { blockId: string; stageName: string; plannedStart: string; plannedEnd: string; afterId?: string | null; offsetDays?: number; note?: string | null; costTjs?: number | null; responsibleId?: string | null }) => Promise<ActionResult>;
+  updateWork: (id: string, input: Partial<Pick<ConstructionTask, "stageName" | "plannedStart" | "plannedEnd" | "factStart" | "factEnd" | "progressPct" | "note" | "costTjs" | "afterId" | "offsetDays" | "responsibleId">>) => Promise<ActionResult>;
+  deleteWork: (id: string) => Promise<ActionResult>;
+  moveWork: (id: string, deltaDays: number) => Promise<ActionResult>;
+  setBlockForeman: (blockId: string, employeeId: string | null) => Promise<ActionResult>;
+  /** Throws in the standard nine works the way a new block starts, if the block has none yet. */
+  addTypicalSchedule: (blockId: string) => Promise<ActionResult>;
 }
 
 let state = createInitialState();
@@ -124,6 +131,26 @@ function paymentAccount(draft: DemoState, currency: Currency) {
 
 function nextCashNumber(draft: DemoState): string {
   return `КО-${String(draft.cashTx.length + 1).padStart(4, "0")}`;
+}
+
+function dateOk(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  return Number.isFinite(Date.parse(value));
+}
+
+/** Keeps the block's headline numbers in step with its works: average readiness and the running stage. */
+function syncBlockFromWorks(draft: DemoState, blockId: string) {
+  const rows = draft.construction.filter((item) => item.blockId === blockId);
+  const block = draft.blocks.find((item) => item.id === blockId);
+  if (!block || !rows.length) return;
+  block.readinessPct = Math.round(rows.reduce((acc, item) => acc + item.progressPct, 0) / rows.length);
+  const running = rows.find((item) => item.factStart && !item.factEnd);
+  if (running) {
+    block.currentStage = running.stageName;
+    return;
+  }
+  const pending = rows.find((item) => item.progressPct < 100);
+  if (pending) block.currentStage = pending.stageName;
 }
 
 /** Employee behind the signed-in user; a task assigned to them is «моя». */
@@ -1253,12 +1280,176 @@ export const demoStore: DemoStore = {
       const row = draft.construction.find((item) => item.id === id);
       if (!row) return;
       row.progressPct = Math.max(0, Math.min(100, progressPct));
-      const blockRows = draft.construction.filter((item) => item.blockId === row.blockId);
-      const block = draft.blocks.find((item) => item.id === row.blockId);
-      if (block) {
-        block.readinessPct = round2(blockRows.reduce((acc, item) => acc + item.progressPct, 0) / blockRows.length);
-        block.currentStage = row.stageName;
+      syncBlockFromWorks(draft, row.blockId);
+    });
+    return ok;
+  },
+
+  addWork: async (input) => {
+    const block = state.blocks.find((item) => item.id === input.blockId);
+    if (!block) return fail("Блок не найден");
+    const title = input.stageName.trim();
+    if (!title) return fail("Напишите, что за работа.");
+    if (title.length > 120) return fail("Название — до 120 знаков.");
+    if (!dateOk(input.plannedStart) || !dateOk(input.plannedEnd)) return fail("Некорректная дата.");
+    if (input.plannedEnd < input.plannedStart) return fail("Окончание раньше начала.");
+    const cost = input.costTjs ?? null;
+    if (cost !== null && !(cost >= 0)) return fail("Стоимость — от 0.");
+    if (input.afterId && !state.construction.some((item) => item.id === input.afterId)) return fail("Работа-предшественник не найдена");
+    patch((draft) => {
+      const id = `work-${Date.now().toString(36)}-${Math.floor(Math.random() * 1e4).toString(36)}`;
+      draft.construction.push({
+        id,
+        blockId: input.blockId,
+        stageName: title,
+        plannedStart: input.plannedStart,
+        plannedEnd: input.plannedEnd,
+        progressPct: 0,
+        delayDays: 0,
+        responsibleId: input.responsibleId ?? draft.users.find((item) => item.role === draft.role)?.employeeId ?? "",
+        factStart: null,
+        factEnd: null,
+        afterId: input.afterId ?? null,
+        offsetDays: input.offsetDays ?? 0,
+        note: input.note?.trim() ? input.note.trim() : null,
+        costTjs: cost,
+      });
+      syncBlockFromWorks(draft, input.blockId);
+    });
+    return ok;
+  },
+
+  updateWork: async (id, input) => {
+    const row = state.construction.find((item) => item.id === id);
+    if (!row) return fail("Работа не найдена");
+    if (input.stageName !== undefined) {
+      const title = input.stageName.trim();
+      if (!title) return fail("Напишите, что за работа.");
+      if (title.length > 120) return fail("Название — до 120 знаков.");
+    }
+    for (const field of ["plannedStart", "plannedEnd", "factStart", "factEnd"] as const) {
+      const value = input[field];
+      if (value !== undefined && value !== null && !dateOk(value)) return fail("Некорректная дата.");
+    }
+    if (input.plannedStart !== undefined && input.plannedEnd !== undefined && input.plannedEnd < input.plannedStart) {
+      return fail("Окончание раньше начала.");
+    }
+    if (input.progressPct !== undefined && (input.progressPct < 0 || input.progressPct > 100)) return fail("От 0 до 100.");
+    const note = input.note;
+    if (note !== undefined && note !== null && note.length > 500) return fail("Заметка — до 500 знаков.");
+    if (input.afterId !== undefined && input.afterId && input.afterId !== id && !state.construction.some((item) => item.id === input.afterId)) {
+      return fail("Работа-предшественник не найдена");
+    }
+    patch((draft) => {
+      const target = draft.construction.find((item) => item.id === id);
+      if (!target) return;
+      if (input.stageName !== undefined) target.stageName = input.stageName.trim();
+      if (input.plannedStart !== undefined) target.plannedStart = input.plannedStart;
+      if (input.plannedEnd !== undefined) target.plannedEnd = input.plannedEnd;
+      if (input.factStart !== undefined) target.factStart = input.factStart;
+      if (input.factEnd !== undefined) target.factEnd = input.factEnd;
+      if (input.progressPct !== undefined) target.progressPct = Math.max(0, Math.min(100, input.progressPct));
+      if (input.note !== undefined) target.note = input.note?.trim() ? input.note.trim() : null;
+      if (input.costTjs !== undefined) target.costTjs = input.costTjs;
+      if (input.afterId !== undefined) target.afterId = target.afterId === input.afterId ? target.afterId : input.afterId;
+      if (input.offsetDays !== undefined) target.offsetDays = Math.max(-365, Math.min(365, Math.trunc(input.offsetDays)));
+      if (input.responsibleId !== undefined) target.responsibleId = input.responsibleId;
+      if (target.factEnd && target.plannedEnd < target.factEnd) target.delayDays = Math.max(0, daysBetween(target.plannedEnd, target.factEnd));
+      syncBlockFromWorks(draft, target.blockId);
+    });
+    return ok;
+  },
+
+  deleteWork: async (id) => {
+    const row = state.construction.find((item) => item.id === id);
+    if (!row) return fail("Работа не найдена");
+    patch((draft) => {
+      draft.construction = draft.construction.filter((item) => item.id !== id);
+      for (const other of draft.construction) {
+        if (other.afterId === id) other.afterId = null;
       }
+      syncBlockFromWorks(draft, row.blockId);
+    });
+    return ok;
+  },
+
+  moveWork: async (id, deltaDays) => {
+    if (!Number.isFinite(deltaDays) || deltaDays === 0) return ok;
+    const row = state.construction.find((item) => item.id === id);
+    if (!row) return fail("Работа не найдена");
+    const shift = Math.round(deltaDays);
+    patch((draft) => {
+      const target = draft.construction.find((item) => item.id === id);
+      if (!target) return;
+      const seeded = target.delayDays;
+      const plannedStart = shiftDays(target.plannedStart, shift);
+      const plannedEnd = shiftDays(target.plannedEnd, shift);
+      target.delayDays = target.factEnd
+        ? Math.max(seeded, 0, daysBetween(plannedEnd, target.factEnd))
+        : target.factStart
+          ? Math.max(seeded, 0, daysBetween(plannedEnd, draft.today))
+          : Math.max(seeded, 0);
+      target.plannedStart = plannedStart;
+      target.plannedEnd = plannedEnd;
+      syncBlockFromWorks(draft, target.blockId);
+    });
+    return ok;
+  },
+
+  setBlockForeman: async (blockId, employeeId) => {
+    if (!state.blocks.some((row) => row.id === blockId)) return fail("Блок не найден");
+    if (employeeId && !state.employees.some((row) => row.id === employeeId)) return fail("Сотрудник не найден");
+    patch((draft) => {
+      const block = draft.blocks.find((row) => row.id === blockId);
+      if (block) block.foremanId = employeeId ?? "";
+    });
+    return ok;
+  },
+
+  addTypicalSchedule: async (blockId) => {
+    if (!state.blocks.some((row) => row.id === blockId)) return fail("Блок не найден");
+    if (state.construction.some((row) => row.blockId === blockId)) return fail("У блока уже есть работы");
+    patch((draft) => {
+      const steps: { name: string; days: number; offset?: number; cost: number }[] = [
+        { name: "Проектирование", days: 30, cost: 70_000 },
+        { name: "Котлован", days: 45, cost: 95_000 },
+        { name: "Фундамент", days: 90, cost: 160_000 },
+        { name: "Каркас", days: 150, cost: 380_000 },
+        { name: "Кладка", days: 90, cost: 210_000 },
+        { name: "Кровля", days: 60, offset: -30, cost: 120_000 },
+        { name: "Фасад", days: 60, cost: 150_000 },
+        { name: "Инженерные сети", days: 120, offset: 15, cost: 110_000 },
+        { name: "Сдача", days: 50, cost: 30_000 },
+      ];
+      const block = draft.blocks.find((row) => row.id === blockId);
+      const responsible = block?.foremanId || draft.users.find((item) => item.role === draft.role)?.employeeId || "";
+      let prevId: string | null = null;
+      let prevEnd = draft.today;
+      for (const step of steps) {
+        const id = `work-typ-${Math.random().toString(36).slice(2, 9)}`;
+        const start = shiftDays(prevEnd, step.offset ?? 0);
+        const end = shiftDays(start, step.days);
+        draft.construction.push({
+          id,
+          blockId,
+          stageName: step.name,
+          plannedStart: start,
+          plannedEnd: end,
+          progressPct: 0,
+          delayDays: 0,
+          responsibleId: responsible,
+          factStart: null,
+          factEnd: null,
+          afterId: prevId,
+          offsetDays: step.offset ?? 0,
+          note: null,
+          costTjs: step.cost,
+        });
+        prevId = id;
+        prevEnd = end;
+      }
+      syncBlockFromWorks(draft, blockId);
+      notify(draft, { author: actorName(), title: "Типовой график добавлен", body: `${block?.name ?? "Блок"}: девять работ по типовому набору`, href: "/app/schedule", critical: false, rule: false });
     });
     return ok;
   },

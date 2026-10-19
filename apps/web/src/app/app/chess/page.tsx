@@ -236,7 +236,7 @@ export default function ChessPage() {
             </Button>
           </div>
           {facadeError ? (
-            <p className="mb-2 text-[12px] text-[#7F1D1D]" role="alert">
+            <p className="mb-2 text-[12px] text-bad-ink" role="alert">
               {facadeError}
             </p>
           ) : null}
@@ -289,7 +289,7 @@ export default function ChessPage() {
         <div className="fixed inset-0 z-40 overflow-auto bg-white" role="region" aria-label="Показ шахматки">
           <div className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-line bg-white px-4 py-3">
             <div>
-              <h2 className="text-[16px] font-semibold text-ink">Шахматка · показ</h2>
+              <h2 className="text-[15px] font-semibold text-ink">Шахматка · показ</h2>
               <p className="text-[12px] text-secondary">
                 {project?.name} · {block?.name}
                 {floor != null ? (

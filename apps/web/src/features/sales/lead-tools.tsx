@@ -121,7 +121,7 @@ export function CampaignsPanel() {
             Текст
             <textarea value={text} onChange={(event) => setText(event.target.value)} rows={4} className="border border-line bg-surface px-2 py-1.5 text-[13px] text-ink outline-none focus:border-navy" style={{ borderRadius: 6 }} />
           </label>
-          {error ? <p className="col-span-2 text-[12px] text-[#7F1D1D]">{error}</p> : null}
+          {error ? <p className="col-span-2 text-[12px] text-bad-ink">{error}</p> : null}
         </div>
       </Modal>
     </Panel>

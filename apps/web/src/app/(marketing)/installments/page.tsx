@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { buildEqualSchedule, formatDate, formatMoney, sum2 } from "@wedom/shared";
-import { ActionLink, MarketingHero, Section, Sheet } from "@/features/marketing/frame";
+import { ActionLink, CtaBand, MarketingHero, Section, Sheet } from "@/features/marketing/frame";
 import { InstallmentLive } from "@/features/marketing/demo-slices";
 
 export const metadata: Metadata = {
@@ -68,6 +68,14 @@ export default function InstallmentsPage() {
         </p>
       </Section>
       <InstallmentLive />
+      <CtaBand title="Откройте договоры в демо" text="Графики, отклонения и печать договора: расчёты настоящие, вход по почте сотрудника.">
+        <ActionLink href="/app/contracts" tone="inverse">
+          Открыть договоры
+        </ActionLink>
+        <ActionLink href="/pricing" tone="outline-inverse">
+          Посмотреть тариф
+        </ActionLink>
+      </CtaBand>
     </main>
   );
 }

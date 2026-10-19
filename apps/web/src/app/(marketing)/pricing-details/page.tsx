@@ -4,7 +4,7 @@ import { annualLicenseFee, formatMoney } from "@wedom/shared";
 function somoniWords(value: number) {
   return formatMoney(value, "TJS").replace(/ с\.$/, " сомони");
 }
-import { ActionLink, MarketingHero, Section, Sheet } from "@/features/marketing/frame";
+import { ActionLink, CtaBand, MarketingHero, Section, Sheet } from "@/features/marketing/frame";
 
 export const metadata: Metadata = {
   title: "Разбор тарифа",
@@ -139,6 +139,14 @@ export default function PricingDetailsPage() {
           </Sheet>
         </div>
       </Section>
+      <CtaBand title="Посчитайте свою цену" text="Калькулятор считает по квартирам в стройке, сданные дома к оплате не прибавляются.">
+        <ActionLink href="/pricing#calc" tone="inverse">
+          Открыть калькулятор
+        </ActionLink>
+        <ActionLink href="/app/today" tone="outline-inverse">
+          Открыть демо
+        </ActionLink>
+      </CtaBand>
     </main>
   );
 }

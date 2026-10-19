@@ -338,6 +338,15 @@ export interface ConstructionTask {
   progressPct: number;
   delayDays: number;
   responsibleId: string;
+  /** Null until the crew actually started; the fact bar lives under the plan bar on the chart. */
+  factStart: string | null;
+  factEnd: string | null;
+  /** The work this one waits for: its planned end plus offsetDays drives the planned start. */
+  afterId: string | null;
+  /** Negative values mean overlap: start before the upstream work finishes. */
+  offsetDays: number;
+  note: string | null;
+  costTjs: number | null;
 }
 
 export interface Asset {

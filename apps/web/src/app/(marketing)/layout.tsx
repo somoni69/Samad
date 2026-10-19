@@ -1,8 +1,15 @@
 import Link from "next/link";
+import { telHref, whatsappHref } from "@wedom/shared";
 import { Wordmark } from "@/components/brand/wordmark";
 import { RouteWarmup } from "@/components/shell/route-warmup";
+import { DEMO_PHONE, TELEGRAM_URL } from "@/features/marketing/demo-pieces";
 
-const WARM = ["/", "/developer", "/chessboard", "/pricing", "/pricing-details", "/changelog", "/about", "/installments", "/buyer-portal", "/property-management", "/region-tj", "/app/today"];
+const WARM = [
+  "/", "/developer", "/chessboard", "/pricing", "/pricing-details", "/changelog", "/about",
+  "/installments", "/buyer-portal", "/property-management", "/region-tj",
+  "/app/today", "/app/chess", "/app/contracts", "/app/cashbox", "/app/housing",
+  "/app/client-portal", "/app/projects", "/app/modules", "/lk",
+];
 
 const LINKS = [
   { href: "/developer", label: "Застройщику" },
@@ -14,7 +21,7 @@ const LINKS = [
 
 export default function MarketingLayout({ children }: { children: React.ReactNode }) {
   return (
-    <div className="min-h-screen bg-canvas">
+    <div className="mkt min-h-screen bg-canvas">
       <RouteWarmup hrefs={WARM} />
       <header className="sticky top-0 z-20 border-b border-line bg-surface">
         <div className="mx-auto flex h-14 max-w-6xl items-center gap-6 px-5">
@@ -28,7 +35,13 @@ export default function MarketingLayout({ children }: { children: React.ReactNod
               </Link>
             ))}
           </nav>
-          <Link href="/app/today" className="ml-auto inline-flex h-11 items-center bg-navy px-3.5 text-[13px] font-medium text-white transition-colors duration-[120ms] ease-out hover:bg-navy-hover md:h-9" style={{ borderRadius: 6 }}>
+          <a
+            href={telHref(DEMO_PHONE)}
+            className="num ml-auto hidden shrink-0 items-center text-[13px] text-ink transition-colors duration-[120ms] ease-out hover:text-navy lg:inline-flex"
+          >
+            {DEMO_PHONE}
+          </a>
+          <Link href="/app/today" className="inline-flex h-11 items-center bg-navy px-3.5 text-[13px] font-medium text-white transition-colors duration-[120ms] ease-out hover:bg-navy-hover md:h-9 lg:ml-0" style={{ borderRadius: 6 }}>
             Открыть демо
           </Link>
         </div>
@@ -38,7 +51,7 @@ export default function MarketingLayout({ children }: { children: React.ReactNod
         <div className="mx-auto grid max-w-6xl gap-6 px-5 py-8 text-[13px] text-secondary md:grid-cols-4">
           <div>
             <Wordmark size={20} />
-            <p className="mt-3 leading-5">Учёт застройщика: шахматка, рассрочка, касса в USD и TJS, склад и ЖКХ.</p>
+            <p className="mt-3 leading-5">Весь дом на одних цифрах. Учёт застройщика: шахматка, рассрочка, касса в USD и TJS, склад и ЖКХ.</p>
             <a href="https://www.webrand.tj/" className="mt-2 inline-flex min-h-11 items-center text-ink transition-colors duration-[120ms] ease-out hover:text-navy md:min-h-0">
               Студия WeBrand
             </a>
@@ -59,6 +72,13 @@ export default function MarketingLayout({ children }: { children: React.ReactNod
             <Link href="/changelog">Журнал обновлений</Link>
             <Link href="/about">О нас</Link>
             <Link href="/app/today">Демо без регистрации</Link>
+            <a href={telHref(DEMO_PHONE)} className="num mt-2 text-ink md:mt-1">
+              {DEMO_PHONE}
+            </a>
+            <span className="mt-1 flex gap-3">
+              <a href={whatsappHref(DEMO_PHONE)}>WhatsApp</a>
+              <a href={TELEGRAM_URL}>Telegram</a>
+            </span>
           </div>
         </div>
       </footer>

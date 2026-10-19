@@ -98,7 +98,7 @@ export function OnlinePaymentsModal({ open, onClose }: { open: boolean; onClose:
           Добавить
         </Button>
       </div>
-      {error ? <p className="mb-2 text-[12px] text-[#7F1D1D]">{error}</p> : null}
+      {error ? <p className="mb-2 text-[12px] text-bad-ink">{error}</p> : null}
       {items.length === 0 ? <p className="py-6 text-center text-[13px] text-secondary">Записей нет</p> : null}
       <ul className="grid gap-2">
         {items.map((row) => (

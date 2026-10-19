@@ -139,7 +139,7 @@ export function PayablesScreen() {
         </Button>
         <span className="ml-2 text-[12px] text-muted">Акт сверки строится на конец выбранного месяца ({MONTH_NAMES[Number(actMonth.slice(5)) - 1]} {actMonth.slice(0, 4)}).</span>
       </div>
-      {actError ? <p className="mb-2 text-[12px] text-[#7F1D1D]" role="alert">{actError}</p> : null}
+      {actError ? <p className="mb-2 text-[12px] text-bad-ink" role="alert">{actError}</p> : null}
       {rows.length > 0 ? (
         <KpiGrid items={[...kpi, { label: "Накладных", value: formatCount(rows.length) }]} />
       ) : null}

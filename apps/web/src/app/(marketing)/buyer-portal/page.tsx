@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { ActionLink, MarketingHero, Section } from "@/features/marketing/frame";
+import { ActionLink, CtaBand, MarketingHero, Section } from "@/features/marketing/frame";
 import { BuyerSlice } from "@/features/marketing/demo-slices";
 import { PortalQr } from "@/features/marketing/portal-qr";
 
@@ -36,6 +36,14 @@ export default function BuyerPortalPage() {
       <Section title="Карточка из демо" band>
         <BuyerSlice />
       </Section>
+      <CtaBand title="Печатайте QR и открывайте кабинет" text="Кабинет покупателя работает в демо: телефон из договора, пароль не нужен.">
+        <ActionLink href="/lk" tone="inverse">
+          Открыть кабинет
+        </ActionLink>
+        <ActionLink href="/app/client-portal" tone="outline-inverse">
+          Ссылка и QR для офиса
+        </ActionLink>
+      </CtaBand>
     </main>
   );
 }

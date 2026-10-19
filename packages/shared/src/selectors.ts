@@ -1,8 +1,9 @@
 import { licenseQuote } from "./billing";
-import { daysBetween, monthKey } from "./dates";
+import { daysBetween, monthKey, shiftDays } from "./dates";
 import { add2, mul2, round2, sub2, sum2 } from "./money";
 import type {
   CashTransaction,
+  ConstructionTask,
   Contract,
   Currency,
   DemoState,
@@ -275,6 +276,8 @@ export function moneyForecast(state: DemoState) {
   return [...map.values()].sort((a, b) => a.month.localeCompare(b.month)).slice(0, 12);
 }
 
+export type WorkStatus = "done" | "run" | "late" | "ahead";
+
 export interface GanttRow {
   id: string;
   name: string;
@@ -284,6 +287,17 @@ export interface GanttRow {
   delayDays: number;
   leftPct: number;
   widthPct: number;
+  factStart: string | null;
+  factEnd: string | null;
+  factLeftPct: number;
+  factWidthPct: number;
+  status: WorkStatus;
+  lateDays: number;
+  afterId: string | null;
+  afterName: string | null;
+  offsetDays: number;
+  note: string | null;
+  costTjs: number | null;
 }
 
 export interface GanttModel {
@@ -294,32 +308,90 @@ export interface GanttModel {
   rows: GanttRow[];
 }
 
+/** One construction work. Done closes on 100% or an actual end date; the rest follows the plan vs today. */
+export function workStatus(task: ConstructionTask, today = TODAY): { status: WorkStatus; lateDays: number } {
+  const finished = task.progressPct >= 100 || Boolean(task.factEnd);
+  if (finished) return { status: "done", lateDays: 0 };
+  const factLag = task.factEnd ? Math.max(0, daysBetween(task.plannedEnd, task.factEnd)) : 0;
+  const lateDays = Math.max(task.delayDays, factLag, 0);
+  if (lateDays > 0 && task.plannedEnd < today) return { status: "late", lateDays };
+  if (task.plannedStart > today && !task.factStart) return { status: "ahead", lateDays: 0 };
+  return { status: "run", lateDays };
+}
+
+/** Completion date stretched by the block's accumulated delay, until the block is commissioned. */
+export function forecastCompletion(block: DemoState["blocks"][number]) {
+  if (block.constructionStatus === "commissioned") return null;
+  const shift = Math.max(0, block.delayDays);
+  return shift > 0 ? shiftDays(block.plannedCompletion, shift) : block.plannedCompletion;
+}
+
+export interface BlocksSummary {
+  total: number;
+  late: number;
+  onSchedule: number;
+  commissioned: number;
+}
+
+export function blocksSummary(state: DemoState): BlocksSummary {
+  let late = 0;
+  let onSchedule = 0;
+  let commissioned = 0;
+  for (const block of state.blocks) {
+    if (block.constructionStatus === "commissioned") commissioned += 1;
+    else if (block.delayDays > 0) late += 1;
+    else onSchedule += 1;
+  }
+  return { total: state.blocks.length, late, onSchedule, commissioned };
+}
+
 export function ganttModel(state: DemoState, blockId: string): GanttModel | null {
-  const rows = state.construction.filter((task) => task.blockId === blockId);
-  if (!rows.length) return null;
-  const start = rows.map((row) => row.plannedStart).sort()[0];
-  const end = rows.map((row) => row.plannedEnd).sort().at(-1);
+  const tasks = state.construction.filter((task) => task.blockId === blockId);
+  if (!tasks.length) return null;
+  const start = tasks.map((row) => row.plannedStart).sort()[0];
+  const end = tasks
+    .flatMap((row) => [row.plannedEnd, row.factEnd ?? row.plannedEnd])
+    .sort()
+    .at(-1);
   if (!start || !end) return null;
   const span = Math.max(1, daysBetween(start, end));
   const todayPct = Math.min(100, Math.max(0, (daysBetween(start, state.today) / span) * 100));
-  const readiness = round2(rows.reduce((acc, row) => acc + row.progressPct, 0) / rows.length);
+  const readiness = round2(tasks.reduce((acc, row) => acc + row.progressPct, 0) / tasks.length);
+  const byId = new Map(tasks.map((task) => [task.id, task]));
   return {
     start,
     end,
     todayPct,
     readiness,
-    rows: rows.map((row) => {
-      const width = Math.max(1.5, (daysBetween(row.plannedStart, row.plannedEnd) / span) * 100);
-      const left = (daysBetween(start, row.plannedStart) / span) * 100;
+    rows: tasks.map((task) => {
+      const width = Math.max(1.5, (daysBetween(task.plannedStart, task.plannedEnd) / span) * 100);
+      const left = (daysBetween(start, task.plannedStart) / span) * 100;
+      const factEndIso = task.factEnd ?? (task.factStart ? (task.progressPct >= 100 ? task.plannedEnd : state.today) : null);
+      const factStartIso = task.factStart ?? null;
+      const factLeftPct = factStartIso ? (daysBetween(start, factStartIso) / span) * 100 : 0;
+      const factWidthPct = factStartIso && factEndIso ? Math.max(1.5, ((daysBetween(factStartIso, factEndIso) + 1) / span) * 100) : 0;
+      const { status, lateDays } = workStatus(task, state.today);
+      const after = task.afterId ? byId.get(task.afterId) : undefined;
       return {
-        id: row.id,
-        name: row.stageName,
-        start: row.plannedStart,
-        end: row.plannedEnd,
-        progress: row.progressPct,
-        delayDays: row.delayDays,
+        id: task.id,
+        name: task.stageName,
+        start: task.plannedStart,
+        end: task.plannedEnd,
+        progress: task.progressPct,
+        delayDays: task.delayDays,
         leftPct: left,
         widthPct: Math.min(width, 100 - left),
+        factStart: factStartIso,
+        factEnd: factEndIso,
+        factLeftPct,
+        factWidthPct,
+        status,
+        lateDays,
+        afterId: task.afterId ?? null,
+        afterName: after?.stageName ?? null,
+        offsetDays: task.offsetDays,
+        note: task.note ?? null,
+        costTjs: task.costTjs ?? null,
       };
     }),
   };

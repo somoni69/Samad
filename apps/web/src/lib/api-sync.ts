@@ -182,6 +182,8 @@ function adaptConstruction(r: Row): Of<"construction"> {
   return {
     id: text(r.id), blockId: text(r.blockId), stageName: text(r.stageName), plannedStart: text(r.plannedStart), plannedEnd: text(r.plannedEnd),
     progressPct: num(r.progressPct), delayDays: num(r.delayDays), responsibleId: text(r.responsibleId),
+    factStart: textOrNull(r.factStart), factEnd: textOrNull(r.factEnd), afterId: textOrNull(r.afterId),
+    offsetDays: num(r.offsetDays ?? 0), note: textOrNull(r.note), costTjs: r.costTjs === undefined || r.costTjs === null ? null : num(r.costTjs),
   };
 }
 

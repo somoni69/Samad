@@ -415,7 +415,7 @@ export default function ProjectsPage() {
             </option>
           ))}
         </SelectField>
-        {importHint && !blockId ? <p className="w-full text-[12px] text-[#7F1D1D]">Выберите один блок в фильтре, затем импортируйте CSV.</p> : null}
+        {importHint && !blockId ? <p className="w-full text-[12px] text-bad-ink">Выберите один блок в фильтре, затем импортируйте CSV.</p> : null}
       </FilterBar>
       {visibleGroups.length === 0 ? (
         <div className="border border-line bg-surface px-3 py-8 text-center text-[13px] text-secondary" style={{ borderRadius: 6 }}>
@@ -526,7 +526,7 @@ function ProjectModal({ onClose }: { onClose: () => void }) {
       <div className="grid gap-3">
         <TextField label="Название" value={name} onChange={(event) => setName(event.target.value)} autoFocus />
         <TextField label="Адрес" value={address} onChange={(event) => setAddress(event.target.value)} />
-        {error ? <p className="text-[12px] text-[#7F1D1D]">{error}</p> : null}
+        {error ? <p className="text-[12px] text-bad-ink">{error}</p> : null}
       </div>
     </Modal>
   );
@@ -586,7 +586,7 @@ function BlockModal({ projects, presetProjectId, onClose }: { projects: Project[
           <NumberField label="Этажей" inputMode="numeric" value={floors} onChange={(event) => setFloors(event.target.value)} />
           <NumberField label="Подъездов" inputMode="numeric" value={entrances} onChange={(event) => setEntrances(event.target.value)} />
         </div>
-        {error ? <p className="text-[12px] text-[#7F1D1D]">{error}</p> : null}
+        {error ? <p className="text-[12px] text-bad-ink">{error}</p> : null}
       </div>
     </Modal>
   );
@@ -676,7 +676,7 @@ function UnitModal({ blocks, presetBlockId, onClose }: { blocks: { id: string; l
           <option value="USD">USD</option>
           <option value="TJS">TJS</option>
         </SelectField>
-        {error ? <p className="text-[12px] text-[#7F1D1D] sm:col-span-2">{error}</p> : null}
+        {error ? <p className="text-[12px] text-bad-ink sm:col-span-2">{error}</p> : null}
       </div>
     </Modal>
   );
@@ -777,7 +777,7 @@ function ImportModal({ blockId, blockLabel, onClose }: { blockId: string; blockL
           placeholder={"1;2;901;apartment;2;45,5;1200;USD\n1;2;902;parking;0;13,5;620;TJS"}
           onChange={(event) => replaceText(event.target.value)}
         />
-        {error ? <p className="text-[12px] text-[#7F1D1D]">{error}</p> : null}
+        {error ? <p className="text-[12px] text-bad-ink">{error}</p> : null}
         {report ? (
           <p className="text-[13px] text-ink">
             Добавлено: <span className="num">{report.added}</span>. Пропущено: <span className="num">{report.skipped}</span>.

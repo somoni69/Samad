@@ -5,7 +5,7 @@ import { MODULES, NAV_GROUPS } from "@wedom/shared";
 /** Modules shown on the landing: only those that belong to a navigation group. */
 export const MODULE_COUNT = MODULES.filter((item) => NAV_GROUPS.some((group) => group.id === item.group)).length;
 
-const GRID_BG =
+export const GRID_BG =
   "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32'%3E%3Cpath d='M32 0V32H0' fill='none' stroke='%23edf0f5' stroke-width='1'/%3E%3C/svg%3E\")";
 
 export const CARD_SHADOW = "0 1px 2px rgba(11, 13, 18, 0.04)";
@@ -23,9 +23,9 @@ export function MarketingHero({
 }) {
   return (
     <section className="border-b border-line bg-surface" style={{ backgroundImage: GRID_BG }}>
-      <div className={`mx-auto grid max-w-6xl gap-8 px-5 py-9 md:py-14 ${aside ? "lg:grid-cols-[minmax(0,1fr)_440px] lg:items-center lg:gap-12" : ""}`}>
+      <div className={`mx-auto grid max-w-6xl gap-8 px-5 py-12 md:py-16 ${aside ? "lg:grid-cols-[minmax(0,1fr)_440px] lg:items-center lg:gap-12" : ""}`}>
         <div className="min-w-0">
-          <h1 className="max-w-2xl text-[32px] font-semibold leading-[1.1] tracking-[-0.03em] text-ink md:text-[44px]">{title}</h1>
+          <h1 className="max-w-2xl text-[34px] text-ink md:text-[46px]">{title}</h1>
           <p className="mt-4 max-w-xl text-[16px] leading-7 text-secondary md:text-[17px]">{lead}</p>
           {actions ? <div className="mt-7 flex flex-wrap gap-2">{actions}</div> : null}
         </div>
@@ -88,10 +88,10 @@ export function Section({
 }) {
   return (
     <section id={id} className={band ? "border-y border-line bg-surface" : undefined}>
-      <div className={`mx-auto max-w-6xl px-5 py-9 md:py-12 ${split ? "lg:grid lg:grid-cols-[240px_minmax(0,1fr)] lg:gap-12" : ""}`}>
+      <div className={`mx-auto max-w-6xl px-5 py-12 md:py-16 ${split ? "lg:grid lg:grid-cols-[240px_minmax(0,1fr)] lg:gap-12" : ""}`}>
         <div className={split ? "mb-5 lg:mb-0" : ""}>
-          <h2 className="text-[22px] font-semibold leading-tight tracking-[-0.02em] text-ink">{title}</h2>
-          {intro ? <p className="mt-2 max-w-2xl text-[14px] leading-6 text-secondary">{intro}</p> : null}
+          <h2 className="text-[25px] text-ink md:text-[31px]">{title}</h2>
+          {intro ? <p className="mt-3 max-w-2xl text-[14px] leading-6 text-secondary">{intro}</p> : null}
         </div>
         <div className={split ? "min-w-0" : "mt-5"}>{children}</div>
       </div>
@@ -155,10 +155,10 @@ export function StatStrip({ items }: { items: { label: string; value: string }[]
 export function CtaBand({ title, text, children }: { title: string; text?: string; children: ReactNode }) {
   return (
     <section className="bg-navy">
-      <div className="mx-auto flex max-w-6xl flex-col gap-5 px-5 py-9 md:flex-row md:items-center md:justify-between md:py-11">
+      <div className="mx-auto flex max-w-6xl flex-col gap-5 px-5 py-11 md:flex-row md:items-center md:justify-between md:py-14">
         <div className="min-w-0">
-          <h2 className="text-[22px] font-semibold leading-tight tracking-[-0.02em] text-white">{title}</h2>
-          {text ? <p className="mt-2 max-w-xl text-[14px] leading-6 text-[#dbe5fb]">{text}</p> : null}
+          <h2 className="text-[25px] text-white md:text-[29px]">{title}</h2>
+          {text ? <p className="mt-2.5 max-w-xl text-[15px] leading-6 text-[#dbe5fb]">{text}</p> : null}
         </div>
         <div className="flex flex-wrap gap-2">{children}</div>
       </div>
@@ -185,6 +185,7 @@ const ICONS = {
   wallet: "M3 7h18v12H3zM16 13h2M3 7l3-3h12l3 3",
   lock: "M6 11h12v9H6zM8 11V8a4 4 0 018 0v3",
   key: "M14 10a4 4 0 11-3-3.9M11 11l-8 8M6 16l2 2M9 13l2 2",
+  receipt: "M5 3h14v18l-2.3-1.6L14.4 21l-2.4-1.6L9.6 21l-2.3-1.6L5 21zM9 8h6M9 12h6",
 } as const;
 
 export type IconName = keyof typeof ICONS;

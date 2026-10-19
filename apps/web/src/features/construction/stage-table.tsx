@@ -1,46 +1,68 @@
 "use client";
 
-import { formatDate, formatQty, type GanttRow } from "@wedom/shared";
-import { DataTable, type DataColumn } from "@wedom/ui";
+import { formatDate, formatMoney, formatQty, type GanttRow, type WorkStatus } from "@wedom/shared";
+import { Badge, DataTable, type DataColumn } from "@wedom/ui";
+
+const WORK_LABEL: Record<WorkStatus, { label: string; tone: "installment" | "sold" | "available" | "overdue" }> = {
+  done: { label: "Готово", tone: "sold" },
+  run: { label: "Идёт", tone: "installment" },
+  ahead: { label: "Впереди", tone: "available" },
+  late: { label: "Опаздывает", tone: "overdue" },
+};
 
 const COLUMNS: DataColumn<GanttRow>[] = [
   {
     id: "stage",
-    header: "Этап",
-    cell: (row) => row.name,
+    header: "Работа",
+    cell: (row) => (
+      <div className="min-w-0">
+        <div className="truncate">{row.name}</div>
+        {row.afterName ? <div className="truncate text-[11px] text-secondary">после «{row.afterName}»</div> : null}
+        {row.note ? <div className="truncate text-[11px] text-secondary">{row.note}</div> : null}
+      </div>
+    ),
     sortValue: (row) => row.name,
   },
+  { id: "start", header: "План: начало", cell: (row) => <span className="num">{formatDate(row.start)}</span>, sortValue: (row) => row.start },
+  { id: "end", header: "План: окончание", cell: (row) => <span className="num">{formatDate(row.end)}</span>, sortValue: (row) => row.end },
   {
-    id: "start",
-    header: "Начало",
-    cell: (row) => <span className="num">{formatDate(row.start)}</span>,
-    sortValue: (row) => row.start,
+    id: "fact",
+    header: "Факт",
+    cell: (row) =>
+      row.factStart ? (
+        <span className="num whitespace-nowrap">
+          {formatDate(row.factStart)}
+          {row.factEnd ? ` — ${formatDate(row.factEnd)}` : " —…"}
+        </span>
+      ) : (
+        <span className="text-secondary">нет</span>
+      ),
+    sortValue: (row) => row.factStart ?? "9999",
+  },
+  { id: "progress", header: "Готовность", numeric: true, cell: (row) => <span className="num">{formatQty(row.progress)}%</span>, sortValue: (row) => row.progress },
+  {
+    id: "status",
+    header: "Статус",
+    cell: (row) => {
+      const meta = WORK_LABEL[row.status];
+      return (
+        <Badge tone={meta.tone}>
+          {meta.label}
+          {row.status === "late" && row.lateDays > 0 ? ` +${row.lateDays} дн.` : ""}
+        </Badge>
+      );
+    },
+    sortValue: (row) => row.status,
   },
   {
-    id: "end",
-    header: "Окончание",
-    cell: (row) => <span className="num">{formatDate(row.end)}</span>,
-    sortValue: (row) => row.end,
-  },
-  {
-    id: "progress",
-    header: "Готовность",
+    id: "cost",
+    header: "Стоимость",
     numeric: true,
-    cell: (row) => <span className="num">{formatQty(row.progress)}%</span>,
-    sortValue: (row) => row.progress,
-  },
-  {
-    id: "delay",
-    header: "Отставание",
-    cell: (row) => (
-      <span className={row.delayDays > 0 ? "num text-[#7F1D1D]" : "text-secondary"}>
-        {row.delayDays > 0 ? `+${row.delayDays} дней` : "без отставания"}
-      </span>
-    ),
-    sortValue: (row) => row.delayDays,
+    cell: (row) => (row.costTjs !== null ? <span className="num whitespace-nowrap">{formatMoney(row.costTjs, "TJS")}</span> : <span className="text-secondary">—</span>),
+    sortValue: (row) => row.costTjs ?? -1,
   },
 ];
 
 export function StageTable({ rows, onSelect }: { rows: GanttRow[]; onSelect: (row: GanttRow) => void }) {
-  return <DataTable exportName="stage-table" rows={rows} columns={COLUMNS} getRowId={(row) => row.id} onRowClick={onSelect} empty="Нет этапов" />;
+  return <DataTable exportName="works" rows={rows} columns={COLUMNS} getRowId={(row) => row.id} onRowClick={onSelect} empty="График пока пуст" />;
 }

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { ActionLink, MarketingHero, Section } from "@/features/marketing/frame";
+import { ActionLink, CtaBand, MarketingHero, Section } from "@/features/marketing/frame";
 import { HousingSlice } from "@/features/marketing/demo-slices";
 
 export const metadata: Metadata = {
@@ -28,6 +28,14 @@ export default function PropertyManagementPage() {
       >
         <HousingSlice />
       </Section>
+      <CtaBand title="Откройте квартплату в демо" text="Сданный дом уже в демо: начисления, оплаты, квитанции и заявки жильцов.">
+        <ActionLink href="/app/housing" tone="inverse">
+          Открыть квартплату
+        </ActionLink>
+        <ActionLink href="/pricing" tone="outline-inverse">
+          Почему сданный дом стоит 0
+        </ActionLink>
+      </CtaBand>
     </main>
   );
 }

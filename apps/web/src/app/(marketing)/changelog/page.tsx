@@ -106,7 +106,7 @@ export default function ChangelogPage() {
           ))}
         </ol>
       </Section>
-      <CtaBand title="Посмотрите изменения в демо" text="Правила, шахматка и касса — в демо, вход по почте сотрудника.">
+      <CtaBand title="Посмотрите изменения в демо" text="Правила, шахматка и касса в демо: вход по почте сотрудника, пароль не нужен.">
         <ActionLink href="/app/today" tone="inverse">
           Открыть демо
         </ActionLink>

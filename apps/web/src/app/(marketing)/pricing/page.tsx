@@ -96,7 +96,7 @@ export default function PricingPage() {
           <TextLink href="/pricing-details">Разбор на цифрах: 80 и 200 квартир, затем сдача корпуса</TextLink>
         </div>
       </Section>
-      <CtaBand title="Проверьте расчёт на демо" text="Демо заполнено объектами: вход по почте сотрудника, пароль показан на странице входа.">
+      <CtaBand title="Проверьте расчёт на демо" text="Демо заполнено объектами: вход по почте сотрудника, пароль не нужен.">
         <ActionLink href="/app/today" tone="inverse">
           Открыть демо
         </ActionLink>

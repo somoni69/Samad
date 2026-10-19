@@ -19,6 +19,13 @@
   --color-terra: #b84a27;
   --color-tint: #eef3fd;
   --color-tint-line: #d2dffa;
+  /* Зелёный: выполнено; красный: просрочено. Один источник — используйте bg-ok, text-ok-ink и т.д. */
+  --color-ok: #3f9b6e;
+  --color-ok-ink: #1f6b45;
+  --color-ok-bg: #e8f5ee;
+  --color-bad: #b91c1c;
+  --color-bad-ink: #7f1d1d;
+  --color-bad-bg: #fee2e2;
   /* Переопределяем стандартные кривые Tailwind: `ease-out` во всех утилитах теперь «живая» кривая проекта. */
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
@@ -220,13 +227,30 @@ body {
 .erp-nav-link[aria-current="page"]::before { background: var(--color-tint); opacity: 1; }
 .erp-nav-link[aria-current="page"]::after {
   position: absolute;
-  right: 0;
-  top: 12px;
-  bottom: 12px;
-  width: 2px;
-  border-radius: 2px;
+  left: 0;
+  top: 9px;
+  bottom: 9px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
   background: var(--color-navy);
   content: "";
+  transform-origin: center;
+  animation: wedom-indicator 240ms var(--ease-out) both;
+}
+.erp-nav-link svg { flex-shrink: 0; color: var(--color-muted); transition: color var(--motion-fast) var(--ease-out); }
+.erp-nav-link[aria-current="page"] svg { color: var(--color-navy); }
+@media (hover: hover) {
+  .erp-nav-link:hover svg { color: var(--color-secondary); }
+  .erp-nav-link[aria-current="page"]:hover svg { color: var(--color-navy); }
+}
+.erp-group-items { animation: wedom-group-in 180ms var(--ease-out) both; }
+@keyframes wedom-indicator {
+  from { opacity: 0; transform: scaleY(0.3); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes wedom-group-in {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: none; }
 }
 
 .erp-profile-pop {
@@ -282,15 +306,30 @@ body {
 @media (min-width: 768px) {
   .erp-nav-link { height: 36px; }
   .erp-sidebar { width: 248px; }
-  .erp-sidebar[data-collapsed="true"] { width: 68px; }
-  .erp-sidebar[data-collapsed="true"] .sidebar-detail { display: none; }
-  .erp-sidebar[data-collapsed="true"] .sidebar-wordmark { display: none; }
-  .erp-sidebar[data-collapsed="true"] .sidebar-brand,
-  .erp-sidebar[data-collapsed="true"] .erp-nav-link { justify-content: center; }
-  .erp-sidebar[data-collapsed="true"] .erp-profile-pop { left: 8px; }
-  /* display:none → block перезапускает анимацию, поэтому подписи мягко проявляются при раскрытии. */
-  .erp-sidebar[data-collapsed="false"] .sidebar-detail,
-  .erp-sidebar[data-collapsed="false"] .sidebar-wordmark { animation: wedom-fade var(--motion-normal) var(--ease-out) both; }
+  /* По умолчанию — оверлей: прячется за левый край, выезжает по наведению. Только transform/visibility (композитор). */
+  .erp-sidebar[data-pinned="false"] {
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 45;
+    visibility: hidden;
+    transform: translateX(-100%);
+    transition: transform var(--motion-slow) var(--ease-drawer), visibility 0s var(--motion-slow);
+  }
+  .erp-sidebar[data-pinned="false"][data-peek="true"] {
+    visibility: visible;
+    transform: none;
+    transition-delay: 0s;
+    box-shadow: var(--shadow-popover);
+  }
+  .erp-sidebar[data-pinned="true"] { position: sticky; top: 0; z-index: 20; }
+  /* Невидимая «горячая зона» у левого края экрана. */
+  .erp-edge { position: fixed; top: 0; bottom: 0; left: 0; z-index: 44; width: 12px; }
+}
+.erp-edge { display: none; }
+@media (min-width: 768px) {
+  .erp-edge { display: block; }
 }
 @media (max-width: 767px) {
   .erp-sidebar {
@@ -301,6 +340,100 @@ body {
   .erp-sidebar[data-open="true"] { visibility: visible; transform: none; transition-delay: 0s; }
   .erp-sidebar .erp-nav-link { height: 44px; }
   .erp-sidebar button[aria-expanded] { min-height: 44px; }
+}
+
+/* Карточка задачи (доска «Дела на сегодня»). */
+.task-card {
+  position: relative;
+  overflow: hidden;
+  padding: 10px 10px 10px 13px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-panel);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-panel);
+  transition: border-color var(--motion-fast) var(--ease-out), box-shadow var(--motion-normal) var(--ease-out), opacity var(--motion-fast) var(--ease-out), transform var(--motion-normal) var(--ease-out);
+}
+.task-card::before {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 3px;
+  background: transparent;
+  content: "";
+}
+.task-card[data-tone="overdue"]::before { background: var(--color-bad); }
+.task-card[data-tone="today"]::before { background: var(--color-navy); }
+.task-card[data-tone="done"]::before { background: var(--color-ok); }
+.task-card[data-tone="lost"]::before { background: var(--color-strong); }
+.task-card[data-dragging="true"] { opacity: 0.45; transform: scale(0.985); }
+@media (hover: hover) {
+  .task-card:hover { border-color: var(--color-strong); box-shadow: 0 4px 14px rgba(11, 13, 18, 0.07); }
+}
+
+.task-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  height: 20px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--color-subtle);
+  color: var(--color-secondary);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+}
+.task-chip[data-tone="schedule"] { background: var(--color-tint); color: var(--color-navy-hover); }
+.task-chip[data-tone="reminder"] { background: var(--color-subtle); color: var(--color-secondary); }
+.task-chip[data-tone="housing"] { background: #fdf0ea; color: var(--color-terra); }
+.task-chip[data-tone="installment_call"] { background: var(--color-ok-bg); color: var(--color-ok-ink); }
+.task-chip[data-tone="date"] { background: transparent; padding-inline: 0; color: var(--color-secondary); font-weight: 400; }
+.task-chip[data-tone="overdue"] { background: var(--color-bad-bg); color: var(--color-bad-ink); }
+/* Тоны источников лидов и бюджета. */
+.task-chip[data-tone="ig"] { background: #fdf0ea; color: var(--color-terra); }
+.task-chip[data-tone="fb"] { background: var(--color-ok-bg); color: var(--color-ok-ink); }
+.task-chip[data-tone="site"] { background: var(--color-tint); color: var(--color-navy-hover); }
+.task-chip[data-tone="banner"] { background: #fef9c3; color: #713f12; }
+.task-chip[data-tone="budget"] { background: var(--color-subtle); color: var(--color-ink); }
+.task-chip[data-tone="link"] {
+  height: 24px;
+  border: 1px solid var(--color-tint-line);
+  background: var(--color-tint);
+  color: var(--color-navy-hover);
+  transition: background-color var(--motion-fast) var(--ease-out), border-color var(--motion-fast) var(--ease-out);
+}
+@media (hover: hover) {
+  .task-chip[data-tone="link"]:hover { border-color: var(--color-navy); background: #e3ecfc; }
+}
+
+.task-check {
+  appearance: none;
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  margin: 1px 0 0;
+  border: 1.5px solid var(--color-strong);
+  border-radius: 999px;
+  background: var(--color-surface) center / 12px no-repeat;
+  cursor: pointer;
+  transition: background-color var(--motion-fast) var(--ease-out), border-color var(--motion-fast) var(--ease-out), transform var(--motion-fast) var(--ease-out);
+}
+@media (hover: hover) {
+  .task-check:hover:not(:disabled) { border-color: var(--color-navy); }
+}
+.task-check:active:not(:disabled) { transform: scale(0.9); }
+.task-check:checked {
+  border-color: var(--color-navy);
+  background-color: var(--color-navy);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E");
+  animation: wedom-check-pop 220ms var(--ease-out);
+}
+.task-check:disabled { cursor: not-allowed; opacity: 0.5; }
+@keyframes wedom-check-pop {
+  0% { transform: scale(0.8); }
+  60% { transform: scale(1.1); }
+  100% { transform: scale(1); }
 }
 
 ::selection {
@@ -334,3 +467,61 @@ body {
   aside, .no-print { display: none !important; }
   body { background: #fff; }
 }
+
+/* ???????: ????? ?????? ????? ??? ?????? ??????? (???????: ?????????) ? swap ???????????
+   ??????? ??? ????? ??????/???????? (??????? ??? ? ????: 100ms). ?????? transform/opacity. */
+.wedom-rise { animation: wedom-rise 160ms var(--ease-out) both; }
+.wedom-rise-2 { animation: wedom-rise 160ms var(--ease-out) 60ms both; }
+.wedom-rise-3 { animation: wedom-rise 160ms var(--ease-out) 120ms both; }
+.wedom-rise-4 { animation: wedom-rise 160ms var(--ease-out) 180ms both; }
+.wedom-rise-5 { animation: wedom-rise 160ms var(--ease-out) 240ms both; }
+.wedom-swap { animation: wedom-swap 100ms var(--ease-out); }
+
+@keyframes wedom-rise {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes wedom-swap {
+  from { opacity: 0; transform: translateY(3px); }
+  to { opacity: 1; transform: none; }
+}
+
+.wedom-hover-lift {
+  transition: transform var(--motion-fast) var(--ease-out);
+}
+.wedom-hover-lift:active { transform: none; }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .wedom-hover-lift:hover { transform: translateY(-2px); }
+}
+
+/* ===== Типографика лендинга (внутри .mkt): /app продолжает жить на Inter =====
+   Тело — Onest (мягче и живее Inter), заголовки — Playfair Display (редакционный сериф). */
+.mkt {
+  font-family: var(--font-onest), var(--font-inter), "Segoe UI", sans-serif;
+}
+.mkt h1,
+.mkt h2 {
+  font-family: var(--font-playfair), Georgia, "Times New Roman", serif;
+  font-weight: 500;
+  letter-spacing: -0.012em;
+  line-height: 1.16;
+}
+.mkt h1 {
+  letter-spacing: -0.018em;
+  line-height: 1.12;
+  font-optical-sizing: auto;
+}
+.mkt h1 em {
+  font-style: italic;
+  font-weight: 500;
+}
+/* Цитаты и выделения лендинга — курсивный сериф, чтобы голос страницы звучал. */
+.mkt blockquote {
+  font-family: var(--font-playfair), Georgia, serif;
+  font-size: 19px;
+  font-weight: 500;
+  line-height: 1.5;
+  letter-spacing: -0.005em;
+  color: var(--color-ink);
+}
+.mkt blockquote em { font-style: italic; }

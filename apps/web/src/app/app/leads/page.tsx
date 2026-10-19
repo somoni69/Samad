@@ -3,11 +3,14 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { Building2, CalendarDays, MessageCircle, Phone, User } from "lucide-react";
 import {
   employeeById,
   formatDate,
   formatMoney,
   projectById,
+  telHref,
+  whatsappHref,
   type Lead,
   type LeadSource,
   type LeadStage,
@@ -16,7 +19,7 @@ import { Button, DataTable, FilterBar, KpiGrid, Modal, NumberField, PageHeader, 
 import { run } from "@/lib/action-feedback";
 import { useCan } from "@/lib/permissions";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
-import { LEAD_STAGES, SOURCE_LABEL, STAGE_LABEL, STAGE_MARK } from "@/features/sales/labels";
+import { LEAD_STAGES, SOURCE_LABEL, SOURCE_TONE, STAGE_LABEL, STAGE_MARK } from "@/features/sales/labels";
 import { CampaignsPanel, LinksPanel } from "@/features/sales/lead-tools";
 import { PhoneActions } from "@/features/sales/phone-actions";
 
@@ -224,6 +227,7 @@ export default function LeadsPage() {
                             lead={lead}
                             projectName={projectById(state, lead.projectId)?.name ?? "—"}
                             managerName={employeeById(state, lead.managerId)?.fullName ?? "—"}
+                            today={state.today}
                             canEdit={can.edit}
                             onMove={(next) => void run(actions.moveLead(lead.id, next))}
                             dragging={dragId === lead.id}
@@ -283,6 +287,7 @@ function LeadCard({
   lead,
   projectName,
   managerName,
+  today,
   canEdit,
   onMove,
   dragging,
@@ -292,15 +297,17 @@ function LeadCard({
   lead: Lead;
   projectName: string;
   managerName: string;
+  today: string;
   canEdit: boolean;
   onMove: (stage: LeadStage) => void;
   dragging: boolean;
   onDragStart: () => void;
   onDragEnd: () => void;
 }) {
-  const [expanded, setExpanded] = useState(false);
-  const note = lead.notes.at(-1)?.text ?? "—";
-  const chip = "inline-flex h-5 items-center whitespace-nowrap border border-line bg-canvas px-1.5 text-[11px] text-secondary";
+  const note = lead.notes.at(-1)?.text ?? "";
+  const closed = lead.stage === "contract" || lead.stage === "lost";
+  const followupDue = Boolean(lead.nextFollowupAt && lead.nextFollowupAt.slice(0, 10) <= today && !closed);
+  const tone = lead.stage === "contract" ? "done" : lead.stage === "lost" ? "lost" : followupDue ? "overdue" : "none";
   return (
     <article
       draggable={canEdit}
@@ -310,59 +317,72 @@ function LeadCard({
         onDragStart();
       }}
       onDragEnd={onDragEnd}
-      className={`cursor-grab border border-line bg-surface p-2 transition-[opacity,border-color] duration-[120ms] hover:border-strong active:cursor-grabbing ${dragging ? "opacity-40" : ""}`}
-      style={{ borderRadius: 6 }}
+      data-tone={tone}
+      data-dragging={dragging}
+      className="task-card cursor-grab active:cursor-grabbing"
     >
-      <h3 className="truncate text-[13px] font-medium leading-5 text-ink" title={lead.clientName}>
-        {lead.clientName}
-      </h3>
-      <div className="mt-1 text-[12px]">
-        <PhoneActions phone={lead.phone} wrap />
-      </div>
-      <div className="mt-1.5 flex flex-wrap gap-1">
-        <span className={`${chip} num text-ink`} style={{ borderRadius: 4 }}>
-          {formatMoney(lead.budget, lead.budgetCurrency)}
-        </span>
-        <span className={chip} style={{ borderRadius: 4 }}>
-          {lead.roomsLabel}
-        </span>
-        <span className={chip} style={{ borderRadius: 4 }}>
+      <div className="flex items-center justify-between gap-2">
+        <span className="task-chip" data-tone={SOURCE_TONE[lead.source]}>
           {SOURCE_LABEL[lead.source]}
         </span>
+        <span className="task-chip num text-ink" data-tone="budget">
+          {formatMoney(lead.budget, lead.budgetCurrency)}
+        </span>
       </div>
-      <div className="mt-1.5 flex items-start gap-2">
-        <button
-          type="button"
-          onClick={() => setExpanded((value) => !value)}
-          aria-expanded={expanded}
-          className="flex min-h-9 min-w-0 flex-1 items-start gap-1 text-left text-[12px] leading-4 text-secondary transition-colors duration-[120ms] hover:text-ink md:min-h-0"
-        >
-          <span className={expanded ? "min-w-0" : "min-w-0 flex-1 truncate"}>{expanded ? note : `${managerName} · ${note}`}</span>
-          <span aria-hidden className="shrink-0 text-muted">{expanded ? "−" : "+"}</span>
-        </button>
-        <Select
-          size="sm"
-          aria-label="Перевести лид"
-          value={lead.stage}
-          disabled={!canEdit}
-          onChange={(event) => onMove(event.target.value as LeadStage)}
-          className="h-9 w-[84px] shrink-0 px-1.5 text-[11px] md:h-6"
-        >
-          {LEAD_STAGES.map((stage) => (
-            <option key={stage} value={stage}>
-              {STAGE_LABEL[stage]}
-            </option>
-          ))}
-        </Select>
+      <div className="mt-2 truncate text-[13px] font-medium leading-5 text-ink" title={lead.clientName}>
+        {lead.clientName}
       </div>
-      {expanded ? (
-        <dl className="mt-1 grid grid-cols-[64px_minmax(0,1fr)] gap-x-2 gap-y-0.5 border-t border-line pt-1.5 text-[12px]">
-          <dt className="text-secondary">ЖК</dt>
-          <dd>{projectName}</dd>
-          <dt className="text-secondary">Менеджер</dt>
-          <dd>{managerName}</dd>
-        </dl>
+      <div className="mt-2 flex items-center gap-1.5 text-[12px] text-secondary">
+        <Building2 size={12} className="shrink-0 text-muted" aria-hidden />
+        <span className="min-w-0 truncate">
+          {lead.roomsLabel} · {projectName}
+        </span>
+        {lead.nextFollowupAt ? (
+          <span className="task-chip num ml-auto shrink-0" data-tone={followupDue ? "overdue" : "date"}>
+            <CalendarDays size={11} aria-hidden />
+            {formatDate(lead.nextFollowupAt)}
+          </span>
+        ) : null}
+      </div>
+      <div className="mt-2 flex flex-wrap items-center gap-1.5">
+        <a href={telHref(lead.phone)} className="task-chip num" data-tone="link">
+          <Phone size={11} aria-hidden />
+          {lead.phone}
+        </a>
+        <a href={whatsappHref(lead.phone)} target="_blank" rel="noreferrer" className="task-chip" data-tone="link">
+          <MessageCircle size={11} aria-hidden />
+          WhatsApp
+        </a>
+      </div>
+      {note ? (
+        <div className="mt-2 truncate text-[12px] leading-4 text-secondary" title={lead.notes.at(-1)?.text}>
+          {note}
+        </div>
       ) : null}
+      <div className="mt-2.5 flex items-center justify-between gap-1.5 border-t border-line pt-2">
+        <span className="flex min-w-0 items-center gap-1.5 text-[12px] text-secondary">
+          <User size={12} className="shrink-0 text-muted" aria-hidden />
+          <span className="truncate" title={managerName}>
+            {managerName}
+          </span>
+        </span>
+        <div className="w-[96px] shrink-0">
+          <Select
+            size="sm"
+            aria-label="Перевести лид"
+            value={lead.stage}
+            disabled={!canEdit}
+            onChange={(event) => onMove(event.target.value as LeadStage)}
+            className="h-6 w-full text-[11px]"
+          >
+            {LEAD_STAGES.map((stage) => (
+              <option key={stage} value={stage}>
+                {STAGE_LABEL[stage]}
+              </option>
+            ))}
+          </Select>
+        </div>
+      </div>
     </article>
   );
 }
@@ -540,7 +560,7 @@ function LeadModal({ open, stage, onClose, onCreated }: { open: boolean; stage: 
             ))}
         </SelectField>
         {error ? (
-          <p className="col-span-2 border border-[#B91C1C] bg-[#FEE2E2] px-2 py-1.5 text-[13px] text-[#7F1D1D]" style={{ borderRadius: 4 }} role="alert">
+          <p className="col-span-2 border border-bad bg-bad-bg px-2 py-1.5 text-[13px] text-bad-ink" style={{ borderRadius: 4 }} role="alert">
             {error}
           </p>
         ) : null}

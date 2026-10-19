@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Building2, CalendarDays, ClipboardList, MessageCircle, Phone } from "lucide-react";
 import {
   formatDate,
   projectById,
@@ -9,7 +10,7 @@ import {
   type TaskBucket,
   type TaskCategory,
 } from "@wedom/shared";
-import { Button, FilterBar, KpiGrid, Modal, PageHeader, Panel, SelectField, Tabs, TextField } from "@wedom/ui";
+import { Button, FilterBar, KpiGrid, Modal, PageHeader, SelectField, Tabs, TextField } from "@wedom/ui";
 import { TaskExtras, useTaskMeta } from "@/features/tasks/task-extras";
 import { run } from "@/lib/action-feedback";
 import { useCan } from "@/lib/permissions";
@@ -125,18 +126,21 @@ export default function TodayPage() {
                 className={`min-h-24 p-1 transition-colors duration-[120ms] ${overBucket === bucket.id && dragId ? "border border-navy bg-tint" : "border border-transparent"}`}
                 style={{ borderRadius: 6 }}
               >
-                <div className={`mb-2 flex items-center justify-between text-[12px] font-medium ${bucket.id === "overdue" ? "text-[#7F1D1D]" : "text-secondary"}`}>
+                <div className={`mb-2.5 flex items-center justify-between px-0.5 text-[12px] font-semibold ${bucket.id === "overdue" ? "text-bad-ink" : "text-secondary"}`}>
                   <span>{bucket.label}</span>
-                  <span className="num text-ink">{items.length}</span>
+                  <span className={`num min-w-5 rounded-full px-1.5 text-center text-[11px] font-medium leading-5 ${bucket.id === "overdue" && items.length ? "bg-bad-bg text-bad-ink" : "bg-subtle text-secondary"}`}>{items.length}</span>
                 </div>
                 <div className="flex flex-col gap-2">
                   {items.length === 0 ? (
-                    <div className="border border-line bg-surface px-2 py-4 text-center text-[12px] text-muted" style={{ borderRadius: 6 }}>
+                    <div className="flex flex-col items-center gap-1.5 border border-dashed border-line px-2 py-5 text-center text-[12px] text-muted" style={{ borderRadius: 8 }}>
+                      <ClipboardList size={16} aria-hidden />
                       Нет задач
                     </div>
                   ) : (
                     items.map((task) => {
                       const projectName = task.projectId ? (projectById(state, task.projectId)?.name ?? "Объект не найден") : "Без объекта";
+                      const overdue = task.bucket === "overdue" && !task.done;
+                      const tone = task.done ? "done" : overdue ? "overdue" : task.bucket === "today" ? "today" : "none";
                       return (
                         <div
                           key={task.id}
@@ -150,41 +154,51 @@ export default function TodayPage() {
                             setDragId(null);
                             setOverBucket(null);
                           }}
-                          className={`cursor-grab transition-opacity duration-[120ms] active:cursor-grabbing ${dragId === task.id ? "opacity-40" : ""}`}
+                          data-tone={tone}
+                          data-dragging={dragId === task.id}
+                          className={`task-card ${can.edit ? "cursor-grab active:cursor-grabbing" : ""}`}
                         >
-                        <Panel className="p-2">
-                          <div className="flex items-start gap-2">
-                            <input
-                              type="checkbox"
-                              className="mt-0.5 h-4 w-4 accent-[#2B5ED3]"
-                              checked={task.done}
-                              disabled={!can.edit}
-                              aria-label={task.done ? `Вернуть: ${task.title}` : `Выполнена: ${task.title}`}
-                              onChange={async () => {
-                                await run(actions.toggleTask(task.id));
-                              }}
-                            />
-                            <div className="min-w-0 flex-1">
-                              <div className="text-[12px] text-secondary">{CATEGORY_LABEL[task.category]}</div>
-                              <div className={task.done ? "text-[13px] text-muted line-through" : "text-[13px] font-medium text-ink"}>
-                                {task.title}
-                              </div>
-                              <div className="mt-1 text-[12px] text-secondary">{projectName}</div>
-                              <div className="num mt-1 text-[12px] text-secondary">{formatDate(task.dueDate)}</div>
-                              {task.phone ? (
-                                <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px]">
-                                  <a href={telHref(task.phone)} className="num text-navy">
-                                    {task.phone}
-                                  </a>
-                                  <a href={whatsappHref(task.phone)} className="text-navy" target="_blank" rel="noreferrer">
-                                    WhatsApp
-                                  </a>
-                                </div>
-                              ) : null}
-                            </div>
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="task-chip" data-tone={task.category}>
+                              {CATEGORY_LABEL[task.category]}
+                            </span>
+                            <span className="task-chip num" data-tone={overdue ? "overdue" : "date"}>
+                              <CalendarDays size={11} aria-hidden />
+                              {formatDate(task.dueDate)}
+                            </span>
                           </div>
+                          <div className="mt-2.5 flex items-start gap-2.5">
+                            <label className="-m-1.5 flex shrink-0 p-1.5">
+                              <input
+                                type="checkbox"
+                                className="task-check"
+                                checked={task.done}
+                                disabled={!can.edit}
+                                aria-label={task.done ? `Вернуть: ${task.title}` : `Выполнена: ${task.title}`}
+                                onChange={async () => {
+                                  await run(actions.toggleTask(task.id));
+                                }}
+                              />
+                            </label>
+                            <div className={`min-w-0 flex-1 text-[13px] leading-5 ${task.done ? "text-muted line-through decoration-strong" : "font-medium text-ink"}`}>{task.title}</div>
+                          </div>
+                          <div className="mt-2 flex items-center gap-1.5 text-[12px] text-secondary">
+                            <Building2 size={12} className="shrink-0 text-muted" aria-hidden />
+                            <span className="min-w-0 truncate">{projectName}</span>
+                          </div>
+                          {task.phone ? (
+                            <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                              <a href={telHref(task.phone)} className="task-chip num" data-tone="link">
+                                <Phone size={11} aria-hidden />
+                                {task.phone}
+                              </a>
+                              <a href={whatsappHref(task.phone)} className="task-chip" data-tone="link" target="_blank" rel="noreferrer">
+                                <MessageCircle size={11} aria-hidden />
+                                WhatsApp
+                              </a>
+                            </div>
+                          ) : null}
                           <TaskExtras task={task} meta={taskMeta.byTask.get(task.id)?.data} save={taskMeta.save} canEdit={can.edit} />
-                        </Panel>
                         </div>
                       );
                     })
@@ -287,7 +301,7 @@ function TaskModal({ onClose }: { onClose: () => void }) {
             ))}
         </SelectField>
         <TextField label="Телефон" className="num" value={phone} onChange={(event) => setPhone(event.target.value)} placeholder="+992" />
-        {error ? <p className="text-[12px] text-[#7F1D1D]">{error}</p> : null}
+        {error ? <p className="text-[12px] text-bad-ink">{error}</p> : null}
       </div>
     </Modal>
   );

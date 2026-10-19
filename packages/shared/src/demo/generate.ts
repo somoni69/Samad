@@ -95,15 +95,15 @@ export function createInitialState(): DemoState {
   ];
 
   const projects = [
-    { id: "prj-park", name: "ЖК Демо-Парк", address: "ул. Гагарина, 12, Худжанд", status: "active" as const },
-    { id: "prj-sample", name: "ЖК Образец", address: "пр. Исмоили Сомони, 48, Худжанд", status: "active" as const },
-    { id: "prj-example", name: "ЖК Пример", address: "ул. Ленина, 7, Худжанд", status: "active" as const },
+    { id: "prj-park", name: "ЖК Демо-Парк", address: "ул. Фаттохова, 12, Душанбе", status: "active" as const },
+    { id: "prj-sample", name: "ЖК Образец", address: "пр. Саади, 48, Душанбе", status: "active" as const },
+    { id: "prj-example", name: "ЖК Пример", address: "ул. Борбад, 7, Душанбе", status: "active" as const },
   ];
 
   const blocks: Block[] = [
-    { id: "blk-park-a", projectId: "prj-park", name: "Блок А", floors: 9, entrances: 2, constructionStatus: "building", plannedCompletion: "2026-12-20", commissionedAt: null, showProgressToBuyers: true, readinessPct: 62, delayDays: 24, currentStage: "Кладка", foremanId: "emp-for", lastVerifiedAt: "2026-10-12", plannedBudgetTjs: 4200000, facadeImageUrl: null },
-    { id: "blk-park-b", projectId: "prj-park", name: "Блок Б", floors: 6, entrances: 1, constructionStatus: "building", plannedCompletion: "2027-04-30", commissionedAt: null, showProgressToBuyers: false, readinessPct: 28, delayDays: 0, currentStage: "Фундамент", foremanId: "emp-for", lastVerifiedAt: "2026-10-10", plannedBudgetTjs: 1800000, facadeImageUrl: null },
-    { id: "blk-sample", projectId: "prj-sample", name: "Блок 1", floors: 12, entrances: 2, constructionStatus: "building", plannedCompletion: "2027-08-15", commissionedAt: null, showProgressToBuyers: true, readinessPct: 18, delayDays: 0, currentStage: "Котлован", foremanId: "emp-for", lastVerifiedAt: "2026-10-08", plannedBudgetTjs: 6100000, facadeImageUrl: null },
+    { id: "blk-park-a", projectId: "prj-park", name: "Блок А", floors: 9, entrances: 2, constructionStatus: "building", plannedCompletion: "2026-12-20", commissionedAt: null, showProgressToBuyers: true, readinessPct: 57, delayDays: 24, currentStage: "Кладка", foremanId: "emp-for", lastVerifiedAt: "2026-10-12", plannedBudgetTjs: 4200000, facadeImageUrl: null },
+    { id: "blk-park-b", projectId: "prj-park", name: "Блок Б", floors: 6, entrances: 1, constructionStatus: "building", plannedCompletion: "2027-04-30", commissionedAt: null, showProgressToBuyers: false, readinessPct: 27, delayDays: 0, currentStage: "Фундамент", foremanId: "emp-for", lastVerifiedAt: "2026-10-10", plannedBudgetTjs: 1800000, facadeImageUrl: null },
+    { id: "blk-sample", projectId: "prj-sample", name: "Блок 1", floors: 12, entrances: 2, constructionStatus: "building", plannedCompletion: "2027-08-15", commissionedAt: null, showProgressToBuyers: true, readinessPct: 29, delayDays: 0, currentStage: "Котлован", foremanId: "emp-for", lastVerifiedAt: "2026-10-08", plannedBudgetTjs: 6100000, facadeImageUrl: null },
     { id: "blk-example", projectId: "prj-example", name: "Блок 1", floors: 5, entrances: 2, constructionStatus: "commissioned", plannedCompletion: "2026-05-30", commissionedAt: "2026-06-01", showProgressToBuyers: true, readinessPct: 100, delayDays: 0, currentStage: "Сдан", foremanId: "emp-uk", lastVerifiedAt: "2026-06-01", plannedBudgetTjs: 2400000, facadeImageUrl: null },
   ];
 
@@ -194,10 +194,10 @@ export function createInitialState(): DemoState {
       phone: who.phone,
       birthDate: `${1978 + (personIndex % 20)}-0${(personIndex % 8) + 1}-${String((personIndex % 27) + 1).padStart(2, "0")}`,
       passportSeries: `A ${String(4500000 + personIndex).slice(0, 7)}`,
-      passportIssuedBy: "ОВД Худжанд",
+      passportIssuedBy: "ОВД Душанбе",
       passportIssuedAt: "2018-04-12",
       inn: String(100000000 + personIndex * 97).slice(0, 9),
-      address: "г. Худжанд",
+      address: "г. Душанбе",
       note: "",
       portalActive: unit.status === "installment" || unit.status === "sold",
     };
@@ -324,10 +324,10 @@ export function createInitialState(): DemoState {
     phone: clients[0]?.phone ?? "+992 90 000 00 00",
     birthDate: "1991-02-02",
     passportSeries: "A 7771002",
-    passportIssuedBy: "ОВД Б. Гафуров",
+    passportIssuedBy: "ОВД Душанбе",
     passportIssuedAt: "2020-01-15",
     inn: "445566778",
-    address: "г. Худжанд",
+    address: "г. Душанбе",
     note: "Совпадает телефон с другой карточкой. Вход в ЛК заблокирован до разведения номеров.",
     portalActive: false,
   });
@@ -368,7 +368,7 @@ export function createInitialState(): DemoState {
   ];
 
   const counterparties: Counterparty[] = [
-    { id: "cp-beton", name: "ООО «Худжанд-Бетон»", inn: "020012345", contact: "Азизов Фаррух", phone: "+992 92 100 20 01", specialty: "Бетон и раствор" },
+    { id: "cp-beton", name: "ООО «Душанбе-Бетон»", inn: "020012345", contact: "Азизов Фаррух", phone: "+992 92 100 20 01", specialty: "Бетон и раствор" },
     { id: "cp-arm", name: "ООО «Сталь-Согд»", inn: "020054321", contact: "Камолов Джамшед", phone: "+992 92 100 20 02", specialty: "Арматура" },
     { id: "cp-brick", name: "ИП Рахимов", inn: "020098877", contact: "Рахимов Шерзод", phone: "+992 92 100 20 03", specialty: "Кирпич" },
     { id: "cp-brig", name: "Бригада «Каркас»", inn: "020011223", contact: "Одинаев Алишер", phone: "+992 92 100 20 04", specialty: "Монолитные работы" },
@@ -524,16 +524,30 @@ export function createInitialState(): DemoState {
     task("tk-10", "Подготовить квитанции ЖКХ за октябрь", "housing", "later", "2026-10-28", "prj-example", "blk-example", null, "emp-uk"),
   ];
 
-  const stages: { name: string; start: string; end: string; progress: number; delay: number }[] = [
-    { name: "Проектирование", start: "2025-03-01", end: "2025-05-01", progress: 100, delay: 0 },
-    { name: "Котлован", start: "2025-05-01", end: "2025-06-15", progress: 100, delay: 0 },
-    { name: "Фундамент", start: "2025-06-15", end: "2025-08-01", progress: 100, delay: 0 },
-    { name: "Каркас", start: "2025-08-01", end: "2026-02-01", progress: 100, delay: 0 },
-    { name: "Кладка", start: "2026-02-01", end: "2026-06-01", progress: 78, delay: 24 },
-    { name: "Кровля", start: "2026-06-01", end: "2026-08-15", progress: 15, delay: 24 },
-    { name: "Фасад", start: "2026-07-01", end: "2026-10-15", progress: 0, delay: 0 },
-    { name: "Инженерные сети", start: "2026-06-15", end: "2026-11-01", progress: 22, delay: 6 },
-    { name: "Сдача", start: "2026-11-01", end: "2026-12-20", progress: 0, delay: 24 },
+  type StageSeed = {
+    name: string;
+    start: string;
+    end: string;
+    progress: number;
+    delay: number;
+    after?: string;
+    offset?: number;
+    factStart?: string | null;
+    factEnd?: string | null;
+    note?: string | null;
+    cost?: number | null;
+  };
+
+  const stages: StageSeed[] = [
+    { name: "Проектирование", start: "2025-03-01", end: "2025-05-01", progress: 100, delay: 0, factStart: "2025-03-01", factEnd: "2025-05-01", cost: 90_000 },
+    { name: "Котлован", start: "2025-05-01", end: "2025-06-15", progress: 100, delay: 0, after: "Проектирование", offset: 0, factStart: "2025-05-02", factEnd: "2025-06-15", cost: 128_000 },
+    { name: "Фундамент", start: "2025-06-15", end: "2025-08-01", progress: 100, delay: 0, after: "Котлован", offset: 0, factStart: "2025-06-16", factEnd: "2025-08-01", cost: 210_000 },
+    { name: "Каркас", start: "2025-08-01", end: "2026-02-01", progress: 100, delay: 0, after: "Фундамент", offset: 0, factStart: "2025-08-05", factEnd: "2026-02-25", note: "Гололёд в декабре: монолит простоял две недели", cost: 480_000 },
+    { name: "Кладка", start: "2026-02-01", end: "2026-06-01", progress: 78, delay: 24, after: "Каркас", offset: 0, factStart: "2026-02-26", factEnd: null, note: "Ждём облицовочный кирпич: частичная поставка", cost: 260_000 },
+    { name: "Кровля", start: "2026-06-01", end: "2026-08-15", progress: 15, delay: 24, after: "Кладка", offset: 0, factStart: "2026-07-10", factEnd: null, note: "Кран делит с фасадом, очередь по утрам", cost: 145_000 },
+    { name: "Фасад", start: "2026-07-01", end: "2026-10-15", progress: 0, delay: 0, after: "Кладка", offset: 30, factStart: null, factEnd: null, cost: 190_000 },
+    { name: "Инженерные сети", start: "2026-06-15", end: "2026-11-01", progress: 22, delay: 6, after: "Кладка", offset: 14, factStart: "2026-07-20", factEnd: null, cost: 130_000 },
+    { name: "Сдача", start: "2026-11-01", end: "2026-12-20", progress: 0, delay: 24, after: "Инженерные сети", offset: 0, factStart: null, factEnd: null, cost: 40_000 },
   ];
 
   const construction: ConstructionTask[] = [];
@@ -547,29 +561,50 @@ export function createInitialState(): DemoState {
       progressPct: stage.progress,
       delayDays: stage.delay,
       responsibleId: "emp-for",
+      factStart: stage.factStart ?? null,
+      factEnd: stage.factEnd ?? null,
+      afterId: stage.after ? `gantt-park-a-${stage.after}` : null,
+      offsetDays: stage.offset ?? 0,
+      note: stage.note ?? null,
+      costTjs: stage.cost ?? null,
     });
   }
-  const early = [
-    { name: "Проектирование", start: "2026-01-10", end: "2026-04-01", progress: 100 },
-    { name: "Котлован", start: "2026-04-01", end: "2026-06-20", progress: 100 },
-    { name: "Фундамент", start: "2026-06-20", end: "2026-09-15", progress: 64 },
-    { name: "Каркас", start: "2026-09-15", end: "2027-03-01", progress: 0 },
-    { name: "Кладка", start: "2027-03-01", end: "2027-06-01", progress: 0 },
-    { name: "Кровля", start: "2027-05-01", end: "2027-07-01", progress: 0 },
-    { name: "Фасад", start: "2027-06-01", end: "2027-08-01", progress: 0 },
-    { name: "Инженерные сети", start: "2027-04-01", end: "2027-08-01", progress: 0 },
-    { name: "Сдача", start: "2027-08-01", end: "2027-08-15", progress: 0 },
+  const early: StageSeed[] = [
+    { name: "Проектирование", start: "2026-01-10", end: "2026-04-01", progress: 100, delay: 0, factStart: "2026-01-10", factEnd: "2026-04-01", cost: 70_000 },
+    { name: "Котлован", start: "2026-04-01", end: "2026-06-20", progress: 100, delay: 0, after: "Проектирование", offset: 0, factStart: "2026-04-01", factEnd: "2026-06-20", cost: 95_000 },
+    { name: "Фундамент", start: "2026-06-20", end: "2026-09-15", progress: 0, delay: 0, after: "Котлован", offset: 0, factStart: null, factEnd: null, cost: 160_000 },
+    { name: "Каркас", start: "2026-09-15", end: "2027-03-01", progress: 0, delay: 0, after: "Фундамент", offset: 0, factStart: null, factEnd: null, cost: 380_000 },
+    { name: "Кладка", start: "2027-03-01", end: "2027-06-01", progress: 0, delay: 0, after: "Каркас", offset: 0, factStart: null, factEnd: null, cost: 210_000 },
+    { name: "Кровля", start: "2027-05-01", end: "2027-07-01", progress: 0, delay: 0, after: "Кладка", offset: -30, factStart: null, factEnd: null, cost: 120_000 },
+    { name: "Фасад", start: "2027-06-01", end: "2027-08-01", progress: 0, delay: 0, after: "Кладка", offset: 0, factStart: null, factEnd: null, cost: 150_000 },
+    { name: "Инженерные сети", start: "2027-04-01", end: "2027-08-01", progress: 0, delay: 0, after: "Каркас", offset: 15, factStart: null, factEnd: null, cost: 110_000 },
+    { name: "Сдача", start: "2027-08-01", end: "2027-08-15", progress: 0, delay: 0, after: "Инженерные сети", offset: 0, factStart: null, factEnd: null, cost: 30_000 },
   ];
+  const earlyFacts: Record<string, { start: string; end: string | null; progress: number; note?: string }> = {
+    Фундамент: { start: "2026-06-20", end: null, progress: 64, note: "Плиту заливали в два захода: подача бетона по часам" },
+  };
+  const earlyParkBFacts: Record<string, { start: string; end: string | null; progress: number; note?: string }> = {
+    Фундамент: { start: "2026-06-20", end: null, progress: 40 },
+  };
   for (const stage of early) {
+    const core = stage.name === "Проектирование" || stage.name === "Котлован";
+    const sample = earlyFacts[stage.name];
+    const parkB = earlyParkBFacts[stage.name];
     construction.push({
       id: `gantt-sample-${stage.name}`,
       blockId: "blk-sample",
       stageName: stage.name,
       plannedStart: stage.start,
       plannedEnd: stage.end,
-      progressPct: stage.progress,
+      progressPct: sample ? sample.progress : stage.progress,
       delayDays: 0,
       responsibleId: "emp-for",
+      factStart: sample ? sample.start : core ? stage.factStart ?? null : null,
+      factEnd: sample ? sample.end : core ? stage.factEnd ?? null : null,
+      afterId: stage.after ? `gantt-sample-${stage.after}` : null,
+      offsetDays: stage.offset ?? 0,
+      note: sample?.note ?? null,
+      costTjs: stage.cost ?? null,
     });
     construction.push({
       id: `gantt-park-b-${stage.name}`,
@@ -577,9 +612,15 @@ export function createInitialState(): DemoState {
       stageName: stage.name,
       plannedStart: stage.start,
       plannedEnd: stage.end,
-      progressPct: stage.name === "Проектирование" || stage.name === "Котлован" ? 100 : stage.name === "Фундамент" ? 40 : 0,
+      progressPct: parkB ? parkB.progress : core ? 100 : stage.progress,
       delayDays: 0,
       responsibleId: "emp-for",
+      factStart: parkB ? parkB.start : core ? stage.factStart ?? null : null,
+      factEnd: parkB ? parkB.end : core ? stage.factEnd ?? null : null,
+      afterId: stage.after ? `gantt-park-b-${stage.after}` : null,
+      offsetDays: stage.offset ?? 0,
+      note: parkB?.note ?? null,
+      costTjs: stage.cost ?? null,
     });
   }
   for (const stage of stages) {
@@ -592,6 +633,12 @@ export function createInitialState(): DemoState {
       progressPct: 100,
       delayDays: 0,
       responsibleId: "emp-uk",
+      factStart: "2025-01-01",
+      factEnd: "2026-05-30",
+      afterId: null,
+      offsetDays: 0,
+      note: null,
+      costTjs: null,
     });
   }
 
@@ -758,7 +805,7 @@ export function createInitialState(): DemoState {
       id: "ten-demo",
       name: "WeEstate Демо",
       inn: "020000001",
-      city: "Худжанд",
+      city: "Душанбе",
       baseCurrency: "TJS",
       secondaryCurrency: "USD",
       tariffPerUnit: 70,

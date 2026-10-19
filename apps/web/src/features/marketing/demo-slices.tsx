@@ -280,7 +280,7 @@ export function InstallmentLive() {
     <>
       <section className="border-y border-line bg-surface">
         <div className="mx-auto max-w-6xl px-5 py-8">
-          <h2 className="text-[18px] font-semibold tracking-tight text-ink">Отклонение в демо</h2>
+          <h2 className="text-[22px] text-ink md:text-[24px]">Отклонение в демо</h2>
           <p className="mt-2 max-w-2xl text-[14px] leading-6 text-secondary">
             Отклонение равно оплаченному минус то, что уже должно было поступить: первоначальный взнос и строки графика с наступившей датой. Минус это долг. Курс в договоре зафиксирован на день подписи.
           </p>
@@ -291,7 +291,7 @@ export function InstallmentLive() {
       </section>
       <section>
         <div className="mx-auto max-w-6xl px-5 py-8">
-          <h2 className="text-[18px] font-semibold tracking-tight text-ink">SMS и WhatsApp</h2>
+          <h2 className="text-[22px] text-ink md:text-[24px]">SMS и WhatsApp</h2>
           <p className="mt-2 max-w-2xl text-[14px] leading-6 text-secondary">
             Напоминание за три дня, сообщение о просрочке и подтверждение оплаты берут сумму, дату и номер договора из графика.
           </p>

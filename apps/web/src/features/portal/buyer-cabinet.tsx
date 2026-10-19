@@ -82,7 +82,7 @@ function MetricStrip({
           <div
             className={
               item.alert
-                ? `mt-1 text-[18px] font-medium leading-6 break-words text-[#7F1D1D] ${item.numeric === false ? "" : "num"}`
+                ? `mt-1 text-[18px] font-medium leading-6 break-words text-bad-ink ${item.numeric === false ? "" : "num"}`
                 : `mt-1 text-[18px] font-medium leading-6 break-words text-ink ${item.numeric === false ? "" : "num"}`
             }
           >
@@ -171,7 +171,7 @@ const HOUSING_COLUMNS: DataColumn<HousingCharge>[] = [
     footer: (rows) => formatMoney(sum2(rows.map((row) => chargeDebt(row))), HOUSING_CURRENCY),
     cell: (row) => {
       const debt = chargeDebt(row);
-      return <span className={debt > 0 ? "text-[#7F1D1D]" : undefined}>{formatMoney(debt, HOUSING_CURRENCY)}</span>;
+      return <span className={debt > 0 ? "text-bad-ink" : undefined}>{formatMoney(debt, HOUSING_CURRENCY)}</span>;
     },
   },
 ];

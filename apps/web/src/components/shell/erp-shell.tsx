@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { ChevronLeft, ChevronRight, HelpCircle, RefreshCw, X } from "lucide-react";
+import { ChevronRight, HelpCircle, Pin, PinOff, RefreshCw, X } from "lucide-react";
 import {
   DEMO_PASSWORD,
   MIN_PASSWORD,
@@ -51,8 +51,13 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
   const perms = usePermissions();
   const [project, setProject] = useState("");
   const [closedGroups, setClosedGroups] = useState<string[]>([]);
-  const [collapsed, setCollapsed] = useState(false);
+  const [pinned, setPinned] = useState(false);
+  const [peek, setPeek] = useState(false);
+  const edgeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const hideTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const [profileOpen, setProfileOpen] = useState(false);
+  const profileOpenRef = useRef(false);
+  profileOpenRef.current = profileOpen;
   const [passwordOpen, setPasswordOpen] = useState(false);
   const [hintOpen, setHintOpen] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -83,7 +88,7 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
     }
     try {
       setClosedGroups(JSON.parse(localStorage.getItem("wedom.nav.closed") ?? "[]"));
-      setCollapsed(localStorage.getItem("wedom.nav.collapsed") === "1");
+      setPinned(localStorage.getItem("wedom.nav.pinned") === "1");
     } catch {
       /* storage is optional */
     }
@@ -101,12 +106,49 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
     });
   }
 
-  function setSidebar(value: boolean) {
-    setCollapsed(value);
+  function togglePinned() {
+    const value = !pinned;
+    setPinned(value);
+    setPeek(false);
     try {
-      localStorage.setItem("wedom.nav.collapsed", value ? "1" : "0");
+      localStorage.setItem("wedom.nav.pinned", value ? "1" : "0");
     } catch {
       /* storage is optional */
+    }
+  }
+
+  function showSidebar() {
+    clearTimeout(hideTimer.current);
+    setPeek(true);
+  }
+
+  // Скрываем с небольшой задержкой, чтобы сайдбар не мигал при случайном выходе курсора.
+  function scheduleHide() {
+    clearTimeout(hideTimer.current);
+    hideTimer.current = setTimeout(() => {
+      const aside = sidebarRef.current;
+      const focused = document.activeElement;
+      if (!aside || aside.matches(":hover") || (focused && aside.contains(focused) && focused.matches(":focus-visible"))) return;
+      // Открытый список выбора или меню профиля живёт вне сайдбара — подождём, пока его закроют.
+      if (profileOpenRef.current || document.querySelector('.wedom-select-pop[data-state="open"]')) {
+        scheduleHide();
+        return;
+      }
+      setPeek(false);
+    }, 280);
+  }
+
+  function onEdgeEnter() {
+    clearTimeout(edgeTimer.current);
+    edgeTimer.current = setTimeout(showSidebar, 90);
+  }
+
+  function openFromButton() {
+    if (window.matchMedia("(min-width: 768px)").matches) {
+      showSidebar();
+      requestAnimationFrame(() => sidebarRef.current?.querySelector<HTMLElement>("a[href]")?.focus({ preventScroll: true }));
+    } else {
+      setMenuOpen(true);
     }
   }
 
@@ -122,7 +164,27 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     setMenuOpen(false);
     setProfileOpen(false);
+    setPeek(false);
   }, [pathname]);
+
+  useEffect(() => {
+    if (!peek) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || document.querySelector('[aria-modal="true"]') || profileOpenRef.current) return;
+      setPeek(false);
+      menuButtonRef.current?.focus({ preventScroll: true });
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [peek]);
+
+  useEffect(
+    () => () => {
+      clearTimeout(edgeTimer.current);
+      clearTimeout(hideTimer.current);
+    },
+    [],
+  );
 
   useEffect(() => {
     if (!profileOpen) return;
@@ -227,25 +289,39 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
       <RouteWarmup hrefs={hrefs} />
       <a href="#workspace" className="skip-link">Перейти к содержимому</a>
       <div className="erp-backdrop fixed inset-0 z-30 bg-ink/35 md:hidden" data-open={menuOpen} onClick={() => setMenuOpen(false)} aria-hidden />
+      {pinned ? null : <div className="erp-edge print:hidden" onMouseEnter={onEdgeEnter} onMouseLeave={() => clearTimeout(edgeTimer.current)} aria-hidden />}
       <aside
         ref={sidebarRef}
         id="workspace-navigation"
         aria-label="Навигация"
         data-open={menuOpen}
-        data-collapsed={collapsed}
-        className="erp-sidebar fixed inset-y-0 left-0 z-40 flex h-dvh shrink-0 flex-col border-r border-line bg-surface md:sticky md:top-0 md:z-20 print:hidden"
+        data-pinned={pinned}
+        data-peek={peek}
+        onMouseEnter={() => clearTimeout(hideTimer.current)}
+        onMouseLeave={scheduleHide}
+        onBlurCapture={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget as Node | null)) scheduleHide();
+        }}
+        className="erp-sidebar fixed inset-y-0 left-0 z-40 flex h-dvh shrink-0 flex-col border-r border-line bg-surface print:hidden"
       >
-        <div className="border-b border-line px-3 py-4">
+        <div className="border-b border-line px-3 pb-3.5 pt-4">
           <div className="sidebar-brand flex items-center justify-between gap-2">
             <Link href="/" aria-label="WeEstate" className="sidebar-wordmark">
               <Wordmark size={24} />
             </Link>
-            <button type="button" onClick={() => setSidebar(!collapsed)} aria-label={collapsed ? "Развернуть меню" : "Свернуть меню"} title={collapsed ? "Развернуть меню" : "Свернуть меню"} className="shell-icon-button hidden md:inline-flex">
-              {collapsed ? <ChevronRight size={16} aria-hidden /> : <ChevronLeft size={16} aria-hidden />}
+            <button
+              type="button"
+              onClick={togglePinned}
+              aria-pressed={pinned}
+              aria-label={pinned ? "Открепить меню" : "Закрепить меню"}
+              title={pinned ? "Открепить: меню будет скрываться само" : "Закрепить меню"}
+              className={`shell-icon-button hidden md:inline-flex ${pinned ? "!text-navy" : ""}`}
+            >
+              {pinned ? <PinOff size={15} aria-hidden /> : <Pin size={15} aria-hidden />}
             </button>
             <button ref={closeMenuRef} type="button" onClick={() => setMenuOpen(false)} aria-label="Закрыть меню" className="shell-icon-button md:hidden"><X size={18} aria-hidden /></button>
           </div>
-          <label className="sidebar-detail mt-5 flex flex-col gap-1.5 text-[11px] font-medium text-secondary">
+          <label className="sidebar-detail mt-4 flex flex-col gap-1.5 text-[11px] font-medium text-secondary">
             Жилой комплекс
             <Select
               value={project}
@@ -262,14 +338,16 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
               ))}
             </Select>
           </label>
-          <div className="sidebar-detail mt-3 grid gap-1 px-0.5 text-[11px] leading-5 text-secondary">
-            <div className="flex items-center justify-between gap-2">
-              <span>USD / TJS</span><span className="num text-ink">{rate ? formatRate(rate.buyUsdToTjs) : "—"}</span>
+          <dl className="sidebar-detail mt-3 divide-y divide-line overflow-hidden rounded-lg border border-line bg-canvas text-[11px] leading-4 text-secondary">
+            <div className="flex items-center justify-between gap-2 px-2.5 py-2">
+              <dt>USD / TJS</dt>
+              <dd className="num text-[12px] font-medium text-ink">{rate ? formatRate(rate.buyUsdToTjs) : "—"}</dd>
             </div>
-            <div className="flex items-center justify-between gap-2">
-              <span>Лицензия · {license.activeUnits} кв.</span><span className="num">{license.annual.toLocaleString("ru-RU")} с.</span>
+            <div className="flex items-center justify-between gap-2 px-2.5 py-2">
+              <dt>Лицензия · {license.activeUnits} кв.</dt>
+              <dd className="num text-[12px] font-medium text-ink">{license.annual.toLocaleString("ru-RU")} с.</dd>
             </div>
-          </div>
+          </dl>
         </div>
         <nav aria-label="Разделы" className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 py-3">
           <Link href="/app" prefetch={false} aria-current={pathname === "/app" ? "page" : undefined} title="Главная" className="erp-nav-link mb-3">
@@ -287,36 +365,40 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
                   type="button"
                   onClick={() => toggleGroup(group.id)}
                   aria-expanded={!closedGroups.includes(group.id)}
-                  className="sidebar-detail flex h-9 w-full items-center justify-between px-2.5 text-[11px] font-medium text-secondary transition-colors duration-100 hover:text-ink"
+                  className="sidebar-detail group/head flex h-9 w-full items-center justify-between rounded-md px-2.5 text-[11px] font-semibold text-muted transition-colors duration-100 hover:text-ink"
                 >
                   <span>{group.title}</span>
-                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" aria-hidden className={`transition-transform duration-[120ms] ${closedGroups.includes(group.id) ? "-rotate-90" : ""}`}><path d="M6 9l6 6 6-6" /></svg>
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" aria-hidden className={`transition-transform duration-200 ease-out ${closedGroups.includes(group.id) ? "-rotate-90" : ""}`}><path d="M6 9l6 6 6-6" /></svg>
                 </button>
-                {(!collapsed && closedGroups.includes(group.id)) ? null : items.map((item) => {
-                  const href = item.href.replace("/app", base);
-                  const active = pathname === href || pathname.startsWith(`${href}/`);
-                  return (
-                    <Link
-                      key={item.key}
-                      href={href}
-                      prefetch={false}
-                      onMouseEnter={() => router.prefetch(href)}
-                      onFocus={() => router.prefetch(href)}
-                      className="erp-nav-link mb-0.5"
-                      aria-current={active ? "page" : undefined}
-                      aria-label={item.title}
-                      title={item.title}
-                    >
-                      <span className="flex min-w-0 items-center gap-2.5">
-                        <NavIcon name={item.key} size={17} />
-                        <span className="sidebar-detail truncate">{item.title}</span>
-                      </span>
-                      {item.key === "notifications" && unread > 0 ? (
-                        <span className="sidebar-detail num rounded bg-[#FEE2E2] px-1.5 text-[10px] leading-5 text-[#7F1D1D]">{critical || unread}</span>
-                      ) : null}
-                    </Link>
-                  );
-                })}
+                {closedGroups.includes(group.id) ? null : (
+                  <div className="erp-group-items">
+                    {items.map((item) => {
+                      const href = item.href.replace("/app", base);
+                      const active = pathname === href || pathname.startsWith(`${href}/`);
+                      return (
+                        <Link
+                          key={item.key}
+                          href={href}
+                          prefetch={false}
+                          onMouseEnter={() => router.prefetch(href)}
+                          onFocus={() => router.prefetch(href)}
+                          className="erp-nav-link mb-0.5"
+                          aria-current={active ? "page" : undefined}
+                          aria-label={item.title}
+                          title={item.title}
+                        >
+                          <span className="flex min-w-0 items-center gap-2.5">
+                            <NavIcon name={item.key} size={17} />
+                            <span className="sidebar-detail truncate">{item.title}</span>
+                          </span>
+                          {item.key === "notifications" && unread > 0 ? (
+                            <span className="sidebar-detail num rounded-full bg-[#FEE2E2] px-1.5 text-[11px] font-medium leading-5 text-[#7F1D1D]">{critical || unread}</span>
+                          ) : null}
+                        </Link>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
             );
           })}
@@ -364,11 +446,11 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
           <button
             ref={menuButtonRef}
             type="button"
-            onClick={() => setMenuOpen(true)}
+            onClick={openFromButton}
             aria-label="Меню"
-            aria-expanded={menuOpen}
+            aria-expanded={menuOpen || peek}
             aria-controls="workspace-navigation"
-            className="shell-icon-button md:hidden"
+            className={`shell-icon-button ${pinned ? "md:hidden" : ""}`}
           >
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" aria-hidden>
               <path d="M4 7h16M4 12h16M4 17h16" />

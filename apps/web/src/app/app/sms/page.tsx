@@ -129,7 +129,7 @@ function SmsModal({ onClose }: { onClose: () => void }) {
         <p className="text-[12px] text-muted">
           Переменные: <span className="num text-ink">{VARIABLES.join(" ")}</span>
         </p>
-        {error ? <p className="text-[12px] text-[#7F1D1D]">{error}</p> : null}
+        {error ? <p className="text-[12px] text-bad-ink">{error}</p> : null}
       </div>
     </Modal>
   );

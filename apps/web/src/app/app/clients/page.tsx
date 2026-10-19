@@ -263,7 +263,7 @@ function ClientModal({ open, onClose }: { open: boolean; onClose: () => void }) 
           </div>
         </div>
         {error ? (
-          <p className="col-span-2 border border-[#B91C1C] bg-[#FEE2E2] px-2 py-1.5 text-[13px] text-[#7F1D1D]" style={{ borderRadius: 4 }} role="alert">
+          <p className="col-span-2 border border-bad bg-bad-bg px-2 py-1.5 text-[13px] text-bad-ink" style={{ borderRadius: 4 }} role="alert">
             {error}
           </p>
         ) : null}

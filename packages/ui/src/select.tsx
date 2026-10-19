@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import {
   Children,
@@ -466,7 +466,7 @@ export function Select({
           disabled && "cursor-not-allowed bg-canvas text-muted hover:border-line",
           className,
         )}
-        style={{ borderRadius: small ? 4 : 6 }}
+        style={{ borderRadius: 6 }}
       >
         <span className={cn("min-w-0 flex-1 truncate", !selected && "text-muted")}>{selected ? selected.label : placeholder}</span>
         <Chevron open={phase === "open"} />

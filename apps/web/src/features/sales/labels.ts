@@ -31,6 +31,15 @@ export const SOURCE_LABEL: Record<LeadSource, string> = {
   banner: "Баннер",
 };
 
+/** Тон пилюли источника — по названиям тонов .task-chip в globals.css. */
+export const SOURCE_TONE: Record<LeadSource, string> = {
+  instagram: "ig",
+  facebook: "fb",
+  site: "site",
+  call: "call",
+  banner: "banner",
+};
+
 export const PAYMENT_LABEL: Record<PaymentType, string> = {
   down: "Первоначальный взнос",
   installment: "Рассрочка",
