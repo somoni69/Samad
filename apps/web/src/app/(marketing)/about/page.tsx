@@ -61,8 +61,8 @@ export default function AboutPage() {
               ["Ролей доступа", "8"],
             ].map(([label, value]) => (
               <div key={label} className="bg-surface px-5 py-5">
-                <dt className="text-[12px] text-secondary">{label}</dt>
-                <dd className="num mt-1 text-[26px] font-medium leading-none tracking-[-0.02em] text-ink">{value}</dd>
+                <dt className="mkt-label">{label}</dt>
+                <dd className="num mt-2.5 text-[30px] font-medium leading-none tracking-[-0.03em] text-ink">{value}</dd>
               </div>
             ))}
           </dl>

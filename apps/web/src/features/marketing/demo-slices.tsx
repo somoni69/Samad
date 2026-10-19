@@ -17,7 +17,7 @@ import {
   sum2,
   unitById,
 } from "@wedom/shared";
-import { CARD_SHADOW, Sheet, TextLink } from "@/features/marketing/frame";
+import { CARD_SHADOW, Section, Sheet, TextLink } from "@/features/marketing/frame";
 import { useDemo } from "@/lib/use-demo";
 
 function Progress({ value }: { value: number }) {
@@ -170,7 +170,7 @@ export function ChessSlice() {
 
   return (
     <div className="space-y-4">
-      <div className="border border-line bg-surface" style={{ borderRadius: 6, boxShadow: CARD_SHADOW }}>
+      <div className="w-fit max-w-full rounded-md border border-line bg-surface" style={{ boxShadow: CARD_SHADOW }}>
         <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b border-line px-4 py-3">
           <div className="text-[13px] text-secondary">
             Сетка блока, этажи <span className="num">1-{top}</span>
@@ -278,39 +278,32 @@ export function InstallmentLive() {
 
   return (
     <>
-      <section className="border-y border-line bg-surface">
-        <div className="mx-auto max-w-6xl px-5 py-8">
-          <h2 className="text-[22px] text-ink md:text-[24px]">Отклонение в демо</h2>
-          <p className="mt-2 max-w-2xl text-[14px] leading-6 text-secondary">
-            Отклонение равно оплаченному минус то, что уже должно было поступить: первоначальный взнос и строки графика с наступившей датой. Минус это долг. Курс в договоре зафиксирован на день подписи.
-          </p>
-          <div className="mt-4">
-            {sample ? <ContractCard sample={sample} /> : <p className="text-[14px] text-secondary">В демо нет активного договора.</p>}
-          </div>
+      <Section
+        title="Отклонение в демо"
+        intro="Отклонение равно оплаченному минус то, что уже должно было поступить: первоначальный взнос и строки графика с наступившей датой. Минус это долг. Курс в договоре зафиксирован на день подписи."
+        band
+      >
+        {sample ? <ContractCard sample={sample} /> : <p className="text-[14px] text-secondary">В демо нет активного договора.</p>}
+      </Section>
+      <Section
+        title="SMS и WhatsApp"
+        intro="Напоминание за три дня, сообщение о просрочке и подтверждение оплаты берут сумму, дату и номер договора из графика."
+      >
+        <ul className="rounded-md border border-line bg-surface" style={{ boxShadow: CARD_SHADOW }}>
+          {state.smsTemplates.map((template) => (
+            <li key={template.id} className="border-b border-line p-4 last:border-b-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-[14px] font-medium text-ink">{template.name}</span>
+                <Badge tone="neutral">{template.channel === "sms" ? "SMS" : "WhatsApp"}</Badge>
+              </div>
+              <p className="mt-2 text-[14px] leading-6 text-secondary">{template.body}</p>
+            </li>
+          ))}
+        </ul>
+        <div className="mt-4">
+          <TextLink href="/app/contracts">Открыть договоры в демо</TextLink>
         </div>
-      </section>
-      <section>
-        <div className="mx-auto max-w-6xl px-5 py-8">
-          <h2 className="text-[22px] text-ink md:text-[24px]">SMS и WhatsApp</h2>
-          <p className="mt-2 max-w-2xl text-[14px] leading-6 text-secondary">
-            Напоминание за три дня, сообщение о просрочке и подтверждение оплаты берут сумму, дату и номер договора из графика.
-          </p>
-          <ul className="mt-4 border border-line bg-surface" style={{ borderRadius: 6 }}>
-            {state.smsTemplates.map((template) => (
-              <li key={template.id} className="border-b border-line p-4 last:border-b-0">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-[14px] font-medium text-ink">{template.name}</span>
-                  <Badge tone="neutral">{template.channel === "sms" ? "SMS" : "WhatsApp"}</Badge>
-                </div>
-                <p className="mt-2 text-[14px] leading-6 text-secondary">{template.body}</p>
-              </li>
-            ))}
-          </ul>
-          <div className="mt-4">
-            <TextLink href="/app/contracts">Открыть договоры в демо</TextLink>
-          </div>
-        </div>
-      </section>
+      </Section>
     </>
   );
 }
@@ -619,7 +612,7 @@ function unitPlace(unit: { category: string; unitNumber: string } | undefined) {
   return `кв. ${unit.unitNumber}`;
 }
 
-function cellTone(status: string) {
+export function cellTone(status: string) {
   if (status === "reserved") return { background: "#FEF9C3", border: "#CA8A04", color: "#713F12" };
   if (status === "installment") return { background: "#E0F2FE", border: "#0369A1", color: "#0C4A6E" };
   if (status === "sold") return { background: "#DCFCE7", border: "#15803D", color: "#14532D" };

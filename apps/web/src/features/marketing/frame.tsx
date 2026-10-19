@@ -1,12 +1,14 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { MODULES, NAV_GROUPS } from "@wedom/shared";
+import { Reveal } from "@/features/marketing/motion";
 
 /** Modules shown on the landing: only those that belong to a navigation group. */
 export const MODULE_COUNT = MODULES.filter((item) => NAV_GROUPS.some((group) => group.id === item.group)).length;
 
+/** Двухуровневая чертёжная сетка: шаг 24px тонким, 96px — основным. */
 export const GRID_BG =
-  "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32'%3E%3Cpath d='M32 0V32H0' fill='none' stroke='%23edf0f5' stroke-width='1'/%3E%3C/svg%3E\")";
+  "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96'%3E%3Cpath d='M24 0V96M48 0V96M72 0V96M0 24H96M0 48H96M0 72H96' fill='none' stroke='%23f0f3f9' stroke-width='1'/%3E%3Cpath d='M96 0V96H0' fill='none' stroke='%23e5eaf3' stroke-width='1'/%3E%3C/svg%3E\")";
 
 export const CARD_SHADOW = "0 1px 2px rgba(11, 13, 18, 0.04)";
 
@@ -26,13 +28,19 @@ export function MarketingHero({
 }) {
   return (
     <section className="border-b border-line bg-surface" style={{ backgroundImage: GRID_BG }}>
-      <div className={`mx-auto grid max-w-6xl gap-8 px-5 py-12 md:py-16 ${aside ? "lg:grid-cols-[minmax(0,1fr)_440px] lg:items-center lg:gap-12" : ""}`}>
+      <div
+        className={`mx-auto grid max-w-6xl gap-10 px-5 py-14 md:py-24 ${
+          aside ? "lg:grid-cols-[minmax(0,1fr)_440px] lg:items-center lg:gap-16" : ""
+        }`}
+      >
         <div className="min-w-0">
-          <h1 className="max-w-2xl text-[34px] text-ink md:text-[46px]">{title}</h1>
-          <p className="mt-4 max-w-xl text-[16px] leading-7 text-secondary md:text-[17px]">{lead}</p>
-          {actions ? <div className="mt-7 flex flex-wrap gap-2">{actions}</div> : null}
+          <h1 className="wedom-rise max-w-[22ch] text-ink">{title}</h1>
+          <p className="wedom-rise-2 mt-5 max-w-xl text-[16px] leading-7 text-secondary md:text-[17px] md:leading-8">{lead}</p>
+          {actions ? <div className="wedom-rise-3 mt-8 flex flex-wrap gap-2">{actions}</div> : null}
         </div>
-        {aside ? <div className="min-w-0">{aside}</div> : null}
+        {aside ? (
+          <div className="wedom-rise-4 min-w-0 lg:justify-self-end lg:w-full">{aside}</div>
+        ) : null}
       </div>
     </section>
   );
@@ -47,15 +55,15 @@ export function ActionLink({
   children: ReactNode;
   tone?: "primary" | "secondary" | "inverse" | "outline-inverse";
 }) {
-  const base = "inline-flex h-11 items-center justify-center px-5 text-[14px] transition-colors duration-[120ms] ease-out md:h-10";
+  const base = "wedom-press inline-flex h-11 items-center justify-center rounded-md px-5 text-[14px] md:h-10";
   const className = {
     primary: `${base} bg-navy font-medium text-white hover:bg-navy-hover`,
     secondary: `${base} border border-line bg-surface text-ink hover:bg-canvas`,
     inverse: `${base} bg-surface font-medium text-navy hover:bg-tint`,
-    "outline-inverse": `${base} border border-[#7f9fe6] text-white hover:bg-navy-hover`,
+    "outline-inverse": `${base} border border-navy-edge text-white hover:bg-navy-hover`,
   }[tone];
   return (
-    <Link href={href} className={className} style={{ borderRadius: 6 }}>
+    <Link href={href} className={className}>
       {children}
     </Link>
   );
@@ -68,12 +76,14 @@ export function TextLink({ href, children }: { href: string; children: ReactNode
       className="group inline-flex min-h-11 items-center gap-1.5 text-[13px] font-medium text-navy transition-colors duration-[120ms] ease-out hover:text-navy-hover md:min-h-0"
     >
       {children}
-      <Icon name="arrow" size={14} className="transition-transform duration-[120ms] ease-out group-hover:translate-x-0.5" />
+      <Icon name="arrow" size={14} className="transition-transform duration-[150ms] ease-out group-hover:translate-x-1" />
     </Link>
   );
 }
 
-/** Section with the title on top, or (split) in a left column on wide screens. */
+/** Section with the title on top, or (split) in a left column on wide screens.
+ *  index — чертёжный номер раздела (01, 02…), задаётся страницей-витриной.
+ *  reveal=false — страница сама расставляет ступеньку по карточкам. */
 export function Section({
   id,
   title,
@@ -81,6 +91,8 @@ export function Section({
   children,
   band = false,
   split = false,
+  reveal = true,
+  index,
 }: {
   id?: string;
   title: string;
@@ -88,15 +100,32 @@ export function Section({
   children: ReactNode;
   band?: boolean;
   split?: boolean;
+  reveal?: boolean;
+  index?: string;
 }) {
+  const inner = (
+    <>
+      <div className={split ? "mb-7 lg:mb-0" : ""}>
+        {index ? (
+          <div className="mb-5 flex items-center gap-3" aria-hidden>
+            <span className="num text-[11px] leading-none tracking-[0.06em] text-muted">{index}</span>
+            <span className="h-px w-10 bg-strong/60" />
+          </div>
+        ) : null}
+        <h2 className={`max-w-[22ch] text-ink ${split ? "mkt-h2-split" : ""}`}>{title}</h2>
+        {intro ? <p className="mt-4 max-w-2xl text-[14.5px] leading-7 text-secondary">{intro}</p> : null}
+      </div>
+      <div className={split ? "min-w-0" : "mt-8"}>{children}</div>
+    </>
+  );
   return (
     <section id={id} className={band ? "border-y border-line bg-surface" : undefined}>
-      <div className={`mx-auto max-w-6xl px-5 py-12 md:py-16 ${split ? "lg:grid lg:grid-cols-[240px_minmax(0,1fr)] lg:gap-12" : ""}`}>
-        <div className={split ? "mb-5 lg:mb-0" : ""}>
-          <h2 className="text-[25px] text-ink md:text-[31px]">{title}</h2>
-          {intro ? <p className="mt-3 max-w-2xl text-[14px] leading-6 text-secondary">{intro}</p> : null}
-        </div>
-        <div className={split ? "min-w-0" : "mt-5"}>{children}</div>
+      <div className="mx-auto max-w-6xl px-5 py-16 md:py-24">
+        {reveal ? (
+          <Reveal className={split ? "lg:grid lg:grid-cols-[300px_minmax(0,1fr)] lg:gap-16" : ""}>{inner}</Reveal>
+        ) : (
+          <div className={split ? "lg:grid lg:grid-cols-[300px_minmax(0,1fr)] lg:gap-16" : ""}>{inner}</div>
+        )}
       </div>
     </section>
   );
@@ -104,30 +133,18 @@ export function Section({
 
 export function Sheet({ children }: { children: ReactNode }) {
   return (
-    <div className="overflow-auto border border-line bg-surface" style={{ borderRadius: 6, boxShadow: CARD_SHADOW }}>
+    <div className="overflow-auto rounded-md border border-line bg-surface" style={{ boxShadow: CARD_SHADOW }}>
       {children}
     </div>
   );
-}
-
-export function SplitList({ children }: { children: ReactNode }) {
-  return (
-    <ol className="grid border border-line bg-surface md:grid-cols-2" style={{ borderRadius: 6 }}>
-      {children}
-    </ol>
-  );
-}
-
-export function SplitItem({ children }: { children: ReactNode }) {
-  return <li className="min-w-0 border-b border-line p-4 last:border-b-0 md:odd:border-r">{children}</li>;
 }
 
 /** Card used in feature grids: solid surface, thin border, restrained shadow. */
 export function Card({ children, className = "" }: { children: ReactNode; className?: string }) {
   return (
     <div
-      className={`min-w-0 border border-line bg-surface p-5 transition-colors duration-[120ms] ease-out hover:border-strong ${className}`}
-      style={{ borderRadius: 6, boxShadow: CARD_SHADOW }}
+      className={`wedom-hover-lift min-w-0 rounded-md border border-line bg-surface p-5 transition-colors duration-[120ms] ease-out hover:border-strong ${className}`}
+      style={{ boxShadow: CARD_SHADOW }}
     >
       {children}
     </div>
@@ -142,8 +159,8 @@ export function CardGrid({ children, cols = 2 }: { children: ReactNode; cols?: 2
 export function StatStrip({ items }: { items: { label: string; value: string }[] }) {
   return (
     <dl
-      className={`grid gap-px overflow-hidden border border-line bg-line ${items.length === 4 ? "grid-cols-2 lg:grid-cols-4" : "grid-cols-2 sm:grid-cols-3"}`}
-      style={{ borderRadius: 6, boxShadow: CARD_SHADOW }}
+      className={`grid gap-px overflow-hidden rounded-md border border-line bg-line ${items.length === 4 ? "grid-cols-2 lg:grid-cols-4" : "grid-cols-2 sm:grid-cols-3"}`}
+      style={{ boxShadow: CARD_SHADOW }}
     >
       {items.map((item) => (
         <div key={item.label} className="min-w-0 bg-surface px-4 py-3">
@@ -154,16 +171,44 @@ export function StatStrip({ items }: { items: { label: string; value: string }[]
     </dl>
   );
 }
-/** Solid brand-blue closing band. */
+
+/**
+ * Финальная бэнда: плотный navy, серифный заголовок и силуэт стройплощадки
+ * (дома и кран), который прорисовывается линией, когда секция доезжает в экран.
+ * Силуэт декоративный — aria-hidden; без поддержки timeline просто статичен.
+ */
 export function CtaBand({ title, text, children }: { title: string; text?: string; children: ReactNode }) {
   return (
-    <section className="bg-navy">
-      <div className="mx-auto flex max-w-6xl flex-col gap-5 px-5 py-11 md:flex-row md:items-center md:justify-between md:py-14">
+    <section className="relative overflow-hidden bg-navy">
+      <div className="mct-skyline pointer-events-none absolute inset-x-0 bottom-0" aria-hidden>
+        <svg viewBox="0 0 1200 190" preserveAspectRatio="xMidYMax slice" className="block h-[110px] w-full md:h-[160px]">
+          <path
+            pathLength={1}
+            fill="none"
+            stroke="var(--color-navy-line)"
+            strokeWidth={1.6}
+            strokeLinecap="square"
+            d="M0 185.5H1200
+               M40 185V128H128V185 M48 168h72 M48 152h72 M48 136h72
+               M152 185V96H232V185 M160 168h64 M160 148h64 M160 128h64 M160 108h64
+               M256 185V150H332V185 M264 170h60
+               M356 185V64H452V185 M364 166h80 M364 142h80 M364 118h80 M364 94h80
+               M476 185V118H548V185 M484 160h56 M484 140h56
+               M680 185V30 M666 172l28-14 M666 144l28-14 M666 116l28-14 M666 88l28-14 M666 60l28-14
+               M560 30H856 M680 12l-120 18 M680 12l156 18 M560 30v14 M552 44h16 M856 30v22
+               M836 52v40 M822 92h28 M822 92v9h28v-9
+               M920 185V108H1000V185 M928 166h64 M928 144h64 M928 122h64
+               M1024 185V142H1096V185 M1032 166h56
+               M1120 185V84h68V185 M1128 166h52 M1128 146h52 M1128 126h52 M1128 106h52"
+          />
+        </svg>
+      </div>
+      <div className="relative mx-auto flex max-w-6xl flex-col gap-6 px-5 pb-28 pt-14 md:flex-row md:items-end md:justify-between md:pb-36 md:pt-20">
         <div className="min-w-0">
-          <h2 className="text-[25px] text-white md:text-[29px]">{title}</h2>
-          {text ? <p className="mt-2.5 max-w-xl text-[15px] leading-6 text-[#dbe5fb]">{text}</p> : null}
+          <h2 className="max-w-[20ch] text-white">{title}</h2>
+          {text ? <p className="mt-4 max-w-xl text-[15.5px] leading-7 text-navy-soft">{text}</p> : null}
         </div>
-        <div className="flex flex-wrap gap-2">{children}</div>
+        <div className="flex flex-wrap gap-2 md:pb-1">{children}</div>
       </div>
     </section>
   );
@@ -189,6 +234,8 @@ const ICONS = {
   lock: "M6 11h12v9H6zM8 11V8a4 4 0 018 0v3",
   key: "M14 10a4 4 0 11-3-3.9M11 11l-8 8M6 16l2 2M9 13l2 2",
   receipt: "M5 3h14v18l-2.3-1.6L14.4 21l-2.4-1.6L9.6 21l-2.3-1.6L5 21zM9 8h6M9 12h6",
+  copy: "M8 8h12v12H8zM16 8V4H4v12h4",
+  check: "M5 12.5l4.5 4.5L19 7.5",
 } as const;
 
 export type IconName = keyof typeof ICONS;
@@ -204,8 +251,20 @@ export function Icon({ name, size = 18, className }: { name: IconName; size?: nu
 /** Tinted solid square holding an icon (brand blue on pale blue). */
 export function IconTile({ name }: { name: IconName }) {
   return (
-    <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center border border-tint-line bg-tint text-navy" style={{ borderRadius: 6 }}>
+    <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-tint-line bg-tint text-navy">
       <Icon name={name} />
+    </span>
+  );
+}
+
+/** Четыре уголка-засечки вокруг «листа»: техническая рамка без тени. */
+export function CornerTicks() {
+  return (
+    <span className="mkt-ticks" aria-hidden>
+      <span />
+      <span />
+      <span />
+      <span />
     </span>
   );
 }

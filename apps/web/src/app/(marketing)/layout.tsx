@@ -2,6 +2,7 @@ import Link from "next/link";
 import { telHref, whatsappHref } from "@wedom/shared";
 import { Wordmark } from "@/components/brand/wordmark";
 import { RouteWarmup } from "@/components/shell/route-warmup";
+import { SiteHeader, TopButton } from "@/features/marketing/chrome";
 import { DEMO_PHONE, TELEGRAM_URL } from "@/features/marketing/demo-pieces";
 import { GRID_BG, Icon } from "@/features/marketing/frame";
 
@@ -15,44 +16,14 @@ const WARM = [
   "/app/client-portal", "/app/projects", "/app/modules", "/lk",
 ];
 
-const LINKS = [
-  { href: "/developer", label: "Застройщику" },
-  { href: "/chessboard", label: "Шахматка" },
-  { href: "/pricing", label: "Тариф" },
-  { href: "/changelog", label: "Журнал" },
-  { href: "/about", label: "О нас" },
-];
-
 export default function MarketingLayout({ children }: { children: React.ReactNode }) {
   return (
-    <div className="mkt min-h-screen bg-canvas">
+    <div className="mkt min-h-screen bg-canvas" id="top">
       <RouteWarmup hrefs={WARM} />
-      <header className="sticky top-0 z-20 border-b border-line bg-surface">
-        <div className="mx-auto flex h-14 max-w-6xl items-center gap-6 px-5">
-          <Link href="/" aria-label="Samad" className="inline-flex h-11 shrink-0 items-center">
-            <Wordmark size={24} />
-          </Link>
-          <nav className="no-bar flex min-w-0 flex-1 items-center gap-5 overflow-x-auto text-[13px] text-secondary">
-            {LINKS.map((link) => (
-              <Link key={link.href} href={link.href} className="inline-flex h-11 shrink-0 items-center whitespace-nowrap transition-colors duration-[120ms] ease-out hover:text-ink">
-                {link.label}
-              </Link>
-            ))}
-          </nav>
-          <a
-            href={telHref(DEMO_PHONE)}
-            className="num ml-auto hidden shrink-0 items-center text-[13px] text-ink transition-colors duration-[120ms] ease-out hover:text-navy lg:inline-flex"
-          >
-            {DEMO_PHONE}
-          </a>
-          <Link href="/app/today" className="inline-flex h-11 items-center bg-navy px-3.5 text-[13px] font-medium text-white transition-colors duration-[120ms] ease-out hover:bg-navy-hover md:h-9 lg:ml-0" style={{ borderRadius: 6 }}>
-            Открыть демо
-          </Link>
-        </div>
-      </header>
+      <SiteHeader />
       {children}
-      <footer className="border-t border-line bg-surface" style={{ backgroundImage: GRID_BG }}>
-        <div className="mx-auto max-w-6xl px-5 pt-11 md:pt-14">
+      <footer className="mkt-rule-double bg-surface" style={{ backgroundImage: GRID_BG }}>
+        <div className="mx-auto max-w-6xl px-5 pt-14 md:pt-16">
           <div className="grid gap-9 lg:grid-cols-[1.5fr_repeat(3,minmax(0,1fr))] lg:gap-8">
             <div className="min-w-0">
               <Link href="/" aria-label="Samad" className="inline-flex h-11 items-center md:h-8">
@@ -103,12 +74,7 @@ export default function MarketingLayout({ children }: { children: React.ReactNod
               <a href="https://www.webrand.tj/" className="inline-flex min-h-11 items-center transition-colors duration-[120ms] ease-out hover:text-ink md:min-h-0">
                 Студия WeBrand
               </a>
-              <a href="#" className="inline-flex min-h-11 items-center gap-1.5 transition-colors duration-[120ms] ease-out hover:text-ink md:min-h-0">
-                Наверх
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-                  <path d="M12 19V5M6 11l6-6 6 6" />
-                </svg>
-              </a>
+              <TopButton />
             </div>
           </div>
         </div>

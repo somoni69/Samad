@@ -55,10 +55,9 @@ export function CompaniesSlice() {
               role="tab"
               aria-selected={active}
               onClick={() => setCompanyId(item.id)}
-              className={`inline-flex h-11 items-center gap-2 border px-3.5 text-[13px] transition-colors duration-[120ms] ease-out md:h-9 ${
+              className={`wedom-press inline-flex h-11 items-center gap-2 rounded-md border px-3.5 text-[13px] md:h-9 ${
                 active ? "border-navy bg-tint font-medium text-navy" : "border-line bg-surface text-secondary hover:border-strong hover:text-ink"
               }`}
-              style={{ borderRadius: 6 }}
             >
               {item.name}
               <span className="num text-[12px] text-muted">{item.projects.length}</span>
@@ -70,7 +69,7 @@ export function CompaniesSlice() {
           селектор в углу, открытый раздел остаётся
         </span>
       </div>
-      <div key={companyId} className="wedom-swap mt-3 overflow-x-auto border border-line bg-surface" style={{ borderRadius: 6, boxShadow: CARD_SHADOW }}>
+      <div key={companyId} className="wedom-swap mt-3 overflow-x-auto rounded-md border border-line bg-surface" style={{ boxShadow: CARD_SHADOW }}>
         <table className="w-full min-w-[640px] text-left text-[13px]">
           <thead className="bg-subtle text-[12px] font-medium text-secondary">
             <tr>
@@ -87,10 +86,9 @@ export function CompaniesSlice() {
                 <td className="h-11 px-3 font-medium text-ink">{row.label}</td>
                 <td className="px-3">
                   <span
-                    className={`inline-flex h-[22px] items-center border px-2 text-[12px] font-medium leading-none ${
+                    className={`inline-flex h-[22px] items-center rounded-sm border px-2 text-[12px] font-medium leading-none ${
                       row.commissioned ? "border-[#15803D] bg-[#DCFCE7] text-[#14532D]" : "border-line bg-subtle text-secondary"
                     }`}
-                    style={{ borderRadius: 4 }}
                   >
                     {row.commissioned ? "Сдан" : "В стройке"}
                   </span>
@@ -154,17 +152,16 @@ export function RolesSlice() {
               role="tab"
               aria-selected={active}
               onClick={() => setRole(item)}
-              className={`inline-flex h-11 items-center border px-3 text-[13px] transition-colors duration-[120ms] ease-out md:h-9 ${
+              className={`wedom-press inline-flex h-11 items-center rounded-md border px-3 text-[13px] md:h-9 ${
                 active ? "border-navy bg-tint font-medium text-navy" : "border-line bg-surface text-secondary hover:border-strong hover:text-ink"
               }`}
-              style={{ borderRadius: 6 }}
             >
               {ROLE_LABEL[item]}
             </button>
           );
         })}
       </div>
-      <div key={role} className="wedom-swap mt-3 border border-line bg-surface" style={{ borderRadius: 6, boxShadow: CARD_SHADOW }}>
+      <div key={role} className="wedom-swap mt-3 rounded-md border border-line bg-surface" style={{ boxShadow: CARD_SHADOW }}>
         <div className="border-b border-line px-4 py-3">
           <span className="text-[14px] font-medium text-ink">{ROLE_LABEL[role]}</span>
           <span className="num ml-2 text-[13px] text-secondary">{visible.length} разделов из {MODULES.length}</span>
@@ -173,8 +170,7 @@ export function RolesSlice() {
           {groups.map((group) => (
             <span
               key={group.id}
-              className="inline-flex h-7 items-center border border-tint-line bg-tint px-2.5 text-[12px] font-medium text-navy"
-              style={{ borderRadius: 4 }}
+              className="inline-flex h-7 items-center rounded-sm border border-tint-line bg-tint px-2.5 text-[12px] font-medium text-navy"
             >
               {group.title}
             </span>

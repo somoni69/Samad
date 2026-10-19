@@ -54,3 +54,25 @@ Copy is Russian, short, operational. No “welcome back”, no emoji, no eyebrow
 ## Pages the language must cover
 
 Marketing home, app today board, chessboard, cash journal, contracts. Same shell and tokens on every app page.
+
+## Marketing motion layer (added 2026-10)
+
+The landing moves; the app does not. All landing motion is compositor-only (transform, translate, opacity, stroke-dashoffset), killed globally by the existing `prefers-reduced-motion` switch.
+
+Three mechanisms, one vocabulary:
+
+- Load cascade — `wedom-rise`…`wedom-rise-5` (160ms, 60ms steps) for above-the-fold heroes on every page.
+- Scroll reveal — `.wedom-reveal` with `--rv` sibling index. Where the browser supports scroll-driven animations (`animation-timeline: view()`), CSS runs the reveal on the compositor with `animation-range: entry var(--rv)% entry (55+var(--rv))%`; otherwise `features/marketing/motion.tsx` (Reveal) arms an IntersectionObserver and sets `data-shown`. Stagger lives in the same `--rv` variable in both modes. Elements render visible without JS (`@media (scripting: none)`).
+- Load cascade for cells — `wedom-cell` builds the hero chess facade bottom-up (`--cell-floor` per floor, `--cell-ix` per cell).
+
+Chrome pieces: `.mct-progress` (2px navy reading indicator in the sticky header, scaleX via rAF), `.mct-link` (nav underline scaleX), `.mct-menu` (mobile full-screen opaque sheet under the header, body scroll locked, closes on Escape and on md breakpoint), `.mct-skyline` (CTA band: building + crane silhouette, `pathLength=1` draw on `view()` timeline, static elsewhere), `.wedom-press` (1px button press).
+
+Counters (`motion.tsx` Counter) render the final value in markup, zero it in `useLayoutEffect` before first paint, count on first intersection (700ms, ease-out). Reduced motion keeps the final value.
+
+Heading scale is owned by the components: h1 34/48, h2 24/30, CTA h2 26/32, all Playfair; `text-wrap: balance` on h1/h2. Split sections use a 280px title column. Radii: 6px panels/buttons (`rounded-md`), 4px chips/badges/cells (`rounded-sm`).
+
+Do not add: glass, blur, gradients, neon, parallax on content, ambient loops, marquee. Landing colors stay in the shared palette; terra appears only as the construction accent (hero em, readiness bar).
+
+## Premium pass (2026-10-19)
+
+The landing is a drawing sheet: two-level grid (24px minor, 96px major), section indices `01…10` on the home page only, `mkt-label` mono caps for every technical caption (kicker, facade sheet label, stat labels, news dates), corner ticks around the hero facade, full-bleed stat strip with hairline dividers instead of a boxed card, documents and migration steps as hairline editorial lists instead of bordered cards, a 96px mono tariff numeral, double rule above the footer. h1 38–62, h2 26–38, split-column h2 22–29; `text-wrap: balance` everywhere. Buttons and panels 6px, chips and cells 4px. The mobile menu is a full-screen opaque sheet with the contact block pinned to the bottom.

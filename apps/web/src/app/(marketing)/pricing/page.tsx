@@ -30,9 +30,9 @@ export default function PricingPage() {
         aside={
           <div className="border border-line bg-surface" style={{ borderRadius: 6, boxShadow: CARD_SHADOW }}>
             <div className="border-b border-line p-5">
-              <div className="text-[13px] text-secondary">Годовая лицензия</div>
-              <div className="mt-1 flex items-baseline gap-2">
-                <span className="num whitespace-nowrap text-[34px] font-medium leading-none tracking-[-0.02em] text-ink">{formatMoney(unitPrice, "TJS")}</span>
+              <div className="mkt-label">Годовая лицензия</div>
+              <div className="mt-2 flex items-baseline gap-2">
+                <span className="num whitespace-nowrap text-[38px] font-medium leading-none tracking-[-0.03em] text-ink">{formatMoney(unitPrice, "TJS")}</span>
                 <span className="text-[13px] text-secondary">за квартиру в стройке в год</span>
               </div>
             </div>
