@@ -1,30 +1,27 @@
 import type { Metadata } from "next";
-import { Inter, JetBrains_Mono, Onest, Playfair_Display } from "next/font/google";
+import { Golos_Text, Martian_Mono, Unbounded } from "next/font/google";
+import { THEME_SCRIPT } from "@/lib/theme-script";
 import "./globals.css";
 
-const sans = Inter({
+// Три гарнитуры v2 «Проект»: Unbounded — заголовки, Golos Text — текст и интерфейс,
+// Martian Mono (ширина 87.5) — деньги, даты, телефоны, номера квартир и договоров.
+// Переменные --ff-* объявляются на <html>, чтобы токены :root (font-display, font-sans, .num) их видели.
+const display = Unbounded({
   subsets: ["latin", "cyrillic"],
-  variable: "--font-inter",
+  variable: "--ff-display",
   display: "swap",
 });
 
-// Лендинг живёт на Onest (тело) + Playfair Display (заголовки): /app остаётся на Inter.
-const onest = Onest({
-  subsets: ["latin", "cyrillic-ext", "cyrillic"],
-  variable: "--font-onest",
+const body = Golos_Text({
+  subsets: ["latin", "cyrillic"],
+  variable: "--ff-body",
   display: "swap",
 });
 
-const playfair = Playfair_Display({
+const figures = Martian_Mono({
   subsets: ["latin", "cyrillic"],
-  style: ["normal", "italic"],
-  variable: "--font-playfair",
-  display: "swap",
-});
-
-const mono = JetBrains_Mono({
-  subsets: ["latin", "cyrillic"],
-  variable: "--font-jetbrains",
+  axes: ["wdth"],
+  variable: "--ff-num",
   display: "swap",
 });
 
@@ -36,8 +33,12 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="ru">
-      <body className={`${sans.variable} ${onest.variable} ${playfair.variable} ${mono.variable} antialiased`}>
+    // data-theme ставит скрипт ниже до гидрации, поэтому React не должен сверять этот атрибут.
+    <html lang="ru" className={`${display.variable} ${body.variable} ${figures.variable}`} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+      </head>
+      <body className="antialiased">
         {children}
         <script
           dangerouslySetInnerHTML={{

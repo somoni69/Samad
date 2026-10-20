@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { canSee, MODULES, NAV_GROUPS, ROLE_LABEL, type Role } from "@wedom/shared";
 import { useDemo } from "@/lib/use-demo";
-import { CARD_SHADOW, TextLink } from "@/features/marketing/frame";
+import { TextLink } from "@/features/marketing/frame";
 
 /* Несколько ООО и жилых комплексов в одном окне. */
 
@@ -55,23 +55,23 @@ export function CompaniesSlice() {
               role="tab"
               aria-selected={active}
               onClick={() => setCompanyId(item.id)}
-              className={`wedom-press inline-flex h-11 items-center gap-2 rounded-md border px-3.5 text-[13px] md:h-9 ${
-                active ? "border-navy bg-tint font-medium text-navy" : "border-line bg-surface text-secondary hover:border-strong hover:text-ink"
+              className={`wedom-press inline-flex h-11 items-center gap-2 rounded-[2px] border px-3.5 text-[14px] md:h-9 md:text-[13px] ${
+                active ? "border-ink bg-ink font-medium text-canvas" : "border-strong text-secondary hover:border-ink hover:text-ink"
               }`}
             >
               {item.name}
-              <span className="num text-[12px] text-muted">{item.projects.length}</span>
+              <span className="num text-[12px] opacity-70">{item.projects.length}</span>
             </button>
           );
         })}
         <span className="ml-auto hidden items-center gap-2 text-[12px] text-muted sm:flex">
-          <span className="inline-block h-2 w-2 rounded-full bg-navy" aria-hidden />
+          <span className="inline-block h-2 w-2 bg-accent" aria-hidden />
           селектор в углу, открытый раздел остаётся
         </span>
       </div>
-      <div key={companyId} className="wedom-swap mt-3 overflow-x-auto rounded-md border border-line bg-surface" style={{ boxShadow: CARD_SHADOW }}>
+      <div key={companyId} className="wedom-swap mt-4 overflow-x-auto border border-line">
         <table className="w-full min-w-[640px] text-left text-[13px]">
-          <thead className="bg-subtle text-[12px] font-medium text-secondary">
+          <thead className="whitespace-nowrap border-b border-strong text-[12px] font-medium text-muted">
             <tr>
               {["Жилой комплекс", "Статус", "Квартир", "Продано", "Приход, $", "Расход, $"].map((cell) => (
                 <th key={cell} className="h-10 px-3 font-medium">
@@ -86,8 +86,8 @@ export function CompaniesSlice() {
                 <td className="h-11 px-3 font-medium text-ink">{row.label}</td>
                 <td className="px-3">
                   <span
-                    className={`inline-flex h-[22px] items-center rounded-sm border px-2 text-[12px] font-medium leading-none ${
-                      row.commissioned ? "border-[#15803D] bg-[#DCFCE7] text-[#14532D]" : "border-line bg-subtle text-secondary"
+                    className={`inline-flex h-[22px] items-center rounded-[2px] border px-2 text-[12px] font-medium leading-none ${
+                      row.commissioned ? "border-ok bg-ok-bg text-ok-ink" : "border-strong text-secondary"
                     }`}
                   >
                     {row.commissioned ? "Сдан" : "В стройке"}
@@ -152,8 +152,8 @@ export function RolesSlice() {
               role="tab"
               aria-selected={active}
               onClick={() => setRole(item)}
-              className={`wedom-press inline-flex h-11 items-center rounded-md border px-3 text-[13px] md:h-9 ${
-                active ? "border-navy bg-tint font-medium text-navy" : "border-line bg-surface text-secondary hover:border-strong hover:text-ink"
+              className={`wedom-press inline-flex h-11 items-center rounded-[2px] border px-3 text-[14px] md:h-9 md:text-[13px] ${
+                active ? "border-ink bg-ink font-medium text-canvas" : "border-strong text-secondary hover:border-ink hover:text-ink"
               }`}
             >
               {ROLE_LABEL[item]}
@@ -161,7 +161,7 @@ export function RolesSlice() {
           );
         })}
       </div>
-      <div key={role} className="wedom-swap mt-3 rounded-md border border-line bg-surface" style={{ boxShadow: CARD_SHADOW }}>
+      <div key={role} className="wedom-swap mt-4 border border-line">
         <div className="border-b border-line px-4 py-3">
           <span className="text-[14px] font-medium text-ink">{ROLE_LABEL[role]}</span>
           <span className="num ml-2 text-[13px] text-secondary">{visible.length} разделов из {MODULES.length}</span>
@@ -170,7 +170,7 @@ export function RolesSlice() {
           {groups.map((group) => (
             <span
               key={group.id}
-              className="inline-flex h-7 items-center rounded-sm border border-tint-line bg-tint px-2.5 text-[12px] font-medium text-navy"
+              className="inline-flex h-7 items-center rounded-[2px] border border-strong px-2.5 text-[12px] font-medium text-ink"
             >
               {group.title}
             </span>

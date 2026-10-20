@@ -33,12 +33,12 @@ export function Checkbox({ checked, onChange, disabled, label, className, ...res
             disabled={disabled}
             onChange={(event) => onChange?.(event.target.checked)}
             className={cn(
-              "peer relative m-0 h-[18px] w-[18px] shrink-0 appearance-none border border-strong bg-surface outline-none",
+              "peer relative m-0 h-[18px] w-[18px] shrink-0 appearance-none border border-field bg-surface outline-none",
               motion,
-              "checked:border-navy checked:bg-navy enabled:hover:border-navy enabled:active:scale-95",
+              "checked:border-ink checked:bg-ink enabled:hover:border-ink enabled:active:scale-95",
               "focus-visible:shadow-[0_0_0_3px_var(--color-tint-line)] disabled:cursor-not-allowed disabled:border-line disabled:bg-canvas disabled:opacity-60",
             )}
-            style={{ borderRadius: 5 }}
+            style={{ borderRadius: 2 }}
             {...rest}
           />
           <svg
@@ -50,7 +50,7 @@ export function Checkbox({ checked, onChange, disabled, label, className, ...res
             strokeLinejoin="round"
             aria-hidden
             className={cn(
-              "pointer-events-none absolute left-1/2 top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 scale-75 text-white",
+              "pointer-events-none absolute left-1/2 top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 scale-75 text-canvas",
               "opacity-0 peer-checked:scale-100 peer-checked:opacity-100",
               motion,
             )}
@@ -78,7 +78,7 @@ export function Switch({ checked, onChange, disabled, label, className, ...rest 
             disabled={disabled}
             onChange={(event) => onChange?.(event.target.checked)}
             className={cn(
-              "peer relative m-0 h-[22px] w-[38px] shrink-0 appearance-none border border-strong bg-surface outline-none",
+              "peer relative m-0 h-[22px] w-[38px] shrink-0 appearance-none border border-field bg-surface outline-none",
               motion,
               "checked:border-navy checked:bg-navy enabled:hover:border-strong",
               "focus-visible:shadow-[0_0_0_3px_var(--color-tint-line)] disabled:cursor-not-allowed disabled:border-line disabled:bg-subtle disabled:opacity-70",
@@ -89,7 +89,7 @@ export function Switch({ checked, onChange, disabled, label, className, ...rest 
           <span
             aria-hidden
             className={cn(
-              "pointer-events-none absolute left-[3px] top-1/2 h-4 w-4 -translate-y-1/2 rounded-full bg-surface shadow-[0_1px_2px_rgba(11,13,18,0.25)]",
+              "pointer-events-none absolute left-[3px] top-1/2 h-4 w-4 -translate-y-1/2 rounded-full bg-field peer-checked:bg-surface",
               "transition-transform duration-[var(--motion-normal,180ms)] ease-[var(--ease-out,cubic-bezier(0.23,1,0.32,1))] peer-checked:translate-x-4",
               disabled && "opacity-70",
             )}

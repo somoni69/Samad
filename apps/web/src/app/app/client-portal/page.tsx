@@ -222,11 +222,11 @@ export default function ClientPortalPage() {
               Передайте код покупателю <span className="font-medium text-ink">{access.name}</span>. Он вводит его вместе со своим телефоном на странице кабинета.
             </p>
             {access.code ? (
-              <p className="num mt-3 border border-line bg-canvas px-4 py-3 text-center text-[28px] font-semibold tracking-[0.25em] text-ink" style={{ borderRadius: 6 }}>
+              <p className="num mt-3 border border-line bg-canvas px-4 py-3 text-center text-[28px] font-semibold tracking-[0.25em] text-ink" style={{ borderRadius: 2 }}>
                 {access.code}
               </p>
             ) : (
-              <p className="mt-3 border border-line bg-canvas px-3 py-2 text-[13px] leading-5 text-secondary" style={{ borderRadius: 6 }}>
+              <p className="mt-3 border border-line bg-canvas px-3 py-2 text-[13px] leading-5 text-secondary" style={{ borderRadius: 2 }}>
                 В демо-режиме код не нужен: кабинет открывается по номеру телефона. В рабочей компании здесь появится одноразовый код.
               </p>
             )}

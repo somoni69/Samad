@@ -23,24 +23,40 @@ export function PageHeader({
   return (
     <div className="mb-5 flex flex-col gap-y-3 md:flex-row md:flex-wrap md:items-end md:justify-between md:gap-x-6">
       <div className="min-w-0 md:flex-1">
-        <h1 className="break-words text-[24px] font-semibold leading-8 tracking-[-0.02em] text-ink">{title}</h1>
-        {description ? <p className="mt-1 max-w-3xl text-[13px] leading-5 text-secondary">{description}</p> : null}
+        <h1 className="break-words font-display text-[26px] font-normal leading-[1.12] tracking-[-0.035em] text-ink [text-wrap:balance] md:text-[30px]">{title}</h1>
+        {description ? <p className="mt-2 max-w-3xl text-[14px] leading-6 text-secondary">{description}</p> : null}
       </div>
       {actions ? <div className="flex max-w-full flex-wrap items-center gap-2">{actions}</div> : null}
     </div>
   );
 }
 
+/** Короткий счётчик («34», «1 204») набираем крупно гарнитурой заголовков; деньги и даты — цифровой. */
+const isCount = (value: string) => /^\d[\d\s]{0,6}$/.test(value.trim());
+
+/** Показатели — строка колонок с волосяными разделителями, без карточек. */
 export function KpiGrid({ items }: { items: { label: string; value: string; hint?: string }[] }) {
+  // Суммы показываются целиком: на телефоне сетка с суммами становится списком «подпись — значение»,
+  // на широком экране ячейки переносятся раньше, чем шрифт суммы стал бы мельче 15px (--kpi-chars, globals.css).
+  const money = items.filter((item) => !isCount(item.value));
+  const chars = Math.max(10, ...money.map((item) => item.value.trim().length));
   return (
     <div
-      className="kpi-grid mb-5 grid grid-cols-2 gap-px overflow-hidden border border-line bg-line/70"
-      style={{ ...panelStyle, "--kpi-cols": Math.max(items.length, 1) } as CSSProperties}
+      className={cn("kpi-grid mb-5 grid gap-px overflow-hidden border-y border-line bg-line", money.length ? "kpi-ledger grid-cols-1" : "grid-cols-2")}
+      style={{ "--kpi-chars": chars } as CSSProperties}
     >
       {items.map((item) => (
-        <div key={item.label} className="min-w-0 bg-surface px-3 py-3 sm:px-4 sm:py-3.5">
+        <div key={item.label} className="min-w-0 bg-canvas px-4 py-4">
           <div className="text-[12px] font-medium leading-4 text-secondary">{item.label}</div>
-          <div className="num mt-1.5 break-words text-[19px] font-semibold leading-7 tracking-[-0.02em] text-ink sm:truncate sm:text-[24px] sm:leading-8" title={item.value}>{item.value}</div>
+          <div
+            data-kpi-value=""
+            className={cn(
+              "mt-2 whitespace-nowrap text-ink",
+              isCount(item.value) ? "font-display text-[30px] font-light leading-8 tracking-[-0.04em]" : "kpi-money num font-medium leading-8",
+            )}
+          >
+            {item.value}
+          </div>
           {item.hint ? <div className="mt-1 text-[12px] leading-4 text-muted">{item.hint}</div> : null}
         </div>
       ))}
@@ -147,17 +163,17 @@ export function Tabs({
               tabIndex={index === (selectedIndex < 0 ? 0 : selectedIndex) ? 0 : -1}
               onClick={() => onChange(tab.id)}
               onKeyDown={(event) => handleKeyDown(event, index)}
-              className={cn("inline-flex h-11 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-t-[6px] px-3 text-[13px] font-medium outline-none transition-colors duration-[var(--motion-fast,120ms)] ease-[var(--ease-out,cubic-bezier(0.23,1,0.32,1))] focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-navy md:h-10", active ? "text-navy" : "text-secondary hover:bg-canvas hover:text-ink")}
+              className={cn("inline-flex h-11 shrink-0 items-center justify-center gap-2 whitespace-nowrap px-3 text-[13px] font-medium outline-none transition-colors duration-[var(--motion-fast,120ms)] ease-[var(--ease-out,cubic-bezier(0.23,1,0.32,1))] focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-navy md:h-10", active ? "text-ink" : "text-secondary hover:text-ink")}
             >
               {tab.label}
-              {tab.count !== undefined ? <span className={cn("num inline-block min-w-5 rounded px-1.5 text-center text-[11px] leading-5", active ? "bg-tint text-navy-hover" : "bg-canvas text-secondary")}>{tab.count}</span> : null}
+              {tab.count !== undefined ? <span className={cn("num inline-block text-[11px] leading-5", active ? "text-ink" : "text-muted")}>{tab.count}</span> : null}
             </button>
           );
         })}
         {indicator ? (
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute bottom-0 left-0 h-0.5 w-px origin-left bg-navy transition-transform duration-[var(--motion-normal,180ms)] ease-[var(--ease-out,cubic-bezier(0.23,1,0.32,1))]"
+            className="pointer-events-none absolute bottom-0 left-0 h-0.5 w-px origin-left bg-ink transition-transform duration-[var(--motion-normal,180ms)] ease-[var(--ease-out,cubic-bezier(0.23,1,0.32,1))]"
             style={{ transform: `translateX(${indicator.left}px) scaleX(${indicator.width})` }}
           />
         ) : null}

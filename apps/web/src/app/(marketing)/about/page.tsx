@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { ASSISTANT_STEPS, NAV_GROUPS, telHref, whatsappHref } from "@wedom/shared";
-import { ActionLink, CARD_SHADOW, Card, CardGrid, CtaBand, Icon, IconTile, MODULE_COUNT, MarketingHero, Section, TextLink, type IconName } from "@/features/marketing/frame";
+import { ActionLink, Card, CardGrid, CtaBand, Icon, IconTile, MODULE_COUNT, MarketingHero, Section, TextLink, type IconName } from "@/features/marketing/frame";
 
 export const metadata: Metadata = {
   title: "О нас",
@@ -53,16 +53,16 @@ export default function AboutPage() {
           </>
         }
         aside={
-          <dl className="grid grid-cols-2 gap-px overflow-hidden border border-line bg-line" style={{ borderRadius: 6, boxShadow: CARD_SHADOW }}>
+          <dl className="grid grid-cols-2 gap-px overflow-hidden border-y border-line bg-line">
             {[
               ["Модулей", String(MODULE_COUNT)],
               ["Контуров учёта", String(NAV_GROUPS.length)],
               ["Валюты кассы", "USD · TJS"],
               ["Ролей доступа", "8"],
             ].map(([label, value]) => (
-              <div key={label} className="bg-surface px-5 py-5">
-                <dt className="mkt-label">{label}</dt>
-                <dd className="num mt-2.5 text-[30px] font-medium leading-none tracking-[-0.03em] text-ink">{value}</dd>
+              <div key={label} className="min-w-0 bg-canvas px-5 py-5">
+                <dt className="text-[13px] text-secondary">{label}</dt>
+                <dd className="num mt-2.5 whitespace-nowrap text-[22px] font-medium leading-none text-ink sm:text-[28px]">{value}</dd>
               </div>
             ))}
           </dl>
@@ -81,7 +81,7 @@ export default function AboutPage() {
       </Section>
       <Section title="От таблиц к одной базе" band>
         <div className="grid gap-3 md:grid-cols-2">
-          <div className="border border-line bg-canvas p-5" style={{ borderRadius: 6 }}>
+          <div className="border-t-2 border-strong p-5">
             <div className="text-[13px] font-medium text-secondary">Было</div>
             <ul className="mt-3 space-y-2.5 text-[14px] leading-6 text-secondary">
               {WAS.map((line) => (
@@ -92,8 +92,8 @@ export default function AboutPage() {
               ))}
             </ul>
           </div>
-          <div className="border border-tint-line bg-tint p-5" style={{ borderRadius: 6 }}>
-            <div className="text-[13px] font-medium text-navy">Стало</div>
+          <div className="border-t-2 border-accent bg-surface p-5">
+            <div className="text-[14px] font-semibold text-accent">Стало</div>
             <p className="mt-3 text-[15px] leading-7 text-ink">
               Samad держит помещение, договор, кассу, склад, график стройки и квартплату вместе. Это самостоятельный продукт. Чужие реквизиты и чужой ИНН здесь не публикуются.
             </p>
@@ -101,10 +101,10 @@ export default function AboutPage() {
         </div>
       </Section>
       <Section title="Порядок запуска" intro="Тот же чек-лист, что открывается в помощнике демо." split>
-        <ol className="border border-line bg-surface" style={{ borderRadius: 6, boxShadow: CARD_SHADOW }}>
+        <ol className="border-t border-strong">
           {ASSISTANT_STEPS.map((step, index) => (
-            <li key={step.title} className="flex gap-4 border-b border-line p-4 last:border-b-0 md:p-5">
-              <span className="num inline-flex h-8 w-8 shrink-0 items-center justify-center border border-tint-line bg-tint text-[13px] text-navy" style={{ borderRadius: 6 }}>
+            <li key={step.title} className="flex gap-4 border-b border-line py-4 md:py-5">
+              <span className="num inline-flex h-8 w-8 shrink-0 items-center justify-start text-[14px] text-accent">
                 {String(index + 1).padStart(2, "0")}
               </span>
               <div className="min-w-0">
@@ -139,13 +139,12 @@ export default function AboutPage() {
             <a
               key={contact.label}
               href={contact.href}
-              className="group flex min-h-11 min-w-0 items-center gap-4 border border-line bg-surface p-5 transition-colors duration-[120ms] ease-out hover:border-navy"
-              style={{ borderRadius: 6, boxShadow: CARD_SHADOW }}
+              className="group flex min-h-11 min-w-0 items-center gap-4 border-t border-strong py-4 transition-colors duration-[180ms] ease-out hover:border-ink"
             >
               <IconTile name={contact.icon} />
               <span className="min-w-0 flex-1">
-                <span className="block text-[12px] text-secondary">{contact.label}</span>
-                <span className={`mt-0.5 block truncate text-[15px] text-navy ${contact.mono ? "num" : ""}`}>{contact.value}</span>
+                <span className="block text-[13px] text-secondary">{contact.label}</span>
+                <span className={`mt-0.5 block truncate text-[16px] text-ink transition-colors duration-[180ms] group-hover:text-accent ${contact.mono ? "num" : ""}`}>{contact.value}</span>
               </span>
               <Icon name="arrow" size={16} className="shrink-0 text-muted transition-transform duration-[120ms] ease-out group-hover:translate-x-0.5" />
             </a>

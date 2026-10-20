@@ -102,7 +102,7 @@ export function OnlinePaymentsModal({ open, onClose }: { open: boolean; onClose:
       {items.length === 0 ? <p className="py-6 text-center text-[13px] text-secondary">Записей нет</p> : null}
       <ul className="grid gap-2">
         {items.map((row) => (
-          <li key={row.key} className="flex flex-wrap items-center justify-between gap-2 border border-line px-3 py-2 text-[13px]" style={{ borderRadius: 6 }}>
+          <li key={row.key} className="flex flex-wrap items-center justify-between gap-2 border border-line px-3 py-2 text-[13px]" style={{ borderRadius: 2 }}>
             <div className="min-w-0">
               <div className="font-medium text-ink">
                 {row.data.clientName || "—"} · <span className="num">{row.data.contractNumber}</span>

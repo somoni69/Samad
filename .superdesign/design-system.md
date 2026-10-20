@@ -1,78 +1,87 @@
-# Samad design system
+# Samad design system — v2 «Проект»
 
-Product: Samad, a Russian-language ERP/CRM for residential developers in Tajikistan. Studio: WeBrand (webrand.tj). The product copies the jobs of a developer ledger (chessboard, contracts, bicurrency cash, warehouse, construction schedule, housing), not its look.
+Product: Samad, a Russian-language ERP/CRM for residential developers in Tajikistan. Studio: WeBrand (webrand.tj). Approved by the owner on 2026-10-20 after the first "dark luxury" pass was rejected as AI-looking. This file is the single source of truth; `design.md` at the repo root points here.
 
-## What this is not
+## Voice
 
-Do not restyle Samad into LegoBPM. That reference is dark slate, a letterspaced LEGO mark, a yellow warning strip, a greeting, and a field of pastel rounded icon tiles. Do not use that canvas, that logo, those rainbow icons, glass, blur, gradients, neon, purple, or decorative blobs.
+Premium through precision, not shine. The product is the ledger of a house: drawings, schedules, receipts, numbers that agree with each other. Every surface should look art-directed and specific to this business, never like a template.
 
-Do not invent a second brand. The only mark is the Samad wordmark: “Sa” in #2B5ED3 with a small blue dot over the a, “mad” in #0B0D12. On a dark chip, “mad” is white and the accent lightens to #7f9fe6. Never replace it with initials, an emoji, or a generic building icon.
+Copy is Russian, short, operational. No invented metrics: every number on a page comes from the demo state or is a real tariff value. No "welcome back", no emoji, no exclamation marks.
 
-## Color
+## Banned (each one reads as AI-generated)
 
-- Canvas #F4F6FA
-- Surface #FFFFFF
-- Subtle #E8ECF3
-- Line #E1E6EE
-- Strong line #9AA3B2
-- Ink #0B0D12
-- Secondary text #4B5565
-- Muted #7B8494
-- Action blue #2B5ED3, hover #1E4BB5
-- Active nav wash #E7EEFB, active text #1E4BB5
+- Gradient text, shimmering text, italic words inside headings (headings are always roman).
+- Eyebrow / kicker labels above headings (`01 · РАЗДЕЛ`, tracked caps over a title). A section starts with its heading.
+- Glassmorphism, blurred glows, coloured shadows on dark, floating "bob" animations, cursor spotlights, magnetic buttons, 3D tilt cards.
+- Full-viewport centred heroes; the generic nav (logo · 5 links · CTA); 4-column link footers with social icons; icon-in-a-square feature cards.
+- Pure #000 / #fff, pill buttons with gradients, `transition: all`, bounce easing.
+- Fonts: Inter, Roboto, Montserrat, Jost, Cormorant, Playfair (the old pass). Use only the three faces below.
 
-Status, only as small badges and chess cells, 1px border, no glow:
+## Typography
 
-- Free: white / #94A3B8 / #1E293B, left mark #0F766E
-- Reserve: #FEF9C3 / #CA8A04 / #713F12
-- Installment: #E0F2FE / #0369A1 / #0C4A6E
-- Sold: #DCFCE7 / #15803D / #14532D
-- Overdue: #FEE2E2 / #B91C1C / #7F1D1D
+| Role | Face | Settings |
+| --- | --- | --- |
+| Display (h1/h2, page titles, big figures) | **Unbounded** (Google, Cyrillic) | weight 300 for large sizes, 400 for page titles; tracking −0.04em display / −0.02em titles; line-height 1.04 |
+| Body and UI | **Golos Text** (Google, Cyrillic) | 400 body, 500 labels, 600 emphasis; 14px app UI, 16–18px landing |
+| Figures (money, dates, phones, unit and contract numbers) | **Martian Mono** (Google, Cyrillic) | `font-variation-settings: "wdth" 87.5`, tabular |
 
-## Type and shape
+CSS variables: `--font-display`, `--font-body`, `--font-num`. Tailwind: `font-sans` = Golos Text, `font-mono` = Martian Mono, `font-display` = Unbounded. The `.num` class sets Martian Mono 87.5 + tabular nums.
 
-- UI: Inter, 13–14px. Headings 20px, weight 600, tracking -0.02em.
-- Money, area, dates, phones, contract numbers: JetBrains Mono, tabular nums.
-- Radius 6px on panels, buttons, and active nav items. Table cells are square.
-- Borders are 1px solid. Shadow only on a menu or dialog: 0 2px 6px rgba(11,13,18,0.08). Opaque backgrounds only.
-- Motion: color change in 150ms. No bounce, no scale-from-zero.
+Scale: landing h1 `clamp(2.5rem, 3.9vw + 0.9rem, 4.85rem)`, landing h2 `clamp(2rem, 2.4vw + 1rem, 3.3rem)`, app page title `clamp(1.75rem, 1.4vw + 1.1rem, 2.4rem)`. Body measure ≤ 65ch. Sentence case everywhere; uppercase only for the stamp table and document headers (ПКО).
 
-## App structure
+## Colour (OKLCH tokens)
 
-Light left sidebar, 248px, white. Wordmark, then one quiet line for the USD/TJS rate and the annual license. Groups in sentence case, not uppercase: Общее, Отдел продаж, Склад и снабжение, Стройка, Финансы, Справочники, Система. The active item is a blue wash, not a heavy bar.
+Three surfaces share one token set: the landing is always dark; the CRM, auth and buyer cabinet follow the user's theme (light / dark / system), switched in the header and remembered in `localStorage["samad-theme"]`.
 
-A single line under the top of the work area says the data is a sandbox. The work area is the page, not a card nested in a card.
+| Token | Light (limestone) | Dark (graphite) | Use |
+| --- | --- | --- | --- |
+| `--c-paper` | oklch(0.975 0.005 85) | oklch(0.165 0.006 70) | page |
+| `--c-paper-2` | oklch(0.993 0.002 85) | oklch(0.198 0.007 70) | panels, inputs |
+| `--c-paper-3` | oklch(0.952 0.006 84) | oklch(0.235 0.008 70) | hover, active nav, fills |
+| `--c-rule` | oklch(0.905 0.008 80) | oklch(0.29 0.009 70) | hairlines |
+| `--c-rule-2` | oklch(0.83 0.01 78) | oklch(0.40 0.011 72) | strong hairlines |
+| `--c-field` | oklch(0.64 0.012 76) | oklch(0.52 0.012 72) | input / control borders (≥ 3:1) |
+| `--c-ink` | oklch(0.23 0.01 70) | oklch(0.94 0.012 85) | text, primary button fill |
+| `--c-ink-2` | oklch(0.43 0.012 72) | oklch(0.79 0.013 80) | secondary text |
+| `--c-ink-3` | oklch(0.53 0.012 74) | oklch(0.63 0.012 76) | muted text (≥ 4.5:1 on paper and paper-3) |
+| `--c-action` | oklch(0.5 0.13 262) lapis | oklch(0.76 0.09 258) | links, selection, focus, toggles |
+| `--c-on-action` | oklch(0.99 0.003 85) | oklch(0.165 0.006 70) | text on action fills |
+| `--c-wash` / `--c-wash-line` | lapis 4% / 14% | lapis 12% / 35% | selected rows, active chips |
+| `--c-accent` | oklch(0.62 0.09 76) brass | oklch(0.8 0.08 82) brass | ≤ 5% of a viewport: active nav icon, readiness bars, sold windows |
+| `--c-ok*`, `--c-bad*` | green / brick red text + bg | lighter tints | success / overdue |
 
-Primary buttons are blue. Secondary buttons are white with a hairline. One primary action per screen.
+Status palette (chess cells, badges, drawing): free = paper-2 + field outline; reserved = amber tint + **diagonal hatch**; installment = lapis tint; sold = sage-green tint (app) / brass-light fill (landing drawing); overdue = brick tint. Tokens `--s-free-*`, `--s-res-*`, `--s-ins-*`, `--s-sold-*`, `--s-over-*` with `-bg`, `-line`, `-ink`.
 
-Tables: sticky header, 36px rows, numeric columns right-aligned, a totals row when money is summed. Filters sit in one bar, not in floating chips.
+The wordmark is unchanged: "Sa" #2B5ED3 with the dot, "mad" ink; on dark "Sa" #7f9fe6 and "mad" white.
 
-Chess: floors from the bottom, cells colored by status, three modes (grid, facade, full screen). Full screen hides prices.
+## Shape, space, motion
 
-Copy is Russian, short, operational. No “welcome back”, no emoji, no eyebrow labels.
+- Radius 2px everywhere (buttons, inputs, cells, dialogs). Status dots and avatars may be square too.
+- Borders 1px. Elevation by surface lightness, not shadow. One shadow only for floating layers (menus, dialogs): `0 16px 40px -18px` of ink at 35%.
+- 4-pt spacing scale: 4, 8, 12, 16, 24, 32, 48, 72, 112.
+- Motion: `--ease-out: cubic-bezier(0.16,1,0.3,1)`, 180ms for state, 320ms for sheets. One orchestrated entrance on the landing hero (drawing ink-on). No scroll-reveal on every section. `prefers-reduced-motion` turns everything off.
+- Focus: 2px outline in `--c-action` (light) / brass (dark), offset 2px, appears instantly.
 
-## Pages the language must cover
+## Components
 
-Marketing home, app today board, chessboard, cash journal, contracts. Same shell and tokens on every app page.
+- **Buttons:** primary = solid ink fill, paper text, 2px radius, 40px (app) / 52px (landing); secondary = 1px field-line outline; tertiary = underlined text link. One primary per screen.
+- **Inputs / selects:** paper-2 fill, field-line border, ink focus border + action ring.
+- **Tabs:** text tabs with a 2px ink underline on the active one.
+- **Stats (KPI):** a strip of columns divided by hairlines, value in Unbounded, caption in Golos, figures in Martian Mono; no rounded cards, no per-card progress bars. A single stacked bar may show shares.
+- **Tables:** sticky header, 36–40px rows, hairlines, numeric columns right-aligned in Martian Mono, totals row bold.
+- **Panels:** hairline-bordered sections on paper-2; never a card inside a card.
+- **Theme toggle:** sun ↔ crescent icon; new theme opens as a circle from the button (View Transitions), instant under reduced motion. Idea from 21st.dev "Theme Toggle", reimplemented without dependencies.
 
-## Marketing motion layer (added 2026-10)
+## Surfaces
 
-The landing moves; the app does not. All landing motion is compositor-only (transform, translate, opacity, stroke-dashoffset), killed globally by the existing `prefers-reduced-motion` switch.
+- **Landing (dark, always):** nav = wordmark left, phone, "Меню" sheet, one solid CTA (no link row). Home hero = Map/Diagram: headline + lede, then the SVG elevation drawing of every demo block (each window = a real unit, fill = status, hatch = reserve, doors where floor-1 units are absent, level marks "▽ +27,0"), legend and a GOST-style title block. Then a full-bleed photo fold with a one-line statement and credit, the real payment schedule of a demo contract next to an arched photo with a real ПКО receipt, the module index by department, the tariff figure, and a mast-headed footer.
+- **CRM:** 248px sidebar on paper with sentence-case group titles, active item on paper-3 with brass icon; 60px top bar with breadcrumbs, demo-data note, theme toggle, notifications. Page title in Unbounded 400.
+- **Auth and buyer cabinet:** same tokens and theme as the CRM.
 
-Three mechanisms, one vocabulary:
+## Imagery
 
-- Load cascade — `wedom-rise`…`wedom-rise-5` (160ms, 60ms steps) for above-the-fold heroes on every page.
-- Scroll reveal — `.wedom-reveal` with `--rv` sibling index. Where the browser supports scroll-driven animations (`animation-timeline: view()`), CSS runs the reveal on the compositor with `animation-range: entry var(--rv)% entry (55+var(--rv))%`; otherwise `features/marketing/motion.tsx` (Reveal) arms an IntersectionObserver and sets `data-shown`. Stagger lives in the same `--rv` variable in both modes. Elements render visible without JS (`@media (scripting: none)`).
-- Load cascade for cells — `wedom-cell` builds the hero chess facade bottom-up (`--cell-floor` per floor, `--cell-ix` per cell).
+Unsplash photos (Unsplash License, free for commercial use), stored as AVIF/WebP ladders in `apps/web/public/img/photo/`: city-dusk (Curtain inin) — landing photo fold, tower-dusk (Aalo Lens) — CRM sign-in, balcony-warm (Mylène Haudebourg) — landing arch and buyer sign-in. Photos carry an honest caption or credit; never claim a photo shows Dushanbe.
 
-Chrome pieces: `.mct-progress` (2px navy reading indicator in the sticky header, scaleX via rAF), `.mct-link` (nav underline scaleX), `.mct-menu` (mobile full-screen opaque sheet under the header, body scroll locked, closes on Escape and on md breakpoint), `.mct-skyline` (CTA band: building + crane silhouette, `pathLength=1` draw on `view()` timeline, static elsewhere), `.wedom-press` (1px button press).
+## Accessibility floor
 
-Counters (`motion.tsx` Counter) render the final value in markup, zero it in `useLayoutEffect` before first paint, count on first intersection (700ms, ease-out). Reduced motion keeps the final value.
-
-Heading scale is owned by the components: h1 34/48, h2 24/30, CTA h2 26/32, all Playfair; `text-wrap: balance` on h1/h2. Split sections use a 280px title column. Radii: 6px panels/buttons (`rounded-md`), 4px chips/badges/cells (`rounded-sm`).
-
-Do not add: glass, blur, gradients, neon, parallax on content, ambient loops, marquee. Landing colors stay in the shared palette; terra appears only as the construction accent (hero em, readiness bar).
-
-## Premium pass (2026-10-19)
-
-The landing is a drawing sheet: two-level grid (24px minor, 96px major), section indices `01…10` on the home page only, `mkt-label` mono caps for every technical caption (kicker, facade sheet label, stat labels, news dates), corner ticks around the hero facade, full-bleed stat strip with hairline dividers instead of a boxed card, documents and migration steps as hairline editorial lists instead of bordered cards, a 96px mono tariff numeral, double rule above the footer. h1 38–62, h2 26–38, split-column h2 22–29; `text-wrap: balance` everywhere. Buttons and panels 6px, chips and cells 4px. The mobile menu is a full-screen opaque sheet with the contact block pinned to the bottom.
+Contrast: body text ≥ 4.5:1, control borders ≥ 3:1 (values above are checked). Every interactive element has hover, focus-visible, active and disabled states; nothing is hover-only. Layout holds at 320, 375, 414, 768, 1024, 1440 px with no horizontal page scroll; clickable labels never wrap to two lines.

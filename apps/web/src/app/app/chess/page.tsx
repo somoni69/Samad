@@ -243,7 +243,7 @@ export default function ChessPage() {
       </FilterBar>
 
       {mode === "plan" && block ? (
-        <section className="border border-line bg-canvas p-3" style={{ borderRadius: 6 }}>
+        <section className="border border-line bg-canvas p-3" style={{ borderRadius: 2 }}>
           <div className="mb-3 flex flex-wrap items-end gap-2">
             <SelectField label="Этаж" value={String(floor ?? 1)} onChange={(event) => setFloor(Number(event.target.value))}>
               {Array.from({ length: block.floors }, (_, index) => block.floors - index).map((value) => (
@@ -257,7 +257,7 @@ export default function ChessPage() {
           <FloorPlan units={blockUnits} floor={floor ?? 1} onSelect={setUnitId} />
         </section>
       ) : mode === "facade" && block ? (
-        <section className="border border-line bg-surface p-3" style={{ borderRadius: 6 }}>
+        <section className="border border-line bg-surface p-3" style={{ borderRadius: 2 }}>
           <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
             <h2 className="text-[15px] font-semibold text-ink">
               {project?.name} · {block.name}
@@ -413,7 +413,7 @@ export default function ChessPage() {
           ) : null}
         </section>
       ) : (
-        <section className="border border-line bg-canvas p-3" style={{ borderRadius: 6 }}>
+        <section className="border border-line bg-canvas p-3" style={{ borderRadius: 2 }}>
           <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
             <h2 className="text-[15px] font-semibold text-ink">
               {project?.name ?? "ЖК"} · {block?.name ?? "Блок"}
@@ -432,7 +432,7 @@ export default function ChessPage() {
             <Button variant="secondary" className="min-w-11" aria-label="Уменьшить" disabled={zoom <= 60} onClick={() => setZoom((value) => Math.max(60, value - 10))}>
               −
             </Button>
-            <button type="button" className="num h-11 min-w-14 border border-line bg-surface px-2 text-[13px] text-ink hover:bg-canvas md:h-8" style={{ borderRadius: 6 }} onClick={() => setZoom(100)} title="Сбросить масштаб">
+            <button type="button" className="num h-11 min-w-14 border border-line bg-surface px-2 text-[13px] text-ink hover:bg-canvas md:h-8" style={{ borderRadius: 2 }} onClick={() => setZoom(100)} title="Сбросить масштаб">
               {zoom}%
             </button>
             <Button variant="secondary" className="min-w-11" aria-label="Увеличить" disabled={zoom >= 160} onClick={() => setZoom((value) => Math.min(160, value + 10))}>
@@ -449,8 +449,8 @@ export default function ChessPage() {
       )}
 
       {full ? (
-        <div className="fixed inset-0 z-40 overflow-auto bg-white" role="region" aria-label="Показ шахматки">
-          <div className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-line bg-white px-4 py-3">
+        <div className="fixed inset-0 z-40 overflow-auto bg-canvas" role="region" aria-label="Показ шахматки">
+          <div className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-line bg-canvas px-4 py-3">
             <div>
               <h2 className="text-[15px] font-semibold text-ink">Шахматка · показ</h2>
               <p className="text-[12px] text-secondary">

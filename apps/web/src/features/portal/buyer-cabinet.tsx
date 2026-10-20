@@ -73,11 +73,10 @@ function MetricStrip({
 }) {
   return (
     <div
-      className={wide ? "mb-3 grid grid-cols-2 gap-px overflow-hidden border border-line bg-line sm:grid-cols-4" : "mb-3 grid grid-cols-1 gap-px overflow-hidden border border-line bg-line sm:grid-cols-3"}
-      style={{ borderRadius: 6 }}
+      className={wide ? "mb-5 grid grid-cols-2 gap-px overflow-hidden border-y border-line bg-line sm:grid-cols-4" : "mb-5 grid grid-cols-1 gap-px overflow-hidden border-y border-line bg-line sm:grid-cols-3"}
     >
       {items.map((item) => (
-        <div key={item.label} className="bg-surface px-3 py-2">
+        <div key={item.label} className="min-w-0 bg-canvas px-3 py-3">
           <div className="text-[12px] text-secondary">{item.label}</div>
           <div
             className={
@@ -194,6 +193,7 @@ function paymentColumns(contracts: Contract[]): DataColumn<ClientPayment>[] {
     {
       id: "purpose",
       header: "Назначение",
+      wrap: true,
       cell: (row) => row.purpose,
     },
     {
@@ -245,14 +245,14 @@ function ContractView({ state, contract }: { state: DemoState; contract: Contrac
   }, [contract.currency, state.today, schedule.length]);
 
   return (
-    <section className="mb-4 border border-line" style={{ borderRadius: 6 }}>
-      <div className="flex flex-wrap items-center gap-2 border-b border-line px-3 py-3">
-        <h2 className="text-[15px] font-semibold tracking-tight text-ink">Договор {contract.number}</h2>
+    <section className="mb-12 border-t border-ink">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 py-3">
+        <h2 className="font-display text-[20px] font-normal tracking-[-0.03em] text-ink">Договор <span className="num">{contract.number}</span></h2>
         <Badge tone={status.tone}>{status.label}</Badge>
         <span className="text-[12px] text-muted">от {formatDate(contract.signedDate)}</span>
       </div>
-      <div className="px-3 py-3">
-        <p className="mb-3 text-[13px] text-secondary">{caption}</p>
+      <div className="pb-1">
+        <p className="mb-4 text-[14px] text-secondary">{caption}</p>
         <MetricStrip
           items={[
             { label: "Сумма договора", value: formatMoney(contract.totalAmount, contract.currency) },
@@ -260,14 +260,14 @@ function ContractView({ state, contract }: { state: DemoState; contract: Contrac
             { label: "Остаток", value: formatMoney(facts.remaining, contract.currency) },
           ]}
         />
-        <h3 className="mb-2 text-[13px] font-medium text-ink">График</h3>
+        <h3 className="mb-2 text-[13px] font-semibold text-ink">График</h3>
         <DataTable
           rows={schedule}
           columns={columns}
           getRowId={(row) => row.id}
           empty={contract.status === "completed" ? "Договор закрыт, графика рассрочки нет" : "Строк графика нет"}
         />
-        <h3 className="mt-4 mb-2 text-[13px] font-medium text-ink">Ход строительства</h3>
+        <h3 className="mb-2 mt-6 text-[13px] font-semibold text-ink">Ход строительства</h3>
         {block?.showProgressToBuyers ? (
           <MetricStrip
             wide
@@ -282,8 +282,8 @@ function ContractView({ state, contract }: { state: DemoState; contract: Contrac
           <p className="text-[13px] leading-5 text-secondary">Застройщик не опубликовал ход строительства.</p>
         )}
         {charges.length > 0 ? (
-          <div className="mt-4">
-            <h3 className="mb-2 text-[13px] font-medium text-ink">Квартплата, сомони</h3>
+          <div className="mt-6">
+            <h3 className="mb-2 text-[13px] font-semibold text-ink">Квартплата, сомони</h3>
             <DataTable rows={charges} columns={HOUSING_COLUMNS} getRowId={(row) => row.id} empty="Начислений нет" />
           </div>
         ) : null}
@@ -320,7 +320,7 @@ export function BuyerCabinet({ clientId, portalState }: { clientId: string; port
 
   if (!client) {
     return (
-      <section className="max-w-md border border-line px-4 py-5" style={{ borderRadius: 6 }}>
+      <section className="max-w-md border-t border-ink py-4">
         <p className="text-[13px] leading-5 text-secondary">Карточка покупателя не найдена. Войдите снова.</p>
         <Button className="mt-3" variant="secondary" onClick={logout}>
           Выйти
@@ -345,7 +345,7 @@ export function BuyerCabinet({ clientId, portalState }: { clientId: string; port
       ) : (
         contracts.map((contract) => <ContractView key={contract.id} state={state} contract={contract} />)
       )}
-      <h2 className="mb-2 text-[15px] font-semibold tracking-tight text-ink">Платежи</h2>
+      <h2 className="mb-3 border-t border-ink pt-3 font-display text-[20px] font-normal tracking-[-0.03em] text-ink">Платежи</h2>
       {hasVoid ? (
         <p className="mb-2 text-[12px] leading-5 text-muted">Отменённые платежи показаны в списке и не входят в оплачено и остаток.</p>
       ) : null}

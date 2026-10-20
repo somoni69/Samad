@@ -146,7 +146,7 @@ export function Modal({
   if (!present) return null;
   return createPortal(
     <div
-      className="wedom-modal fixed inset-0 z-50 flex items-start justify-center overflow-hidden bg-ink/40 px-3 py-3 sm:px-6 sm:py-8"
+      className="wedom-modal fixed inset-0 z-50 flex items-start justify-center overflow-hidden bg-scrim px-3 py-3 sm:px-6 sm:py-8"
       data-state={open ? "open" : "closed"}
       role="presentation"
       onPointerDown={(event) => {
@@ -174,7 +174,7 @@ export function Modal({
             type="button"
             onClick={onClose}
             aria-label="Закрыть"
-            className="-mr-2 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-[6px] text-secondary hover:bg-canvas hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-navy"
+            className="-mr-2 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-[2px] text-secondary hover:bg-canvas hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-navy"
           >
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" aria-hidden="true">
               <path d="m6 6 12 12M18 6 6 18" />

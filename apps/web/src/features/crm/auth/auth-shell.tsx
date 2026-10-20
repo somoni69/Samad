@@ -1,16 +1,44 @@
 import Link from "next/link";
-import type { CSSProperties, ReactNode } from "react";
+import type { ReactNode } from "react";
 import { TextField } from "@wedom/ui";
 import { Wordmark } from "@/components/brand/wordmark";
+import { Photo } from "@/components/media/photo";
+import { ThemeToggle } from "@/components/theme/theme-toggle";
 
 export const AUTH_ERROR_ID = "crm-auth-error";
 
-const cardStyle: CSSProperties = {
-  borderRadius: 6,
-  boxShadow: "0 8px 24px rgba(17, 19, 21, 0.08)",
-};
+/**
+ * Разворот входа: слева форма на бумаге (логотип, переключатель темы), справа фото дома в сумерках.
+ * Уже 900px фото убирается, форма занимает экран. Лицензия фото — .superdesign/design-system.md § Imagery.
+ */
+function AuthFrame({ children }: { children: ReactNode }) {
+  return (
+    <main className="grid min-h-screen bg-canvas min-[900px]:grid-cols-[minmax(0,1fr)_minmax(0,0.85fr)]">
+      <div className="flex min-h-screen min-w-0 flex-col px-5 pb-6 pt-4 sm:px-10 sm:pt-6">
+        <div className="flex items-center justify-between gap-3">
+          <Link href="/" aria-label="Samad — на главную" className="inline-flex min-h-11 items-center">
+            <Wordmark size={24} />
+          </Link>
+          <ThemeToggle />
+        </div>
+        <div className="flex flex-1 items-center justify-center py-10">{children}</div>
+      </div>
+      <figure className="relative hidden overflow-hidden bg-subtle min-[900px]:block">
+        <Photo
+          name="tower-dusk"
+          widths={[800, 1400, 2200]}
+          sizes="(min-width: 900px) 46vw, 1px"
+          className="absolute inset-0 h-full w-full object-cover"
+        />
+        <figcaption className="absolute bottom-4 right-4 bg-[oklch(0.16_0.006_70/0.72)] px-2 py-1 text-[11px] leading-4 text-[oklch(0.94_0.008_85)]">
+          Фото: Aalo Lens / Unsplash
+        </figcaption>
+      </figure>
+    </main>
+  );
+}
 
-/** The single card used by both auth screens: wordmark, 20px heading, quiet utility footer. */
+/** Экран входа и регистрации: заголовок Unbounded, форма, тихий подвал со ссылками. */
 export function AuthCard({
   title,
   description,
@@ -25,48 +53,37 @@ export function AuthCard({
   children: ReactNode;
 }) {
   return (
-    <main className="flex min-h-screen items-center justify-center bg-canvas px-4 py-8">
-      <section
-        aria-labelledby="crm-auth-title"
-        className={`w-full border border-line bg-surface p-6 ${width === "md" ? "max-w-sm md:max-w-md" : "max-w-sm"}`}
-        style={cardStyle}
-      >
-        <Wordmark size={28} />
-        <h1 id="crm-auth-title" className="mt-4 text-[20px] font-semibold tracking-[-0.02em] text-ink">
+    <AuthFrame>
+      <section aria-labelledby="crm-auth-title" className={`w-full ${width === "md" ? "max-w-[440px]" : "max-w-[380px]"}`}>
+        <h1 id="crm-auth-title" className="font-display text-[30px] font-light leading-[1.08] tracking-[-0.04em] text-ink [text-wrap:balance] sm:text-[34px]">
           {title}
         </h1>
-        <div className="mt-1 text-[13px] leading-5 text-secondary">{description}</div>
-        <div className="mt-4">{children}</div>
-        <div className="mt-5 border-t border-line pt-4 text-center text-[13px] leading-5">
+        <div className="mt-3 text-[14px] leading-[1.55] text-secondary">{description}</div>
+        <div className="mt-7">{children}</div>
+        <div className="mt-7 flex flex-wrap items-center justify-between gap-x-4 border-t border-line pt-3 text-[13px] leading-5">
           {footer ? <div>{footer}</div> : null}
-          <p className={footer ? "mt-1" : undefined}>
-            <Link
-              href="/"
-              className="inline-flex min-h-11 items-center text-muted transition-colors duration-[120ms] ease-[var(--ease-out)] hover:text-ink md:min-h-0"
-            >
-              На главную
-            </Link>
-          </p>
+          <Link
+            href="/"
+            className="inline-flex min-h-11 items-center text-muted transition-colors duration-[120ms] ease-[var(--ease-out)] hover:text-ink md:min-h-0"
+          >
+            На главную
+          </Link>
         </div>
       </section>
-    </main>
+    </AuthFrame>
   );
 }
 
 /** Pre-hydration frame for the Suspense boundary around useSearchParams. */
 export function AuthFallback({ width = "sm" }: { width?: "sm" | "md" }) {
   return (
-    <main className="flex min-h-screen items-center justify-center bg-canvas px-4 py-8">
-      <div
-        className={`w-full border border-line bg-surface p-6 ${width === "md" ? "max-w-sm md:max-w-md" : "max-w-sm"}`}
-        style={cardStyle}
-      >
-        <Wordmark size={28} />
-        <p className="mt-4 text-[13px] leading-5 text-secondary" role="status" aria-live="polite">
+    <AuthFrame>
+      <div className={`w-full ${width === "md" ? "max-w-[440px]" : "max-w-[380px]"}`}>
+        <p className="text-[14px] leading-5 text-secondary" role="status" aria-live="polite">
           Загружаю…
         </p>
       </div>
-    </main>
+    </AuthFrame>
   );
 }
 
@@ -74,7 +91,7 @@ export function AuthFooterLink({ href, children }: { href: string; children: Rea
   return (
     <Link
       href={href}
-      className="inline-flex min-h-11 items-center font-medium text-navy underline-offset-2 transition-colors duration-[120ms] ease-[var(--ease-out)] hover:text-navy-hover hover:underline md:min-h-0"
+      className="inline-flex min-h-11 items-center font-medium text-navy underline decoration-[var(--c-wash-line)] underline-offset-[0.3em] transition-colors duration-[120ms] ease-[var(--ease-out)] hover:text-navy-hover hover:decoration-current md:min-h-0"
     >
       {children}
     </Link>
@@ -95,7 +112,7 @@ export function AuthNotice({ children }: { children: ReactNode }) {
     <p
       role="status"
       className="border border-tint-line bg-tint px-3 py-2 text-[13px] leading-5 text-secondary"
-      style={{ borderRadius: 6 }}
+      style={{ borderRadius: 2 }}
     >
       {children}
     </p>
@@ -107,7 +124,7 @@ export function DevCodeHint({ code }: { code: string }) {
     <p
       role="status"
       className="border border-tint-line bg-tint px-3 py-2 text-[13px] leading-5 text-secondary"
-      style={{ borderRadius: 6 }}
+      style={{ borderRadius: 2 }}
     >
       Тестовый стенд: код <span className="num font-medium text-ink">{code}</span>
     </p>

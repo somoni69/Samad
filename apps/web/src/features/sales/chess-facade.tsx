@@ -5,6 +5,11 @@ import type { Unit, UnitStatus } from "@wedom/shared";
 import { AVAILABLE_MARKER, UNIT_PAINT } from "@/features/sales/labels";
 import { DEFAULT_FACADE_FIT, clampFacadeFit, isDefaultFacadeFit, type FacadeFit } from "@/features/sales/facade-fit";
 
+// Цвета чертежа — токены темы (globals.css): атрибуты SVG не понимают var(), поэтому через style.
+// Накладки поверх загруженного фото фасада (линии калибровки, подсветка этажа, ярлыки «Верх»/«Низ»)
+// остаются белыми/чёрными: фото не меняется вместе с темой.
+const INK = { roof: "var(--c-ink-2)", body: "var(--c-paper-2)", line: "var(--c-field)", pier: "var(--c-rule-2)", hot: "var(--c-paper-3)", mark: "var(--c-accent)", label: "var(--c-ink-3)", slab: "var(--c-rule)", ground: "var(--c-rule-2)", door: "var(--c-ink-3)" };
+
 const FLOOR_H = 36;
 const ROOF_H = 22;
 const GROUND_H = 12;
@@ -142,8 +147,8 @@ export function ChessFacade({
         onPointerCancel={() => setDrag(null)}
         onLostPointerCapture={() => setDrag(null)}
       >
-        <polygon points={`${left},${ROOF_H} ${left + 16},4 ${left + innerW - 16},4 ${left + innerW},${ROOF_H}`} fill={facadeImageUrl ? "#122440" : "#2B5ED3"} />
-        <rect x={left} y={ROOF_H - 4} width={innerW} height={4} fill="#122440" />
+        <polygon points={`${left},${ROOF_H} ${left + 16},4 ${left + innerW - 16},4 ${left + innerW},${ROOF_H}`} style={{ fill: INK.roof }} />
+        <rect x={left} y={ROOF_H - 4} width={innerW} height={4} style={{ fill: INK.roof }} />
         {facadeImageUrl ? (
           <image
             href={photoSrc ?? facadeImageUrl}
@@ -154,12 +159,12 @@ export function ChessFacade({
             preserveAspectRatio={ratio ? "xMidYMid meet" : "xMidYMid slice"}
           />
         ) : (
-          <rect x={left} y={ROOF_H} width={innerW} height={imageH} fill="#F4F6FA" stroke="#2B5ED3" strokeWidth={1.5} />
+          <rect x={left} y={ROOF_H} width={innerW} height={imageH} strokeWidth={1.2} style={{ fill: INK.body, stroke: INK.line }} />
         )}
         {facadeImageUrl
           ? null
           : Array.from({ length: Math.max(0, entrances - 1) }, (_, index) => (
-              <rect key={index} x={left + (index + 1) * entranceW + index * pier} y={ROOF_H} width={pier} height={imageH} fill="#2B5ED3" />
+              <rect key={index} x={left + (index + 1) * entranceW + index * pier} y={ROOF_H} width={pier} height={imageH} style={{ fill: INK.pier }} />
             ))}
         {Array.from({ length: floors }, (_, index) => {
           const floor = floors - index;
@@ -168,12 +173,12 @@ export function ChessFacade({
           const hot = hover === floor || activeFloor === floor;
           return (
             <g key={floor}>
-              {!facadeImageUrl && hot ? <rect x={left} y={bandTop} width={innerW} height={floorH} fill="#ECEEF1" /> : null}
-              {activeFloor === floor ? <rect x={left} y={bandTop} width={3} height={floorH} fill="#B84A27" /> : null}
+              {!facadeImageUrl && hot ? <rect x={left} y={bandTop} width={innerW} height={floorH} style={{ fill: INK.hot }} /> : null}
+              {activeFloor === floor ? <rect x={left} y={bandTop} width={3} height={floorH} style={{ fill: INK.mark }} /> : null}
               {facadeImageUrl && activeFloor === floor ? (
                 <rect x={left} y={bandTop} width={innerW} height={floorH} fill="#FFFFFF" fillOpacity={0.38} pointerEvents="none" />
               ) : null}
-              <text className="num" x={8} y={bandCenter} dominantBaseline="middle" fontSize={floorH < 18 ? 9 : 11} fill="#4A5058">
+              <text className="num" x={8} y={bandCenter} dominantBaseline="middle" fontSize={floorH < 18 ? 9 : 11} style={{ fill: INK.label }}>
                 {floor}
               </text>
               {facadeImageUrl
@@ -204,7 +209,7 @@ export function ChessFacade({
                     );
                   })}
               {facadeImageUrl ? null : (
-                <line x1={left} x2={left + innerW} y1={bandTop + floorH} y2={bandTop + floorH} stroke="#D8DCE2" />
+                <line x1={left} x2={left + innerW} y1={bandTop + floorH} y2={bandTop + floorH} style={{ stroke: INK.slab }} />
               )}
               <rect
                 x={left}
@@ -255,8 +260,8 @@ export function ChessFacade({
             <FitHandle edge="bottom" label="Низ" x={left} width={innerW} y={regionTop + regionHeight} onStart={startDrag("bottom")} />
           </>
         ) : null}
-        <rect x={left} y={ROOF_H + imageH} width={innerW} height={3} fill="#B84A27" />
-        <rect x={LABEL_W} y={ROOF_H + imageH + 3} width={innerW + PAD_X * 2} height={GROUND_H} fill="#8C95A2" />
+        <rect x={left} y={ROOF_H + imageH} width={innerW} height={3} style={{ fill: INK.ground }} />
+        <rect x={LABEL_W} y={ROOF_H + imageH + 3} width={innerW + PAD_X * 2} height={GROUND_H} style={{ fill: INK.hot, stroke: INK.pier }} />
       </svg>
       <div className="mt-2 flex h-8 items-center text-[13px] text-secondary">
         {canEdit ? (
@@ -293,8 +298,8 @@ function FitHandle({
   return (
     <g onPointerDown={onStart} style={{ cursor: "ns-resize" }} data-edge={edge}>
       <rect x={x} y={y - 10} width={width} height={20} fill="transparent" />
-      <line x1={x} x2={x + width} y1={y} y2={y} stroke="#B84A27" strokeWidth={2} strokeDasharray="6 4" pointerEvents="none" />
-      <rect x={cx - 40} y={y - 12} width={80} height={24} rx={4} fill="#111315" fillOpacity={0.88} />
+      <line x1={x} x2={x + width} y1={y} y2={y} strokeWidth={2} strokeDasharray="6 4" pointerEvents="none" style={{ stroke: INK.mark }} />
+      <rect x={cx - 40} y={y - 12} width={80} height={24} rx={2} fill="#111315" fillOpacity={0.88} />
       <text x={cx} y={y + 0.5} textAnchor="middle" dominantBaseline="middle" fontSize={11} fill="#FFFFFF" pointerEvents="none">
         {label}
       </text>
@@ -328,12 +333,12 @@ function EntranceWindows({
         const wx = start + index * (winW + gap);
         return (
           <g key={unit.id}>
-            <rect x={wx} y={winY} width={winW} height={winH} fill={paint.background} stroke={paint.border} />
-            {unit.status === "available" ? <rect x={wx} y={winY} width={2} height={winH} fill={AVAILABLE_MARKER} /> : null}
+            <rect x={wx} y={winY} width={winW} height={winH} style={{ fill: paint.background, stroke: paint.border }} />
+            {unit.status === "available" ? <rect x={wx} y={winY} width={2} height={winH} style={{ fill: AVAILABLE_MARKER }} /> : null}
           </g>
         );
       })}
-      {floor === 1 ? <rect x={x + width / 2 - 9} y={y + FLOOR_H - 16} width={18} height={16} fill="#2B5ED3" /> : null}
+      {floor === 1 ? <rect x={x + width / 2 - 9} y={y + FLOOR_H - 16} width={18} height={16} style={{ fill: INK.door }} /> : null}
     </g>
   );
 }

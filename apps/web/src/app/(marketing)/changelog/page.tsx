@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { formatDate, RELEASES } from "@wedom/shared";
-import { ActionLink, CARD_SHADOW, CtaBand, MarketingHero, Section, TextLink } from "@/features/marketing/frame";
+import { ActionLink, CtaBand, MarketingHero, Section, TextLink } from "@/features/marketing/frame";
 
 export const metadata: Metadata = {
   title: "Журнал обновлений",
@@ -62,14 +62,14 @@ export default function ChangelogPage() {
         }
         aside={
           latest ? (
-            <div className="border border-line bg-surface p-5" style={{ borderRadius: 6, boxShadow: CARD_SHADOW }}>
+            <div className="border-t border-strong pt-5">
               <div className="flex items-baseline justify-between gap-3">
-                <span className="text-[13px] text-secondary">Последняя запись</span>
+                <span className="text-[14px] text-secondary">Последняя запись</span>
                 <span className="num text-[13px] text-muted">{formatDate(latest.date)}</span>
               </div>
-              <div className="num mt-3 text-[40px] font-medium leading-none tracking-[-0.02em] text-navy">{latest.version}</div>
-              <div className="mt-3 text-[16px] font-semibold tracking-[-0.01em] text-ink">{latest.title}</div>
-              <p className="mt-1 text-[14px] leading-6 text-secondary">{latest.points[0]}</p>
+              <div className="mkt-display mt-3 text-[3rem] leading-none text-accent">{latest.version}</div>
+              <div className="mt-4 text-[18px] font-semibold tracking-[-0.01em] text-ink">{latest.title}</div>
+              <p className="mt-1 text-[15px] leading-7 text-secondary">{latest.points[0]}</p>
             </div>
           ) : null
         }
@@ -80,19 +80,19 @@ export default function ChangelogPage() {
             <li key={entry.version} className="relative grid grid-cols-[20px_minmax(0,1fr)] gap-4 pb-6 last:pb-0 md:grid-cols-[96px_20px_minmax(0,1fr)]">
               <div className="num hidden pt-4 text-right text-[12px] text-muted md:block">{formatDate(entry.date)}</div>
               <div className="relative">
-                <span className={`absolute left-1/2 top-[19px] z-10 h-3 w-3 -translate-x-1/2 border-2 ${index === 0 ? "border-navy bg-navy" : "border-strong bg-surface"}`} style={{ borderRadius: 6 }} />
+                <span className={`absolute left-1/2 top-[19px] z-10 h-3 w-3 -translate-x-1/2 border-2 ${index === 0 ? "border-accent bg-accent" : "border-strong bg-canvas"}`} style={{ borderRadius: 2 }} />
                 {index < entries.length - 1 ? <span className="absolute -bottom-6 left-1/2 top-[25px] w-px -translate-x-1/2 bg-line" aria-hidden /> : null}
               </div>
-              <div className="min-w-0 border border-line bg-surface p-4 md:p-5" style={{ borderRadius: 6, boxShadow: CARD_SHADOW }}>
+              <div className="min-w-0 border-t border-line pb-2 pt-4">
                 <div className="flex items-baseline justify-between gap-3">
-                  <h3 className="text-[16px] font-semibold tracking-[-0.01em] text-ink">{entry.title}</h3>
-                  <span className="num shrink-0 border border-line bg-canvas px-2 py-0.5 text-[12px] text-secondary" style={{ borderRadius: 4 }}>
+                  <h3 className="text-[18px] font-semibold tracking-[-0.01em] text-ink">{entry.title}</h3>
+                  <span className="num shrink-0 border border-line px-2 py-0.5 text-[12px] text-secondary">
                     {entry.version}
                   </span>
                 </div>
                 <div className="num mt-1 text-[12px] text-muted md:hidden">{formatDate(entry.date)}</div>
                 {entry.points.map((point) => (
-                  <p key={point} className="mt-2 text-[14px] leading-6 text-secondary">
+                  <p key={point} className="mt-2 text-[15px] leading-7 text-secondary">
                     {point}
                   </p>
                 ))}

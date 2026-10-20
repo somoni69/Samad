@@ -54,7 +54,7 @@ export default function PricingDetailsPage() {
       <Section title="Два примера">
         <Sheet>
           <table className="w-full text-left text-[13px]">
-            <thead className="bg-subtle text-[12px] font-medium text-secondary">
+            <thead className="whitespace-nowrap border-b border-strong text-[12px] font-medium text-muted">
               <tr>
                 {["Квартир в стройке", "Расчёт", "Минимум", "К оплате"].map((cell) => (
                   <th key={cell} className="h-9 px-2 font-medium">
@@ -110,7 +110,7 @@ export default function PricingDetailsPage() {
         <div className="mt-4">
           <Sheet>
             <table className="w-full min-w-[640px] text-left text-[13px]">
-              <thead className="bg-subtle text-[12px] font-medium text-secondary">
+              <thead className="whitespace-nowrap border-b border-strong text-[12px] font-medium text-muted">
                 <tr>
                   {["Этап", "В стройке", "Сдано", "Расчёт", "К оплате"].map((cell) => (
                     <th key={cell} className="h-9 px-2 font-medium">

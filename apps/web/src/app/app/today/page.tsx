@@ -99,8 +99,8 @@ export default function TodayPage() {
           {showDone ? "Выполненные на доске." : "Выполненные скрыты."} Перетащите карточку в другую колонку, и срок перенесётся сам.
         </span>
       </FilterBar>
-      <div className="overflow-x-auto pb-1">
-        <div className="grid gap-3" style={{ gridTemplateColumns: "repeat(6, minmax(200px, 1fr))", minWidth: 1200 }}>
+      <div className="task-board-scroll overflow-x-auto pb-1">
+        <div className="task-board">
           {BUCKETS.map((bucket) => {
             const items = visible
               .filter((task) => task.bucket === bucket.id)
@@ -127,15 +127,15 @@ export default function TodayPage() {
                   if (task && task.bucket !== bucket.id) void run(actions.moveTask(task.id, bucket.id));
                 }}
                 className={`min-h-24 p-1 transition-colors duration-[120ms] ${overBucket === bucket.id && dragId ? "border border-navy bg-tint" : "border border-transparent"}`}
-                style={{ borderRadius: 6 }}
+                style={{ borderRadius: 2 }}
               >
                 <div className={`mb-2.5 flex items-center justify-between px-0.5 text-[12px] font-semibold ${bucket.id === "overdue" ? "text-bad-ink" : "text-secondary"}`}>
                   <span>{bucket.label}</span>
-                  <span className={`num min-w-5 rounded-full px-1.5 text-center text-[11px] font-medium leading-5 ${bucket.id === "overdue" && items.length ? "bg-bad-bg text-bad-ink" : "bg-subtle text-secondary"}`}>{items.length}</span>
+                  <span className={`num min-w-5 rounded-[2px] px-1.5 text-center text-[11px] font-medium leading-5 ${bucket.id === "overdue" && items.length ? "bg-bad-bg text-bad-ink" : "bg-subtle text-secondary"}`}>{items.length}</span>
                 </div>
                 <div className="flex flex-col gap-2">
                   {items.length === 0 ? (
-                    <div className="flex flex-col items-center gap-1.5 border border-dashed border-line px-2 py-5 text-center text-[12px] text-muted" style={{ borderRadius: 8 }}>
+                    <div className="flex flex-col items-center gap-1.5 border border-dashed border-line px-2 py-5 text-center text-[12px] text-muted" style={{ borderRadius: 2 }}>
                       <ClipboardList size={16} aria-hidden />
                       Нет задач
                     </div>
@@ -161,11 +161,11 @@ export default function TodayPage() {
                           data-dragging={dragId === task.id}
                           className={`task-card ${can.edit ? "cursor-grab active:cursor-grabbing" : ""}`}
                         >
-                          <div className="flex items-center justify-between gap-2">
+                          <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
                             <span className="task-chip" data-tone={task.category}>
-                              <span className="min-w-0 truncate">{CATEGORY_LABEL[task.category]}</span>
+                              {CATEGORY_LABEL[task.category]}
                             </span>
-                            <span className="task-chip num shrink-0" data-tone={overdue ? "overdue" : "date"}>
+                            <span className="task-chip num ml-auto shrink-0" data-tone={overdue ? "overdue" : "date"}>
                               <CalendarDays size={11} aria-hidden />
                               {formatDate(task.dueDate)}
                             </span>

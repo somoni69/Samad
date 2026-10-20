@@ -19,6 +19,7 @@ import {
 } from "@wedom/shared";
 import { Wordmark } from "@/components/brand/wordmark";
 import { NavIcon } from "@/components/shell/nav-icons";
+import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { loadScope, setScope } from "@/lib/project-scope";
 import { usePermissions } from "@/lib/permissions";
 import { RouteWarmup } from "@/components/shell/route-warmup";
@@ -249,7 +250,7 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
       <div className="flex min-h-screen items-center justify-center bg-canvas px-4">
         <form
           className="w-full max-w-sm border border-line bg-surface p-6"
-          style={{ borderRadius: 6, boxShadow: "0 8px 24px rgba(17, 19, 21, 0.08)" }}
+          style={{ borderRadius: 2, boxShadow: "0 8px 24px rgba(17, 19, 21, 0.08)" }}
           onSubmit={async (event) => {
             event.preventDefault();
             if (signingIn) return;
@@ -286,7 +287,7 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
     <div className="erp-shell flex min-h-screen bg-canvas">
       <RouteWarmup hrefs={hrefs} />
       <a href="#workspace" className="skip-link">Перейти к содержимому</a>
-      <div className="erp-backdrop fixed inset-0 z-30 bg-ink/35 md:hidden" data-open={menuOpen} onClick={() => setMenuOpen(false)} aria-hidden />
+      <div className="erp-backdrop fixed inset-0 z-30 bg-scrim md:hidden" data-open={menuOpen} onClick={() => setMenuOpen(false)} aria-hidden />
       {pinned ? null : <div className="erp-edge print:hidden" onMouseEnter={onEdgeEnter} onMouseLeave={() => clearTimeout(edgeTimer.current)} aria-hidden />}
       <aside
         ref={sidebarRef}
@@ -300,7 +301,7 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
         onBlurCapture={(event) => {
           if (!event.currentTarget.contains(event.relatedTarget as Node | null)) scheduleHide();
         }}
-        className="erp-sidebar fixed inset-y-0 left-0 z-40 flex h-dvh shrink-0 flex-col border-r border-line bg-surface print:hidden"
+        className="erp-sidebar fixed inset-y-0 left-0 z-40 flex h-dvh shrink-0 flex-col border-r border-line bg-canvas print:hidden"
       >
         <div className="border-b border-line px-3 pb-3.5 pt-4">
           <div className="sidebar-brand flex items-center justify-between gap-2">
@@ -336,12 +337,12 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
               ))}
             </Select>
           </label>
-          <dl className="sidebar-detail mt-3 divide-y divide-line overflow-hidden rounded-lg border border-line bg-canvas text-[11px] leading-4 text-secondary">
-            <div className="flex items-center justify-between gap-2 px-2.5 py-2">
+          <dl className="sidebar-detail mt-3 divide-y divide-line border-y border-line text-[12px] leading-4 text-secondary">
+            <div className="flex items-center justify-between gap-2 px-0.5 py-2">
               <dt>USD / TJS</dt>
               <dd className="num text-[12px] font-medium text-ink">{rate ? formatRate(rate.buyUsdToTjs) : "—"}</dd>
             </div>
-            <div className="flex items-center justify-between gap-2 px-2.5 py-2">
+            <div className="flex items-center justify-between gap-2 px-0.5 py-2">
               <dt>Лицензия · {license.activeUnits} кв.</dt>
               <dd className="num text-[12px] font-medium text-ink">{license.annual.toLocaleString("ru-RU")} с.</dd>
             </div>
@@ -363,7 +364,7 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
                   type="button"
                   onClick={() => toggleGroup(group.id)}
                   aria-expanded={!closedGroups.includes(group.id)}
-                  className="sidebar-detail group/head flex h-9 w-full items-center justify-between rounded-md px-2.5 text-[13px] font-semibold text-muted transition-colors duration-100 hover:text-ink"
+                  className="sidebar-detail group/head flex h-9 w-full items-center justify-between rounded-[2px] px-2.5 text-[13px] font-semibold text-muted transition-colors duration-100 hover:text-ink"
                 >
                   <span>{group.title}</span>
                   <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" aria-hidden className={`transition-transform duration-200 ease-out ${closedGroups.includes(group.id) ? "-rotate-90" : ""}`}><path d="M6 9l6 6 6-6" /></svg>
@@ -390,7 +391,7 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
                             <span className="sidebar-detail truncate">{item.title}</span>
                           </span>
                           {item.key === "notifications" && unread > 0 ? (
-                            <span className="sidebar-detail num rounded-full bg-bad-bg px-1.5 text-[11px] font-medium leading-5 text-bad-ink">{critical || unread}</span>
+                            <span className="sidebar-detail num rounded-[2px] bg-bad-bg px-1.5 text-[11px] font-medium leading-5 text-bad-ink">{critical || unread}</span>
                           ) : null}
                         </Link>
                       );
@@ -402,7 +403,7 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
           })}
         </nav>
         <div ref={profileRef} className="relative border-t border-line p-2">
-            <div id="profile-menu" inert={!profileOpen} data-open={profileOpen} className="erp-profile-pop absolute bottom-full left-2 mb-2 w-[232px] rounded-lg border border-line bg-surface p-2" style={{ boxShadow: "var(--shadow-popover)" }}>
+            <div id="profile-menu" inert={!profileOpen} data-open={profileOpen} className="erp-profile-pop absolute bottom-full left-2 mb-2 w-[232px] rounded-[2px] border border-line bg-surface p-2" style={{ boxShadow: "var(--shadow-popover)" }}>
               {apiBacked || live ? null : (
                 <label className="flex flex-col gap-1 px-1 text-[11px] text-secondary">
                   Роль демо
@@ -415,20 +416,20 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
                   </Select>
                 </label>
               )}
-              <button type="button" onClick={() => setPasswordOpen(true)} className="mt-2 h-11 w-full border border-line text-[13px] text-ink transition-colors duration-100 hover:bg-canvas md:h-8" style={{ borderRadius: 6 }}>
+              <button type="button" onClick={() => setPasswordOpen(true)} className="mt-2 h-11 w-full border border-line text-[13px] text-ink transition-colors duration-100 hover:bg-canvas md:h-8" style={{ borderRadius: 2 }}>
                 Сменить пароль
               </button>
               {apiBacked || live ? null : (
-                <button type="button" onClick={() => actions.reset()} className="mt-2 h-11 w-full border border-line text-[13px] text-ink transition-colors duration-100 hover:bg-canvas md:h-8" style={{ borderRadius: 6 }}>
+                <button type="button" onClick={() => actions.reset()} className="mt-2 h-11 w-full border border-line text-[13px] text-ink transition-colors duration-100 hover:bg-canvas md:h-8" style={{ borderRadius: 2 }}>
                   Сбросить демо
                 </button>
               )}
-              <button type="button" onClick={() => actions.logout()} className="mt-2 h-11 w-full text-[13px] text-secondary transition-colors duration-100 hover:bg-canvas hover:text-ink md:h-8" style={{ borderRadius: 6 }}>
+              <button type="button" onClick={() => actions.logout()} className="mt-2 h-11 w-full text-[13px] text-secondary transition-colors duration-100 hover:bg-canvas hover:text-ink md:h-8" style={{ borderRadius: 2 }}>
                 Выйти
               </button>
             </div>
-          <button ref={profileButtonRef} type="button" onClick={() => setProfileOpen((value) => !value)} aria-expanded={profileOpen} aria-controls="profile-menu" aria-label="Меню профиля" title="Меню профиля" className="flex h-12 w-full items-center gap-2.5 rounded-md px-1.5 text-left transition-colors duration-100 hover:bg-canvas">
-            <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-tint-line bg-tint text-[13px] font-semibold text-navy-hover" aria-hidden>
+          <button ref={profileButtonRef} type="button" onClick={() => setProfileOpen((value) => !value)} aria-expanded={profileOpen} aria-controls="profile-menu" aria-label="Меню профиля" title="Меню профиля" className="flex h-12 w-full items-center gap-2.5 rounded-[2px] px-1.5 text-left transition-colors duration-100 hover:bg-subtle">
+            <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[2px] border border-strong bg-surface text-[13px] font-semibold text-ink" aria-hidden>
               {(state.users.find((user) => user.id === state.sessionUserId)?.email ?? "?").charAt(0).toUpperCase()}
             </span>
             <span className="sidebar-detail min-w-0 flex-1">
@@ -440,7 +441,7 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
         </div>
       </aside>
       <div className="min-w-0 flex-1" inert={menuOpen}>
-        <header className="flex min-h-14 items-center gap-2 border-b border-line bg-surface px-3 py-1.5 text-[12px] text-secondary print:hidden md:gap-3 md:px-6">
+        <header className="sticky top-0 z-20 flex min-h-14 items-center gap-2 border-b border-line bg-canvas px-3 py-1.5 text-[13px] text-secondary print:hidden md:gap-3 md:px-8">
           <button
             ref={menuButtonRef}
             type="button"
@@ -459,8 +460,8 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
             <ChevronRight size={12} className="hidden shrink-0 text-strong md:block" aria-hidden />
             <span className="truncate font-medium text-ink">{activeModule?.title ?? "Главная"}</span>
           </div>
-          <span className="hidden shrink-0 items-center gap-1.5 rounded-md border border-line px-2 py-1 text-[11px] sm:inline-flex" title={!apiBacked && !live ? "Учебные данные в этом браузере. API не подключён." : "Данные компании из базы."}>
-            <span className="h-1.5 w-1.5 rounded-full bg-navy" aria-hidden />
+          <span className="hidden shrink-0 items-center gap-1.5 rounded-[2px] border border-strong px-2 py-1 text-[11px] sm:inline-flex" title={!apiBacked && !live ? "Учебные данные в этом браузере. API не подключён." : "Данные компании из базы."}>
+            <span className="h-1.5 w-1.5 bg-accent" aria-hidden />
             {!apiBacked && !live ? "Демо-режим" : "База компании"}
           </span>
           {hint ? (
@@ -471,9 +472,10 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
           <Button variant="ghost" className="shrink-0 px-2" onClick={refresh} disabled={refreshing} aria-label={refreshing ? "Обновляю данные" : "Обновить данные"} aria-busy={refreshing} title="Обновить данные">
             <RefreshCw size={15} className={refreshing ? "animate-spin" : ""} aria-hidden /><span className="hidden lg:inline">Обновить</span>
           </Button>
+          <ThemeToggle />
         </header>
         {!live && (!apiBacked || demoOnly.length > 0) ? (
-          <div className="border-b border-line px-4 py-2 text-[11px] leading-4 text-secondary print:hidden md:px-6">
+          <div className="border-b border-line px-4 py-2 text-[12px] leading-4 text-muted print:hidden md:px-8">
             {!apiBacked ? "Учебные данные в этом браузере: API не подключён. Сброс — в меню профиля." : `Часть разделов осталась на учебных данных: ${demoOnly.join(", ")}.`}
           </div>
         ) : null}
@@ -497,7 +499,7 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
             </ul>
           </Modal>
         ) : null}
-        <main id="workspace" tabIndex={-1} className="p-4 outline-none md:p-6">{children}</main>
+        <main id="workspace" tabIndex={-1} className="px-4 py-6 outline-none md:px-8 md:py-8">{children}</main>
       </div>
       {passwordOpen ? <PasswordModal onClose={() => setPasswordOpen(false)} /> : null}
     </div>

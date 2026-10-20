@@ -67,6 +67,7 @@ export default function NotificationsPage() {
       {
         id: "body",
         header: "Текст",
+        wrap: true,
         sortValue: (row) => row.body,
         cell: (row) => <span className={row.read ? "text-secondary" : "text-ink"}>{row.body}</span>,
       },

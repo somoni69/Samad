@@ -2,7 +2,7 @@
 
 import { useMemo, useState, type CSSProperties } from "react";
 import { TODAY, addMonths, buildEqualSchedule, formatDate, formatMoney } from "@wedom/shared";
-import { CARD_SHADOW, rangeFill } from "@/features/marketing/frame";
+import { rangeFill } from "@/features/marketing/frame";
 
 const ROW_LIMIT = 8;
 
@@ -15,11 +15,11 @@ export function ScheduleBuilder() {
   const last = rows[rows.length - 1];
 
   return (
-    <div className="border border-line bg-surface" style={{ borderRadius: 6, boxShadow: CARD_SHADOW }}>
+    <div className="border border-strong">
       <ul className="grid sm:grid-cols-2">
         <li className="border-line p-4 pb-1.5">
           <div className="flex items-baseline justify-between gap-3">
-            <span className="text-[11px] font-medium uppercase tracking-[0.08em] text-muted">Цена квартиры</span>
+            <span className="text-[13px] text-secondary">Цена квартиры</span>
             <span className="num shrink-0 whitespace-nowrap text-[15px] font-medium text-ink">{formatMoney(amount, "TJS")}</span>
           </div>
           <input
@@ -40,7 +40,7 @@ export function ScheduleBuilder() {
         </li>
         <li className="border-line border-t p-4 pb-1.5 sm:border-l sm:border-t-0">
           <div className="flex items-baseline justify-between gap-3">
-            <span className="text-[11px] font-medium uppercase tracking-[0.08em] text-muted">Срок рассрочки</span>
+            <span className="text-[13px] text-secondary">Срок рассрочки</span>
             <span className="num shrink-0 whitespace-nowrap text-[15px] font-medium text-ink">{months} мес</span>
           </div>
           <input
@@ -63,14 +63,14 @@ export function ScheduleBuilder() {
 
       <div className="border-t border-line px-4 pb-4 pt-3.5">
         <div className="flex items-baseline justify-between gap-3">
-          <span className="text-[11px] font-medium uppercase tracking-[0.08em] text-muted">
+          <span className="text-[13px] text-secondary">
             Предпросмотр графика · равными долями
           </span>
           <span className="num text-[12px] text-muted">{formatDate(rows[0].dueDate)}</span>
         </div>
         <table key={`${amount}-${months}`} className="wedom-swap mt-2 w-full text-[13px]">
           <thead>
-            <tr className="border-b border-line text-left text-[11px] uppercase tracking-[0.08em] text-muted">
+            <tr className="border-b border-strong text-left text-[12px] text-muted">
               <th className="py-1.5 font-medium">№</th>
               <th className="py-1.5 font-medium">Срок</th>
               <th className="py-1.5 text-right font-medium">План, с.</th>

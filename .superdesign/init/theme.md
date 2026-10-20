@@ -1,75 +1,36 @@
 # Theme
 
+Current system: v2 «Проект» (October 2026). The full spec lives in `.superdesign/design-system.md`;
+the source of truth for values is `apps/web/src/app/globals.css`.
+
 ## Tokens
 
-- canvas #F4F6FA, surface #FFFFFF, subtle #E8ECF3, line #E1E6EE, ink #0B0D12
-- secondary #4B5565, muted #7B8494
-- action #2B5ED3, hover #1E4BB5
-- Inter for UI, JetBrains Mono via .num for figures
-- radius 6 on buttons and panels
-- opaque surfaces, no blur, no gradient
+Tailwind token names stay as before (`canvas`, `surface`, `subtle`, `line`, `strong`, `field`, `ink`,
+`secondary`, `muted`, `navy`, `terra`/`accent`, `tint`, `scrim`, `primary-hover`) but now point at OKLCH
+custom properties `--c-*`, which switch with the theme:
 
-## globals.css
+| Role | Light «известняк» (`:root`) | Dark «графит» (`[data-theme="dark"]`) |
+| --- | --- | --- |
+| paper (`canvas`) | `oklch(0.975 0.005 85)` | `oklch(0.165 0.006 70)` |
+| paper-2 (`surface`) | `oklch(0.993 …)` | `oklch(0.198 …)` |
+| paper-3 (`subtle`) | `oklch(0.952 …)` | `oklch(0.235 …)` |
+| ink | `oklch(0.23 …)` | `oklch(0.94 …)` |
+| action (`navy`) — lapis | `oklch(0.5 0.13 262)` | `oklch(0.76 0.09 258)` |
+| accent (`terra`/`accent`) — brass | `oklch(0.62 0.09 76)` | `oklch(0.8 0.08 82)` |
 
-```css
-@import "tailwindcss";
+- Unit statuses: `--s-{free,res,ins,sold,over}-{bg,line,ink}`; reserved units add a 45° hatch.
+- Radius 2px everywhere (`--radius-*`), hairline rules instead of shadows; no blur, no gradients on UI.
+- Dark tokens are wrapped in `@media screen`: printing always uses the light set.
+- The landing (`.mkt`, root `data-theme="dark"`) is always dark and adds drawing tokens `--d-*`.
 
-@theme inline {
-  --font-sans: var(--font-inter), "Segoe UI", sans-serif;
-  --font-mono: var(--font-jetbrains), ui-monospace, monospace;
-  --color-canvas: #f4f6fa;
-  --color-surface: #ffffff;
-  --color-subtle: #e8ecf3;
-  --color-line: #e1e6ee;
-  --color-strong: #9aa3b2;
-  --color-ink: #0b0d12;
-  --color-secondary: #4b5565;
-  --color-muted: #7b8494;
-  --color-navy: #2b5ed3;
-  --color-navy-hover: #1e4bb5;
-  --color-terra: #b84a27;
-}
+## Type
 
-* {
-  scrollbar-width: thin;
-  scrollbar-color: #8c95a2 transparent;
-}
+- Unbounded (`--ff-display`, `font-display`) — page titles and landing headings, weight 300–400, roman only.
+- Golos Text (`--ff-body`, `font-sans`) — interface and body text.
+- Martian Mono (`--ff-num`, `.num`) — figures, width axis 87.5, tabular numerals.
 
-html,
-body {
-  background: #f4f6fa;
-  color: #0b0d12;
-}
+## Theme switching
 
-body {
-  font-family: var(--font-inter), "Segoe UI", sans-serif;
-  font-feature-settings: "cv11" on;
-  text-rendering: optimizeLegibility;
-}
-
-.num {
-  font-family: var(--font-jetbrains), ui-monospace, monospace;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: -0.01em;
-}
-
-::selection {
-  background: #2b5ed3;
-  color: #ffffff;
-}
-
-:focus-visible {
-  outline: 2px solid #2b5ed3;
-  outline-offset: 1px;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation: none !important;
-    transition: none !important;
-  }
-}
-
-```
+- `samad-theme` in localStorage: `light` | `dark`; absent = follow the system.
+- `THEME_SCRIPT` (`apps/web/src/lib/theme.ts`) sets `html[data-theme]` before first paint.
+- `ThemeToggle` (`apps/web/src/components/theme/theme-toggle.tsx`) — circular View Transition reveal, instant under reduced motion.

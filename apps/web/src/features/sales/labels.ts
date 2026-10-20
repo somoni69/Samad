@@ -1,7 +1,7 @@
 import type { LeadSource, LeadStage, PaymentType, Unit, UnitCategory, UnitStatus } from "@wedom/shared";
 
 // Modal lives in @wedom/ui, outside the Tailwind scan. Keep these tokens here so the overlay stacks above the journal.
-export const MODAL_LAYER = "z-50 bg-[#111315]/40";
+export const MODAL_LAYER = "z-50 bg-scrim";
 
 export const LEAD_STAGES: LeadStage[] = ["new", "progress", "showing", "reserve", "contract", "lost"];
 
@@ -14,13 +14,14 @@ export const STAGE_LABEL: Record<LeadStage, string> = {
   lost: "Отказ",
 };
 
+/** Метка этапа воронки — токены темы (globals.css), поэтому верна и в светлой, и в тёмной. */
 export const STAGE_MARK: Record<LeadStage, string> = {
-  new: "#94A3B8",
-  progress: "#1B365D",
-  showing: "#0369A1",
-  reserve: "#CA8A04",
-  contract: "#15803D",
-  lost: "#B91C1C",
+  new: "var(--c-field)",
+  progress: "var(--c-ink-2)",
+  showing: "var(--c-action)",
+  reserve: "var(--s-res-line)",
+  contract: "var(--s-sold-line)",
+  lost: "var(--c-bad)",
 };
 
 export const SOURCE_LABEL: Record<LeadSource, string> = {
@@ -80,14 +81,19 @@ export const SCHEDULE_TONE = {
   overdue: "overdue",
 } as const;
 
+/** Цвета клеток шахматки — переменные статусов (--s-*) из globals.css; переключаются темой. */
 export const UNIT_PAINT: Record<UnitStatus, { background: string; border: string; color: string }> = {
-  available: { background: "#FFFFFF", border: "#94A3B8", color: "#1E293B" },
-  reserved: { background: "#FEF9C3", border: "#CA8A04", color: "#713F12" },
-  installment: { background: "#E0F2FE", border: "#0369A1", color: "#0C4A6E" },
-  sold: { background: "#DCFCE7", border: "#15803D", color: "#14532D" },
+  available: { background: "var(--s-free-bg)", border: "var(--s-free-line)", color: "var(--s-free-ink)" },
+  reserved: { background: "var(--s-res-bg)", border: "var(--s-res-line)", color: "var(--s-res-ink)" },
+  installment: { background: "var(--s-ins-bg)", border: "var(--s-ins-line)", color: "var(--s-ins-ink)" },
+  sold: { background: "var(--s-sold-bg)", border: "var(--s-sold-line)", color: "var(--s-sold-ink)" },
 };
 
-export const AVAILABLE_MARKER = "#0F766E";
+/** Бронь читается штриховкой поверх тона — как на архитектурном чертеже. */
+export const RESERVED_HATCH = "repeating-linear-gradient(45deg, color-mix(in oklch, var(--s-res-line) 55%, transparent) 0 1px, transparent 1px 7px)";
+
+/** Свободная квартира отмечена тонкой латунной кромкой слева. */
+export const AVAILABLE_MARKER = "var(--c-accent)";
 
 export function unitRoomsLabel(unit: Pick<Unit, "category" | "rooms">): string {
   if (unit.category === "commercial") return "Коммерция";

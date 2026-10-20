@@ -42,6 +42,7 @@ const COLUMNS: DataColumn<SmsRow>[] = [
   {
     id: "body",
     header: "Текст",
+    wrap: true,
     sortValue: (row) => row.body,
     cell: (row) => row.body,
   },

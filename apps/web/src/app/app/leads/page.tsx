@@ -111,8 +111,8 @@ export default function LeadsPage() {
           </p>
           <Link
             href={`${base}/clients`}
-            className="mt-3 inline-flex h-8 items-center bg-navy px-3 text-[13px] font-medium text-white"
-            style={{ borderRadius: 4 }}
+            className="mt-3 inline-flex h-8 items-center bg-navy px-3 text-[13px] font-medium text-on-navy"
+            style={{ borderRadius: 2 }}
           >
             Открыть клиентов
           </Link>
@@ -159,7 +159,7 @@ export default function LeadsPage() {
                         aria-label={`Развернуть колонку ${STAGE_LABEL[stage]}`}
                         title="Развернуть"
                         className="flex min-h-40 flex-col items-center gap-2 border border-line bg-surface py-2 text-[13px] text-ink hover:bg-canvas"
-                        style={{ borderRadius: 6, borderTop: `2px solid ${STAGE_MARK[stage]}` }}
+                        style={{ borderRadius: 2, borderTop: `2px solid ${STAGE_MARK[stage]}` }}
                       >
                         <span className="num text-secondary">{items.length}</span>
                         <span className="font-medium" style={{ writingMode: "vertical-rl" }}>
@@ -197,7 +197,7 @@ export default function LeadsPage() {
                             aria-label={`Добавить лид в этап ${STAGE_LABEL[stage]}`}
                             title="Добавить лид"
                             className="grid h-11 w-11 place-items-center border border-line text-[15px] md:h-7 md:w-7 leading-none text-navy hover:bg-canvas"
-                            style={{ borderRadius: 4 }}
+                            style={{ borderRadius: 2 }}
                             onClick={() => {
                               setPresetStage(stage);
                               setOpen(true);
@@ -212,7 +212,7 @@ export default function LeadsPage() {
                             aria-label={`Свернуть колонку ${STAGE_LABEL[stage]}`}
                             title="Свернуть"
                             className="grid h-11 w-11 place-items-center border border-line text-[13px] md:h-7 md:w-7 leading-none text-secondary hover:bg-canvas"
-                            style={{ borderRadius: 4 }}
+                            style={{ borderRadius: 2 }}
                             onClick={() => toggleStage(stage)}
                           >
                             ‹
@@ -560,7 +560,7 @@ function LeadModal({ open, stage, onClose, onCreated }: { open: boolean; stage: 
             ))}
         </SelectField>
         {error ? (
-          <p className="col-span-2 border border-bad bg-bad-bg px-2 py-1.5 text-[13px] text-bad-ink" style={{ borderRadius: 4 }} role="alert">
+          <p className="col-span-2 border border-bad bg-bad-bg px-2 py-1.5 text-[13px] text-bad-ink" style={{ borderRadius: 2 }} role="alert">
             {error}
           </p>
         ) : null}

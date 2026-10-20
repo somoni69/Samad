@@ -17,13 +17,13 @@ import {
   sum2,
   unitById,
 } from "@wedom/shared";
-import { CARD_SHADOW, Section, Sheet, TextLink } from "@/features/marketing/frame";
+import { Section, Sheet, TextLink } from "@/features/marketing/frame";
 import { useDemo } from "@/lib/use-demo";
 
 function Progress({ value }: { value: number }) {
   return (
-    <div className="h-1.5 w-full bg-subtle" style={{ borderRadius: 3 }} role="presentation">
-      <div className="h-full bg-navy" style={{ width: `${Math.min(100, Math.max(0, value))}%`, borderRadius: 3 }} />
+    <div className="h-1.5 w-full bg-subtle" style={{ borderRadius: 2 }} role="presentation">
+      <div className="h-full bg-accent" style={{ width: `${Math.min(100, Math.max(0, value))}%`, borderRadius: 2 }} />
     </div>
   );
 }
@@ -33,7 +33,7 @@ export function DeveloperBlocks() {
   return (
     <Sheet>
       <table className="w-full min-w-[720px] text-left text-[13px]">
-        <thead className="bg-subtle text-[12px] font-medium text-secondary">
+        <thead className="whitespace-nowrap border-b border-strong text-[12px] font-medium text-muted">
           <tr>
             {["Объект", "Статус", "Этап", "Готовность", "Сдача", "Отставание"].map((cell) => (
               <th key={cell} className="h-10 px-3 font-medium">
@@ -79,7 +79,7 @@ export function DeveloperBlocks() {
 export function ReadinessPanel() {
   const state = useDemo();
   return (
-    <div className="border border-line bg-surface p-5" style={{ borderRadius: 6, boxShadow: CARD_SHADOW }}>
+    <div className="border border-strong p-5">
       <div className="text-[13px] font-medium text-ink">Готовность блоков</div>
       <ul className="mt-4 space-y-4">
         {state.blocks.map((block) => {
@@ -121,7 +121,7 @@ function Swatch({ status }: { status: string }) {
   return (
     <span
       className="inline-block h-4 w-6 shrink-0 border"
-      style={{ borderRadius: 3, background: tone.background, borderColor: tone.border, boxShadow: status === "available" ? "inset 2px 0 0 #0F766E" : undefined }}
+      style={{ borderRadius: 2, background: tone.background, borderColor: tone.border, boxShadow: status === "available" ? "inset 2px 0 0 var(--c-accent)" : undefined }}
     />
   );
 }
@@ -132,14 +132,14 @@ export function ChessStats() {
   const units = demoUnits(state);
   const counts = statusCounts(units);
   return (
-    <div className="border border-line bg-surface p-5" style={{ borderRadius: 6, boxShadow: CARD_SHADOW }}>
+    <div className="border border-strong p-5">
       <div className="flex items-baseline justify-between text-[13px]">
         <span className="font-medium text-ink">Блок А демо-стенда</span>
         <span className="num text-secondary">{units.length} помещ.</span>
       </div>
-      <div className="mt-4 grid grid-cols-2 gap-px border border-line bg-line" style={{ borderRadius: 6, overflow: "hidden" }}>
+      <div className="mt-4 grid grid-cols-2 gap-px border border-line bg-line" style={{ borderRadius: 2, overflow: "hidden" }}>
         {STATUSES.map((status) => (
-          <div key={status} className="bg-surface px-4 py-3">
+          <div key={status} className="bg-canvas px-4 py-3">
             <div className="flex items-center gap-2 text-[12px] text-secondary">
               <Swatch status={status} />
               {STATUS_LABEL[status]}
@@ -170,7 +170,7 @@ export function ChessSlice() {
 
   return (
     <div className="space-y-4">
-      <div className="w-fit max-w-full rounded-md border border-line bg-surface" style={{ boxShadow: CARD_SHADOW }}>
+      <div className="w-fit max-w-full border border-strong">
         <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b border-line px-4 py-3">
           <div className="text-[13px] text-secondary">
             Сетка блока, этажи <span className="num">1-{top}</span>
@@ -214,11 +214,11 @@ export function ChessSlice() {
                               className="flex h-8 items-center justify-center border text-[11px]"
                               style={{
                                 width: CELL,
-                                borderRadius: 4,
+                                borderRadius: 2,
                                 background: tone.background,
                                 borderColor: tone.border,
                                 color: tone.color,
-                                boxShadow: unit.status === "available" ? "inset 2px 0 0 #0F766E" : undefined,
+                                boxShadow: unit.status === "available" ? "inset 2px 0 0 var(--c-accent)" : undefined,
                               }}
                             >
                               <span className="num">{unit.unitNumber.slice(-2)}</span>
@@ -236,7 +236,7 @@ export function ChessSlice() {
       </div>
       <Sheet>
         <table className="w-full text-left text-[13px]">
-          <thead className="bg-subtle text-[12px] font-medium text-secondary">
+          <thead className="whitespace-nowrap border-b border-strong text-[12px] font-medium text-muted">
             <tr>
               {["Этаж", "Помещений", "В продаже", "В рассрочке", "Продано"].map((cell) => (
                 <th key={cell} className="h-10 px-3 font-medium">
@@ -289,9 +289,9 @@ export function InstallmentLive() {
         title="SMS и WhatsApp"
         intro="Напоминание за три дня, сообщение о просрочке и подтверждение оплаты берут сумму, дату и номер договора из графика."
       >
-        <ul className="rounded-md border border-line bg-surface" style={{ boxShadow: CARD_SHADOW }}>
+        <ul className="border-t border-strong">
           {state.smsTemplates.map((template) => (
-            <li key={template.id} className="border-b border-line p-4 last:border-b-0">
+            <li key={template.id} className="border-b border-line py-4">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-[14px] font-medium text-ink">{template.name}</span>
                 <Badge tone="neutral">{template.channel === "sms" ? "SMS" : "WhatsApp"}</Badge>
@@ -345,7 +345,7 @@ function ContractCard({
       </Sheet>
       <Sheet>
         <table className="w-full min-w-[520px] text-left text-[13px]">
-          <thead className="bg-subtle text-[12px] font-medium text-secondary">
+          <thead className="whitespace-nowrap border-b border-strong text-[12px] font-medium text-muted">
             <tr>
               {["№", "Дата", "План", "Оплачено", "Статус"].map((cell) => (
                 <th key={cell} className="h-9 px-2 font-medium">
@@ -465,7 +465,7 @@ export function HousingSlice() {
       </Sheet>
       <Sheet>
         <table className="w-full min-w-[640px] text-left text-[13px]">
-          <thead className="bg-subtle text-[12px] font-medium text-secondary">
+          <thead className="whitespace-nowrap border-b border-strong text-[12px] font-medium text-muted">
             <tr>
               {["Квартира", "Площадь", "Начислено", "Оплачено", "Долг"].map((cell) => (
                 <th key={cell} className="h-9 px-2 font-medium">
@@ -495,7 +495,7 @@ export function HousingSlice() {
       </p>
       <Sheet>
         <table className="w-full text-left text-[13px]">
-          <thead className="bg-subtle text-[12px] font-medium text-secondary">
+          <thead className="whitespace-nowrap border-b border-strong text-[12px] font-medium text-muted">
             <tr>
               {["Дата", "Заявка", "Статус"].map((cell) => (
                 <th key={cell} className="h-9 px-2 font-medium">
@@ -508,7 +508,7 @@ export function HousingSlice() {
             {state.housingRequests.map((request) => (
               <tr key={request.id} className="border-t border-line">
                 <td className="num h-9 px-2 whitespace-nowrap">{formatDateTime(request.at)}</td>
-                <td className="px-2">{request.text}</td>
+                <td className="px-2" data-wrap="">{request.text}</td>
                 <td className="px-2">
                   <Badge tone={request.status === "done" ? "sold" : "neutral"}>{request.status === "done" ? "Закрыта" : "Открыта"}</Badge>
                 </td>
@@ -544,7 +544,7 @@ export function RegionSlice() {
       </Sheet>
       <Sheet>
         <table className="w-full text-left text-[13px]">
-          <thead className="bg-subtle text-[12px] font-medium text-secondary">
+          <thead className="whitespace-nowrap border-b border-strong text-[12px] font-medium text-muted">
             <tr>
               <th className="h-9 px-2 font-medium">Счёт</th>
               <th className="h-9 px-2 font-medium">Валюта</th>
@@ -593,11 +593,11 @@ function Fact({
   tone?: "debt" | "ok";
   numeric?: boolean;
 }) {
-  const color = tone === "debt" ? "#7F1D1D" : tone === "ok" ? "#14532D" : undefined;
+  const color = tone === "debt" ? "var(--c-bad-ink)" : tone === "ok" ? "var(--c-ok-ink)" : undefined;
   return (
     <tr className="border-t border-line first:border-t-0">
-      <th className="h-9 px-2 text-left text-[13px] font-normal text-secondary">{label}</th>
-      <td className={numeric ? "num px-2 text-ink" : "px-2 text-ink"} style={color ? { color } : undefined}>
+      <th className="h-9 whitespace-nowrap px-2 text-left text-[13px] font-normal text-secondary">{label}</th>
+      <td className={numeric ? "num px-2 text-ink" : "px-2 text-ink"} data-wrap={numeric ? undefined : ""} style={color ? { color } : undefined}>
         {value}
       </td>
     </tr>
@@ -612,9 +612,10 @@ function unitPlace(unit: { category: string; unitNumber: string } | undefined) {
   return `кв. ${unit.unitNumber}`;
 }
 
+/** Тон клетки статуса — переменные --s-* из globals.css (как в CRM). */
 export function cellTone(status: string) {
-  if (status === "reserved") return { background: "#FEF9C3", border: "#CA8A04", color: "#713F12" };
-  if (status === "installment") return { background: "#E0F2FE", border: "#0369A1", color: "#0C4A6E" };
-  if (status === "sold") return { background: "#DCFCE7", border: "#15803D", color: "#14532D" };
-  return { background: "#FFFFFF", border: "#94A3B8", color: "#1E293B" };
+  if (status === "reserved") return { background: "var(--s-res-bg)", border: "var(--s-res-line)", color: "var(--s-res-ink)" };
+  if (status === "installment") return { background: "var(--s-ins-bg)", border: "var(--s-ins-line)", color: "var(--s-ins-ink)" };
+  if (status === "sold") return { background: "var(--s-sold-bg)", border: "var(--s-sold-line)", color: "var(--s-sold-ink)" };
+  return { background: "var(--s-free-bg)", border: "var(--s-free-line)", color: "var(--s-free-ink)" };
 }

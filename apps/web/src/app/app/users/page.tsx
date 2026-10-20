@@ -92,7 +92,7 @@ export default function UsersPage() {
         actions={
           perms.can(state.role, "users", "create") ? (
             <Button variant="primary" onClick={() => setOpen(true)}>
-              +Пользователь
+              + Пользователь
             </Button>
           ) : null
         }
@@ -171,7 +171,7 @@ function RoleMatrix({ editable }: { editable: boolean }) {
             type="button"
             onClick={() => setRole(item)}
             className={`flex h-11 w-full items-center justify-between px-2.5 text-left text-[13px] transition-colors duration-100 md:h-9 ${role === item ? "bg-tint font-medium text-navy-hover" : "text-ink hover:bg-canvas"}`}
-            style={{ borderRadius: 6 }}
+            style={{ borderRadius: 2 }}
           >
             <span>{ROLE_LABEL[item]}</span>
             <span className="num text-[12px] text-secondary">{countFor(item)}</span>
@@ -269,7 +269,7 @@ function UserModal({ onClose }: { onClose: () => void }) {
   return (
     <Modal
       open
-      title="+Пользователь"
+      title="Новый пользователь"
       onClose={onClose}
       footer={
         <>

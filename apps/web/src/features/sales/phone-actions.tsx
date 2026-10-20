@@ -14,7 +14,7 @@ export function PhoneActions({ phone, wrap = false }: { phone: string; wrap?: bo
         aria-label={`WhatsApp ${phone}`}
         onClick={(event) => event.stopPropagation()}
         className="inline-flex h-6 items-center border border-line bg-surface px-1.5 text-[11px] font-medium text-ink"
-        style={{ borderRadius: 4 }}
+        style={{ borderRadius: 2 }}
       >
         WhatsApp
       </a>
@@ -23,7 +23,7 @@ export function PhoneActions({ phone, wrap = false }: { phone: string; wrap?: bo
         aria-label={`Позвонить ${phone}`}
         onClick={(event) => event.stopPropagation()}
         className="inline-flex h-6 items-center border border-line bg-surface px-1.5 text-[11px] font-medium text-ink"
-        style={{ borderRadius: 4 }}
+        style={{ borderRadius: 2 }}
       >
         Звонок
       </a>

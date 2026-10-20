@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { annualLicenseFee, formatMoney } from "@wedom/shared";
-import { ActionLink, Card, CardGrid, CtaBand, IconTile, MarketingHero, Section, TextLink, CARD_SHADOW } from "@/features/marketing/frame";
+import { ActionLink, Card, CardGrid, CtaBand, IconTile, MarketingHero, Section, TextLink } from "@/features/marketing/frame";
 import { LicenseCalculator } from "@/features/marketing/license-calculator";
 
 export const metadata: Metadata = {
@@ -28,15 +28,15 @@ export default function PricingPage() {
           </>
         }
         aside={
-          <div className="border border-line bg-surface" style={{ borderRadius: 6, boxShadow: CARD_SHADOW }}>
+          <div className="bg-surface">
             <div className="border-b border-line p-5">
-              <div className="mkt-label">Годовая лицензия</div>
+              <div className="text-[14px] text-secondary">Годовая лицензия</div>
               <div className="mt-2 flex items-baseline gap-2">
-                <span className="num whitespace-nowrap text-[38px] font-medium leading-none tracking-[-0.03em] text-ink">{formatMoney(unitPrice, "TJS")}</span>
+                <span className="num whitespace-nowrap text-[38px] font-medium leading-none text-accent">{formatMoney(unitPrice, "TJS")}</span>
                 <span className="text-[13px] text-secondary">за квартиру в стройке в год</span>
               </div>
             </div>
-            <dl className="divide-y divide-line text-[13px]">
+            <dl className="divide-y divide-line text-[14px]">
               <div className="flex items-center justify-between gap-4 px-5 py-3">
                 <dt className="text-secondary">Минимум за год</dt>
                 <dd className="num text-ink">{formatMoney(minimum, "TJS")}</dd>

@@ -1,5 +1,6 @@
 "use client";
 
+import type { CSSProperties } from "react";
 import Link from "next/link";
 import { ArrowUpRight, ChevronRight } from "lucide-react";
 import { MODULES, NAV_GROUPS, ROLE_LABEL } from "@wedom/shared";
@@ -42,64 +43,68 @@ export default function HomePage() {
   const newReq = state.requisitions.filter((item) => item.status === "open").length;
 
   const modules = MODULES.filter((item) => perms.canView(state.role, item.key) && (item.toggleable ? state.modules[item.key] !== false : true));
-  const tiles = [
+  const tiles: { key: string; href: string; title: string; value: string; unit?: string; money?: boolean; lines: string[]; alert?: boolean }[] = [
     { key: "today", href: "/app/today", title: "Дела на сегодня", value: `${open.length}`, unit: "задач", lines: [overdue ? `${overdue} просрочено` : "Просрочек нет", `${waiting} клиентов ждут ответа`], alert: overdue > 0 },
-    { key: "cashbox", href: "/app/cashbox", title: "Касса", value: whole(tjs, "c."), unit: "", lines: [whole(usd, "$"), "Сейф и банк · все комплексы"] },
-    { key: "chess", href: "/app/chess", title: "Продажи", value: `${sold} из ${total}`, unit: "продано", lines: [`${total ? ((sold / total) * 100).toFixed(1).replace(".", ",") : "0"} % реализации`, `${free} свободно`] },
-    { key: "income", href: "/app/income", title: "Платежи за месяц", value: whole(monthPay, "c."), unit: "", lines: ["Проведённые оплаты клиентов"] },
+    { key: "cashbox", href: "/app/cashbox", title: "Касса", value: whole(tjs, "c."), money: true, lines: [whole(usd, "$"), "Сейф и банк · все комплексы"] },
+    { key: "chess", href: "/app/chess", title: "Продажи", value: `${sold}`, unit: `из ${total}`, lines: [`${total ? ((sold / total) * 100).toFixed(1).replace(".", ",") : "0"} % реализации`, `${free} свободно`] },
+    { key: "income", href: "/app/income", title: "Платежи за месяц", value: whole(monthPay, "c."), money: true, lines: ["Проведённые оплаты клиентов"] },
     { key: "requisitions", href: "/app/requisitions", title: "Заявки склада", value: `${newReq}`, unit: "новых", lines: ["Ждут решения"] },
   ].filter((tile) => modules.some((item) => item.key === tile.key));
+  const moneyChars = Math.max(10, ...tiles.filter((tile) => tile.money).map((tile) => tile.value.length));
 
   return (
     <>
-      <header className="mb-6 flex flex-wrap items-start justify-between gap-3">
+      <header className="mb-7 flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="text-[24px] font-semibold leading-tight tracking-[-0.02em] text-ink md:text-[28px]">
+          <h1 className="font-display text-[26px] font-normal leading-[1.12] tracking-[-0.035em] text-ink [text-wrap:balance] md:text-[30px]">
             {greeting(now.getHours())}, {employee?.fullName ?? user?.email ?? "коллега"}
           </h1>
-          <p className="mt-2 text-[13px] leading-5 text-secondary">{state.tenant.name} · {dateLine}</p>
+          <p className="mt-2 text-[14px] leading-5 text-secondary">{state.tenant.name} · {dateLine}</p>
         </div>
-        <span className="rounded-md border border-line bg-surface px-2.5 py-1.5 text-[11px] text-secondary">{ROLE_LABEL[state.role]}</span>
+        <span className="rounded-[2px] border border-strong px-2 py-1 text-[11px] font-medium text-secondary">{ROLE_LABEL[state.role]}</span>
       </header>
-      <div className="mb-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5">
-        {tiles.map((tile) => (
-          <Link key={tile.key} href={appHref(tile.href)} className="dashboard-metric group flex min-w-0 flex-col p-4">
-            <span className="flex items-center justify-between gap-2 text-[12px] text-secondary">
-              <span className="flex items-center gap-2"><NavIcon name={tile.key} size={15} />{tile.title}</span>
-              <ArrowUpRight size={14} className="dashboard-arrow text-strong group-hover:text-navy" aria-hidden />
-            </span>
-            <span className="num mt-4 break-words text-[24px] font-medium leading-tight tracking-[-0.02em] text-ink">
-              {tile.value}
-              {tile.unit ? <span className="ml-1.5 whitespace-nowrap font-sans text-[11px] font-normal tracking-normal text-secondary">{tile.unit}</span> : null}
-            </span>
-            <span className="mt-3 flex flex-col gap-1 border-t border-line pt-3">
-              {tile.lines.map((line, index) => (
-                <span key={line} className={`text-[11px] leading-4 ${index === 0 && tile.alert ? "text-bad-ink" : "text-secondary"}`}>{line}</span>
-              ))}
-            </span>
-          </Link>
-        ))}
+      {tiles.length ? (
+        <div className="home-brief mb-10" style={{ "--kpi-chars": moneyChars } as CSSProperties}>
+          {tiles.map((tile) => (
+            <Link key={tile.key} href={appHref(tile.href)} className="group">
+              <span className="home-brief-title flex items-center justify-between gap-2 text-[12px] font-medium text-secondary">
+                <span className="flex min-w-0 items-center gap-2"><NavIcon name={tile.key} size={15} />{tile.title}</span>
+                <ArrowUpRight size={14} className="dashboard-arrow hidden text-strong group-hover:text-ink lg:block" aria-hidden />
+              </span>
+              <span className="home-brief-value text-ink">
+                <span className={tile.money ? "kpi-money num font-medium" : "font-display text-[30px] font-light leading-none tracking-[-0.04em] lg:text-[34px]"}>{tile.value}</span>
+                {tile.unit ? <span className="ml-1.5 text-[12px] text-secondary">{tile.unit}</span> : null}
+              </span>
+              <span className="home-brief-lines flex flex-col gap-0.5">
+                {tile.lines.map((line, index) => (
+                  <span key={line} className={`text-[12px] leading-4 ${index === 0 && tile.alert ? "text-bad-ink" : "text-muted"}`}>{line}</span>
+                ))}
+              </span>
+              <ChevronRight size={14} className="home-brief-chevron text-strong lg:hidden" aria-hidden />
+            </Link>
+          ))}
+        </div>
+      ) : null}
+      <div className="mb-4 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+        <h2 className="font-display text-[19px] font-normal leading-tight tracking-[-0.03em] text-ink">Рабочее пространство</h2>
+        <span className="whitespace-nowrap text-[12px] text-secondary">Доступно модулей: <span className="num">{modules.length}</span></span>
       </div>
-      <div className="mb-3 flex items-center justify-between gap-3">
-        <h2 className="text-[15px] font-semibold text-ink">Рабочее пространство</h2>
-        <span className="text-[11px] text-secondary">Доступно модулей: <span className="num">{modules.length}</span></span>
-      </div>
-      <div className="columns-1 gap-4 md:columns-2 xl:columns-3">
+      <div className="columns-1 gap-8 md:columns-2 xl:columns-3">
         {NAV_GROUPS.map((group) => ({ group, items: modules.filter((item) => item.group === group.id) }))
           .filter((entry) => entry.items.length)
           .sort((a, b) => b.items.length - a.items.length)
           .map(({ group, items }) => (
-            <section key={group.id} aria-label={group.title} className="mb-4 break-inside-avoid overflow-hidden rounded-lg border border-line bg-surface">
-              <div className="flex items-center justify-between border-b border-line px-4 py-3">
-                <h3 className="text-[12px] font-semibold text-ink">{group.title}</h3>
+            <section key={group.id} aria-label={group.title} className="mb-7 break-inside-avoid border-t border-ink">
+              <div className="flex items-baseline justify-between py-2.5">
+                <h3 className="text-[13px] font-semibold text-ink">{group.title}</h3>
                 <span className="num text-[11px] text-muted">{String(items.length).padStart(2, "0")}</span>
               </div>
-              <div className="p-1.5">
+              <div>
                 {items.map((item) => (
-                  <Link key={item.key} href={appHref(item.href)} className="group flex min-h-11 items-center gap-3 rounded-md px-2.5 py-2 text-[13px] text-secondary hover:bg-tint hover:text-navy-hover">
-                    <NavIcon name={item.key} size={16} />
+                  <Link key={item.key} href={appHref(item.href)} className="group flex min-h-11 items-center gap-3 border-t border-line py-2 text-[14px] text-secondary transition-colors duration-[var(--motion-fast)] hover:text-ink md:min-h-10 md:text-[13px]">
+                    <span className="text-muted transition-colors duration-[var(--motion-fast)] group-hover:text-accent"><NavIcon name={item.key} size={16} /></span>
                     <span className="min-w-0 flex-1">{item.title}</span>
-                    <ChevronRight size={14} className="dashboard-arrow text-strong group-hover:text-navy" aria-hidden />
+                    <ChevronRight size={14} className="dashboard-arrow text-strong group-hover:text-ink" aria-hidden />
                   </Link>
                 ))}
               </div>
