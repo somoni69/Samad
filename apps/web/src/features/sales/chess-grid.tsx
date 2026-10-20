@@ -3,7 +3,7 @@
 import { useMemo } from "react";
 import { formatArea, formatMoney, unitTotal, type Unit, type UnitStatus } from "@wedom/shared";
 import { STATUS_LABEL } from "@wedom/ui";
-import { AVAILABLE_MARKER, UNIT_PAINT, unitRoomsLabel } from "@/features/sales/labels";
+import { AVAILABLE_MARKER, RESERVED_HATCH, UNIT_PAINT, unitRoomsLabel } from "@/features/sales/labels";
 
 export function ChessGrid({
   units,
@@ -38,25 +38,26 @@ export function ChessGrid({
 
   if (!units.length) {
     return (
-      <p className="border border-line bg-surface px-3 py-8 text-center text-[13px] text-secondary" style={{ borderRadius: 6 }}>
+      <p className="border border-line bg-surface px-3 py-8 text-center text-[13px] text-secondary" style={{ borderRadius: 2 }}>
         Нет помещений по фильтру
       </p>
     );
   }
 
   return (
-    <div className="overflow-x-auto">
-      <div className="flex items-start gap-3">
+    // Этаж — всегда одна строка, стояки идут ровными колонками; если не помещается, сетка прокручивается вбок.
+    <div className="overflow-x-auto overscroll-x-contain pb-1">
+      <div className="flex w-max items-start gap-6">
         {entrances.map((group) => (
-          <section key={group.entrance} className="min-w-0 flex-1">
+          <section key={group.entrance} className="shrink-0">
             <h2 className="mb-2 text-[13px] font-medium text-ink">
               Подъезд <span className="num">{group.entrance}</span>
             </h2>
             <div className="flex flex-col gap-1">
               {group.floors.map((row) => (
-                <div key={row.floor} className="flex items-start gap-1">
-                  <div className="num w-12 shrink-0 pt-2 text-[11px] text-muted">эт. {row.floor}</div>
-                  <div className="flex flex-wrap gap-1">
+                <div key={row.floor} data-chess-floor={`${group.entrance}/${row.floor}`} className="flex items-start gap-1">
+                  <div className="num sticky left-0 z-[1] w-12 shrink-0 self-stretch bg-canvas pt-2 text-[11px] text-muted">эт. {row.floor}</div>
+                  <div className="flex gap-1">
                     {row.cells.map((unit) => (
                       <ChessCell key={unit.id} unit={unit} present={present} onSelect={onSelect} />
                     ))}
@@ -84,11 +85,12 @@ function ChessCell({ unit, present, onSelect }: { unit: Unit; present: boolean; 
       aria-label={present ? `${unit.unitNumber}, ${rooms}, ${area}, ${status}` : `${unit.unitNumber}, ${rooms}, ${area}, ${price}, ${status}`}
       className="flex w-[136px] shrink-0 cursor-pointer flex-col gap-0.5 border px-2 py-1 text-left transition-opacity duration-100 hover:opacity-80"
       style={{
-        background: paint.background,
+        backgroundColor: paint.background,
+        backgroundImage: unit.status === "reserved" ? RESERVED_HATCH : undefined,
         borderColor: paint.border,
         color: paint.color,
-        borderRadius: 4,
-        boxShadow: unit.status === "available" ? `inset 3px 0 0 ${AVAILABLE_MARKER}` : undefined,
+        borderRadius: 2,
+        boxShadow: unit.status === "available" ? `inset 2px 0 0 ${AVAILABLE_MARKER}` : undefined,
       }}
     >
       <span className="num text-[13px] font-medium leading-4">{unit.unitNumber}</span>
@@ -108,7 +110,8 @@ export function StatusLegend() {
           <span
             className="inline-block h-3 w-3 border"
             style={{
-              background: UNIT_PAINT[status].background,
+              backgroundColor: UNIT_PAINT[status].background,
+              backgroundImage: status === "reserved" ? RESERVED_HATCH : undefined,
               borderColor: UNIT_PAINT[status].border,
               borderRadius: 2,
               boxShadow: status === "available" ? `inset 2px 0 0 ${AVAILABLE_MARKER}` : undefined,

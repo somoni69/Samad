@@ -20,7 +20,7 @@ export default function AssistantPage() {
               <Panel className="flex gap-3 p-3">
                 <div
                   className="num flex h-7 w-7 shrink-0 items-center justify-center border border-line bg-subtle text-[13px] font-medium text-ink"
-                  style={{ borderRadius: 4 }}
+                  style={{ borderRadius: 2 }}
                 >
                   {index + 1}
                 </div>

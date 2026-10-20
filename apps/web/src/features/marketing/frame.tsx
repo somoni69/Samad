@@ -1,20 +1,25 @@
 import Link from "next/link";
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { MODULES, NAV_GROUPS } from "@wedom/shared";
-import { Reveal } from "@/features/marketing/motion";
 
 /** Modules shown on the landing: only those that belong to a navigation group. */
 export const MODULE_COUNT = MODULES.filter((item) => NAV_GROUPS.some((group) => group.id === item.group)).length;
 
-/** Двухуровневая чертёжная сетка: шаг 24px тонким, 96px — основным. */
-export const GRID_BG =
-  "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96'%3E%3Cpath d='M24 0V96M48 0V96M72 0V96M0 24H96M0 48H96M0 72H96' fill='none' stroke='%23f0f3f9' stroke-width='1'/%3E%3Cpath d='M96 0V96H0' fill='none' stroke='%23e5eaf3' stroke-width='1'/%3E%3C/svg%3E\")";
-
-export const CARD_SHADOW = "0 1px 2px rgba(11, 13, 18, 0.04)";
-
 /** Доля залитой части трека для `input.wedom-range`: значение видно без цифры рядом. */
 export const rangeFill = (min: number, max: number, value: number) => `${(((value - min) / (max - min)) * 100).toFixed(2)}%`;
 
+/** Стрелка действия: прямой штрих, квадратные концы — как на чертеже. */
+export function Arrow({ size = 16 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="square" aria-hidden>
+      <path d="M4 12h15M13 6l6 6-6 6" />
+    </svg>
+  );
+}
+
+const step = (index: number) => ({ "--i": index }) as CSSProperties;
+
+/** Первый экран внутренней страницы: заголовок Unbounded, вводный абзац, действия; справа — живая деталь. */
 export function MarketingHero({
   title,
   lead,
@@ -27,25 +32,30 @@ export function MarketingHero({
   aside?: ReactNode;
 }) {
   return (
-    <section className="border-b border-line bg-surface" style={{ backgroundImage: GRID_BG }}>
-      <div
-        className={`mx-auto grid max-w-6xl gap-10 px-5 py-14 md:py-24 ${
-          aside ? "lg:grid-cols-[minmax(0,1fr)_440px] lg:items-center lg:gap-16" : ""
-        }`}
-      >
-        <div className="min-w-0">
-          <h1 className="wedom-rise max-w-[22ch] text-ink">{title}</h1>
-          <p className="wedom-rise-2 mt-5 max-w-xl text-[16px] leading-7 text-secondary md:text-[17px] md:leading-8">{lead}</p>
-          {actions ? <div className="wedom-rise-3 mt-8 flex flex-wrap gap-2">{actions}</div> : null}
-        </div>
-        {aside ? (
-          <div className="wedom-rise-4 min-w-0 lg:justify-self-end lg:w-full">{aside}</div>
+    <section className="mkt-wrap mkt-page-hero" data-aside={aside ? "true" : undefined}>
+      <div className="min-w-0">
+        <h1 className="mkt-in max-w-[18ch]" style={step(0)}>
+          {title}
+        </h1>
+        <p className="mkt-lede mkt-in mt-6 max-w-[56ch]" style={step(1)}>
+          {lead}
+        </p>
+        {actions ? (
+          <div className="mkt-in mt-8 flex flex-wrap items-center gap-x-6 gap-y-3" style={step(2)}>
+            {actions}
+          </div>
         ) : null}
       </div>
+      {aside ? (
+        <div className="mkt-in min-w-0" style={step(3)}>
+          {aside}
+        </div>
+      ) : null}
     </section>
   );
 }
 
+/** Кнопка-ссылка: сплошная (главное действие, со стрелкой) или контурная. */
 export function ActionLink({
   href,
   children,
@@ -55,35 +65,29 @@ export function ActionLink({
   children: ReactNode;
   tone?: "primary" | "secondary" | "inverse" | "outline-inverse";
 }) {
-  const base = "wedom-press inline-flex h-11 items-center justify-center rounded-md px-5 text-[14px] md:h-10";
-  const className = {
-    primary: `${base} bg-navy font-medium text-white hover:bg-navy-hover`,
-    secondary: `${base} border border-line bg-surface text-ink hover:bg-canvas`,
-    inverse: `${base} bg-surface font-medium text-navy hover:bg-tint`,
-    "outline-inverse": `${base} border border-navy-edge text-white hover:bg-navy-hover`,
-  }[tone];
+  const solid = tone === "primary" || tone === "inverse";
   return (
-    <Link href={href} className={className}>
+    <Link href={href} className={`mkt-btn ${solid ? "mkt-btn-solid" : "mkt-btn-line"}`}>
       {children}
+      {solid ? <Arrow /> : null}
     </Link>
   );
 }
 
+/** Типографская ссылка: подчёркивание волосяной линией, латунь при наведении. */
 export function TextLink({ href, children }: { href: string; children: ReactNode }) {
   return (
-    <Link
-      href={href}
-      className="group inline-flex min-h-11 items-center gap-1.5 text-[13px] font-medium text-navy transition-colors duration-[120ms] ease-out hover:text-navy-hover md:min-h-0"
-    >
+    <Link href={href} className="mkt-link">
       {children}
-      <Icon name="arrow" size={14} className="transition-transform duration-[150ms] ease-out group-hover:translate-x-1" />
+      <Arrow size={14} />
     </Link>
   );
 }
 
-/** Section with the title on top, or (split) in a left column on wide screens.
- *  index — чертёжный номер раздела (01, 02…), задаётся страницей-витриной.
- *  reveal=false — страница сама расставляет ступеньку по карточкам. */
+/**
+ * Раздел: заголовок и вводный абзац над содержимым, split — заголовок слева на широком экране.
+ * v2 без «бровей» с номерами и без появления на прокрутке: `index` и `reveal` больше ничего не делают.
+ */
 export function Section({
   id,
   title,
@@ -91,8 +95,6 @@ export function Section({
   children,
   band = false,
   split = false,
-  reveal = true,
-  index,
 }: {
   id?: string;
   title: string;
@@ -103,69 +105,42 @@ export function Section({
   reveal?: boolean;
   index?: string;
 }) {
-  const inner = (
-    <>
-      <div className={split ? "mb-7 lg:mb-0" : ""}>
-        {index ? (
-          <div className="mb-5 flex items-center gap-3" aria-hidden>
-            <span className="num text-[11px] leading-none tracking-[0.06em] text-muted">{index}</span>
-            <span className="h-px w-10 bg-strong/60" />
-          </div>
-        ) : null}
-        <h2 className={`max-w-[22ch] text-ink ${split ? "mkt-h2-split" : ""}`}>{title}</h2>
-        {intro ? <p className="mt-4 max-w-2xl text-[14.5px] leading-7 text-secondary">{intro}</p> : null}
-      </div>
-      <div className={split ? "min-w-0" : "mt-8"}>{children}</div>
-    </>
-  );
   return (
-    <section id={id} className={band ? "border-y border-line bg-surface" : undefined}>
-      <div className="mx-auto max-w-6xl px-5 py-16 md:py-24">
-        {reveal ? (
-          <Reveal className={split ? "lg:grid lg:grid-cols-[300px_minmax(0,1fr)] lg:gap-16" : ""}>{inner}</Reveal>
-        ) : (
-          <div className={split ? "lg:grid lg:grid-cols-[300px_minmax(0,1fr)] lg:gap-16" : ""}>{inner}</div>
-        )}
+    <section id={id} className="mkt-section" data-band={band ? "true" : undefined}>
+      <div className={`mkt-wrap ${split ? "mkt-section-split" : ""}`}>
+        <div className="min-w-0">
+          <h2 className="max-w-[20ch]">{title}</h2>
+          {intro ? <p className="mkt-lede mt-5 max-w-[60ch]">{intro}</p> : null}
+        </div>
+        <div className={split ? "min-w-0" : "mt-10 min-w-0"}>{children}</div>
       </div>
     </section>
   );
 }
 
+/** Лист с таблицей или документом: волосяная рамка, прокрутка вбок на телефоне. */
 export function Sheet({ children }: { children: ReactNode }) {
-  return (
-    <div className="overflow-auto rounded-md border border-line bg-surface" style={{ boxShadow: CARD_SHADOW }}>
-      {children}
-    </div>
-  );
+  return <div className="min-w-0 overflow-auto border border-line">{children}</div>;
 }
 
-/** Card used in feature grids: solid surface, thin border, restrained shadow. */
+/** Пункт в сетке возможностей: линейка сверху вместо коробки-карточки. */
 export function Card({ children, className = "" }: { children: ReactNode; className?: string }) {
-  return (
-    <div
-      className={`wedom-hover-lift min-w-0 rounded-md border border-line bg-surface p-5 transition-colors duration-[120ms] ease-out hover:border-strong ${className}`}
-      style={{ boxShadow: CARD_SHADOW }}
-    >
-      {children}
-    </div>
-  );
+  return <div className={`min-w-0 border-t border-strong pt-5 ${className}`}>{children}</div>;
 }
 
 export function CardGrid({ children, cols = 2 }: { children: ReactNode; cols?: 2 | 3 | 4 }) {
   const map = { 2: "md:grid-cols-2", 3: "md:grid-cols-2 lg:grid-cols-3", 4: "sm:grid-cols-2 lg:grid-cols-4" } as const;
-  return <div className={`grid gap-3 ${map[cols]}`}>{children}</div>;
+  return <div className={`grid gap-x-8 gap-y-10 ${map[cols]}`}>{children}</div>;
 }
 
+/** Цифры раздела: ячейки на волосяных линиях, как KPI в CRM. */
 export function StatStrip({ items }: { items: { label: string; value: string }[] }) {
   return (
-    <dl
-      className={`grid gap-px overflow-hidden rounded-md border border-line bg-line ${items.length === 4 ? "grid-cols-2 lg:grid-cols-4" : "grid-cols-2 sm:grid-cols-3"}`}
-      style={{ boxShadow: CARD_SHADOW }}
-    >
+    <dl className={`grid gap-px overflow-hidden border-y border-line bg-line ${items.length === 4 ? "grid-cols-2 lg:grid-cols-4" : "grid-cols-2 sm:grid-cols-3"}`}>
       {items.map((item) => (
-        <div key={item.label} className="min-w-0 bg-surface px-4 py-3">
-          <dt className="text-[12px] text-secondary">{item.label}</dt>
-          <dd className="num mt-1 text-[20px] font-medium text-ink">{item.value}</dd>
+        <div key={item.label} className="min-w-0 bg-canvas px-4 py-4">
+          <dt className="text-[13px] text-secondary">{item.label}</dt>
+          <dd className="num mt-1 text-[22px] font-medium text-ink">{item.value}</dd>
         </div>
       ))}
     </dl>
@@ -173,20 +148,17 @@ export function StatStrip({ items }: { items: { label: string; value: string }[]
 }
 
 /**
- * Финальная бэнда: плотный navy, серифный заголовок и силуэт стройплощадки
- * (дома и кран), который прорисовывается линией, когда секция доезжает в экран.
- * Силуэт декоративный — aria-hidden; без поддержки timeline просто статичен.
+ * Финальный блок-утверждение: крупный заголовок, действия и силуэт стройки тонкой линией по низу листа.
+ * Силуэт декоративный — aria-hidden.
  */
 export function CtaBand({ title, text, children }: { title: string; text?: string; children: ReactNode }) {
   return (
-    <section className="relative overflow-hidden bg-navy">
-      <div className="mct-skyline pointer-events-none absolute inset-x-0 bottom-0" aria-hidden>
+    <section className="mkt-cta">
+      <div className="mkt-cta-sky" aria-hidden>
         <svg viewBox="0 0 1200 190" preserveAspectRatio="xMidYMax slice" className="block h-[110px] w-full md:h-[160px]">
           <path
-            pathLength={1}
             fill="none"
-            stroke="var(--color-navy-line)"
-            strokeWidth={1.6}
+            strokeWidth={1.2}
             strokeLinecap="square"
             d="M0 185.5H1200
                M40 185V128H128V185 M48 168h72 M48 152h72 M48 136h72
@@ -203,12 +175,12 @@ export function CtaBand({ title, text, children }: { title: string; text?: strin
           />
         </svg>
       </div>
-      <div className="relative mx-auto flex max-w-6xl flex-col gap-6 px-5 pb-28 pt-14 md:flex-row md:items-end md:justify-between md:pb-36 md:pt-20">
+      <div className="mkt-wrap mkt-cta-body">
         <div className="min-w-0">
-          <h2 className="max-w-[20ch] text-white">{title}</h2>
-          {text ? <p className="mt-4 max-w-xl text-[15.5px] leading-7 text-navy-soft">{text}</p> : null}
+          <h2 className="max-w-[18ch]">{title}</h2>
+          {text ? <p className="mkt-lede mt-5 max-w-[52ch]">{text}</p> : null}
         </div>
-        <div className="flex flex-wrap gap-2 md:pb-1">{children}</div>
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-3 md:pb-1">{children}</div>
       </div>
     </section>
   );
@@ -248,23 +220,11 @@ export function Icon({ name, size = 18, className }: { name: IconName; size?: nu
   );
 }
 
-/** Tinted solid square holding an icon (brand blue on pale blue). */
+/** Значок раздела: латунная линия без плашки. */
 export function IconTile({ name }: { name: IconName }) {
   return (
-    <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-tint-line bg-tint text-navy">
-      <Icon name={name} />
-    </span>
-  );
-}
-
-/** Четыре уголка-засечки вокруг «листа»: техническая рамка без тени. */
-export function CornerTicks() {
-  return (
-    <span className="mkt-ticks" aria-hidden>
-      <span />
-      <span />
-      <span />
-      <span />
+    <span className="inline-flex h-9 w-9 shrink-0 items-center justify-start text-accent">
+      <Icon name={name} size={22} />
     </span>
   );
 }

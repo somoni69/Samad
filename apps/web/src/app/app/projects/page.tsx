@@ -418,7 +418,7 @@ export default function ProjectsPage() {
         {importHint && !blockId ? <p className="w-full text-[12px] text-bad-ink">Выберите один блок в фильтре, затем импортируйте CSV.</p> : null}
       </FilterBar>
       {visibleGroups.length === 0 ? (
-        <div className="border border-line bg-surface px-3 py-8 text-center text-[13px] text-secondary" style={{ borderRadius: 6 }}>
+        <div className="border border-line bg-surface px-3 py-8 text-center text-[13px] text-secondary" style={{ borderRadius: 2 }}>
           Нет объектов по фильтру
         </div>
       ) : (

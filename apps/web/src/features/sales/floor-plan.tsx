@@ -2,7 +2,7 @@
 
 import { formatArea, type Unit } from "@wedom/shared";
 import { STATUS_LABEL } from "@wedom/ui";
-import { UNIT_PAINT } from "@/features/sales/labels";
+import { RESERVED_HATCH, UNIT_PAINT } from "@/features/sales/labels";
 
 /** Schematic floor layout built from unit data (entrance, number, area). It is not an architectural drawing: box width follows the area. */
 export function FloorPlan({ units, floor, onSelect }: { units: Unit[]; floor: number; onSelect: (unitId: string) => void }) {
@@ -10,7 +10,7 @@ export function FloorPlan({ units, floor, onSelect }: { units: Unit[]; floor: nu
   const entrances = [...new Set(onFloor.map((unit) => unit.entrance))].sort((a, b) => a - b);
   if (!onFloor.length) {
     return (
-      <p className="border border-line bg-surface px-3 py-8 text-center text-[13px] text-secondary" style={{ borderRadius: 6 }}>
+      <p className="border border-line bg-surface px-3 py-8 text-center text-[13px] text-secondary" style={{ borderRadius: 2 }}>
         На этом этаже нет помещений
       </p>
     );
@@ -26,7 +26,7 @@ export function FloorPlan({ units, floor, onSelect }: { units: Unit[]; floor: nu
             <h3 className="mb-1 text-[13px] font-medium text-ink">
               Подъезд <span className="num">{entrance}</span> · этаж <span className="num">{floor}</span>
             </h3>
-            <div className="flex gap-1 overflow-x-auto border border-strong bg-surface p-1" style={{ borderRadius: 6 }}>
+            <div className="flex gap-1 overflow-x-auto border border-strong bg-surface p-1" style={{ borderRadius: 2 }}>
               {cells.map((unit) => {
                 const paint = UNIT_PAINT[unit.status];
                 return (
@@ -36,7 +36,7 @@ export function FloorPlan({ units, floor, onSelect }: { units: Unit[]; floor: nu
                     onClick={() => onSelect(unit.id)}
                     title={`${unit.unitNumber} · ${formatArea(unit.areaSqm)} · ${STATUS_LABEL[unit.status]}`}
                     className="flex h-28 min-w-[72px] flex-col justify-between border p-1.5 text-left text-[12px]"
-                    style={{ flex: `${Math.max(unit.areaSqm, 1)} 1 ${Math.round((unit.areaSqm / total) * 100)}%`, background: paint.background, borderColor: paint.border, color: paint.color, borderRadius: 4 }}
+                    style={{ flex: `${Math.max(unit.areaSqm, 1)} 1 ${Math.round((unit.areaSqm / total) * 100)}%`, backgroundColor: paint.background, backgroundImage: unit.status === "reserved" ? RESERVED_HATCH : undefined, borderColor: paint.border, color: paint.color, borderRadius: 2 }}
                   >
                     <span className="num font-medium">{unit.unitNumber}</span>
                     <span className="num">{formatArea(unit.areaSqm)}</span>

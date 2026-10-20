@@ -1,6 +1,11 @@
-export function Wordmark({ size = 22, onDark = false }: { size?: number; onDark?: boolean }) {
+/**
+ * Логотип Samad: «Sa» синим с точкой над «a», «mad» — цветом текста.
+ * По умолчанию следует теме (переменные --wm-* в globals.css): на светлом #2B5ED3 / #0B0D12,
+ * на тёмном #7f9fe6 / белый. `onDark` принудительно включает тёмный вариант.
+ */
+export function Wordmark({ size = 22, onDark }: { size?: number; onDark?: boolean }) {
   const dot = Math.max(3, Math.round(size * 0.16));
-  const accent = onDark ? "#7f9fe6" : "#2B5ED3";
+  const accent = onDark ? "#7f9fe6" : "var(--wm-sa)";
   return (
     <span
       className="inline-flex items-baseline leading-none select-none"
@@ -17,7 +22,7 @@ export function Wordmark({ size = 22, onDark = false }: { size?: number; onDark?
           />
         </span>
       </span>
-      <span style={{ color: onDark ? "#FFFFFF" : "#0B0D12" }}>mad</span>
+      <span style={{ color: onDark ? "#FFFFFF" : "var(--wm-mad)" }}>mad</span>
     </span>
   );
 }

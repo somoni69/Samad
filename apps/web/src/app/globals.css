@@ -3,67 +3,204 @@
 /* Workspace-пакет лежит за symlink'ом pnpm — без явного @source oxide не сканирует его классы. */
 @source "../../../../packages/ui/src";
 
+/* Дизайн-система v2 «Проект» — .superdesign/design-system.md.
+   Имена токенов Tailwind прежние (canvas, surface, ink, navy…), значения — переменные --c-*,
+   которые переключаются темой: :root — светлая «известняк», [data-theme="dark"] — «графит».
+   navy теперь значит «цвет действия» (лазурит), terra — латунный акцент. */
 @theme inline {
-  --font-sans: var(--font-inter), "Segoe UI", sans-serif;
-  --font-mono: var(--font-jetbrains), ui-monospace, monospace;
-  --color-canvas: #f4f6fa;
-  --color-surface: #ffffff;
-  --color-subtle: #e8ecf3;
-  --color-line: #e1e6ee;
-  --color-strong: #9aa3b2;
-  --color-ink: #0b0d12;
-  --color-secondary: #4b5565;
-  --color-muted: #7b8494;
-  --color-navy: #2b5ed3;
-  --color-navy-hover: #1e4bb5;
-  /* Компаньоны navy для тёмно-синих панелей (CtaBand, калькулятор): текст, волосяные линии, рамки. */
-  --color-navy-soft: #dbe5fb;
-  --color-navy-line: #4f78dc;
-  --color-navy-edge: #7f9fe6;
-  --color-terra: #b84a27;
-  --color-tint: #eef3fd;
-  --color-tint-line: #d2dffa;
+  --font-sans: var(--ff-body), "Segoe UI", system-ui, sans-serif;
+  --font-mono: var(--ff-num), ui-monospace, monospace;
+  --font-display: var(--ff-display), "Segoe UI", sans-serif;
+  --color-canvas: var(--c-paper);
+  --color-surface: var(--c-paper-2);
+  --color-subtle: var(--c-paper-3);
+  --color-line: var(--c-rule);
+  --color-strong: var(--c-rule-2);
+  --color-field: var(--c-field);
+  --color-ink: var(--c-ink);
+  --color-secondary: var(--c-ink-2);
+  --color-muted: var(--c-ink-3);
+  --color-navy: var(--c-action);
+  --color-navy-hover: var(--c-action-hover);
+  --color-on-navy: var(--c-on-action);
+  /* Компаньоны для тёмных панелей лендинга. */
+  --color-navy-soft: var(--c-ink-2);
+  --color-navy-line: var(--c-rule-2);
+  --color-navy-edge: var(--c-action);
+  --color-terra: var(--c-accent);
+  --color-accent: var(--c-accent);
+  --color-accent-ink: var(--c-accent-ink);
+  --color-tint: var(--c-wash);
+  --color-tint-line: var(--c-wash-line);
+  --color-scrim: var(--c-scrim);
+  --color-primary-hover: var(--c-primary-hover);
+  /* Радиусы v2: углы почти прямые (2px) — чертёжная точность вместо «пилюль». */
+  --radius: 2px;
+  --radius-xs: 1px;
+  --radius-sm: 2px;
+  --radius-md: 2px;
+  --radius-lg: 2px;
+  --radius-xl: 3px;
+  --radius-2xl: 4px;
+  --radius-3xl: 6px;
   /* Зелёный: выполнено; красный: просрочено. Один источник — используйте bg-ok, text-ok-ink и т.д. */
-  --color-ok: #3f9b6e;
-  --color-ok-ink: #1f6b45;
-  --color-ok-bg: #e8f5ee;
-  --color-bad: #b91c1c;
-  --color-bad-ink: #7f1d1d;
-  --color-bad-bg: #fee2e2;
+  --color-ok: var(--c-ok);
+  --color-ok-ink: var(--c-ok-ink);
+  --color-ok-bg: var(--c-ok-bg);
+  --color-bad: var(--c-bad);
+  --color-bad-ink: var(--c-bad-ink);
+  --color-bad-bg: var(--c-bad-bg);
   /* Переопределяем стандартные кривые Tailwind: `ease-out` во всех утилитах теперь «живая» кривая проекта. */
-  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
-  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
 }
 
 :root {
   --motion-fast: 120ms;
   --motion-normal: 180ms;
-  --motion-slow: 240ms;
-  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
-  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --motion-slow: 320ms;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
-  --radius-panel: 8px;
-  --shadow-panel: 0 1px 2px rgba(11, 13, 18, 0.025);
-  --shadow-popover: 0 12px 32px rgba(11, 13, 18, 0.12), 0 2px 6px rgba(11, 13, 18, 0.04);
+  --radius-panel: 2px;
+
+  /* Светлая тема — «известняк». Контраст проверен: текст ≥ 4.5:1, рамки полей ≥ 3:1. */
+  --c-paper: oklch(0.975 0.005 85);
+  --c-paper-2: oklch(0.993 0.002 85);
+  --c-paper-3: oklch(0.952 0.006 84);
+  --c-rule: oklch(0.905 0.008 80);
+  --c-rule-2: oklch(0.83 0.01 78);
+  --c-field: oklch(0.64 0.012 76);
+  --c-ink: oklch(0.23 0.01 70);
+  --c-ink-2: oklch(0.43 0.012 72);
+  --c-ink-3: oklch(0.53 0.012 74);
+  --c-action: oklch(0.5 0.13 262);
+  --c-action-hover: oklch(0.43 0.13 262);
+  --c-on-action: oklch(0.99 0.003 85);
+  --c-primary-hover: oklch(0.34 0.012 70);
+  --c-wash: oklch(0.955 0.018 262);
+  --c-wash-line: oklch(0.86 0.045 262);
+  --c-accent: oklch(0.62 0.09 76);
+  --c-accent-ink: oklch(0.46 0.085 72);
+  --c-focus: oklch(0.5 0.13 262);
+  --c-ok: oklch(0.58 0.11 155);
+  --c-ok-ink: oklch(0.42 0.09 155);
+  --c-ok-bg: oklch(0.95 0.035 155);
+  --c-bad: oklch(0.55 0.17 28);
+  --c-bad-ink: oklch(0.45 0.15 28);
+  --c-bad-bg: oklch(0.955 0.028 28);
+  --c-scroll: oklch(0.8 0.01 78);
+  --c-scrim: oklch(0.23 0.01 70 / 0.42);
+  /* Статусы квартир: свободна · бронь (+ штриховка) · рассрочка · продана · просрочка. */
+  --s-free-bg: var(--c-paper-2);
+  --s-free-line: var(--c-field);
+  --s-free-ink: var(--c-ink);
+  --s-res-bg: oklch(0.955 0.045 85);
+  --s-res-line: oklch(0.78 0.1 78);
+  --s-res-ink: oklch(0.42 0.08 70);
+  --s-ins-bg: oklch(0.945 0.025 255);
+  --s-ins-line: oklch(0.72 0.07 255);
+  --s-ins-ink: oklch(0.38 0.09 258);
+  --s-sold-bg: oklch(0.945 0.03 150);
+  --s-sold-line: oklch(0.74 0.07 155);
+  --s-sold-ink: oklch(0.37 0.07 155);
+  --s-over-bg: oklch(0.955 0.028 28);
+  --s-over-line: oklch(0.75 0.1 28);
+  --s-over-ink: oklch(0.45 0.15 28);
+  /* Цвета логотипа — фирменные значения, не токены темы. */
+  --wm-sa: #2b5ed3;
+  --wm-mad: #0b0d12;
+  --shadow-panel: 0 1px 2px oklch(0.23 0.01 70 / 0.04);
+  --shadow-popover: 0 16px 40px -18px oklch(0.23 0.01 70 / 0.35), 0 2px 6px oklch(0.23 0.01 70 / 0.06);
+  color-scheme: light;
+}
+
+/* Тёмная тема — «графит». Тот же набор токенов: компоненты не знают, какая тема включена.
+   Только для экрана: печать всегда идёт светлыми токенами — чёрным по белому. */
+@media screen {
+  :root[data-theme="dark"],
+  [data-theme="dark"] {
+    --c-paper: oklch(0.165 0.006 70);
+    --c-paper-2: oklch(0.198 0.007 70);
+    --c-paper-3: oklch(0.235 0.008 70);
+    --c-rule: oklch(0.29 0.009 70);
+    --c-rule-2: oklch(0.4 0.011 72);
+    --c-field: oklch(0.52 0.012 72);
+    --c-ink: oklch(0.94 0.012 85);
+    --c-ink-2: oklch(0.79 0.013 80);
+    --c-ink-3: oklch(0.63 0.012 76);
+    --c-action: oklch(0.76 0.09 258);
+    --c-action-hover: oklch(0.83 0.075 258);
+    --c-on-action: oklch(0.165 0.006 70);
+    --c-primary-hover: oklch(0.8 0.08 82);
+    --c-wash: oklch(0.25 0.03 260);
+    --c-wash-line: oklch(0.42 0.07 258);
+    --c-accent: oklch(0.8 0.08 82);
+    --c-accent-ink: oklch(0.84 0.075 84);
+    --c-focus: oklch(0.86 0.09 85);
+    --c-ok: oklch(0.72 0.1 155);
+    --c-ok-ink: oklch(0.8 0.09 155);
+    --c-ok-bg: oklch(0.25 0.035 155);
+    --c-bad: oklch(0.68 0.13 28);
+    --c-bad-ink: oklch(0.8 0.1 28);
+    --c-bad-bg: oklch(0.26 0.045 28);
+    --c-scroll: oklch(0.4 0.011 72);
+    --c-scrim: oklch(0.1 0.005 70 / 0.62);
+    --s-free-bg: var(--c-paper-2);
+    --s-free-line: var(--c-field);
+    --s-free-ink: var(--c-ink);
+    --s-res-bg: oklch(0.8 0.11 75 / 0.13);
+    --s-res-line: oklch(0.8 0.11 75 / 0.55);
+    --s-res-ink: oklch(0.86 0.09 82);
+    --s-ins-bg: oklch(0.7 0.085 255 / 0.15);
+    --s-ins-line: oklch(0.7 0.085 255 / 0.55);
+    --s-ins-ink: oklch(0.83 0.06 255);
+    --s-sold-bg: oklch(0.74 0.07 155 / 0.13);
+    --s-sold-line: oklch(0.74 0.07 155 / 0.5);
+    --s-sold-ink: oklch(0.84 0.06 155);
+    --s-over-bg: oklch(0.68 0.13 28 / 0.15);
+    --s-over-line: oklch(0.68 0.13 28 / 0.55);
+    --s-over-ink: oklch(0.82 0.09 28);
+    --wm-sa: #7f9fe6;
+    --wm-mad: #ffffff;
+    --shadow-panel: none;
+    --shadow-popover: 0 24px 60px -20px oklch(0 0 0 / 0.75), 0 0 0 1px var(--c-rule-2);
+    color-scheme: dark;
+  }
 }
 
 * {
   scrollbar-width: thin;
-  scrollbar-color: #bac3d1 transparent;
+  scrollbar-color: var(--c-scroll) transparent;
 }
 
-/* Горизонтальный скролл шапки: полоса под логотипом читается как дефект вёрстки. */
-.no-bar {
-  scrollbar-width: none;
+/* Смена темы кнопкой: новая тема раскрывается кругом (анимацию задаёт ThemeToggle). */
+html[data-theme-vt]::view-transition-old(root),
+html[data-theme-vt]::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
 }
-.no-bar::-webkit-scrollbar {
-  display: none;
+html[data-theme-vt]::view-transition-new(root) { z-index: 2; }
+
+/* Иконка переключателя: солнце ↔ месяц по html[data-theme] — верна уже на первой отрисовке. */
+.theme-toggle svg { overflow: visible; }
+.theme-toggle-core,
+.theme-toggle-cut,
+.theme-toggle-rays {
+  transform-box: fill-box;
+  transform-origin: center;
+  transition: transform 480ms var(--ease-out), opacity 300ms var(--ease-out);
 }
+.theme-toggle-cut { transform: translate(9px, -9px); }
+.theme-toggle-rays { transform-box: view-box; transform-origin: 12px 12px; }
+[data-theme="dark"] .theme-toggle-cut { transform: none; }
+[data-theme="dark"] .theme-toggle-core { transform: scale(1.55); }
+[data-theme="dark"] .theme-toggle-rays { transform: rotate(-60deg) scale(0.5); opacity: 0; }
 
 html,
 body {
-  background: #f4f6fa;
-  color: #0b0d12;
+  background: var(--c-paper);
+  color: var(--c-ink);
 }
 
 /* Якорные переходы (#calc и др.): плавно и только на страницах лендинга — /app и /crm не затрагиваем. */
@@ -83,16 +220,18 @@ body {
 
 body {
   -webkit-font-smoothing: antialiased;
-  font-family: var(--font-inter), "Segoe UI", sans-serif;
-  font-feature-settings: "cv11" on;
+  font-family: var(--ff-body), "Segoe UI", system-ui, sans-serif;
   text-rendering: optimizeLegibility;
 }
 
+/* Цифры: Martian Mono, суженный до 87.5 — деньги, даты, телефоны, номера встают в колонку. */
 .num {
-  font-family: var(--font-jetbrains), ui-monospace, monospace;
+  font-family: var(--ff-num), ui-monospace, monospace;
+  font-variation-settings: "wdth" 87.5;
   font-variant-numeric: tabular-nums;
-  letter-spacing: -0.01em;
+  letter-spacing: 0;
 }
+
 
 .page-enter {
   animation: wedom-fade var(--motion-fast) var(--ease-out);
@@ -198,7 +337,7 @@ body {
     flex-shrink: 0;
     width: 44px;
     height: 44px;
-    border-radius: 6px;
+    border-radius: 2px;
     color: var(--color-secondary);
     transition: transform var(--motion-fast) var(--ease-out);
   }
@@ -217,9 +356,9 @@ body {
   left: 8px;
   z-index: 100;
   padding: 10px 16px;
-  border-radius: 6px;
-  background: var(--color-navy);
-  color: white;
+  border-radius: 2px;
+  background: var(--c-action);
+  color: var(--c-on-action);
   transform: translateY(-160%);
 }
 .skip-link:focus { transform: none; }
@@ -231,7 +370,7 @@ body {
   align-items: center;
   justify-content: space-between;
   padding-inline: 10px;
-  border-radius: 6px;
+  border-radius: 2px;
   color: var(--color-secondary);
   font-size: 13px;
   isolation: isolate;
@@ -241,17 +380,17 @@ body {
   inset: 0;
   z-index: -1;
   border-radius: inherit;
-  background: var(--color-subtle);
+  background: var(--c-paper-3);
   content: "";
   opacity: 0;
   transition: opacity var(--motion-fast) var(--ease-out);
 }
 @media (hover: hover) {
   .erp-nav-link:hover { color: var(--color-ink); }
-  .erp-nav-link:hover::before { opacity: 0.5; }
+  .erp-nav-link:hover::before { opacity: 0.7; }
 }
-.erp-nav-link[aria-current="page"] { color: var(--color-navy-hover); font-weight: 600; }
-.erp-nav-link[aria-current="page"]::before { background: var(--color-tint); opacity: 1; }
+.erp-nav-link[aria-current="page"] { color: var(--c-ink); font-weight: 600; }
+.erp-nav-link[aria-current="page"]::before { background: var(--c-paper-3); opacity: 1; }
 .erp-nav-link[aria-current="page"]::after {
   position: absolute;
   left: 0;
@@ -259,16 +398,16 @@ body {
   bottom: 9px;
   width: 3px;
   border-radius: 0 3px 3px 0;
-  background: var(--color-navy);
+  background: var(--c-accent);
   content: "";
   transform-origin: center;
   animation: wedom-indicator 240ms var(--ease-out) both;
 }
 .erp-nav-link svg { flex-shrink: 0; color: var(--color-muted); transition: color var(--motion-fast) var(--ease-out); }
-.erp-nav-link[aria-current="page"] svg { color: var(--color-navy); }
+.erp-nav-link[aria-current="page"] svg { color: var(--c-accent); }
 @media (hover: hover) {
   .erp-nav-link:hover svg { color: var(--color-secondary); }
-  .erp-nav-link[aria-current="page"]:hover svg { color: var(--color-navy); }
+  .erp-nav-link[aria-current="page"]:hover svg { color: var(--c-accent); }
 }
 .erp-group-items { animation: wedom-group-in 180ms var(--ease-out) both; }
 @keyframes wedom-indicator {
@@ -301,35 +440,46 @@ body {
 .erp-backdrop[data-open="true"] { opacity: 1; visibility: visible; transition-delay: 0s; }
 .erp-sidebar { width: 272px; }
 
-.dashboard-metric,
-.dashboard-link {
-  position: relative;
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-panel);
-  background: var(--color-surface);
-  transition: transform var(--motion-normal) var(--ease-out);
+/* Главная CRM: сводка — ячейки на волосяных линиях, как KPI. До 1024px — строки «подпись — значение». */
+.home-brief {
+  display: grid;
+  gap: 1px;
+  border-block: 1px solid var(--color-line);
+  background: var(--color-line);
 }
-.dashboard-metric::after,
-.dashboard-link::after {
-  position: absolute;
-  inset: -1px;
-  border: 1px solid var(--color-tint-line);
-  border-radius: inherit;
-  box-shadow: 0 3px 10px rgba(43, 94, 211, 0.05);
-  content: "";
-  pointer-events: none;
-  opacity: 0;
-  transition: opacity var(--motion-normal) var(--ease-out);
+.home-brief > a {
+  container-type: inline-size;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  column-gap: 0.875rem;
+  row-gap: 0.25rem;
+  align-items: center;
+  min-height: 3.5rem;
+  padding: 0.875rem 1rem;
+  background: var(--color-canvas);
+  transition: background-color var(--motion-fast) var(--ease-out);
 }
-.dashboard-metric:hover::after,
-.dashboard-link:hover::after { opacity: 1; }
+.home-brief > a:hover { background: var(--color-subtle); }
+.home-brief-title { grid-area: 1 / 1; }
+.home-brief-lines { grid-area: 2 / 1; }
+.home-brief-value { grid-area: 1 / 2 / 3 / 3; display: flex; align-items: baseline; white-space: nowrap; }
+.home-brief-chevron { grid-area: 1 / 3 / 3 / 4; }
+.home-brief .kpi-money { font-size: max(15px, min(22px, calc(100cqi / (var(--kpi-chars, 14) * 0.66)))); }
+@media (min-width: 1024px) {
+  .home-brief { display: flex; flex-wrap: wrap; }
+  .home-brief > a {
+    flex: 1 1 max(12rem, calc(var(--kpi-chars, 10) * 9.9px + 2rem));
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+    padding: 1rem 1rem 1.125rem;
+  }
+  .home-brief-value { margin-top: 0.875rem; min-height: 2.25rem; }
+  .home-brief-lines { margin-top: 0.75rem; padding-top: 0.625rem; border-top: 1px solid var(--color-line); }
+}
 .dashboard-arrow { transition: transform var(--motion-normal) var(--ease-out); }
-.dashboard-link:hover .dashboard-arrow,
-.dashboard-metric:hover .dashboard-arrow { transform: translateX(3px); }
-@media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  .dashboard-metric:hover { transform: translateY(-2px); }
-  .dashboard-metric:active { transform: none; }
-}
+.group:hover .dashboard-arrow { transform: translateX(3px); }
 @media (min-width: 768px) {
   .erp-nav-link { height: 36px; }
   .erp-sidebar { width: 248px; }
@@ -369,31 +519,32 @@ body {
   .erp-sidebar button[aria-expanded] { min-height: 44px; }
 }
 
-/* Карточка задачи (доска «Дела на сегодня»). */
+/* Доска «Дела на сегодня»: шесть колонок по сроку. На телефоне колонка почти во всю ширину, листается вбок. */
+.task-board { display: grid; gap: 12px; grid-template-columns: repeat(6, minmax(200px, 1fr)); min-width: 1200px; }
+@media (max-width: 767px) {
+  .task-board-scroll { scroll-snap-type: x proximity; scroll-padding-inline: 2px; }
+  .task-board { grid-template-columns: repeat(6, 80vw); min-width: 0; }
+  .task-board > section { scroll-snap-align: start; }
+}
+
+/* Карточка задачи (доска «Дела на сегодня»). Без цветных полос: срок говорит колонка и чип даты,
+   просроченная карточка — тонкой красноватой рамкой, закрытая — приглушённым фоном. */
 .task-card {
   position: relative;
   overflow: hidden;
-  padding: 10px 10px 10px 13px;
+  padding: 10px;
   border: 1px solid var(--color-line);
   border-radius: var(--radius-panel);
   background: var(--color-surface);
-  box-shadow: var(--shadow-panel);
-  transition: border-color var(--motion-fast) var(--ease-out), box-shadow var(--motion-normal) var(--ease-out), opacity var(--motion-fast) var(--ease-out), transform var(--motion-normal) var(--ease-out);
+  transition: border-color var(--motion-fast) var(--ease-out), opacity var(--motion-fast) var(--ease-out), transform var(--motion-normal) var(--ease-out);
 }
-.task-card::before {
-  position: absolute;
-  inset: 0 auto 0 0;
-  width: 3px;
-  background: transparent;
-  content: "";
-}
-.task-card[data-tone="overdue"]::before { background: var(--color-bad); }
-.task-card[data-tone="today"]::before { background: var(--color-navy); }
-.task-card[data-tone="done"]::before { background: var(--color-ok); }
-.task-card[data-tone="lost"]::before { background: var(--color-strong); }
+.task-card[data-tone="overdue"] { border-color: var(--s-over-line); }
+.task-card[data-tone="done"],
+.task-card[data-tone="lost"] { background: var(--color-canvas); }
 .task-card[data-dragging="true"] { opacity: 0.45; transform: scale(0.985); }
 @media (hover: hover) {
-  .task-card:hover { border-color: var(--color-strong); box-shadow: 0 4px 14px rgba(11, 13, 18, 0.07); }
+  .task-card:hover { border-color: var(--color-field); }
+  .task-card[data-tone="overdue"]:hover { border-color: var(--c-bad); }
 }
 
 .task-chip {
@@ -403,7 +554,7 @@ body {
   min-width: 0;
   height: 20px;
   padding: 0 8px;
-  border-radius: 999px;
+  border-radius: 2px;
   background: var(--color-subtle);
   color: var(--color-secondary);
   font-size: 11px;
@@ -413,15 +564,15 @@ body {
 }
 .task-chip[data-tone="schedule"] { background: var(--color-tint); color: var(--color-navy-hover); }
 .task-chip[data-tone="reminder"] { background: var(--color-subtle); color: var(--color-secondary); }
-.task-chip[data-tone="housing"] { background: #fdf0ea; color: var(--color-terra); }
+.task-chip[data-tone="housing"] { background: var(--s-over-bg); color: var(--s-over-ink); }
 .task-chip[data-tone="installment_call"] { background: var(--color-ok-bg); color: var(--color-ok-ink); }
 .task-chip[data-tone="date"] { background: transparent; padding-inline: 0; color: var(--color-secondary); font-weight: 400; }
 .task-chip[data-tone="overdue"] { background: var(--color-bad-bg); color: var(--color-bad-ink); }
 /* Тоны источников лидов и бюджета. */
-.task-chip[data-tone="ig"] { background: #fdf0ea; color: var(--color-terra); }
+.task-chip[data-tone="ig"] { background: var(--s-over-bg); color: var(--s-over-ink); }
 .task-chip[data-tone="fb"] { background: var(--color-ok-bg); color: var(--color-ok-ink); }
 .task-chip[data-tone="site"] { background: var(--color-tint); color: var(--color-navy-hover); }
-.task-chip[data-tone="banner"] { background: #fef9c3; color: #713f12; }
+.task-chip[data-tone="banner"] { background: var(--s-res-bg); color: var(--s-res-ink); }
 .task-chip[data-tone="budget"] { background: var(--color-subtle); color: var(--color-ink); }
 .task-chip[data-tone="link"] {
   height: 24px;
@@ -431,7 +582,7 @@ body {
   transition: background-color var(--motion-fast) var(--ease-out), border-color var(--motion-fast) var(--ease-out);
 }
 @media (hover: hover) {
-  .task-chip[data-tone="link"]:hover { border-color: var(--color-navy); background: #e3ecfc; }
+  .task-chip[data-tone="link"]:hover { border-color: var(--color-navy); background: var(--c-paper-3); }
 }
 
 .task-check {
@@ -440,7 +591,8 @@ body {
   width: 18px;
   height: 18px;
   margin: 1px 0 0;
-  border: 1.5px solid var(--color-strong);
+  /* Кружок — единственный знак контрола: рамка цвета field (не меньше 3:1 к карточке в обеих темах). */
+  border: 1.5px solid var(--c-field);
   border-radius: 999px;
   background: var(--color-surface) center / 12px no-repeat;
   cursor: pointer;
@@ -451,12 +603,16 @@ body {
 }
 .task-check:active:not(:disabled) { transform: scale(0.9); }
 .task-check:checked {
-  border-color: var(--color-navy);
-  background-color: var(--color-navy);
+  border-color: var(--color-ink);
+  background-color: var(--color-ink);
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E");
   animation: wedom-check-pop 220ms var(--ease-out);
 }
 .task-check:disabled { cursor: not-allowed; opacity: 0.5; }
+/* В тёмной теме заливка светлая — галочка тёмная. */
+[data-theme="dark"] .task-check:checked {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23100e0c' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E");
+}
 @keyframes wedom-check-pop {
   0% { transform: scale(0.8); }
   60% { transform: scale(1.1); }
@@ -464,13 +620,13 @@ body {
 }
 
 ::selection {
-  background: #2b5ed3;
-  color: #ffffff;
+  background: var(--c-action);
+  color: var(--c-on-action);
 }
 
 :focus-visible {
-  outline: 2px solid #2b5ed3;
-  outline-offset: 1px;
+  outline: 2px solid var(--c-focus);
+  outline-offset: 2px;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -482,12 +638,39 @@ body {
   }
 }
 
+/* KPI: значение всегда целиком и не мельче 15px. Цифра Martian Mono (wdth 87.5) = 0.65em.
+   На широком экране ячейки уходят на новую строку раньше, чем сумма стала бы мельче 15px:
+   минимальная ширина ячейки — самая длинная сумма при 15px (--kpi-chars × 9.9px) плюс поля.
+   Последняя строка растягивается (flex-grow), поэтому «дыр» в сетке линеек нет. */
+.kpi-grid > * { container-type: inline-size; }
+.kpi-money { font-size: max(15px, min(19px, calc(100cqi / (var(--kpi-chars, 14) * 0.66)))); }
+
 @media (min-width: 768px) {
-  .kpi-grid { grid-template-columns: repeat(var(--kpi-cols), minmax(0, 1fr)); }
+  .kpi-grid { display: flex; flex-wrap: wrap; }
+  .kpi-grid > * { flex: 1 1 max(11rem, calc(var(--kpi-chars, 10) * 9.9px + 2rem)); }
 }
 
 @media (max-width: 767px) {
-  .kpi-grid > :last-child:nth-child(odd) { grid-column: span 2; }
+  .kpi-grid:not(.kpi-ledger) > :last-child:nth-child(odd) { grid-column: span 2; }
+  /* Телефон: сетка с суммами — список строк «подпись (и пояснение) слева — значение справа». */
+  .kpi-ledger > * {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 1rem;
+    align-items: center;
+    padding-block: 0.75rem;
+  }
+  .kpi-ledger > * > :first-child { grid-area: 1 / 1; }
+  .kpi-ledger > * > :nth-child(3) { grid-area: 2 / 1; }
+  .kpi-ledger > * > [data-kpi-value] { grid-area: 1 / 2 / 3 / 3; margin-top: 0; text-align: right; }
+  .kpi-ledger > * > [data-kpi-value]:last-child { grid-area: 1 / 2; }
+  .kpi-ledger .kpi-money { font-size: 17px; }
+  .kpi-ledger [data-kpi-value]:not(.kpi-money) { font-size: 26px; }
+}
+
+td .num,
+td.num {
+  white-space: nowrap;
 }
 
 @media print {
@@ -495,13 +678,8 @@ body {
   body { background: #fff; }
 }
 
-/* Нативный индикатор даты/месяца глушим: поле задаёт тон, а не браузерный календарь. */
-.wedom-date { color-scheme: light; }
-.wedom-date::-webkit-calendar-picker-indicator { opacity: 0.45; cursor: pointer; transition: opacity var(--motion-fast) var(--ease-out); }
-.wedom-date:hover::-webkit-calendar-picker-indicator,
-.wedom-date:focus::-webkit-calendar-picker-indicator { opacity: 0.9; }
-
-/* Ползунок: трек-прогресс заливается по --range-fill, чтобы значение читалось без цифры рядом. */
+/* Ползунок: трек-прогресс заливается по --range-fill, чтобы значение читалось без цифры рядом.
+   Цвет — --range-color: синий в CRM, латунь на лендинге. */
 .wedom-range {
   appearance: none;
   -webkit-appearance: none;
@@ -513,7 +691,7 @@ body {
 .wedom-range::-webkit-slider-runnable-track {
   height: 4px;
   border-radius: 999px;
-  background: linear-gradient(to right, var(--color-navy) var(--range-fill, 0%), var(--color-subtle) var(--range-fill, 0%));
+  background: linear-gradient(to right, var(--range-color, var(--color-navy)) var(--range-fill, 0%), var(--color-subtle) var(--range-fill, 0%));
 }
 .wedom-range::-webkit-slider-thumb {
   appearance: none;
@@ -521,7 +699,7 @@ body {
   width: 16px;
   height: 16px;
   margin-top: -6px;
-  border: 2px solid var(--color-navy);
+  border: 2px solid var(--range-color, var(--color-navy));
   border-radius: 999px;
   background: var(--color-surface);
   box-shadow: 0 1px 3px rgba(11, 13, 18, 0.2);
@@ -531,11 +709,11 @@ body {
 .wedom-range:focus-visible { outline: none; }
 .wedom-range:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px var(--color-tint-line); }
 .wedom-range::-moz-range-track { height: 4px; border-radius: 999px; background: var(--color-subtle); }
-.wedom-range::-moz-range-progress { height: 4px; border-radius: 999px; background: var(--color-navy); }
+.wedom-range::-moz-range-progress { height: 4px; border-radius: 999px; background: var(--range-color, var(--color-navy)); }
 .wedom-range::-moz-range-thumb {
   width: 14px;
   height: 14px;
-  border: 2px solid var(--color-navy);
+  border: 2px solid var(--range-color, var(--color-navy));
   border-radius: 999px;
   background: var(--color-surface);
 }
@@ -544,154 +722,14 @@ body {
   .wedom-range { height: 24px; }
 }
 
-/* Появление блоков: ступенчатое Rise с шагом 60ms, смена содержимого — короткий Swap (100ms). Только transform/opacity. */
-.wedom-rise { animation: wedom-rise 160ms var(--ease-out) both; }
-.wedom-rise-2 { animation: wedom-rise 160ms var(--ease-out) 60ms both; }
-.wedom-rise-3 { animation: wedom-rise 160ms var(--ease-out) 120ms both; }
-.wedom-rise-4 { animation: wedom-rise 160ms var(--ease-out) 180ms both; }
-.wedom-rise-5 { animation: wedom-rise 160ms var(--ease-out) 240ms both; }
+/* Смена содержимого демо-виджетов: короткий Swap (100ms). Только transform/opacity. */
 .wedom-swap { animation: wedom-swap 100ms var(--ease-out); }
-
-@keyframes wedom-rise {
-  from { opacity: 0; transform: translateY(10px); }
-  to { opacity: 1; transform: none; }
-}
 @keyframes wedom-swap {
   from { opacity: 0; transform: translateY(3px); }
   to { opacity: 1; transform: none; }
 }
 
-.wedom-hover-lift {
-  transition: transform var(--motion-fast) var(--ease-out);
-}
-.wedom-hover-lift:active { transform: none; }
-@media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  .wedom-hover-lift:hover { transform: translateY(-2px); }
-}
-
-/* ===== Типографика лендинга (внутри .mkt): /app продолжает жить на Inter =====
-   Тело — Onest (мягче и живее Inter), заголовки — Playfair Display (редакционный сериф). */
-.mkt {
-  font-family: var(--font-onest), var(--font-inter), "Segoe UI", sans-serif;
-}
-.mkt h1,
-.mkt h2 {
-  font-family: var(--font-playfair), Georgia, "Times New Roman", serif;
-  font-weight: 500;
-  letter-spacing: -0.016em;
-  line-height: 1.08;
-  text-wrap: balance;
-}
-.mkt h1 {
-  font-size: clamp(38px, 4.9vw, 62px);
-  letter-spacing: -0.022em;
-  line-height: 1.04;
-  font-optical-sizing: auto;
-}
-.mkt h1 em {
-  font-style: italic;
-  font-weight: 500;
-  color: var(--color-terra);
-}
-/* Крупнее у подзаголовков: чертёжная иерархия, а не «карточки одного веса». */
-.mkt h2 {
-  font-size: clamp(26px, 2.9vw, 38px);
-  line-height: 1.1;
-}
-/* В узкой левой колонке split-секции — тише: 38px там давит на контент. */
-.mkt .mkt-h2-split {
-  font-size: clamp(22px, 2.1vw, 29px);
-  line-height: 1.14;
-  letter-spacing: -0.012em;
-}
-/* Цитаты и выделения лендинга — курсивный сериф, чтобы голос страницы звучал. */
-.mkt blockquote {
-  font-family: var(--font-playfair), Georgia, serif;
-  font-size: 22px;
-  font-weight: 500;
-  line-height: 1.45;
-  letter-spacing: -0.008em;
-  color: var(--color-ink);
-}
-.mkt blockquote em { font-style: italic; }
-
-/* Технический лейбл: моно, капс, широкий трекинг — подписи чертежа. */
-.mkt-label {
-  font-family: var(--font-jetbrains), ui-monospace, monospace;
-  font-size: 10.5px;
-  font-weight: 500;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-  color: var(--color-muted);
-}
-
-/* Уголки-засечки вокруг «листа»: только линии, без теней. */
-.mkt-ticks {
-  position: absolute;
-  inset: -7px;
-  pointer-events: none;
-}
-.mkt-ticks span {
-  position: absolute;
-  width: 9px;
-  height: 9px;
-  border: 0 solid var(--color-strong);
-}
-.mkt-ticks span:nth-child(1) { top: 0; left: 0; border-top-width: 1px; border-left-width: 1px; }
-.mkt-ticks span:nth-child(2) { top: 0; right: 0; border-top-width: 1px; border-right-width: 1px; }
-.mkt-ticks span:nth-child(3) { bottom: 0; left: 0; border-bottom-width: 1px; border-left-width: 1px; }
-.mkt-ticks span:nth-child(4) { bottom: 0; right: 0; border-bottom-width: 1px; border-right-width: 1px; }
-
-/* Двойная линейка раздела — печатная деталь вместо тени. */
-.mkt-rule-double {
-  border-top: 1px solid var(--color-line);
-  box-shadow: 0 3px 0 -2px var(--color-line);
-}
-
-/* ===== Слой движения лендинга (.mkt / .mct-*): только transform/opacity/dashoffset =====
-   Три механизма: (1) wedom-rise — вход при загрузке (hero); (2) wedom-reveal — появление
-   при скролле: нативные scroll-driven animations (композитор), при отсутствии поддержки —
-   IntersectionObserver из features/marketing/motion.tsx; (3) wedom-cell — клетки шахматки
-   hero «строятся» снизу вверх. Сдвиги между сиблингами — через переменную --rv. */
-
-.wedom-reveal {
-  opacity: 0;
-  translate: 0 14px;
-}
-.wedom-reveal[data-shown="true"] {
-  opacity: 1;
-  translate: none;
-  transition:
-    opacity 480ms var(--ease-out) calc(var(--rv, 0) * 55ms),
-    translate 480ms var(--ease-out) calc(var(--rv, 0) * 55ms);
-}
-@keyframes wedom-reveal-in {
-  from { opacity: 0; translate: 0 14px; }
-  to { opacity: 1; translate: 0 0; }
-}
-@supports (animation-timeline: view()) {
-  @media (prefers-reduced-motion: no-preference) {
-    .wedom-reveal {
-      opacity: 1;
-      animation: wedom-reveal-in 1ms linear both;
-      animation-timeline: view();
-      animation-range: entry calc(var(--rv, 0) * 1%) entry calc((55 + var(--rv, 0)) * 1%);
-    }
-    /* В нативном режиме задержка не нужна: смещение диапазона уже даёт ступеньку. */
-    .wedom-reveal[data-shown="true"] {
-      transition: none;
-    }
-  }
-}
-/* Статика без JS: контент обязан быть видим. */
-@media (scripting: none) {
-  .wedom-reveal {
-    opacity: 1;
-    translate: none;
-  }
-}
-
-/* Клетки шахматки hero: дом «строится» снизу вверх — этаж снизу раньше. */
+/* Клетки шахматки на странице «Шахматка»: дом «строится» снизу вверх — этаж снизу раньше. */
 .wedom-cell {
   animation: wedom-cell-in 300ms var(--ease-out) both;
   animation-delay: calc(var(--cell-floor, 0) * 70ms + var(--cell-ix, 0) * 18ms);
@@ -704,103 +742,9 @@ body {
 /* Кнопки: сухое нажатие (без пружин). */
 .wedom-press {
   transition: transform 90ms var(--ease-out), background-color var(--motion-fast) var(--ease-out),
-    border-color var(--motion-fast) var(--ease-out), color var(--motion-fast) var(--ease-out),
-    box-shadow var(--motion-normal) var(--ease-out);
+    border-color var(--motion-fast) var(--ease-out), color var(--motion-fast) var(--ease-out);
 }
 .wedom-press:active { transform: translateY(1px); }
-
-/* ===== Хром лендинга (.mct-*) ===== */
-
-/* Шапка: индикатор чтения — 2px navy по нижней кромке. */
-.mct-progress {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: -1px;
-  height: 2px;
-  background: var(--color-navy);
-  transform: scaleX(0);
-  transform-origin: 0 50%;
-  will-change: transform;
-}
-
-/* Пункты навигации: волосяное подчёркивание слева направо. */
-.mct-link {
-  position: relative;
-}
-.mct-link::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 8px;
-  height: 2px;
-  background: var(--color-navy);
-  transform: scaleX(0);
-  transform-origin: left center;
-  transition: transform 180ms var(--ease-out);
-}
-@media (hover: hover) {
-  .mct-link:hover::after { transform: scaleX(1); }
-}
-.mct-link[aria-current="page"]::after { transform: scaleX(1); }
-
-/* Мобильное меню: полноэкранный непрозрачный лист под шапкой, без полутонов и размытия. */
-.mct-menu {
-  position: absolute;
-  top: 100%;
-  left: 0;
-  right: 0;
-  height: calc(100vh - 57px);
-  height: calc(100dvh - 57px);
-  display: flex;
-  flex-direction: column;
-  background: var(--color-surface);
-  border-bottom: 1px solid var(--color-line);
-  opacity: 0;
-  visibility: hidden;
-  transform: translateY(-8px);
-  transition: opacity 180ms var(--ease-out), transform 240ms var(--ease-out), visibility 0s 240ms;
-}
-.mct-menu[data-open="true"] {
-  opacity: 1;
-  visibility: visible;
-  transform: none;
-  transition-delay: 0s;
-}
-
-/* Финальная CTA-бэнда: силуэт дома прорисовывается линией при подходе к ней. */
-.mct-skyline path {
-  stroke-dasharray: 1;
-}
-@keyframes wedom-draw {
-  from { stroke-dashoffset: 1; }
-  to { stroke-dashoffset: 0; }
-}
-@supports (animation-timeline: view()) {
-  @media (prefers-reduced-motion: no-preference) {
-    .mct-skyline path {
-      animation: wedom-draw 1ms linear both;
-      animation-timeline: view();
-      animation-range: entry 10% cover 42%;
-    }
-  }
-}
-
-/* Бэнда: лёгкий параллакс силуэта — на композиторе, только с поддержкой timeline. */
-@supports (animation-timeline: view()) {
-  @media (prefers-reduced-motion: no-preference) {
-    .mct-skyline {
-      animation: mct-sky-drift 1ms linear both;
-      animation-timeline: view();
-      animation-range: cover 0% cover 100%;
-    }
-  }
-}
-@keyframes mct-sky-drift {
-  from { transform: translateY(14px); }
-  to { transform: translateY(0); }
-}
 
 /* Телефон: копирование одним нажатием. */
 .mct-copy {
@@ -811,21 +755,727 @@ body {
   animation: wedom-pop 160ms var(--ease-out);
 }
 
-/* Появление страницы при клиентской навигации: короткий подъём вместо резкой смены. */
-.mkt-page {
-  animation: mkt-page-in 280ms var(--ease-out) both;
-}
-@keyframes mkt-page-in {
-  from { opacity: 0; transform: translateY(6px); }
-  to { opacity: 1; transform: none; }
+/* ===================================================================
+   Лендинг v2 «Проект» (.mkt). Корень лендинга несёт data-theme="dark" — лендинг всегда тёмный графит.
+   Hallmark · genre: editorial · macrostructure: Map / Diagram (главная) · nav: N9 + лист «Меню» · footer: Ft1.
+   Нельзя: курсив и градиент в заголовках, «брови» над разделами, стекло, свечение, плавающие анимации.
+   Движение: одна оркестровка первого экрана и прорисовка чертежа, дальше страница стоит спокойно.
+   =================================================================== */
+@media screen {
+  html:has(.mkt),
+  html:has(.mkt) body {
+    background: oklch(0.165 0.006 70);
+    color-scheme: dark;
+  }
+  /* Большой тёмный лист: линейки и второстепенный текст на ступень светлее, чем в CRM. */
+  .mkt {
+    --c-rule: oklch(0.31 0.009 70);
+    --c-rule-2: oklch(0.45 0.011 72);
+    --c-ink-2: oklch(0.8 0.013 80);
+    --c-ink-3: oklch(0.66 0.012 76);
+  }
 }
 
-/* Печать: блоки не должны остаться скрытыми из-за reveal. */
-@media print {
-  .mkt [data-rv],
-  .wedom-reveal {
-    opacity: 1 !important;
-    translate: none !important;
-    animation: none !important;
+/* Компоненты лендинга — в слое components: утилиты Tailwind (hidden, sm:inline-flex, text-*) их перекрывают. */
+@layer components {
+  .mkt {
+    /* Чертёж: статусы квартир и линии (только лендинг). */
+    --d-sold: oklch(0.84 0.07 84);
+    --d-install: oklch(0.7 0.085 255);
+    --d-reserve: oklch(0.8 0.11 75);
+    --d-line: oklch(0.62 0.012 76);
+    --d-faint: oklch(0.29 0.008 70);
+    --d-shade: oklch(0.14 0.006 70 / 0.82);
+    /* Бумажный ордер на тёмном листе. */
+    --d-slip: oklch(0.95 0.012 88);
+    --d-slip-ink: oklch(0.24 0.01 70);
+    --d-slip-rule: oklch(0.6 0.01 75);
+    --sp-xs: 0.75rem;
+    --sp-sm: 1rem;
+    --sp-md: 1.5rem;
+    --sp-lg: 2rem;
+    --sp-xl: 3rem;
+    --sp-2xl: 4.5rem;
+    --sp-3xl: 7rem;
+    min-height: 100vh;
+    overflow-x: clip;
+    background: var(--c-paper);
+    color: var(--c-ink);
+    font-family: var(--ff-body), "Segoe UI", sans-serif;
+    font-size: 16px;
+    line-height: 1.6;
   }
+  .mkt ::selection { background: var(--c-accent); color: var(--c-paper); }
+
+  .mkt-wrap {
+    width: 100%;
+    max-width: 1360px;
+    margin-inline: auto;
+    padding-inline: 1.25rem;
+  }
+  @media (min-width: 768px) {
+    .mkt-wrap { padding-inline: 2.5rem; }
+  }
+
+  /* Заголовки: Unbounded 300, плотный трекинг, только прямое начертание. */
+  .mkt h1,
+  .mkt h2,
+  .mkt-display {
+    font-family: var(--ff-display), "Segoe UI", sans-serif;
+    font-weight: 300;
+    font-style: normal;
+    letter-spacing: -0.04em;
+    line-height: 1.04;
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+    min-width: 0;
+  }
+  /* Нижняя граница зависит от ширины: самое длинное слово заголовков («Таджикистане», 8.65em) помещается до ~296px. */
+  .mkt h1 { font-size: clamp(min(2.25rem, 10vw), 3.9vw + 0.9rem, 4.85rem); }
+  .mkt h2 { font-size: clamp(min(2rem, 8.75vw), 2.4vw + 1rem, 3.3rem); }
+  .mkt h3 { font-weight: 600; letter-spacing: -0.01em; }
+  .mkt-stat {
+    font-size: clamp(4rem, 7vw + 1rem, 7rem);
+    line-height: 0.9;
+  }
+  .mkt-lede {
+    max-width: 44ch;
+    font-size: 1.125rem;
+    line-height: 1.65;
+    color: var(--c-ink-2);
+  }
+
+  /* Кнопки: сплошная (цвет текста), контурная, типографская ссылка. Углы 2px. */
+  .mkt-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.75rem;
+    height: 3.25rem;
+    padding-inline: 1.375rem;
+    border-radius: 2px;
+    font-size: 0.9375rem;
+    font-weight: 600;
+    line-height: 1;
+    white-space: nowrap;
+    transition: background-color var(--motion-normal) var(--ease-out), border-color var(--motion-normal) var(--ease-out),
+      color var(--motion-normal) var(--ease-out);
+  }
+  .mkt-btn-sm { height: 2.5rem; padding-inline: 1rem; font-size: 0.875rem; }
+  .mkt-btn-solid { background: var(--c-ink); color: var(--c-paper); }
+  .mkt-btn-solid:hover { background: var(--c-accent); }
+  .mkt-btn-line { border: 1px solid var(--c-rule-2); color: var(--c-ink); }
+  .mkt-btn-line:hover { border-color: var(--c-ink); }
+  .mkt-btn:active { transform: translateY(1px); }
+  .mkt-btn svg { flex: none; transition: transform var(--motion-slow) var(--ease-out); }
+  .mkt-btn:hover svg { transform: translateX(3px); }
+  .mkt-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 2.75rem;
+    color: var(--c-ink);
+    font-weight: 500;
+    white-space: nowrap;
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.3em;
+    text-decoration-color: var(--c-rule-2);
+    transition: text-decoration-color var(--motion-normal) var(--ease-out);
+  }
+  .mkt-link:hover { text-decoration-color: var(--c-accent); }
+  .mkt-link svg { flex: none; }
+  @media (min-width: 768px) {
+    .mkt-link { min-height: 0; }
+  }
+
+  /* Шапка N9: логотип слева, справа телефон, «Меню» и одна кнопка. Прозрачная, после 8px прокрутки — лист с линейкой. */
+  .mkt-nav {
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    height: 4.25rem;
+    border-bottom: 1px solid transparent;
+    background: transparent;
+    transition: background-color var(--motion-slow) var(--ease-out), border-color var(--motion-slow) var(--ease-out);
+  }
+  .mkt-nav[data-scrolled="true"] {
+    background: var(--c-paper);
+    border-bottom-color: var(--c-rule);
+  }
+  .mkt-menu-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.625rem;
+    height: 2.75rem;
+    padding-inline: 0.5rem;
+    color: var(--c-ink);
+    font-size: 0.9375rem;
+    font-weight: 500;
+    transition: color var(--motion-normal) var(--ease-out);
+  }
+  .mkt-menu-btn:hover { color: var(--c-accent); }
+  .mkt-menu-btn i {
+    display: grid;
+    gap: 5px;
+    width: 18px;
+  }
+  .mkt-menu-btn i::before,
+  .mkt-menu-btn i::after {
+    content: "";
+    height: 1.5px;
+    background: currentColor;
+  }
+  /* Лист «Меню»: все страницы сайта, крупно, на сплошном листе. */
+  .mkt-sheet {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    background: var(--c-paper);
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity var(--motion-slow) var(--ease-out), visibility 0s var(--motion-slow);
+  }
+  .mkt-sheet[data-open="true"] {
+    opacity: 1;
+    visibility: visible;
+    transition-delay: 0s;
+  }
+  .mkt-sheet-nav {
+    display: grid;
+    column-gap: 3rem;
+  }
+  @media (min-width: 1024px) {
+    .mkt-sheet-nav { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  .mkt-sheet-link {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    min-height: 3.5rem;
+    padding-block: 0.75rem;
+    border-bottom: 1px solid var(--c-rule);
+    /* На 320px самая длинная строка («Застройщику в Таджикистане») обязана остаться в одну строку. */
+    font-size: min(1.25rem, 5.2vw);
+    font-weight: 500;
+    letter-spacing: -0.01em;
+    line-height: 1.2;
+    color: var(--c-ink);
+    transition: color var(--motion-normal) var(--ease-out);
+  }
+  @media (min-width: 768px) {
+    .mkt-sheet-link {
+      padding-block: 0.9rem;
+      font-family: var(--ff-display), "Segoe UI", sans-serif;
+      font-size: clamp(1.4rem, 0.9vw + 1rem, 1.75rem);
+      font-weight: 300;
+      letter-spacing: -0.04em;
+    }
+  }
+  .mkt-sheet-link:hover,
+  .mkt-sheet-link[aria-current="page"] { color: var(--c-accent); }
+  .mkt-sheet-link svg { flex: none; }
+
+  /* Первый экран внутренних страниц: заголовок, вводный абзац, действия; справа — живая деталь. */
+  .mkt-page-hero {
+    display: grid;
+    gap: var(--sp-xl);
+    padding-block: var(--sp-lg) var(--sp-2xl);
+  }
+  @media (min-width: 1024px) {
+    .mkt-page-hero[data-aside="true"] {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 28rem);
+      align-items: end;
+      gap: var(--sp-2xl);
+    }
+  }
+  @media (min-width: 768px) {
+    .mkt-page-hero { padding-block: var(--sp-xl) var(--sp-3xl); }
+  }
+
+  /* Раздел: заголовок и вводный абзац, без «бровей» и номеров. split — заголовок слева на широком экране. */
+  .mkt-section {
+    padding-block: var(--sp-2xl);
+    border-top: 1px solid var(--c-rule);
+  }
+  @media (min-width: 768px) {
+    .mkt-section { padding-block: var(--sp-3xl) var(--sp-2xl); }
+  }
+  .mkt-section[data-band="true"] { background: var(--c-paper-2); }
+  .mkt-section-split {
+    display: grid;
+    gap: var(--sp-lg);
+  }
+  @media (min-width: 1024px) {
+    .mkt-section-split {
+      grid-template-columns: minmax(0, 22rem) minmax(0, 1fr);
+      gap: var(--sp-2xl);
+    }
+    .mkt-section-split h2 { font-size: clamp(1.75rem, 1.4vw + 1rem, 2.4rem); }
+  }
+
+  /* Финальный блок-утверждение: заголовок, действия и силуэт стройки тонкой линией по низу. */
+  .mkt-cta {
+    position: relative;
+    overflow: hidden;
+    border-top: 1px solid var(--c-rule);
+  }
+  .mkt-cta-sky {
+    position: absolute;
+    inset-inline: 0;
+    bottom: 0;
+    pointer-events: none;
+  }
+  .mkt-cta-sky path { stroke: var(--c-rule-2); }
+  .mkt-cta-body {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-md);
+    padding-block: var(--sp-2xl) 8rem;
+  }
+  @media (min-width: 768px) {
+    .mkt-cta-body {
+      flex-direction: row;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: var(--sp-xl);
+      padding-block: var(--sp-3xl) 11rem;
+    }
+  }
+
+  /* Подвал Ft1: логотип-мачта, контакты, карта сайта, служебная строка. */
+  .mkt-foot {
+    padding-block: var(--sp-2xl) var(--sp-lg);
+    border-top: 1px solid var(--c-rule-2);
+  }
+  .mkt-foot-mast {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: var(--sp-lg);
+  }
+  .mkt-foot-nav {
+    display: grid;
+    gap: var(--sp-lg) var(--sp-md);
+    margin-top: var(--sp-xl);
+    padding-top: var(--sp-lg);
+    border-top: 1px solid var(--c-rule);
+  }
+  @media (min-width: 640px) {
+    .mkt-foot-nav { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  }
+  .mkt-foot-label {
+    margin-bottom: 0.25rem;
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--c-ink);
+  }
+  .mkt-foot-nav a {
+    display: flex;
+    align-items: center;
+    min-height: 2.75rem;
+    color: var(--c-ink-2);
+    font-size: 0.9375rem;
+    transition: color var(--motion-normal) var(--ease-out);
+  }
+  .mkt-foot-nav a:hover { color: var(--c-ink); }
+  @media (min-width: 768px) {
+    .mkt-foot-nav a { min-height: 2rem; }
+  }
+  .mkt-foot-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.25rem var(--sp-lg);
+    margin-top: var(--sp-xl);
+    padding-top: var(--sp-sm);
+    border-top: 1px solid var(--c-rule);
+    font-size: 0.8125rem;
+    color: var(--c-ink-3);
+  }
+  .mkt-foot-line a,
+  .mkt-foot-line button {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    min-height: 2.75rem;
+    transition: color var(--motion-normal) var(--ease-out);
+  }
+  .mkt-foot-line a:hover,
+  .mkt-foot-line button:hover { color: var(--c-ink); }
+
+  /* ===== Главная: чертёж фасадов ===== */
+  .mkt-hero { padding-top: var(--sp-lg); }
+  .mkt-hero-head {
+    display: grid;
+    gap: var(--sp-lg);
+    align-items: end;
+  }
+  @media (min-width: 1024px) {
+    .mkt-hero-head {
+      grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+      gap: var(--sp-2xl);
+    }
+  }
+  .mkt-figure {
+    margin-top: var(--sp-lg);
+    padding-top: var(--sp-sm);
+    border-top: 1px solid var(--c-rule);
+  }
+  .mkt-figure-head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0.5rem var(--sp-md);
+    font-size: 0.875rem;
+    color: var(--c-ink-3);
+  }
+  .mkt-figure-body {
+    display: grid;
+    gap: var(--sp-lg);
+    align-items: end;
+    margin-top: var(--sp-md);
+    padding-bottom: var(--sp-lg);
+    border-bottom: 1px solid var(--c-rule);
+  }
+  @media (min-width: 1100px) {
+    .mkt-figure-body { grid-template-columns: minmax(0, 1fr) 17rem; gap: var(--sp-xl); }
+  }
+  .mkt-side {
+    display: grid;
+    gap: var(--sp-md);
+    align-content: end;
+  }
+  /* Штамп чертежа — как в углу листа: объект, лист, цифры, дата. */
+  .mkt-stamp {
+    width: 100%;
+    border-collapse: collapse;
+    font-family: var(--ff-num), ui-monospace, monospace;
+    font-variation-settings: "wdth" 87.5;
+    font-size: 0.75rem;
+    line-height: 1.35;
+  }
+  .mkt-stamp td {
+    padding: 0.45rem 0.6rem;
+    border: 1px solid var(--c-rule-2);
+    color: var(--c-ink);
+  }
+  .mkt-stamp td:first-child {
+    width: 44%;
+    color: var(--c-ink-3);
+  }
+  .mkt-legend {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, max-content));
+    gap: 0.5rem var(--sp-md);
+    font-size: 0.875rem;
+    color: var(--c-ink-2);
+  }
+  @media (min-width: 640px) and (max-width: 1099px) {
+    .mkt-legend { grid-template-columns: repeat(4, max-content); }
+  }
+  .mkt-legend span {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  .mkt-sw {
+    width: 14px;
+    height: 14px;
+    border: 1px solid var(--d-line);
+  }
+  .mkt-sw[data-s="sold"] { background: var(--d-sold); border-color: var(--d-sold); }
+  .mkt-sw[data-s="installment"] { background: var(--d-install); border-color: var(--d-install); }
+  .mkt-sw[data-s="reserved"] {
+    border-color: var(--d-reserve);
+    background: repeating-linear-gradient(45deg, var(--d-reserve) 0 1.5px, transparent 1.5px 4px);
+  }
+  .mkt-sw[data-s="available"] { background: transparent; }
+
+  /* Чертёж фасадов (features/marketing/elevation.tsx). */
+  .elev {
+    display: block;
+    width: 100%;
+    height: auto;
+    max-height: min(29rem, 56vh);
+    overflow: visible;
+  }
+  .elev-ground { stroke: var(--c-ink-2); stroke-width: 2; }
+  .elev-earth-line { stroke: var(--d-line); stroke-width: 1; opacity: 0.55; }
+  .elev-body {
+    fill: var(--c-paper);
+    stroke: var(--d-line);
+    stroke-width: 1.2;
+    stroke-dasharray: 1;
+    stroke-dashoffset: 0;
+    animation: elev-ink 1200ms var(--ease-in-out) both;
+    animation-delay: calc(var(--b, 0) * 160ms + 200ms);
+    transition: stroke var(--motion-normal) var(--ease-out), fill var(--motion-normal) var(--ease-out);
+  }
+  .elev-roof { stroke: var(--c-ink-2); stroke-width: 2.2; }
+  .elev-slab { stroke: var(--d-faint); stroke-width: 1; }
+  .elev-win {
+    stroke-width: 1;
+    animation: elev-fill 700ms var(--ease-out) both;
+    animation-delay: calc(var(--b, 0) * 160ms + 900ms);
+  }
+  .elev-win[data-s="available"] { fill: transparent; stroke: var(--d-line); }
+  .elev-win[data-s="sold"] { fill: var(--d-sold); stroke: var(--d-sold); }
+  .elev-win[data-s="installment"] { fill: var(--d-install); stroke: var(--d-install); }
+  .elev-win[data-s="reserved"] { fill: var(--hatch); stroke: var(--d-reserve); }
+  .elev-hatch-line { stroke: var(--d-reserve); stroke-width: 1.4; }
+  .elev-door rect { fill: var(--c-paper-3); stroke: var(--d-line); stroke-width: 1; }
+  .elev-door line { stroke: var(--c-ink-2); stroke-width: 1.5; }
+  .elev-mark path { fill: var(--c-ink-3); }
+  .elev-mark text,
+  .elev-note {
+    font-family: var(--ff-num), ui-monospace, monospace;
+    font-size: 11px;
+    fill: var(--c-ink-3);
+  }
+  .elev-name {
+    font-family: var(--ff-body), "Segoe UI", sans-serif;
+    font-size: 13px;
+    font-weight: 600;
+    fill: var(--c-ink);
+  }
+  .elev-block { cursor: pointer; outline: none; }
+  .elev-block:hover .elev-body,
+  .elev-block:focus-visible .elev-body { stroke: var(--c-accent); fill: var(--c-paper-2); }
+  .elev-block:hover .elev-name,
+  .elev-block:focus-visible .elev-name { fill: var(--c-accent); }
+  .elev-block:focus-visible .elev-body { stroke-width: 2.4; }
+  @keyframes elev-ink {
+    from { stroke-dashoffset: 1; }
+    to { stroke-dashoffset: 0; }
+  }
+  @keyframes elev-fill {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+  .mkt-elev-desktop { display: none; }
+  @media (min-width: 900px) {
+    .mkt-elev-desktop { display: block; }
+    .mkt-elev-mobile { display: none; }
+  }
+
+  /* Первый экран: одна оркестровка появления, дальше страница стоит спокойно. */
+  .mkt-in {
+    animation: mkt-in 900ms var(--ease-out) backwards;
+    animation-delay: calc(var(--i, 0) * 90ms);
+  }
+  @keyframes mkt-in {
+    from { opacity: 0; transform: translateY(14px); }
+    to { opacity: 1; transform: none; }
+  }
+
+  /* Фото-разворот: город в сумерках во всю ширину, фраза по низу. */
+  .mkt-fold {
+    position: relative;
+    isolation: isolate;
+    display: flex;
+    align-items: flex-end;
+    min-height: clamp(26rem, 72vh, 48rem);
+    margin-top: var(--sp-3xl);
+    overflow: hidden;
+  }
+  .mkt-fold img {
+    position: absolute;
+    inset: 0;
+    z-index: -2;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: 50% 58%;
+  }
+  .mkt-fold::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: linear-gradient(180deg, transparent 35%, var(--d-shade) 100%);
+  }
+  .mkt-fold-text {
+    max-width: 22ch;
+    font-size: clamp(1.75rem, 2.2vw + 1rem, 3rem);
+  }
+  .mkt-credit {
+    font-size: 0.8125rem;
+    color: var(--c-ink-3);
+  }
+
+  /* Документы: график платежей и приходный ордер. */
+  .mkt-doc {
+    padding-block: var(--sp-3xl) var(--sp-2xl);
+  }
+  .mkt-split {
+    display: grid;
+    gap: var(--sp-2xl);
+  }
+  @media (min-width: 1024px) {
+    .mkt-split {
+      grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+      gap: var(--sp-3xl);
+      align-items: start;
+    }
+  }
+  .mkt-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.9375rem;
+  }
+  .mkt-table caption {
+    caption-side: top;
+    padding-bottom: var(--sp-xs);
+    text-align: left;
+    font-size: 0.875rem;
+    color: var(--c-ink-3);
+  }
+  .mkt-table th {
+    padding: 0.6rem 0.75rem 0.6rem 0;
+    border-bottom: 1px solid var(--c-rule-2);
+    font-size: 0.8125rem;
+    font-weight: 500;
+    text-align: left;
+    color: var(--c-ink-3);
+    white-space: nowrap;
+  }
+  .mkt-table td {
+    padding: 0.7rem 0.75rem 0.7rem 0;
+    border-bottom: 1px solid var(--c-rule);
+    vertical-align: baseline;
+    white-space: nowrap;
+  }
+  .mkt-table .r { text-align: right; padding-right: 1.5rem; }
+  .mkt-table td:last-child,
+  .mkt-table th:last-child { padding-right: 0; }
+  .mkt-table tfoot td {
+    border-bottom: 0;
+    border-top: 1px solid var(--c-rule-2);
+    font-weight: 600;
+  }
+  .mkt-dot {
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    margin-right: 0.5rem;
+    border-radius: 50%;
+    vertical-align: 0.1em;
+    background: var(--c-ink-3);
+  }
+  .mkt-dot[data-s="paid"] { background: var(--d-sold); }
+  .mkt-dot[data-s="partial"] { background: var(--d-reserve); }
+  .mkt-dot[data-s="overdue"] { background: var(--c-bad); }
+  .mkt-dot[data-s="pending"] { background: transparent; box-shadow: inset 0 0 0 1px var(--c-ink-3); }
+  .mkt-arch {
+    position: relative;
+    aspect-ratio: 4 / 5;
+    overflow: hidden;
+    border-radius: 999px 999px 0 0;
+  }
+  .mkt-arch img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .mkt-receipt {
+    position: absolute;
+    left: -1.5rem;
+    bottom: -2.5rem;
+    width: min(18rem, 78%);
+    padding: 1.1rem 1.1rem 1.4rem;
+    background: var(--d-slip);
+    color: var(--d-slip-ink);
+    font-family: var(--ff-num), ui-monospace, monospace;
+    font-variation-settings: "wdth" 87.5;
+    font-size: 0.75rem;
+    line-height: 1.55;
+    transform: rotate(-2.2deg);
+    box-shadow: 0 1px 0 oklch(0.8 0.01 80), 0 18px 30px -18px oklch(0 0 0 / 0.7);
+    -webkit-mask: radial-gradient(circle 5px at 50% 100%, transparent 98%, #000) 0 0 / 12px 100% repeat-x;
+    mask: radial-gradient(circle 5px at 50% 100%, transparent 98%, #000) 0 0 / 12px 100% repeat-x;
+  }
+  .mkt-receipt hr {
+    margin: 0.55rem 0;
+    border: 0;
+    border-top: 1px dashed var(--d-slip-rule);
+  }
+  .mkt-receipt b { font-weight: 600; }
+  .mkt-receipt .big { font-size: 1.05rem; font-weight: 600; }
+  @media (max-width: 1023px) {
+    .mkt-receipt { left: 0.75rem; }
+  }
+
+  /* Индекс модулей: как оглавление тома. */
+  .mkt-index {
+    display: grid;
+    gap: var(--sp-xl) var(--sp-lg);
+    margin-top: var(--sp-2xl);
+    grid-template-columns: repeat(1, minmax(0, 1fr));
+  }
+  @media (min-width: 640px) {
+    .mkt-index { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (min-width: 1024px) {
+    .mkt-index { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  }
+  .mkt-index h3 {
+    padding-bottom: var(--sp-xs);
+    border-bottom: 1px solid var(--c-rule-2);
+    font-size: 0.9375rem;
+    color: var(--c-ink);
+  }
+  .mkt-index a {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    min-height: 2.75rem;
+    border-bottom: 1px solid var(--c-rule);
+    color: var(--c-ink-2);
+    transition: color var(--motion-normal) var(--ease-out);
+  }
+  .mkt-index a:hover { color: var(--c-ink); }
+  .mkt-index a span:last-child {
+    color: var(--c-ink-3);
+    opacity: 0;
+    transition: opacity var(--motion-normal) var(--ease-out);
+  }
+  .mkt-index a:hover span:last-child,
+  .mkt-index a:focus-visible span:last-child { opacity: 1; }
+  @media (min-width: 768px) {
+    .mkt-index a { min-height: 2.5rem; }
+  }
+
+  /* Тариф: одна крупная цифра и честное пояснение. */
+  .mkt-price {
+    display: grid;
+    gap: var(--sp-lg);
+    padding-top: var(--sp-xl);
+    border-top: 1px solid var(--c-rule);
+  }
+  @media (min-width: 1024px) {
+    .mkt-price { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); align-items: end; }
+  }
+
+  /* Смена страницы при клиентской навигации: короткое проявление, без сдвига. */
+  .mkt-page {
+    animation: mkt-page-in 240ms var(--ease-out) both;
+  }
+  @keyframes mkt-page-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+
+  /* Ползунки лендинга — латунью, фокус — латунным кольцом. */
+  .mkt { --range-color: var(--c-accent); }
+  .mkt .wedom-range:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px var(--c-focus); }
 }

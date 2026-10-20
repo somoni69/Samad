@@ -16,6 +16,8 @@ export interface DataColumn<T> {
   /** Plain value for the Excel export and the search; falls back to sortValue and then to the text found in the cell. */
   exportValue?: (row: T) => string | number;
   width?: string;
+  /** Free text (notes, message bodies) wraps. Every other cell stays on one line and the table scrolls sideways. */
+  wrap?: boolean;
 }
 
 const PAGE_SIZES = [25, 50, 100];
@@ -47,7 +49,7 @@ function download(filename: string, lines: string[]) {
 }
 
 const toolButton =
-  "inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-[6px] border border-line bg-surface px-3 text-[12px] font-medium text-secondary transition-colors duration-[var(--motion-fast)] hover:border-strong hover:bg-canvas hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-navy disabled:pointer-events-none disabled:opacity-50 motion-reduce:transition-none md:h-8";
+  "inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-[2px] border border-strong bg-surface px-3 text-[12px] font-medium text-secondary transition-colors duration-[var(--motion-fast)] hover:border-strong hover:bg-canvas hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-navy disabled:pointer-events-none disabled:opacity-50 motion-reduce:transition-none md:h-8";
 
 export function DataTable<T>({
   rows,
@@ -199,10 +201,10 @@ export function DataTable<T>({
   return (
     <div className="min-w-0 border border-line bg-surface" style={{ borderRadius: "var(--radius-panel, 8px)", boxShadow: "var(--shadow-panel, 0 1px 2px rgba(11, 13, 18, 0.025))" }}>
       {hasTools ? (
-        <div className="flex flex-wrap items-center gap-3 rounded-t-[8px] border-b border-line px-3 py-3 print:hidden">
+        <div className="flex flex-wrap items-center gap-3 rounded-t-[2px] border-b border-line px-3 py-3 print:hidden">
           {toolbar}
           {showSearch ? (
-            <div className="flex h-11 w-full min-w-0 items-center gap-2 rounded-[6px] border border-line bg-surface pl-3 transition-[border-color,box-shadow] duration-[var(--motion-fast)] focus-within:border-navy focus-within:shadow-[0_0_0_3px_var(--color-tint-line)] hover:border-strong focus-within:hover:border-navy motion-reduce:transition-none sm:w-60 md:h-8">
+            <div className="flex h-11 w-full min-w-0 items-center gap-2 rounded-[2px] border border-field bg-surface pl-3 transition-[border-color,box-shadow] duration-[var(--motion-fast)] focus-within:border-navy focus-within:shadow-[0_0_0_3px_var(--color-tint-line)] hover:border-strong focus-within:hover:border-navy motion-reduce:transition-none sm:w-60 md:h-8">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" aria-hidden="true" className="shrink-0 text-muted">
                 <circle cx="10.5" cy="10.5" r="6.5" />
                 <path d="m16 16 4.5 4.5" />
@@ -217,7 +219,7 @@ export function DataTable<T>({
                 className="h-full w-full min-w-0 flex-1 bg-transparent pr-2 text-[13px] text-ink outline-none placeholder:text-muted focus-visible:outline-none md:text-[12px] [&::-webkit-search-cancel-button]:appearance-none [&::-webkit-search-decoration]:appearance-none"
               />
               {query ? (
-                <button type="button" onClick={clearSearch} aria-label="Очистить поиск" className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-[6px] text-secondary hover:bg-canvas hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-navy md:h-8 md:w-8">
+                <button type="button" onClick={clearSearch} aria-label="Очистить поиск" className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-[2px] text-secondary hover:bg-canvas hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-navy md:h-8 md:w-8">
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" aria-hidden="true">
                     <path d="m6 6 12 12M18 6 6 18" />
                   </svg>
@@ -257,7 +259,7 @@ export function DataTable<T>({
                       return (
                         <Checkbox
                           key={column.id}
-                          className="min-h-11 rounded-[6px] px-2 hover:bg-canvas focus-within:bg-tint md:min-h-8"
+                          className="min-h-11 rounded-[2px] px-2 hover:bg-canvas focus-within:bg-tint md:min-h-8"
                           checked={on}
                           disabled={on && shown.length === 1}
                           onChange={() => setHidden((list) => (on ? [...list, column.id] : list.filter((id) => id !== column.id)))}
@@ -267,7 +269,7 @@ export function DataTable<T>({
                     })}
                     {hidden.length ? (
                       <div className="mt-1 border-t border-line pt-1">
-                        <button type="button" className="h-11 w-full rounded-[6px] text-[12px] font-medium text-navy hover:bg-tint md:h-8" onClick={() => setHidden([])}>
+                        <button type="button" className="h-11 w-full rounded-[2px] text-[12px] font-medium text-navy hover:bg-tint md:h-8" onClick={() => setHidden([])}>
                           Показать все
                         </button>
                       </div>
@@ -289,7 +291,7 @@ export function DataTable<T>({
           </div>
         </div>
       ) : null}
-      <div className={cn("max-h-[calc(100vh-236px)] overflow-auto print:max-h-none print:overflow-visible", !hasTools && "rounded-t-[8px]", !showPagination && "rounded-b-[8px]")}>
+      <div className={cn("max-h-[calc(100vh-236px)] overflow-auto print:max-h-none print:overflow-visible", !hasTools && "rounded-t-[2px]", !showPagination && "rounded-b-[2px]")}>
         <table className="w-full border-separate border-spacing-0 text-left text-[13px] leading-5">
           <thead className="sticky top-0 z-10">
             {table.getHeaderGroups().map((group) => (
@@ -302,10 +304,11 @@ export function DataTable<T>({
                       key={header.id}
                       style={{ width: source?.width }}
                       aria-sort={dir === "asc" ? "ascending" : dir === "desc" ? "descending" : undefined}
-                      className={cn("border-b border-line bg-canvas px-3 text-[12px] font-medium text-secondary", height, source?.numeric && "num text-right")}
+                      data-wrap={source?.wrap ? "" : undefined}
+                      className={cn("border-b border-line bg-canvas px-3 text-[12px] font-medium text-secondary", height, source?.wrap ? "min-w-64" : "whitespace-nowrap", source?.numeric && "num text-right")}
                     >
                       {header.column.getCanSort() ? (
-                        <button type="button" className={cn("inline-flex h-full w-full items-center gap-1.5 rounded-[6px] text-left hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-navy", dense ? "min-h-7" : "min-h-[34px]", source?.numeric && "justify-end")} onClick={header.column.getToggleSortingHandler()}>
+                        <button type="button" className={cn("inline-flex h-full w-full items-center gap-1.5 rounded-[2px] text-left hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-navy", dense ? "min-h-7" : "min-h-[34px]", source?.numeric && "justify-end")} onClick={header.column.getToggleSortingHandler()}>
                           {flexRender(header.column.columnDef.header, header.getContext())}
                           <span aria-hidden className={cn("text-[10px] leading-none", dir ? "text-navy" : "text-strong")}>
                             {dir === "asc" ? "▲" : dir === "desc" ? "▼" : "↕"}
@@ -341,7 +344,7 @@ export function DataTable<T>({
                   key={row.id}
                   tabIndex={onRowClick ? 0 : undefined}
                   aria-keyshortcuts={onRowClick ? "Enter Space" : undefined}
-                  className={cn("even:bg-canvas/40 hover:bg-tint/60", onRowClick && "cursor-pointer focus-visible:bg-tint focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-navy")}
+                  className={cn("hover:bg-subtle", onRowClick && "cursor-pointer focus-visible:bg-tint focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-navy")}
                   onClick={onRowClick ? (event) => {
                     const control = (event.target as Element).closest('a, button, input, select, textarea, label, [role="button"], [role="link"], [role="checkbox"], [role="combobox"], [contenteditable="true"], [tabindex]');
                     if (control && control !== event.currentTarget) return;
@@ -356,7 +359,7 @@ export function DataTable<T>({
                   {row.getVisibleCells().map((cell, index) => {
                     const source = shown[index];
                     return (
-                      <td key={cell.id} className={cn("border-b border-line px-3 text-ink", height, source?.numeric && "num whitespace-nowrap text-right")}>
+                      <td key={cell.id} data-wrap={source?.wrap ? "" : undefined} className={cn("border-b border-line px-3 text-ink", height, source?.wrap ? "min-w-64" : "whitespace-nowrap", source?.numeric && "num text-right")}>
                         {flexRender(cell.column.columnDef.cell, cell.getContext())}
                       </td>
                     );
@@ -369,7 +372,7 @@ export function DataTable<T>({
             <tfoot className="sticky bottom-0 z-10">
               <tr>
                 {shown.map((column, index) => (
-                  <td key={column.id} className={cn("border-t border-line bg-subtle px-3 font-medium text-ink", height, column.numeric && "num text-right")}>
+                  <td key={column.id} className={cn("whitespace-nowrap border-t border-line bg-subtle px-3 font-medium text-ink", height, column.numeric && "num text-right")}>
                     {column.footer ? column.footer(filtered) : index === 0 ? "Итого" : null}
                   </td>
                 ))}
@@ -379,7 +382,7 @@ export function DataTable<T>({
         </table>
       </div>
       {showPagination ? (
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-b-[8px] border-t border-line px-3 py-2.5 text-[12px] text-secondary print:hidden">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-b-[2px] border-t border-line px-3 py-2.5 text-[12px] text-secondary print:hidden">
           <span className="num" role="status" aria-live="polite" aria-atomic="true">
             {first}–{last} из {model.length}
             {filtered.length !== rows.length ? ` (всего ${rows.length})` : ""}
@@ -411,7 +414,7 @@ export function DataTable<T>({
                   aria-label={name}
                   disabled={target < 0 || target > pages - 1 || target === current}
                   onClick={() => setPage(target)}
-                  className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-[6px] border border-line bg-surface text-[16px] text-secondary transition-colors duration-[var(--motion-fast)] hover:border-strong hover:bg-canvas hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-navy disabled:pointer-events-none disabled:opacity-40 motion-reduce:transition-none md:h-8 md:w-8"
+                  className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-[2px] border border-strong bg-surface text-[16px] text-secondary transition-colors duration-[var(--motion-fast)] hover:border-field hover:bg-canvas hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-navy disabled:pointer-events-none disabled:opacity-40 motion-reduce:transition-none md:h-8 md:w-8"
                 >
                   {label}
                 </button>

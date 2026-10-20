@@ -257,7 +257,7 @@ export default function IncomePage() {
             </p>
             <TextField label="Причина" value={reason} onChange={(event) => setReason(event.target.value)} autoFocus />
             {liquidateError ? (
-              <p className="border border-bad bg-bad-bg px-2 py-1.5 text-[13px] text-bad-ink" style={{ borderRadius: 4 }} role="alert">
+              <p className="border border-bad bg-bad-bg px-2 py-1.5 text-[13px] text-bad-ink" style={{ borderRadius: 2 }} role="alert">
                 {liquidateError}
               </p>
             ) : null}

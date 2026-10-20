@@ -1,12 +1,13 @@
 import type { ReactNode } from "react";
 
+// Тона — переменные статусов из globals.css (--s-*), поэтому бейдж верен в светлой и тёмной теме.
 const TONES = {
-  available: { background: "#FFFFFF", border: "#94A3B8", color: "#1E293B" },
-  reserved: { background: "#FEF9C3", border: "#CA8A04", color: "#713F12" },
-  installment: { background: "#E0F2FE", border: "#0369A1", color: "#0C4A6E" },
-  sold: { background: "#DCFCE7", border: "#15803D", color: "#14532D" },
-  overdue: { background: "#FEE2E2", border: "#B91C1C", color: "#7F1D1D" },
-  neutral: { background: "#ECEEF1", border: "#D8DCE2", color: "#111315" },
+  available: { background: "var(--s-free-bg)", border: "var(--s-free-line)", color: "var(--s-free-ink)" },
+  reserved: { background: "var(--s-res-bg)", border: "var(--s-res-line)", color: "var(--s-res-ink)" },
+  installment: { background: "var(--s-ins-bg)", border: "var(--s-ins-line)", color: "var(--s-ins-ink)" },
+  sold: { background: "var(--s-sold-bg)", border: "var(--s-sold-line)", color: "var(--s-sold-ink)" },
+  overdue: { background: "var(--s-over-bg)", border: "var(--s-over-line)", color: "var(--s-over-ink)" },
+  neutral: { background: "var(--c-paper-3)", border: "var(--c-rule-2)", color: "var(--c-ink)" },
 } as const;
 
 export type BadgeTone = keyof typeof TONES;
@@ -16,7 +17,7 @@ export function Badge({ tone = "neutral", children }: { tone?: BadgeTone; childr
   return (
     <span
       className="inline-flex h-[22px] items-center whitespace-nowrap px-2 text-[12px] font-medium leading-none"
-      style={{ background: palette.background, color: palette.color, border: `1px solid ${palette.border}`, borderRadius: 4 }}
+      style={{ background: palette.background, color: palette.color, border: `1px solid ${palette.border}`, borderRadius: 2 }}
     >
       {children}
     </span>

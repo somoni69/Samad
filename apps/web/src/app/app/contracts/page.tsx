@@ -292,7 +292,7 @@ export default function ContractsPage() {
         <p className="mb-2 text-[12px] text-muted">Заметка появится в задачах как напоминание на сегодня.</p>
         <TextField label="Текст заметки" value={noteText} onChange={(event) => setNoteText(event.target.value)} autoFocus />
         {noteError ? (
-          <p className="mt-2 border border-bad bg-bad-bg px-2 py-1.5 text-[13px] text-bad-ink" style={{ borderRadius: 4 }} role="alert">
+          <p className="mt-2 border border-bad bg-bad-bg px-2 py-1.5 text-[13px] text-bad-ink" style={{ borderRadius: 2 }} role="alert">
             {noteError}
           </p>
         ) : null}

@@ -59,7 +59,7 @@ export default function ClientsPage() {
                 key={file.name}
                 type="button"
                 className="h-11 border border-line px-2 text-[12px] text-navy hover:bg-canvas md:h-7"
-                style={{ borderRadius: 4 }}
+                style={{ borderRadius: 2 }}
                 onClick={async () => {
                   const url = await scanObjectUrl(file.name);
                   if (url) window.open(url, "_blank", "noopener");
@@ -231,7 +231,7 @@ function ClientModal({ open, onClose }: { open: boolean; onClose: () => void }) 
         <TextField label="Паспорт выдан" type="date" value={passportIssuedAt} onChange={(event) => setPassportIssuedAt(event.target.value)} />
         <TextField className="col-span-2" label="Орган выдачи" value={passportIssuedBy} onChange={(event) => setPassportIssuedBy(event.target.value)} />
         <TextField className="col-span-2" label="Адрес" value={address} onChange={(event) => setAddress(event.target.value)} />
-        <div className="col-span-2 border border-line bg-canvas p-2" style={{ borderRadius: 6 }}>
+        <div className="col-span-2 border border-line bg-canvas p-2" style={{ borderRadius: 2 }}>
           <p className="text-[12px] font-medium text-ink">Сканы паспорта (необязательно, до 4 файлов)</p>
           <p className="mt-0.5 text-[12px] text-muted">PNG, JPEG, WebP или PDF до 1,4 МБ. Файлы хранятся на сервере и открываются только после входа.</p>
           <FileField
@@ -244,7 +244,7 @@ function ClientModal({ open, onClose }: { open: boolean; onClose: () => void }) 
             onChange={(event) => setFiles(Array.from(event.target.files ?? []).slice(0, 4))}
           />
         </div>
-        <div className="col-span-2 border border-line bg-canvas p-2" style={{ borderRadius: 6 }}>
+        <div className="col-span-2 border border-line bg-canvas p-2" style={{ borderRadius: 2 }}>
           <p className="text-[12px] font-medium text-ink">Разбор текста документа</p>
           <p className="mt-0.5 text-[12px] text-muted">Распознавания по фотографии нет. Вставьте текст из документа или сообщения, поля заполнятся по шаблону, проверьте их.</p>
           <TextArea
@@ -262,7 +262,7 @@ function ClientModal({ open, onClose }: { open: boolean; onClose: () => void }) 
           </div>
         </div>
         {error ? (
-          <p className="col-span-2 border border-bad bg-bad-bg px-2 py-1.5 text-[13px] text-bad-ink" style={{ borderRadius: 4 }} role="alert">
+          <p className="col-span-2 border border-bad bg-bad-bg px-2 py-1.5 text-[13px] text-bad-ink" style={{ borderRadius: 2 }} role="alert">
             {error}
           </p>
         ) : null}

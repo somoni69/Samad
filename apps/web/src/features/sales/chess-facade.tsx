@@ -4,6 +4,9 @@ import { useMemo, useState } from "react";
 import type { Unit, UnitStatus } from "@wedom/shared";
 import { AVAILABLE_MARKER, UNIT_PAINT } from "@/features/sales/labels";
 
+// Цвета чертежа — токены темы (globals.css): атрибуты SVG не понимают var(), поэтому через style.
+const INK = { roof: "var(--c-ink-2)", body: "var(--c-paper-2)", line: "var(--c-field)", pier: "var(--c-rule-2)", hot: "var(--c-paper-3)", mark: "var(--c-accent)", label: "var(--c-ink-3)", slab: "var(--c-rule)", ground: "var(--c-rule-2)", door: "var(--c-ink-3)", glass: "var(--c-paper)" };
+
 const FLOOR_H = 36;
 const ROOF_H = 22;
 const GROUND_H = 12;
@@ -53,8 +56,8 @@ export function ChessFacade({
         role="img"
         aria-label="Фасад блока"
       >
-        <polygon points={`${left},${ROOF_H} ${left + 16},4 ${left + innerW - 16},4 ${left + innerW},${ROOF_H}`} fill={facadeImageUrl ? "#122440" : "#2B5ED3"} />
-        <rect x={left} y={ROOF_H - 4} width={innerW} height={4} fill="#122440" />
+        <polygon points={`${left},${ROOF_H} ${left + 16},4 ${left + innerW - 16},4 ${left + innerW},${ROOF_H}`} style={{ fill: INK.roof }} />
+        <rect x={left} y={ROOF_H - 4} width={innerW} height={4} style={{ fill: INK.roof }} />
         {facadeImageUrl ? (
           <image
             href={facadeImageUrl}
@@ -65,12 +68,12 @@ export function ChessFacade({
             preserveAspectRatio="xMidYMid slice"
           />
         ) : (
-          <rect x={left} y={ROOF_H} width={innerW} height={floors * FLOOR_H} fill="#F4F6FA" stroke="#2B5ED3" strokeWidth={1.5} />
+          <rect x={left} y={ROOF_H} width={innerW} height={floors * FLOOR_H} strokeWidth={1.2} style={{ fill: INK.body, stroke: INK.line }} />
         )}
         {facadeImageUrl
           ? null
           : Array.from({ length: Math.max(0, entrances - 1) }, (_, index) => (
-              <rect key={index} x={left + (index + 1) * entranceW + index * pier} y={ROOF_H} width={pier} height={floors * FLOOR_H} fill="#2B5ED3" />
+              <rect key={index} x={left + (index + 1) * entranceW + index * pier} y={ROOF_H} width={pier} height={floors * FLOOR_H} style={{ fill: INK.pier }} />
             ))}
         {Array.from({ length: floors }, (_, index) => {
           const floor = floors - index;
@@ -78,10 +81,10 @@ export function ChessFacade({
           const hot = hover === floor || activeFloor === floor;
           return (
             <g key={floor}>
-              {!facadeImageUrl && hot ? <rect x={left} y={y} width={innerW} height={FLOOR_H} fill="#ECEEF1" /> : null}
-              {activeFloor === floor ? <rect x={left} y={y} width={3} height={FLOOR_H} fill="#B84A27" /> : null}
-              {facadeImageUrl && activeFloor === floor ? <rect x={left} y={y} width={innerW} height={FLOOR_H} fill="#FFFFFF" fillOpacity={0.38} pointerEvents="none" /> : null}
-              <text className="num" x={8} y={y + FLOOR_H / 2} dominantBaseline="middle" fontSize={11} fill="#4A5058">
+              {!facadeImageUrl && hot ? <rect x={left} y={y} width={innerW} height={FLOOR_H} style={{ fill: INK.hot }} /> : null}
+              {activeFloor === floor ? <rect x={left} y={y} width={3} height={FLOOR_H} style={{ fill: INK.mark }} /> : null}
+              {facadeImageUrl && activeFloor === floor ? <rect x={left} y={y} width={innerW} height={FLOOR_H} fillOpacity={0.38} pointerEvents="none" style={{ fill: INK.glass }} /> : null}
+              <text className="num" x={8} y={y + FLOOR_H / 2} dominantBaseline="middle" fontSize={11} style={{ fill: INK.label }}>
                 {floor}
               </text>
               {facadeImageUrl
@@ -103,9 +106,9 @@ export function ChessFacade({
                     );
                   })}
               {facadeImageUrl ? (
-                <line x1={left} x2={left + innerW} y1={y} y2={y} stroke="#FFFFFF" strokeOpacity={0.3} strokeWidth={1} pointerEvents="none" />
+                <line x1={left} x2={left + innerW} y1={y} y2={y} strokeOpacity={0.3} strokeWidth={1} pointerEvents="none" style={{ stroke: INK.glass }} />
               ) : (
-                <line x1={left} x2={left + innerW} y1={y + FLOOR_H} y2={y + FLOOR_H} stroke="#D8DCE2" />
+                <line x1={left} x2={left + innerW} y1={y + FLOOR_H} y2={y + FLOOR_H} style={{ stroke: INK.slab }} />
               )}
               <rect
                 x={left}
@@ -136,13 +139,13 @@ export function ChessFacade({
             y={ROOF_H + (floors - hover) * FLOOR_H}
             width={innerW}
             height={FLOOR_H}
-            fill="#FFFFFF"
+            style={{ fill: INK.glass }}
             fillOpacity={0.28}
             pointerEvents="none"
           />
         ) : null}
-        <rect x={left} y={ROOF_H + floors * FLOOR_H} width={innerW} height={3} fill="#B84A27" />
-        <rect x={LABEL_W} y={ROOF_H + floors * FLOOR_H + 3} width={innerW + PAD_X * 2} height={GROUND_H} fill="#8C95A2" />
+        <rect x={left} y={ROOF_H + floors * FLOOR_H} width={innerW} height={3} style={{ fill: INK.ground }} />
+        <rect x={LABEL_W} y={ROOF_H + floors * FLOOR_H + 3} width={innerW + PAD_X * 2} height={GROUND_H} style={{ fill: INK.hot, stroke: INK.pier }} />
       </svg>
       <div className="mt-2 flex h-8 items-center text-[13px] text-secondary">
         {hover == null ? (
@@ -184,12 +187,12 @@ function EntranceWindows({
         const wx = start + index * (winW + gap);
         return (
           <g key={unit.id}>
-            <rect x={wx} y={winY} width={winW} height={winH} fill={paint.background} stroke={paint.border} />
-            {unit.status === "available" ? <rect x={wx} y={winY} width={2} height={winH} fill={AVAILABLE_MARKER} /> : null}
+            <rect x={wx} y={winY} width={winW} height={winH} style={{ fill: paint.background, stroke: paint.border }} />
+            {unit.status === "available" ? <rect x={wx} y={winY} width={2} height={winH} style={{ fill: AVAILABLE_MARKER }} /> : null}
           </g>
         );
       })}
-      {floor === 1 ? <rect x={x + width / 2 - 9} y={y + FLOOR_H - 16} width={18} height={16} fill="#2B5ED3" /> : null}
+      {floor === 1 ? <rect x={x + width / 2 - 9} y={y + FLOOR_H - 16} width={18} height={16} style={{ fill: INK.door }} /> : null}
     </g>
   );
 }

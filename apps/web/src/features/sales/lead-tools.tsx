@@ -180,7 +180,7 @@ export function LinksPanel() {
           Сохранить
         </Button>
       </div>
-      <p className="num mb-3 break-all border border-line bg-canvas px-2 py-1.5 text-[12px] text-secondary" style={{ borderRadius: 6 }}>
+      <p className="num mb-3 break-all border border-line bg-canvas px-2 py-1.5 text-[12px] text-secondary" style={{ borderRadius: 2 }}>
         {url}
       </p>
       <DataTable exportName="links" rows={[...records.items].reverse()} columns={columns} getRowId={(row) => row.key} empty="Ссылок пока нет" />

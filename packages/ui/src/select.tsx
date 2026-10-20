@@ -366,7 +366,7 @@ export function Select({
                 top: pos.top,
                 bottom: pos.bottom,
                 maxHeight: pos.maxHeight,
-                borderRadius: 8,
+                borderRadius: 2,
                 boxShadow: "0 12px 32px rgba(11, 13, 18, 0.14), 0 2px 6px rgba(11, 13, 18, 0.06)",
                 transformOrigin: pos.up ? "bottom center" : "top center",
                 "--select-shift": `${shift}px`,
@@ -394,7 +394,7 @@ export function Select({
                   style={{
                     height: bar.height,
                     transform: `translateY(${bar.top}px)`,
-                    borderRadius: 6,
+                    borderRadius: 2,
                     willChange: "transform",
                     transition: barOn ? "transform 150ms var(--ease-out)" : "none",
                   }}
@@ -426,7 +426,7 @@ export function Select({
                       isSelected && "font-medium text-navy",
                       entry.disabled && "cursor-not-allowed opacity-45",
                     )}
-                    style={{ "--i": Math.min(index, 8), borderRadius: 6 } as CSSProperties}
+                    style={{ "--i": Math.min(index, 8), borderRadius: 2 } as CSSProperties}
                     onMouseMove={() => {
                       if (!entry.disabled && active !== index) setActive(index);
                     }}
@@ -459,14 +459,14 @@ export function Select({
         onKeyDown={onKeyDown}
         className={cn(
           "group flex min-w-0 items-center justify-between gap-2 border bg-surface text-left text-ink outline-none transition-[border-color,box-shadow,background-color] duration-[120ms] ease-out",
-          small ? "h-11 min-w-11 px-2 text-[12px] md:h-7" : "h-11 w-full pl-2.5 pr-2 text-[13px] md:h-8",
+          small ? "h-11 min-w-11 px-2 text-[12px] md:h-8" : "h-11 w-full pl-2.5 pr-2 text-[13px] md:h-9",
           phase === "open"
-            ? "border-navy shadow-[0_0_0_3px_#d2dffa]"
-            : "border-line hover:border-strong focus-visible:border-navy focus-visible:shadow-[0_0_0_3px_#d2dffa]",
+            ? "border-navy shadow-[0_0_0_3px_var(--c-wash-line)]"
+            : "border-field hover:border-secondary focus-visible:border-navy focus-visible:shadow-[0_0_0_3px_var(--c-wash-line)]",
           disabled && "cursor-not-allowed bg-canvas text-muted hover:border-line",
           className,
         )}
-        style={{ borderRadius: 6 }}
+        style={{ borderRadius: 2 }}
       >
         <span className={cn("min-w-0 flex-1 truncate", !selected && "text-muted")}>{selected ? selected.label : placeholder}</span>
         <Chevron open={phase === "open"} />

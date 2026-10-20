@@ -107,7 +107,7 @@ function ContractBody({ contractId }: { contractId: string }) {
         <Mini label="Остаток" value={formatMoney(facts.remaining, contract.currency)} />
       </dl>
       {schedule.length ? (
-        <div className="overflow-hidden border border-line" style={{ borderRadius: 6 }}>
+        <div className="overflow-hidden border border-line" style={{ borderRadius: 2 }}>
           <table className="w-full text-left text-[13px]">
             <thead>
               <tr className="bg-subtle text-[12px] font-medium text-secondary">
@@ -145,7 +145,7 @@ function ContractBody({ contractId }: { contractId: string }) {
           <TextField label="Дата" type="date" value={paidAt} onChange={(event) => setPaidAt(event.target.value)} />
           <TextField className="col-span-2" label="Назначение" value={purpose} onChange={(event) => setPurpose(event.target.value)} />
           {error ? (
-            <p className="col-span-2 border border-bad bg-bad-bg px-2 py-1.5 text-[13px] text-bad-ink" style={{ borderRadius: 4 }} role="alert">
+            <p className="col-span-2 border border-bad bg-bad-bg px-2 py-1.5 text-[13px] text-bad-ink" style={{ borderRadius: 2 }} role="alert">
               {error}
             </p>
           ) : null}

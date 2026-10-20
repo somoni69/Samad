@@ -324,7 +324,7 @@ export default function SchedulePage() {
                     {mode === "diagram" ? (
                       <div className="flex shrink-0 items-center gap-2 self-start pb-1 text-[12px] text-secondary md:self-auto md:pb-0">
                         <span className="font-medium">Ось</span>
-                        <div role="group" aria-label="Масштаб оси" className="inline-flex overflow-hidden border border-line bg-surface" style={{ borderRadius: 6 }}>
+                        <div role="group" aria-label="Масштаб оси" className="inline-flex overflow-hidden border border-line bg-surface" style={{ borderRadius: 2 }}>
                           {GANTT_UNITS.map((item) => {
                             const active = unit === item.id;
                             return (

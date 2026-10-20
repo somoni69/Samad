@@ -186,6 +186,7 @@ export default function InvoicesPage() {
     {
       id: "note",
       header: "Примечание",
+      wrap: true,
       cell: (row) => row.note || "—",
       sortValue: (row) => row.note,
     },
@@ -391,7 +392,7 @@ export default function InvoicesPage() {
           ) : null}
           <div className="col-span-2 flex flex-col gap-3">
             {draft.lines.map((line, index) => (
-              <div key={line.key} className="grid grid-cols-2 gap-3 border border-line p-3" style={{ borderRadius: 6 }}>
+              <div key={line.key} className="grid grid-cols-2 gap-3 border border-line p-3" style={{ borderRadius: 2 }}>
                 <div className="col-span-2 flex items-center justify-between gap-2">
                   <span className="text-[13px] font-medium text-ink">Строка {index + 1}</span>
                   {draft.lines.length > 1 ? (

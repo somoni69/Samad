@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { MODULES, NAV_GROUPS } from "@wedom/shared";
-import { CARD_SHADOW, Icon, type IconName } from "@/features/marketing/frame";
-import { Reveal } from "@/features/marketing/motion";
+import { Icon, type IconName } from "@/features/marketing/frame";
 
 const GROUP_ICON: Record<string, IconName> = {
   general: "layers",
@@ -13,45 +12,36 @@ const GROUP_ICON: Record<string, IconName> = {
   system: "shield",
 };
 
-/**
- * Индекс модулей: строка на группу, внутри — ссылки на живой раздел демо.
- * Строки появляются ступенькой сверху вниз (Reveal с index).
- */
+/** Индекс модулей: строка на группу на волосяных линиях, внутри — ссылки на живой раздел демо. */
 export function ModuleExplorer() {
   return (
-    <div className="rounded-md border border-line bg-surface" style={{ boxShadow: CARD_SHADOW }}>
-      {NAV_GROUPS.map((group, index) => {
+    <div className="border-t border-strong">
+      {NAV_GROUPS.map((group) => {
         const items = MODULES.filter((item) => item.group === group.id);
         if (!items.length) return null;
         return (
-          <Reveal key={group.id} index={Math.min(index, 6)}>
-            <div
-              className={`grid gap-x-5 gap-y-2 px-4 py-3 transition-colors duration-[120ms] ease-out hover:bg-canvas md:grid-cols-[224px_minmax(0,1fr)] md:px-5 ${
-                index ? "border-t border-line" : ""
-              }`}
-            >
-              <div className="flex items-center gap-2.5">
-                <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-tint-line bg-tint text-navy">
-                  <Icon name={GROUP_ICON[group.id]} size={15} />
-                </span>
-                <span className="min-w-0 text-[11px] font-medium uppercase tracking-[0.07em] text-muted">{group.title}</span>
-                <span className="num ml-auto text-[11px] text-muted md:ml-1">{items.length}</span>
-              </div>
-              <ul className="flex flex-wrap gap-1.5">
-                {items.map((item) => (
-                  <li key={item.key}>
-                    <Link
-                      href={item.href}
-                      prefetch={false}
-                      className="inline-flex h-11 items-center rounded-sm border border-line bg-canvas px-2.5 text-[13px] text-secondary transition-colors duration-[120ms] ease-out hover:border-navy hover:bg-tint hover:text-navy-hover md:h-7"
-                    >
-                      {item.title}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
+          <div key={group.id} className="grid gap-x-8 gap-y-2 border-b border-line py-4 md:grid-cols-[15rem_minmax(0,1fr)] md:py-5">
+            <div className="flex items-center gap-2.5">
+              <span className="text-accent">
+                <Icon name={GROUP_ICON[group.id]} size={18} />
+              </span>
+              <span className="min-w-0 text-[15px] font-semibold text-ink">{group.title}</span>
+              <span className="num ml-auto text-[12px] text-muted md:ml-1">{items.length}</span>
             </div>
-          </Reveal>
+            <ul className="flex flex-wrap gap-x-5 gap-y-0.5">
+              {items.map((item) => (
+                <li key={item.key}>
+                  <Link
+                    href={item.href}
+                    prefetch={false}
+                    className="inline-flex min-h-11 items-center whitespace-nowrap text-[15px] text-secondary underline decoration-[var(--c-rule-2)] decoration-1 underline-offset-[0.3em] transition-colors duration-[180ms] hover:text-ink hover:decoration-[var(--c-accent)] md:min-h-8"
+                  >
+                    {item.title}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
         );
       })}
     </div>

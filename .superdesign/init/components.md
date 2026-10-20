@@ -1,5 +1,8 @@
 # Shared UI
 
+> **Snapshot before v2 «Проект» (October 2026).** Code below shows the pre-v2 components (Inter, navy #2B5ED3, radius 6).
+> Current tokens and rules: `.superdesign/design-system.md`, `theme.md`; current sources: `packages/ui/src/*`, `apps/web/src/components/*`, `apps/web/src/features/marketing/*`.
+
 Next.js 15, React 19, Tailwind CSS 4, custom kit in packages/ui. No third-party component library.
 
 ### packages/ui/src/button.tsx

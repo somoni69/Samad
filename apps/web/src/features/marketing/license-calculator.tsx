@@ -3,8 +3,7 @@
 import { useState, type CSSProperties } from "react";
 import { annualLicenseFee, formatMoney } from "@wedom/shared";
 import { NumberField } from "@wedom/ui";
-import { CARD_SHADOW, rangeFill } from "@/features/marketing/frame";
-import { Reveal } from "@/features/marketing/motion";
+import { rangeFill } from "@/features/marketing/frame";
 
 function somoni(value: number) {
   return formatMoney(value, "TJS");
@@ -33,22 +32,22 @@ export function LicenseCalculator() {
   const activeDrift = activeText.trim() !== "" && Number(activeText) !== active;
 
   return (
-    <section id="calc" className="scroll-mt-16">
-      <div className="mx-auto max-w-6xl px-5 py-12 md:py-16">
-        <Reveal>
-          <h2 className="text-[24px] text-ink md:text-[30px]">Расчёт на год</h2>
-          <p className="mt-3 max-w-2xl text-[14px] leading-6 text-secondary">
+    <section id="calc" className="mkt-section scroll-mt-20">
+      <div className="mkt-wrap">
+        <div>
+          <h2 className="max-w-[20ch]">Расчёт на год</h2>
+          <p className="mkt-lede mt-5 max-w-[60ch]">
             Ползунок и поле задают квартиры в стройке. К оплате идёт большая из двух сумм: расчёт и минимум. Сданные квартиры в эту сумму не входят.
           </p>
-        </Reveal>
-        <Reveal index={1} className="mt-5">
-          <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_380px] lg:items-stretch">
-            <div className="rounded-md border border-line bg-surface p-5" style={{ boxShadow: CARD_SHADOW }}>
+        </div>
+        <div className="mt-10">
+          <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_400px] lg:items-stretch lg:gap-12">
+            <div className="border-t border-strong pt-6">
               <div className="flex items-end justify-between gap-4">
                 <label className="block text-[13px] font-medium text-ink" htmlFor="active-units">
                   Квартиры в стройке
                 </label>
-                <span className="num text-[32px] font-medium leading-none text-navy">{active}</span>
+                <span className="num text-[34px] font-medium leading-none text-ink">{active}</span>
               </div>
               <input
                 id="active-units"
@@ -93,9 +92,9 @@ export function LicenseCalculator() {
                 </p>
               ) : null}
             </div>
-            <div className="rounded-md bg-navy p-5 text-white">
-              <div className="text-[13px] text-navy-soft">К оплате</div>
-              <div className="num mt-1 text-[32px] font-medium leading-tight tracking-[-0.02em] md:text-[36px]" aria-live="polite">
+            <div className="bg-surface p-4 sm:p-6">
+              <div className="text-[14px] text-secondary">К оплате</div>
+              <div className="num mt-1 text-[32px] font-medium leading-tight text-accent md:text-[38px]" aria-live="polite">
                 {somoni(due)}
               </div>
               <table className="mt-5 w-full text-left text-[13px]">
@@ -109,9 +108,9 @@ export function LicenseCalculator() {
               </table>
             </div>
           </div>
-        </Reveal>
-        <Reveal index={2} className="mt-5">
-          <p className="max-w-2xl text-[14px] leading-6 text-secondary">
+        </div>
+        <div className="mt-8">
+          <p className="max-w-[70ch] text-[15px] leading-7 text-secondary">
             К оплате <span className="num">{somoniWords(due)}</span> за <span className="num">{active}</span> квартир в стройке.
             {calculated < minimum ? " Расчёт ниже минимума, поэтому сработал порог." : " Расчёт не ниже минимума, поэтому порог не поднимает платёж."}
             {commissioned > 0 ? (
@@ -129,7 +128,7 @@ export function LicenseCalculator() {
               " Сейчас сданных квартир 0. Впишите число: к оплате это ничего не прибавит."
             )}
           </p>
-        </Reveal>
+        </div>
       </div>
     </section>
   );
@@ -137,9 +136,9 @@ export function LicenseCalculator() {
 
 function Row({ label, value }: { label: string; value: string }) {
   return (
-    <tr className="border-t border-navy-line first:border-t-0">
-      <th className="h-10 pr-3 text-left font-normal text-navy-soft">{label}</th>
-      <td className="num text-right text-white">{value}</td>
+    <tr className="border-t border-line first:border-t-0">
+      <th className="h-11 whitespace-nowrap pr-3 text-left font-normal text-secondary">{label}</th>
+      <td className="num whitespace-nowrap text-right text-ink">{value}</td>
     </tr>
   );
 }
