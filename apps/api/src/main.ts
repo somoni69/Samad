@@ -9,8 +9,8 @@ const UNSAFE_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
-  // setFacadeImage sends a data URL of up to 1.5 MB (demo limit), the default 100 kb JSON limit is too small for it
-  app.useBodyParser("json", { limit: "2mb" });
+  // The browser resizes facades before upload; the data URL is capped at 3 MB, so the default 100 kb limit is too small.
+  app.useBodyParser("json", { limit: "5mb" });
   app.setGlobalPrefix("api");
 
   const webOrigins = (process.env.WEB_ORIGIN ?? "http://localhost:3000")

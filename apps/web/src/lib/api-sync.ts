@@ -336,6 +336,14 @@ const GROUPS: Group[] = [
   { domain: "audit", load: async () => ({ audit: (await apiGet<Row[]>("/audit-log")).map(adaptAudit) }) },
 ];
 
+const GROUP_BY_DOMAIN = new Map(GROUPS.map((group) => [group.domain, group]));
+
+/** Notification links are stored for /app; the same rows must point into /crm for the live shell. */
+function withCrmNotificationHrefs(rows: DemoState["notifications"]): DemoState["notifications"] {
+  if (!liveBase) return rows;
+  return rows.map((item) => (item.href.startsWith("/app") ? { ...item, href: `/crm${item.href.slice("/app".length)}` } : item));
+}
+
 let slice: Partial<DemoState> | null = null;
 let apiDomains = new Set<DomainKey>();
 let missingDomains: DomainKey[] = [];
@@ -441,11 +449,7 @@ export async function hydrate(healthChecked = false, knownProfile?: { permission
     Object.assign(next, result.part);
     loaded.add(result.domain);
   }
-  if (liveBase && next.notifications) {
-    next.notifications = next.notifications.map((item) =>
-      item.href.startsWith("/app") ? { ...item, href: `/crm${item.href.slice("/app".length)}` } : item,
-    );
-  }
+  if (next.notifications) next.notifications = withCrmNotificationHrefs(next.notifications);
   slice = loaded.size > 0 ? next : null;
   apiDomains = loaded;
   missingDomains = slice ? missing : [];
@@ -459,6 +463,45 @@ export async function hydrate(healthChecked = false, knownProfile?: { permission
     }
   }
   if (loaded.size > 0) startNotificationPoll();
+  bump();
+}
+
+/**
+ * After a successful write only the domains it touched are re-read, plus notifications and audit,
+ * which the server can add on its own. A failed slice keeps its previous value instead of blanking.
+ */
+async function hydrateDomains(domains: DomainKey[]): Promise<void> {
+  if (!hasSession()) return;
+  if (!slice) {
+    await hydrate(true);
+    return;
+  }
+  const wanted = [...new Set<DomainKey>([...domains, "notifications", "audit"])].filter((domain) => apiDomains.has(domain));
+  if (wanted.length === 0) return;
+  const updates: Partial<DemoState> = {};
+  await Promise.all(
+    wanted.map(async (domain) => {
+      const group = GROUP_BY_DOMAIN.get(domain);
+      if (!group) return;
+      try {
+        const part = await group.load();
+        if (part.notifications) part.notifications = withCrmNotificationHrefs(part.notifications);
+        Object.assign(updates, part);
+      } catch (error) {
+        if (isSessionError(error)) markSession(false);
+      }
+    }),
+  );
+  // Merge into the latest slice: a parallel write may have refreshed another domain while this one was in flight.
+  slice = { ...(slice ?? {}), ...updates };
+  if (wanted.includes("people") || wanted.includes("settings")) {
+    try {
+      permissions = (await apiMe()).permissions ?? null;
+    } catch {
+      // Keep the current rights; the next full refresh will reconcile them.
+    }
+  }
+  startNotificationPoll();
   bump();
 }
 
@@ -496,7 +539,7 @@ function write(
   if (inflight.has(key)) return Promise.resolve(fail("Операция уже выполняется, дождитесь результата"));
   inflight.add(key);
   return api()
-    .then(() => hydrate(true))
+    .then(() => hydrateDomains(domains))
     .then(() => ok)
     .catch((error) => {
       if (isSessionError(error)) markSession(false);
@@ -568,9 +611,16 @@ function wrap(store: DemoStore): DemoStore {
   out.verifyBlock = (blockId: string) =>
     write(`verifyBlock:${blockId}`, ["structure", "notifications"], () => apiPost(`/projects/blocks/${encodeURIComponent(blockId)}/verify`, {}), () => store.verifyBlock(blockId));
   out.setFacadeImage = (blockId: string, dataUrl: string | null) => {
-    if (dataUrl && dataUrl.length > 1_500_000) return Promise.resolve(fail("Файл больше 1,5 МБ. Сожмите рендер."));
+    if (dataUrl && dataUrl.length > 3_000_000) return Promise.resolve(fail("Файл больше 3 МБ. Попробуйте другой рендер."));
     return write(`setFacadeImage:${blockId}`, ["structure"], () => apiPost(`/projects/blocks/${encodeURIComponent(blockId)}/facade`, { dataUrl }), () => store.setFacadeImage(blockId, dataUrl));
   };
+  out.setFacadeFit = (blockId: string, fit: { top: number; bottom: number }) =>
+    write(
+      `setFacadeFit:${blockId}`,
+      ["structure"],
+      () => apiPost(`/projects/blocks/${encodeURIComponent(blockId)}/facade-fit`, fit),
+      () => store.setFacadeFit(blockId, fit),
+    );
   out.importUnits = async (input: Parameters<DemoStore["importUnits"]>[0]): Promise<ImportResult> => {
     if (!canRoute(["structure"])) return store.importUnits(input);
     try {

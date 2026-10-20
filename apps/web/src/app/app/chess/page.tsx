@@ -1,19 +1,28 @@
 "use client";
 
-import { useEffect, useMemo, useState, type ChangeEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import { clientById, type UnitStatus } from "@wedom/shared";
 import { Button, FileField, FilterBar, KpiGrid, PageHeader, SelectField, STATUS_LABEL, Tabs, TextField } from "@wedom/ui";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
+import { useDataMode } from "@/lib/data-mode";
+import { prepareFacadeImage } from "@/lib/facade-image";
 import { ChessFacade } from "@/features/sales/chess-facade";
+import {
+  DEFAULT_FACADE_FIT,
+  clampFacadeFit,
+  isDefaultFacadeFit,
+  parseFacadeFit,
+  percentLabel,
+  type FacadeFit,
+} from "@/features/sales/facade-fit";
 import { FloorPlan } from "@/features/sales/floor-plan";
 import { ChessGrid, StatusLegend } from "@/features/sales/chess-grid";
 import { UnitDialog } from "@/features/sales/unit-dialog";
 
-const FACADE_TYPES = ["image/webp", "image/png", "image/jpeg"];
-
 export default function ChessPage() {
   const state = useDemo();
   const actions = useDemoActions();
+  const live = useDataMode() === "live";
   const [mode, setMode] = useState("grid");
   const [full, setFull] = useState(false);
   const [zoom, setZoom] = useState(100);
@@ -25,6 +34,12 @@ export default function ChessPage() {
   const [floor, setFloor] = useState<number | null>(null);
   const [unitId, setUnitId] = useState<string | null>(null);
   const [facadeError, setFacadeError] = useState("");
+  const [facadeBusy, setFacadeBusy] = useState(false);
+  const [fitOpen, setFitOpen] = useState(false);
+  const [fitDraft, setFitDraft] = useState<FacadeFit>(DEFAULT_FACADE_FIT);
+  const [fitBusy, setFitBusy] = useState(false);
+  const [fitError, setFitError] = useState("");
+  const fitAfterUpload = useRef<string | null>(null);
 
   const project = state.projects.find((item) => item.id === projectId) ?? state.projects[0];
   const blocks = state.blocks.filter((item) => item.projectId === (project?.id ?? projectId));
@@ -61,6 +76,8 @@ export default function ChessPage() {
   }, [state.units, block, floor, status, rooms, search, clientNames]);
 
   const blockUnits = useMemo(() => (block ? state.units.filter((unit) => unit.blockId === block.id) : []), [state.units, block]);
+  const savedFit = useMemo(() => parseFacadeFit(block?.facadeImageUrl ?? null), [block?.facadeImageUrl]);
+  const fitDirty = Math.abs(fitDraft.top - savedFit.top) > 0.0005 || Math.abs(fitDraft.bottom - savedFit.bottom) > 0.0005;
 
   useEffect(() => {
     if (!full) return;
@@ -80,6 +97,14 @@ export default function ChessPage() {
     setFacadeError("");
   }, [block?.id]);
 
+  useEffect(() => {
+    const open = fitAfterUpload.current === block?.id;
+    fitAfterUpload.current = null;
+    setFitDraft(parseFacadeFit(block?.facadeImageUrl ?? null));
+    setFitOpen(Boolean(open && live && block?.facadeImageUrl));
+    setFitError("");
+  }, [block?.id, block?.facadeImageUrl, live]);
+
   function pickProject(next: string) {
     setProjectId(next);
     const first = state.blocks.find((item) => item.projectId === next);
@@ -92,28 +117,52 @@ export default function ChessPage() {
     setMode("grid");
   }
 
-  function onFacadeFile(event: ChangeEvent<HTMLInputElement>) {
+  async function onFacadeFile(event: ChangeEvent<HTMLInputElement>) {
     const file = event.currentTarget.files?.[0];
     event.currentTarget.value = "";
-    if (!file || !block) return;
-    if (!FACADE_TYPES.includes(file.type)) {
-      setFacadeError("Нужен файл webp, png или jpeg");
-      return;
-    }
+    if (!file || !block || facadeBusy) return;
     const targetBlockId = block.id;
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result !== "string") return;
-      void actions.setFacadeImage(targetBlockId, reader.result).then((result) => setFacadeError(result.ok ? "" : result.reason));
-    };
-    reader.onerror = () => setFacadeError("Не удалось прочитать файл");
-    reader.readAsDataURL(file);
+    setFacadeError("");
+    setFacadeBusy(true);
+    if (live) fitAfterUpload.current = targetBlockId;
+    try {
+      const prepared = await prepareFacadeImage(file);
+      if ("error" in prepared) {
+        fitAfterUpload.current = null;
+        setFacadeError(prepared.error);
+        return;
+      }
+      const result = await actions.setFacadeImage(targetBlockId, prepared.dataUrl);
+      if (!result.ok) {
+        fitAfterUpload.current = null;
+        setFacadeError(result.reason);
+      }
+    } finally {
+      setFacadeBusy(false);
+    }
   }
 
   async function clearFacade() {
     if (!block) return;
     const result = await actions.setFacadeImage(block.id, null);
     setFacadeError(result.ok ? "" : result.reason);
+  }
+
+  function setFitEdge(edge: "top" | "bottom", percent: number) {
+    setFitDraft((current) => clampFacadeFit({ ...current, [edge]: percent / 100 }));
+  }
+
+  async function saveFit() {
+    if (!block || fitBusy) return;
+    setFitBusy(true);
+    setFitError("");
+    const result = await actions.setFacadeFit(block.id, fitDraft);
+    setFitBusy(false);
+    if (!result.ok) {
+      setFitError(result.reason);
+      return;
+    }
+    setFitOpen(false);
   }
 
   const counts = {
@@ -214,6 +263,11 @@ export default function ChessPage() {
               {project?.name} · {block.name}
             </h2>
             <p className="text-[12px] text-secondary">
+              {live ? (
+                <>
+                  <span className="num">{block.floors}</span> эт. · <span className="num">{block.entrances}</span> под. ·{" "}
+                </>
+              ) : null}
               {block.currentStage} · готовность <span className="num">{block.readinessPct}%</span>
               {block.delayDays > 0 ? (
                 <>
@@ -227,14 +281,25 @@ export default function ChessPage() {
             <FileField
               className="w-64"
               label="Рендер фасада"
-              text="Выбрать рендер"
+              text={facadeBusy ? "Готовлю изображение…" : "Выбрать рендер"}
               accept="image/webp,image/png,image/jpeg"
+              disabled={facadeBusy}
               onChange={onFacadeFile}
             />
-            <Button variant="secondary" onClick={clearFacade}>
+            <Button variant="secondary" onClick={clearFacade} disabled={facadeBusy}>
               Убрать рендер
             </Button>
           </div>
+          <p className="mb-2 text-[12px] leading-4 text-muted">
+            {live
+              ? "PNG, JPEG или WebP — большой файл уменьшится, пропорции макета сохранятся."
+              : "PNG, JPEG или WebP — большой файл уменьшится автоматически."}
+          </p>
+          {facadeBusy ? (
+            <p className="mb-2 text-[12px] text-secondary" role="status" aria-live="polite">
+              Уменьшаю изображение перед загрузкой…
+            </p>
+          ) : null}
           {facadeError ? (
             <p className="mb-2 text-[12px] text-bad-ink" role="alert">
               {facadeError}
@@ -247,7 +312,105 @@ export default function ChessPage() {
             activeFloor={floor}
             onPickFloor={pickFloor}
             facadeImageUrl={block.facadeImageUrl}
+            fit={live ? fitDraft : DEFAULT_FACADE_FIT}
+            editing={live && fitOpen}
+            containPhoto={live}
+            onFitChange={live ? setFitDraft : undefined}
           />
+          {live && block.facadeImageUrl ? (
+            <div className="mt-3 border-t border-line pt-3">
+              {fitOpen ? (
+                <div className="grid gap-3">
+                  <div className="flex flex-wrap items-baseline justify-between gap-2">
+                    <h3 className="text-[13px] font-semibold text-ink">Разметка этажей</h3>
+                    <p className="text-[12px] text-secondary">
+                      <span className="num">{block.floors}</span> эт. · линии делят кадр равномерно
+                    </p>
+                  </div>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <label className="flex flex-col gap-1 text-[12px] text-secondary">
+                      <span className="flex items-center justify-between gap-2">
+                        <span>Верх здания</span>
+                        <span className="num text-ink">{percentLabel(fitDraft.top)}</span>
+                      </span>
+                      <input
+                        type="range"
+                        min={0}
+                        max={45}
+                        step={0.5}
+                        value={Math.round(fitDraft.top * 1000) / 10}
+                        onChange={(event) => setFitEdge("top", Number(event.target.value))}
+                        className="h-11 w-full cursor-pointer md:h-8"
+                        style={{ accentColor: "var(--color-terra)" }}
+                        aria-label="Верхняя граница здания"
+                      />
+                    </label>
+                    <label className="flex flex-col gap-1 text-[12px] text-secondary">
+                      <span className="flex items-center justify-between gap-2">
+                        <span>Низ здания</span>
+                        <span className="num text-ink">{percentLabel(fitDraft.bottom)}</span>
+                      </span>
+                      <input
+                        type="range"
+                        min={0}
+                        max={45}
+                        step={0.5}
+                        value={Math.round(fitDraft.bottom * 1000) / 10}
+                        onChange={(event) => setFitEdge("bottom", Number(event.target.value))}
+                        className="h-11 w-full cursor-pointer md:h-8"
+                        style={{ accentColor: "var(--color-terra)" }}
+                        aria-label="Нижняя граница здания"
+                      />
+                    </label>
+                  </div>
+                  <p className="text-[12px] leading-5 text-secondary">
+                    Потяните оранжевые линии на фото или ползунки: верх — по крыше, низ — по земле.{" "}
+                    <span className="num">{block.floors}</span> этажей разделятся равномерно, и нажатие на этаж откроет его в сетке.
+                  </p>
+                  {fitError ? (
+                    <p className="text-[12px] text-bad-ink" role="alert">
+                      {fitError}
+                    </p>
+                  ) : null}
+                  <div className="flex flex-wrap gap-2">
+                    <Button variant="primary" disabled={fitBusy || !fitDirty} onClick={saveFit}>
+                      {fitBusy ? "Сохраняю…" : "Сохранить разметку"}
+                    </Button>
+                    <Button
+                      disabled={fitBusy}
+                      onClick={() => {
+                        setFitDraft(savedFit);
+                        setFitOpen(false);
+                        setFitError("");
+                      }}
+                    >
+                      Отмена
+                    </Button>
+                    <Button variant="secondary" disabled={fitBusy || isDefaultFacadeFit(fitDraft)} onClick={() => setFitDraft(DEFAULT_FACADE_FIT)}>
+                      Сбросить
+                    </Button>
+                  </div>
+                </div>
+              ) : (
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-[12px] leading-5 text-secondary">
+                    {isDefaultFacadeFit(savedFit) ? (
+                      <>Этажи пока делят весь кадр. Разметьте крышу и землю, чтобы линии совпали с этажами на макете.</>
+                    ) : (
+                      <>
+                        Верх <span className="num text-ink">{percentLabel(savedFit.top)}</span> · низ{" "}
+                        <span className="num text-ink">{percentLabel(savedFit.bottom)}</span> ·{" "}
+                        <span className="num text-ink">{block.floors}</span> эт.
+                      </>
+                    )}
+                  </p>
+                  <Button variant="secondary" onClick={() => setFitOpen(true)}>
+                    Разметить этажи
+                  </Button>
+                </div>
+              )}
+            </div>
+          ) : null}
         </section>
       ) : (
         <section className="border border-line bg-canvas p-3" style={{ borderRadius: 2 }}>

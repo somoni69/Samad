@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { Button } from "@wedom/ui";
 import { Wordmark } from "@/components/brand/wordmark";
@@ -22,6 +22,8 @@ export function LiveSession({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const [status, setStatus] = useState<Status>("checking");
   const [message, setMessage] = useState("");
+  const pathRef = useRef(pathname);
+  pathRef.current = pathname;
 
   const load = useCallback(async () => {
     setStatus("checking");
@@ -32,7 +34,7 @@ export function LiveSession({ children }: { children: ReactNode }) {
       await hydrate(true, profile);
       if (!hasSession()) {
         setStatus("unauthorized");
-        router.replace(`/crm/login?next=${encodeURIComponent(pathname)}`);
+        router.replace(`/crm/login?next=${encodeURIComponent(pathRef.current)}`);
         return;
       }
       // A complex picked in the demo must not silently filter the company's real projects.
@@ -48,8 +50,9 @@ export function LiveSession({ children }: { children: ReactNode }) {
       setStatus("error");
       setMessage(reasonOf(error));
     }
-  }, [pathname, router]);
+  }, [router]);
 
+  // Hydrate once per page load: re-running on navigation unmounts ErpShell and resets sidebar scroll.
   useEffect(() => {
     void load();
   }, [load]);

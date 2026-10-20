@@ -107,8 +107,8 @@ function ContractBody({ contractId }: { contractId: string }) {
         <Mini label="Остаток" value={formatMoney(facts.remaining, contract.currency)} />
       </dl>
       {schedule.length ? (
-        <div className="overflow-hidden border border-line" style={{ borderRadius: 2 }}>
-          <table className="w-full text-left text-[13px]">
+        <div className="overflow-x-auto border border-line" style={{ borderRadius: 2 }}>
+          <table className="w-full min-w-[430px] text-left text-[13px]">
             <thead>
               <tr className="bg-subtle text-[12px] font-medium text-secondary">
                 <th className="px-2 py-1.5 font-medium">№</th>
@@ -123,11 +123,11 @@ function ContractBody({ contractId }: { contractId: string }) {
                 const status = scheduleStatus(item, state.today);
                 return (
                   <tr key={item.id} className="border-t border-line">
-                    <td className="num px-2 py-1.5">{item.installmentNumber}</td>
-                    <td className="num px-2 py-1.5">{formatDate(item.dueDate)}</td>
-                    <td className="num px-2 py-1.5 text-right">{formatMoney(item.plannedAmount, contract.currency)}</td>
-                    <td className="num px-2 py-1.5 text-right">{formatMoney(item.paidAmount, contract.currency)}</td>
-                    <td className="px-2 py-1.5">
+                    <td className="num whitespace-nowrap px-2 py-1.5">{item.installmentNumber}</td>
+                    <td className="num whitespace-nowrap px-2 py-1.5">{formatDate(item.dueDate)}</td>
+                    <td className="num whitespace-nowrap px-2 py-1.5 text-right">{formatMoney(item.plannedAmount, contract.currency)}</td>
+                    <td className="num whitespace-nowrap px-2 py-1.5 text-right">{formatMoney(item.paidAmount, contract.currency)}</td>
+                    <td className="whitespace-nowrap px-2 py-1.5">
                       <Badge tone={SCHEDULE_TONE[status]}>{SCHEDULE_LABEL[status]}</Badge>
                     </td>
                   </tr>

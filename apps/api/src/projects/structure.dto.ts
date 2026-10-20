@@ -1,5 +1,5 @@
 import { Transform, Type } from "class-transformer";
-import { IsBoolean, IsInt, IsNotEmpty, IsNumber, IsOptional, IsString, Min, ValidateIf } from "class-validator";
+import { IsBoolean, IsInt, IsNotEmpty, IsNumber, IsOptional, IsString, Max, Min, ValidateIf } from "class-validator";
 
 const trim = ({ value }: { value: unknown }) => (typeof value === "string" ? value.trim() : value);
 
@@ -46,6 +46,21 @@ export class FacadeDto {
   @IsOptional()
   @IsString()
   dataUrl?: string | null;
+}
+
+/** Padding above and below the building inside the photo, as fractions of the image frame. */
+export class FacadeFitDto {
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0)
+  @Max(0.45)
+  top!: number;
+
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0)
+  @Max(0.45)
+  bottom!: number;
 }
 
 export class SetForemanDto {

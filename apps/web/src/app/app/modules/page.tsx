@@ -3,12 +3,14 @@
 import { canSee, MODULES, NAV_GROUPS } from "@wedom/shared";
 import { Badge, KpiGrid, PageHeader, Panel, Switch } from "@wedom/ui";
 import { run } from "@/lib/action-feedback";
+import { useAppHref } from "@/lib/data-mode";
 import { useCan } from "@/lib/permissions";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
 
 export default function ModulesPage() {
   const state = useDemo();
   const actions = useDemoActions();
+  const appHref = useAppHref();
   const can = useCan("modules");
   const allowed = canSee(state.role, "modules");
   const toggleable = MODULES.filter((item) => item.toggleable);
@@ -40,7 +42,7 @@ export default function ModulesPage() {
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0">
                             <div className="text-[13px] font-medium text-ink">{item.title}</div>
-                            <div className="num mt-0.5 text-[12px] text-muted">{item.href}</div>
+                            <div className="num mt-0.5 text-[12px] text-muted">{appHref(item.href)}</div>
                           </div>
                           {item.toggleable ? (
                             can.edit ? (

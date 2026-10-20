@@ -439,7 +439,7 @@ export function CashboxScreen() {
       >
         <form
           id="cash-form"
-          className="grid grid-cols-2 gap-3"
+          className="grid grid-cols-1 gap-3 sm:grid-cols-2"
           onSubmit={(event) => {
             event.preventDefault();
             submitCash();
@@ -468,7 +468,7 @@ export function CashboxScreen() {
           {needsCounter ? (
             <SelectField
               label="Второй счёт"
-              className="col-span-2"
+              className="sm:col-span-2"
               value={draft.counterAccountId}
               onChange={(event) => patchDraft({ counterAccountId: event.currentTarget.value })}
             >
@@ -483,7 +483,7 @@ export function CashboxScreen() {
             </SelectField>
           ) : null}
           {needsCounter ? (
-            <p className="col-span-2 text-[12px] leading-4 text-secondary">
+            <p className="sm:col-span-2 text-[12px] leading-4 text-secondary">
               {mode === "exchange"
                 ? "Сумма списывается с первого счёта. На второй зачисляется эквивалент по текущему курсу: из долларов в сомони или наоборот."
                 : "Сумма списывается с первого счёта и зачисляется на второй тем же числом."}
@@ -507,7 +507,7 @@ export function CashboxScreen() {
           </SelectField>
           <SelectField
             label="Контрагент"
-            className="col-span-2"
+            className="sm:col-span-2"
             value={draft.counterpartyId}
             onChange={(event) => patchDraft({ counterpartyId: event.currentTarget.value })}
           >
@@ -520,11 +520,11 @@ export function CashboxScreen() {
           </SelectField>
           <TextField
             label="Назначение"
-            className="col-span-2"
+            className="sm:col-span-2"
             value={draft.purpose}
             onChange={(event) => patchDraft({ purpose: event.currentTarget.value })}
           />
-          {formError ? <p className="col-span-2 text-[12px] text-bad-ink">{formError}</p> : null}
+          {formError ? <p className="sm:col-span-2 text-[12px] text-bad-ink">{formError}</p> : null}
         </form>
       </Modal>
 

@@ -6,6 +6,7 @@ import {
   CreateBlockDto,
   CreateProjectDto,
   FacadeDto,
+  FacadeFitDto,
   PlannedBudgetDto,
   SetForemanDto,
   ShowProgressDto,
@@ -65,6 +66,13 @@ export class ProjectsController {
   @RequirePermission("projects", "edit")
   facade(@Param("id") id: string, @Body() body: FacadeDto, @CurrentUser() user: AuthUser) {
     return this.projects.setFacade(user.tenantId, id, body.dataUrl ?? null, user.name);
+  }
+
+  @Post("blocks/:id/facade-fit")
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission("projects", "edit")
+  facadeFit(@Param("id") id: string, @Body() body: FacadeFitDto, @CurrentUser() user: AuthUser) {
+    return this.projects.setFacadeFit(user.tenantId, id, body, user.name);
   }
 
   @Post("blocks/:id/foreman")
