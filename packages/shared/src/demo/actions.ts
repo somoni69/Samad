@@ -48,6 +48,8 @@ export interface DemoStore {
   addAsset: (input: { name: string; inventoryNo: string; molId: string; location: string; projectId: string | null; bookValueTjs: number; depreciationTjs: number }) => Promise<ActionResult>;
   setPlannedBudget: (blockId: string, plannedBudgetTjs: number) => Promise<ActionResult>;
   setFacadeImage: (blockId: string, dataUrl: string | null) => Promise<ActionResult>;
+  /** Vertical padding of the building inside the photo, as fractions of the image frame (0..0.45 each). */
+  setFacadeFit: (blockId: string, fit: { top: number; bottom: number }) => Promise<ActionResult>;
   importUnits: (input: { blockId: string; rows: { entrance: number; floor: number; unitNumber: string; category: DemoState["units"][number]["category"]; rooms: number; areaSqm: number; pricePerSqm: number; currency: Currency }[] }) => Promise<ImportResult>;
   addUser: (input: { fullName: string; email: string; phone: string; role: Role; position: string; password: string }) => Promise<ActionResult>;
   login: (email: string, password: string) => Promise<ActionResult>;
@@ -1261,6 +1263,21 @@ export const demoStore: DemoStore = {
     patch((draft) => {
       const block = draft.blocks.find((row) => row.id === blockId);
       if (block) block.facadeImageUrl = dataUrl;
+    });
+    return ok;
+  },
+  setFacadeFit: async (blockId, fit) => {
+    const block = state.blocks.find((row) => row.id === blockId);
+    if (!block) return fail("Блок не найден");
+    if (!block.facadeImageUrl) return fail("Сначала загрузите рендер фасада");
+    const top = Math.max(0, Math.min(0.45, Number.isFinite(fit.top) ? fit.top : 0));
+    const bottom = Math.max(0, Math.min(0.45, Number.isFinite(fit.bottom) ? fit.bottom : 0));
+    if (top + bottom > 0.8) return fail("Оставьте видимой хотя бы пятую часть кадра");
+    const base = block.facadeImageUrl.split("?")[0];
+    const next = top < 0.0005 && bottom < 0.0005 ? base : `${base}?fit=${top.toFixed(4)},${bottom.toFixed(4)}`;
+    patch((draft) => {
+      const target = draft.blocks.find((row) => row.id === blockId);
+      if (target) target.facadeImageUrl = next;
     });
     return ok;
   },

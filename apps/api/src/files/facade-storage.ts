@@ -32,7 +32,7 @@ export async function saveDataUrl(dataUrl: string): Promise<string | null> {
 
 export async function removeFacade(url: string | null | undefined): Promise<void> {
   if (!isFacadeUrl(url)) return;
-  const name = url.slice(URL_PREFIX.length);
+  const name = url.slice(URL_PREFIX.length).split("?")[0];
   if (!FACADE_NAME.test(name)) return;
   await unlink(join(facadeDir(), name)).catch(() => undefined);
 }

@@ -29,6 +29,7 @@ import {
   type DataColumn,
 } from "@wedom/ui";
 import { parseDecimal, parseInteger } from "@/features/directories/parse";
+import { useDataMode } from "@/lib/data-mode";
 import { useCan } from "@/lib/permissions";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
 
@@ -307,6 +308,7 @@ const UNIT_COLUMNS: DataColumn<UnitRow>[] = [
 
 export default function ProjectsPage() {
   const state = useDemo();
+  const live = useDataMode() === "live";
   const can = useCan("projects");
   const [projectId, setProjectId] = useState("");
   const [blockId, setBlockId] = useState("");
@@ -351,7 +353,7 @@ export default function ProjectsPage() {
     <>
       <PageHeader
         title="Проекты"
-        description="Жилые комплексы, блоки и помещения."
+        description={live ? "Объект → блок с этажами → помещения. Этажность задаёт разметку фасада." : "Жилые комплексы, блоки и помещения."}
         actions={
           can.create ? (
             <>
@@ -534,6 +536,7 @@ function ProjectModal({ onClose }: { onClose: () => void }) {
 
 function BlockModal({ projects, presetProjectId, onClose }: { projects: Project[]; presetProjectId: string; onClose: () => void }) {
   const actions = useDemoActions();
+  const live = useDataMode() === "live";
   const [projectId, setProjectId] = useState(presetProjectId || projects[0]?.id || "");
   const [name, setName] = useState("");
   const [floors, setFloors] = useState("9");
@@ -586,6 +589,11 @@ function BlockModal({ projects, presetProjectId, onClose }: { projects: Project[
           <NumberField label="Этажей" inputMode="numeric" value={floors} onChange={(event) => setFloors(event.target.value)} />
           <NumberField label="Подъездов" inputMode="numeric" value={entrances} onChange={(event) => setEntrances(event.target.value)} />
         </div>
+        {live ? (
+          <p className="text-[12px] leading-5 text-secondary">
+            Число этажей задаёт разметку фасада: макет владельца разделится на столько же полос.
+          </p>
+        ) : null}
         {error ? <p className="text-[12px] text-bad-ink">{error}</p> : null}
       </div>
     </Modal>

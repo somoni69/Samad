@@ -571,6 +571,13 @@ function wrap(store: DemoStore): DemoStore {
     if (dataUrl && dataUrl.length > 3_000_000) return Promise.resolve(fail("Файл больше 3 МБ. Попробуйте другой рендер."));
     return write(`setFacadeImage:${blockId}`, ["structure"], () => apiPost(`/projects/blocks/${encodeURIComponent(blockId)}/facade`, { dataUrl }), () => store.setFacadeImage(blockId, dataUrl));
   };
+  out.setFacadeFit = (blockId: string, fit: { top: number; bottom: number }) =>
+    write(
+      `setFacadeFit:${blockId}`,
+      ["structure"],
+      () => apiPost(`/projects/blocks/${encodeURIComponent(blockId)}/facade-fit`, fit),
+      () => store.setFacadeFit(blockId, fit),
+    );
   out.importUnits = async (input: Parameters<DemoStore["importUnits"]>[0]): Promise<ImportResult> => {
     if (!canRoute(["structure"])) return store.importUnits(input);
     try {

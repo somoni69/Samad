@@ -2,11 +2,11 @@ import { BadRequestException, Injectable } from "@nestjs/common";
 import { prisma } from "@wedom/db";
 import { round2 } from "@wedom/shared";
 import { newId } from "../common/ids";
-import { removeFacade, saveDataUrl } from "../files/facade-storage";
+import { isFacadeUrl, removeFacade, saveDataUrl } from "../files/facade-storage";
 import { stamp, writeAudit, writeNotification } from "../common/ledger";
 import { toPlain } from "../common/plain";
 import { ownedBlock, ownedEmployee, ownedProject } from "../common/tenant-scope";
-import type { CreateBlockDto, CreateProjectDto } from "./structure.dto";
+import type { CreateBlockDto, CreateProjectDto, FacadeFitDto } from "./structure.dto";
 
 const MAX_FACADE = 3_000_000;
 
@@ -114,6 +114,22 @@ export class ProjectsService {
       const row = await tx.block.update({ where: { id }, data: { facadeImageUrl: stored } });
       await removeFacade(before.facadeImageUrl);
       await writeAudit(tx, tenantId, actor, "set_facade_image", "block", id, dataUrl ? "set" : "cleared");
+      return toPlain({ id: row.id, facadeImageUrl: row.facadeImageUrl });
+    });
+  }
+
+  /** Stores the vertical calibration of the building inside the facade photo; the floor count comes from the block. */
+  async setFacadeFit(tenantId: string, id: string, fit: FacadeFitDto, actor: string): Promise<unknown> {
+    const top = Math.round(fit.top * 10_000) / 10_000;
+    const bottom = Math.round(fit.bottom * 10_000) / 10_000;
+    if (top + bottom > 0.8) throw new BadRequestException("Оставьте видимой хотя бы пятую часть кадра");
+    return prisma.$transaction(async (tx) => {
+      const before = await ownedBlock(tx, tenantId, id);
+      if (!isFacadeUrl(before.facadeImageUrl)) throw new BadRequestException("Сначала загрузите рендер фасада");
+      const base = before.facadeImageUrl.split("?")[0];
+      const next = top < 0.0005 && bottom < 0.0005 ? base : `${base}?fit=${top.toFixed(4)},${bottom.toFixed(4)}`;
+      const row = await tx.block.update({ where: { id }, data: { facadeImageUrl: next } });
+      await writeAudit(tx, tenantId, actor, "set_facade_fit", "block", id, `${top},${bottom}`);
       return toPlain({ id: row.id, facadeImageUrl: row.facadeImageUrl });
     });
   }
