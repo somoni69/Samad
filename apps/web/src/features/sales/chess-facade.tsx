@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import type { Unit, UnitStatus } from "@wedom/shared";
 import { AVAILABLE_MARKER, UNIT_PAINT } from "@/features/sales/labels";
 import { DEFAULT_FACADE_FIT, clampFacadeFit, isDefaultFacadeFit, type FacadeFit } from "@/features/sales/facade-fit";
@@ -10,6 +10,8 @@ const ROOF_H = 22;
 const GROUND_H = 12;
 const LABEL_W = 36;
 const PAD_X = 20;
+const MIN_PHOTO_W = 320;
+const MAX_PHOTO_W = 760;
 
 type Edge = "top" | "bottom";
 
@@ -22,6 +24,7 @@ export function ChessFacade({
   facadeImageUrl,
   fit = DEFAULT_FACADE_FIT,
   editing = false,
+  containPhoto = false,
   onFitChange,
 }: {
   floors: number;
@@ -32,17 +35,44 @@ export function ChessFacade({
   facadeImageUrl: string | null;
   fit?: FacadeFit;
   editing?: boolean;
+  containPhoto?: boolean;
   onFitChange?: (fit: FacadeFit) => void;
 }) {
   const [hover, setHover] = useState<number | null>(null);
   const [drag, setDrag] = useState<Edge | null>(null);
+  const [photoRatio, setPhotoRatio] = useState<number | null>(null);
   const svgRef = useRef<SVGSVGElement>(null);
+  const photoSrc = facadeImageUrl ? facadeImageUrl.split("?")[0] : null;
+
+  useEffect(() => {
+    if (!containPhoto || !photoSrc) {
+      setPhotoRatio(null);
+      return;
+    }
+    let active = true;
+    const image = new window.Image();
+    image.onload = () => {
+      if (!active || image.naturalWidth <= 0 || image.naturalHeight <= 0) return;
+      setPhotoRatio(image.naturalWidth / image.naturalHeight);
+    };
+    image.onerror = () => {
+      if (active) setPhotoRatio(null);
+    };
+    image.src = photoSrc;
+    return () => {
+      active = false;
+    };
+  }, [containPhoto, photoSrc]);
+
   const entranceW = entrances <= 2 ? 300 : 200;
   const pier = 10;
-  const innerW = entrances * entranceW + Math.max(0, entrances - 1) * pier;
-  const width = LABEL_W + PAD_X + innerW + PAD_X;
+  const planInnerW = entrances * entranceW + Math.max(0, entrances - 1) * pier;
   const safeFloors = Math.max(floors, 1);
-  const imageH = safeFloors * FLOOR_H;
+  const planImageH = safeFloors * FLOOR_H;
+  const ratio = containPhoto && facadeImageUrl ? photoRatio : null;
+  const innerW = ratio ? Math.min(MAX_PHOTO_W, Math.max(MIN_PHOTO_W, planImageH * ratio)) : planInnerW;
+  const imageH = ratio ? innerW / ratio : planImageH;
+  const width = LABEL_W + PAD_X + innerW + PAD_X;
   const height = ROOF_H + imageH + GROUND_H + 8;
   const left = LABEL_W + PAD_X;
 
@@ -92,7 +122,12 @@ export function ChessFacade({
         ref={svgRef}
         viewBox={`0 0 ${width} ${height}`}
         className="h-auto w-full max-w-[760px]"
-        style={{ touchAction: canEdit ? "none" : undefined }}
+        style={{
+          touchAction: canEdit ? "none" : undefined,
+          userSelect: canEdit ? "none" : undefined,
+          maxWidth: ratio ? Math.min(MAX_PHOTO_W, width) : 760,
+          marginInline: ratio ? "auto" : undefined,
+        }}
         role="img"
         aria-label="Фасад блока"
         onPointerMove={(event) => {
@@ -116,7 +151,7 @@ export function ChessFacade({
             y={ROOF_H}
             width={innerW}
             height={imageH}
-            preserveAspectRatio="xMidYMid slice"
+            preserveAspectRatio={ratio ? "xMidYMid meet" : "xMidYMid slice"}
           />
         ) : (
           <rect x={left} y={ROOF_H} width={innerW} height={imageH} fill="#F4F6FA" stroke="#2B5ED3" strokeWidth={1.5} />

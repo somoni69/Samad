@@ -34,5 +34,6 @@ export function isDefaultFacadeFit(fit: FacadeFit): boolean {
 }
 
 export function percentLabel(fraction: number): string {
-  return `${Math.round(fraction * 100)}%`;
+  const percent = Math.round(fraction * 1000) / 10;
+  return `${percent.toLocaleString("ru-RU", { maximumFractionDigits: 1 })}%`;
 }

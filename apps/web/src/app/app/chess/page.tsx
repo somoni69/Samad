@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, type ChangeEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import { clientById, type UnitStatus } from "@wedom/shared";
 import { Button, FileField, FilterBar, KpiGrid, PageHeader, SelectField, STATUS_LABEL, Tabs, TextField } from "@wedom/ui";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
@@ -39,6 +39,7 @@ export default function ChessPage() {
   const [fitDraft, setFitDraft] = useState<FacadeFit>(DEFAULT_FACADE_FIT);
   const [fitBusy, setFitBusy] = useState(false);
   const [fitError, setFitError] = useState("");
+  const fitAfterUpload = useRef<string | null>(null);
 
   const project = state.projects.find((item) => item.id === projectId) ?? state.projects[0];
   const blocks = state.blocks.filter((item) => item.projectId === (project?.id ?? projectId));
@@ -97,10 +98,12 @@ export default function ChessPage() {
   }, [block?.id]);
 
   useEffect(() => {
+    const open = fitAfterUpload.current === block?.id;
+    fitAfterUpload.current = null;
     setFitDraft(parseFacadeFit(block?.facadeImageUrl ?? null));
-    setFitOpen(false);
+    setFitOpen(Boolean(open && live && block?.facadeImageUrl));
     setFitError("");
-  }, [block?.id, block?.facadeImageUrl]);
+  }, [block?.id, block?.facadeImageUrl, live]);
 
   function pickProject(next: string) {
     setProjectId(next);
@@ -121,14 +124,19 @@ export default function ChessPage() {
     const targetBlockId = block.id;
     setFacadeError("");
     setFacadeBusy(true);
+    if (live) fitAfterUpload.current = targetBlockId;
     try {
       const prepared = await prepareFacadeImage(file);
       if ("error" in prepared) {
+        fitAfterUpload.current = null;
         setFacadeError(prepared.error);
         return;
       }
       const result = await actions.setFacadeImage(targetBlockId, prepared.dataUrl);
-      if (!result.ok) setFacadeError(result.reason);
+      if (!result.ok) {
+        fitAfterUpload.current = null;
+        setFacadeError(result.reason);
+      }
     } finally {
       setFacadeBusy(false);
     }
@@ -282,7 +290,11 @@ export default function ChessPage() {
               Убрать рендер
             </Button>
           </div>
-          <p className="mb-2 text-[12px] leading-4 text-muted">PNG, JPEG или WebP — большой файл уменьшится автоматически.</p>
+          <p className="mb-2 text-[12px] leading-4 text-muted">
+            {live
+              ? "PNG, JPEG или WebP — большой файл уменьшится, пропорции макета сохранятся."
+              : "PNG, JPEG или WebP — большой файл уменьшится автоматически."}
+          </p>
           {facadeBusy ? (
             <p className="mb-2 text-[12px] text-secondary" role="status" aria-live="polite">
               Уменьшаю изображение перед загрузкой…
@@ -302,6 +314,7 @@ export default function ChessPage() {
             facadeImageUrl={block.facadeImageUrl}
             fit={live ? fitDraft : DEFAULT_FACADE_FIT}
             editing={live && fitOpen}
+            containPhoto={live}
             onFitChange={live ? setFitDraft : undefined}
           />
           {live && block.facadeImageUrl ? (
@@ -325,7 +338,7 @@ export default function ChessPage() {
                         min={0}
                         max={45}
                         step={0.5}
-                        value={Math.round(fitDraft.top * 100)}
+                        value={Math.round(fitDraft.top * 1000) / 10}
                         onChange={(event) => setFitEdge("top", Number(event.target.value))}
                         className="h-11 w-full cursor-pointer md:h-8"
                         style={{ accentColor: "var(--color-terra)" }}
@@ -342,7 +355,7 @@ export default function ChessPage() {
                         min={0}
                         max={45}
                         step={0.5}
-                        value={Math.round(fitDraft.bottom * 100)}
+                        value={Math.round(fitDraft.bottom * 1000) / 10}
                         onChange={(event) => setFitEdge("bottom", Number(event.target.value))}
                         className="h-11 w-full cursor-pointer md:h-8"
                         style={{ accentColor: "var(--color-terra)" }}
