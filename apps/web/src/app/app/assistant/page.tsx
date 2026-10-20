@@ -30,7 +30,7 @@ export default function AssistantPage() {
                   {href ? (
                     <Link href={appHref(href)} className="mt-2 inline-flex items-center gap-2 text-[13px] font-medium text-navy">
                       Открыть раздел
-                      <span className="num font-normal text-muted">{href}</span>
+                      <span className="num font-normal text-muted">{appHref(href)}</span>
                     </Link>
                   ) : null}
                 </div>

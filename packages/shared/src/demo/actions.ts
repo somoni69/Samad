@@ -1256,7 +1256,7 @@ export const demoStore: DemoStore = {
     return ok;
   },
   setFacadeImage: async (blockId, dataUrl) => {
-    if (dataUrl && dataUrl.length > 1_500_000) return fail("Файл больше 1,5 МБ. Сожмите рендер.");
+    if (dataUrl && dataUrl.length > 3_000_000) return fail("Файл больше 3 МБ. Попробуйте другой рендер.");
     if (!state.blocks.some((row) => row.id === blockId)) return fail("Блок не найден");
     patch((draft) => {
       const block = draft.blocks.find((row) => row.id === blockId);

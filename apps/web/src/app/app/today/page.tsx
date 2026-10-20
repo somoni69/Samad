@@ -48,7 +48,7 @@ export default function TodayPage() {
   const live = useDataMode() === "live";
   const can = useCan("today");
   const [scope, setScope] = useState<"mine" | "all">("all");
-  const [showDone, setShowDone] = useState(true);
+  const [showDone, setShowDone] = useState(false);
   const [open, setOpen] = useState(false);
   const taskMeta = useTaskMeta();
   const [dragId, setDragId] = useState<string | null>(null);
@@ -56,7 +56,8 @@ export default function TodayPage() {
 
   const scoped = state.tasks.filter((task) => scope === "all" || task.mine);
   const visible = scoped.filter((task) => showDone || !task.done);
-  const doneCount = scoped.filter((task) => task.done).length;
+  const openTasks = scoped.filter((task) => !task.done);
+  const doneCount = scoped.length - openTasks.length;
 
   return (
     <>
@@ -78,9 +79,9 @@ export default function TodayPage() {
       />
       <KpiGrid
         items={[
-          { label: "В работе", value: String(scoped.filter((task) => !task.done).length) },
-          { label: "Просрочено", value: String(visible.filter((task) => task.bucket === "overdue").length) },
-          { label: "На сегодня", value: String(visible.filter((task) => task.bucket === "today").length) },
+          { label: "В работе", value: String(openTasks.length) },
+          { label: "Просрочено", value: String(openTasks.filter((task) => task.bucket === "overdue").length) },
+          { label: "На сегодня", value: String(openTasks.filter((task) => task.bucket === "today").length) },
           { label: "Выполнено", value: String(doneCount) },
         ]}
       />

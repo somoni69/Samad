@@ -4,12 +4,11 @@ import { useEffect, useMemo, useState, type ChangeEvent } from "react";
 import { clientById, type UnitStatus } from "@wedom/shared";
 import { Button, FileField, FilterBar, KpiGrid, PageHeader, SelectField, STATUS_LABEL, Tabs, TextField } from "@wedom/ui";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
+import { prepareFacadeImage } from "@/lib/facade-image";
 import { ChessFacade } from "@/features/sales/chess-facade";
 import { FloorPlan } from "@/features/sales/floor-plan";
 import { ChessGrid, StatusLegend } from "@/features/sales/chess-grid";
 import { UnitDialog } from "@/features/sales/unit-dialog";
-
-const FACADE_TYPES = ["image/webp", "image/png", "image/jpeg"];
 
 export default function ChessPage() {
   const state = useDemo();
@@ -25,6 +24,7 @@ export default function ChessPage() {
   const [floor, setFloor] = useState<number | null>(null);
   const [unitId, setUnitId] = useState<string | null>(null);
   const [facadeError, setFacadeError] = useState("");
+  const [facadeBusy, setFacadeBusy] = useState(false);
 
   const project = state.projects.find((item) => item.id === projectId) ?? state.projects[0];
   const blocks = state.blocks.filter((item) => item.projectId === (project?.id ?? projectId));
@@ -92,22 +92,24 @@ export default function ChessPage() {
     setMode("grid");
   }
 
-  function onFacadeFile(event: ChangeEvent<HTMLInputElement>) {
+  async function onFacadeFile(event: ChangeEvent<HTMLInputElement>) {
     const file = event.currentTarget.files?.[0];
     event.currentTarget.value = "";
-    if (!file || !block) return;
-    if (!FACADE_TYPES.includes(file.type)) {
-      setFacadeError("Нужен файл webp, png или jpeg");
-      return;
-    }
+    if (!file || !block || facadeBusy) return;
     const targetBlockId = block.id;
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result !== "string") return;
-      void actions.setFacadeImage(targetBlockId, reader.result).then((result) => setFacadeError(result.ok ? "" : result.reason));
-    };
-    reader.onerror = () => setFacadeError("Не удалось прочитать файл");
-    reader.readAsDataURL(file);
+    setFacadeError("");
+    setFacadeBusy(true);
+    try {
+      const prepared = await prepareFacadeImage(file);
+      if ("error" in prepared) {
+        setFacadeError(prepared.error);
+        return;
+      }
+      const result = await actions.setFacadeImage(targetBlockId, prepared.dataUrl);
+      if (!result.ok) setFacadeError(result.reason);
+    } finally {
+      setFacadeBusy(false);
+    }
   }
 
   async function clearFacade() {
@@ -227,14 +229,21 @@ export default function ChessPage() {
             <FileField
               className="w-64"
               label="Рендер фасада"
-              text="Выбрать рендер"
+              text={facadeBusy ? "Готовлю изображение…" : "Выбрать рендер"}
               accept="image/webp,image/png,image/jpeg"
+              disabled={facadeBusy}
               onChange={onFacadeFile}
             />
-            <Button variant="secondary" onClick={clearFacade}>
+            <Button variant="secondary" onClick={clearFacade} disabled={facadeBusy}>
               Убрать рендер
             </Button>
           </div>
+          <p className="mb-2 text-[12px] leading-4 text-muted">PNG, JPEG или WebP — большой файл уменьшится автоматически.</p>
+          {facadeBusy ? (
+            <p className="mb-2 text-[12px] text-secondary" role="status" aria-live="polite">
+              Уменьшаю изображение перед загрузкой…
+            </p>
+          ) : null}
           {facadeError ? (
             <p className="mb-2 text-[12px] text-bad-ink" role="alert">
               {facadeError}

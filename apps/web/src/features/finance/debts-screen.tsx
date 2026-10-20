@@ -45,7 +45,7 @@ export function DebtsScreen() {
     },
     {
       id: "date",
-      header: "Дата",
+      header: "Срок",
       width: "104px",
       sortValue: (row) => row.date,
       cell: (row) => <span className="num whitespace-nowrap">{formatDate(row.date)}</span>,
@@ -120,7 +120,7 @@ export function DebtsScreen() {
 
   function exportCsv() {
     downloadCsv("дебиторка.csv", [
-      ["Статус", "Дата", "ЖК", "Контрагент", "Телефон", "Тип", "Валюта", "Сумма", "Оплата", "%", "Отклонение", "Дни", "К оплате", "Остаток"],
+      ["Статус", "Срок", "ЖК", "Контрагент", "Телефон", "Тип", "Валюта", "Сумма", "Оплата", "%", "Отклонение", "Дни", "К оплате", "Остаток"],
       ...rows.map((row) => [
         row.status === "overdue" ? "Просрочен" : "Открыт",
         formatDate(row.date),
@@ -144,7 +144,7 @@ export function DebtsScreen() {
     <>
       <PageHeader
         title="Дебиторка"
-        description="Долги дольщиков и поставщиков. Статус, оплата, отклонение и остаток берутся из реестра как есть."
+        description="Долги дольщиков и поставщиков. Срок — ближайший просроченный или следующий взнос, у поставщиков — дата накладной. К оплате — сумма просрочки, иначе ближайший взнос или остаток."
         actions={<Button onClick={exportCsv}>CSV</Button>}
       />
       {rows.length > 0 ? <KpiGrid items={[...kpi, { label: "Просрочено", value: formatCount(overdue), hint: "строк" }]} /> : null}

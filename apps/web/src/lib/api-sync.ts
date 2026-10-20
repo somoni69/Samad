@@ -568,7 +568,7 @@ function wrap(store: DemoStore): DemoStore {
   out.verifyBlock = (blockId: string) =>
     write(`verifyBlock:${blockId}`, ["structure", "notifications"], () => apiPost(`/projects/blocks/${encodeURIComponent(blockId)}/verify`, {}), () => store.verifyBlock(blockId));
   out.setFacadeImage = (blockId: string, dataUrl: string | null) => {
-    if (dataUrl && dataUrl.length > 1_500_000) return Promise.resolve(fail("Файл больше 1,5 МБ. Сожмите рендер."));
+    if (dataUrl && dataUrl.length > 3_000_000) return Promise.resolve(fail("Файл больше 3 МБ. Попробуйте другой рендер."));
     return write(`setFacadeImage:${blockId}`, ["structure"], () => apiPost(`/projects/blocks/${encodeURIComponent(blockId)}/facade`, { dataUrl }), () => store.setFacadeImage(blockId, dataUrl));
   };
   out.importUnits = async (input: Parameters<DemoStore["importUnits"]>[0]): Promise<ImportResult> => {

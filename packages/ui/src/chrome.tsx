@@ -38,9 +38,9 @@ export function KpiGrid({ items }: { items: { label: string; value: string; hint
       style={{ ...panelStyle, "--kpi-cols": Math.max(items.length, 1) } as CSSProperties}
     >
       {items.map((item) => (
-        <div key={item.label} className="min-w-0 bg-surface px-4 py-3.5">
+        <div key={item.label} className="min-w-0 bg-surface px-3 py-3 sm:px-4 sm:py-3.5">
           <div className="text-[12px] font-medium leading-4 text-secondary">{item.label}</div>
-          <div className="num mt-1.5 truncate text-[24px] font-semibold leading-8 tracking-[-0.02em] text-ink" title={item.value}>{item.value}</div>
+          <div className="num mt-1.5 break-words text-[19px] font-semibold leading-7 tracking-[-0.02em] text-ink sm:truncate sm:text-[24px] sm:leading-8" title={item.value}>{item.value}</div>
           {item.hint ? <div className="mt-1 text-[12px] leading-4 text-muted">{item.hint}</div> : null}
         </div>
       ))}

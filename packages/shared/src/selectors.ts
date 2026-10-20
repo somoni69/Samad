@@ -67,6 +67,7 @@ export interface ContractFacts {
   overdue: number;
   nextAmount: number;
   nextDate: string | null;
+  earliestOverdueDate: string | null;
   daysOverdue: number;
   paidPercent: number;
 }
@@ -92,6 +93,7 @@ export function contractFacts(state: DemoState, contract: Contract, today = TODA
     overdue,
     nextAmount: next ? round2(sub2(next.plannedAmount, next.paidAmount)) : 0,
     nextDate: next?.dueDate ?? null,
+    earliestOverdueDate: earliest?.dueDate ?? null,
     daysOverdue: earliest ? Math.max(0, daysBetween(earliest.dueDate, today)) : 0,
     paidPercent: contract.totalAmount > 0 ? round2((paid / contract.totalAmount) * 100) : 0,
   };
@@ -124,7 +126,7 @@ export function debtRows(state: DemoState): DebtRow[] {
   const rows: DebtRow[] = [];
   for (const contract of state.contracts) {
     if (contract.status === "terminated") continue;
-    const facts = contractFacts(state, contract);
+    const facts = contractFacts(state, contract, state.today);
     if (facts.remaining <= 0 && facts.overdue <= 0) continue;
     const unit = unitById(state, contract.unitId);
     const client = clientById(state, contract.clientId);
@@ -132,7 +134,7 @@ export function debtRows(state: DemoState): DebtRow[] {
     rows.push({
       id: contract.id,
       status: facts.overdue > 0 ? "overdue" : "open",
-      date: contract.signedDate,
+      date: facts.overdue > 0 ? facts.earliestOverdueDate ?? contract.signedDate : facts.nextDate ?? contract.signedDate,
       projectName: project?.name ?? "",
       counterparty: client?.fullName ?? "",
       phone: client?.phone ?? "",
@@ -143,7 +145,7 @@ export function debtRows(state: DemoState): DebtRow[] {
       paidPercent: facts.paidPercent,
       deviation: facts.deviation,
       days: facts.daysOverdue,
-      dueNow: facts.nextAmount,
+      dueNow: facts.overdue > 0 ? facts.overdue : facts.nextAmount,
       remaining: facts.remaining,
       href: "/app/contracts",
     });

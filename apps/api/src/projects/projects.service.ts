@@ -8,7 +8,7 @@ import { toPlain } from "../common/plain";
 import { ownedBlock, ownedEmployee, ownedProject } from "../common/tenant-scope";
 import type { CreateBlockDto, CreateProjectDto } from "./structure.dto";
 
-const MAX_FACADE = 1_500_000;
+const MAX_FACADE = 3_000_000;
 
 @Injectable()
 export class ProjectsService {
@@ -103,9 +103,9 @@ export class ProjectsService {
     });
   }
 
-  /** demoStore.setFacadeImage: data URL up to 1.5 MB (characters) or null to clear. */
+  /** Facades arrive as data URLs already resized by the browser; null clears the image. */
   async setFacade(tenantId: string, id: string, dataUrl: string | null, actor: string): Promise<unknown> {
-    if (dataUrl && dataUrl.length > MAX_FACADE) throw new BadRequestException("Файл больше 1,5 МБ. Сожмите рендер.");
+    if (dataUrl && dataUrl.length > MAX_FACADE) throw new BadRequestException("Файл больше 3 МБ. Попробуйте другой рендер.");
     // Ownership is checked before anything is written to disk, so a foreign block id cannot create a file.
     const before = await ownedBlock(prisma, tenantId, id);
     const stored = dataUrl ? await saveDataUrl(dataUrl) : null;

@@ -86,18 +86,23 @@ export default function NotificationsPage() {
         header: "Чтение",
         width: "124px",
         cell: (row) =>
-          can.edit ? (
+          row.read ? (
+            <span className="text-[12px] text-muted">Прочитано</span>
+          ) : can.edit ? (
             <Button
               variant="ghost"
-              disabled={row.read}
+              className="h-8 px-2"
+              aria-label={`Отметить прочитанным: ${row.title}`}
               onClick={async (event) => {
                 event.stopPropagation();
                 await run(actions.markNotificationRead(row.id));
               }}
             >
-              Прочитано
+              Отметить
             </Button>
-          ) : null,
+          ) : (
+            <span className="text-[12px] text-secondary">Не прочитано</span>
+          ),
       },
     ],
     [actions, can.edit],
