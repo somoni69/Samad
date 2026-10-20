@@ -146,7 +146,7 @@ export function ChessFacade({
         <rect x={left} y={ROOF_H - 4} width={innerW} height={4} fill="#122440" />
         {facadeImageUrl ? (
           <image
-            href={facadeImageUrl}
+            href={photoSrc ?? facadeImageUrl}
             x={left}
             y={ROOF_H}
             width={innerW}
