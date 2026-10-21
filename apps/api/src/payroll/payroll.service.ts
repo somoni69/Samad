@@ -4,8 +4,8 @@ import { payrollNet, round2 } from "@wedom/shared";
 import { todayIso } from "../common/clock";
 import { rateOnDate, stamp, writeAudit } from "../common/ledger";
 import { toPlain } from "../common/plain";
-import { ownedPayrollRow } from "../common/tenant-scope";
-import type { AccruePayrollDto } from "./payroll.dto";
+import { ownedAccount, ownedPayrollRow } from "../common/tenant-scope";
+import type { AccruePayrollDto, AdjustPayrollDto, PayPayrollDto } from "./payroll.dto";
 
 @Injectable()
 export class PayrollService {
@@ -49,8 +49,24 @@ export class PayrollService {
     });
   }
 
-  /** Port of demoStore.payPayroll: net salary leaves the TJS bank account as a salary expense. */
-  async pay(tenantId: string, id: string, actor: string): Promise<unknown> {
+  /** Bonus, advance and deduction are entered before payout; a paid row is immutable. */
+  async adjust(tenantId: string, id: string, body: AdjustPayrollDto, actor: string): Promise<unknown> {
+    return prisma.$transaction(async (tx) => {
+      const row = await ownedPayrollRow(tx, tenantId, id);
+      if (row.paid) throw new ConflictException("Строка уже выплачена — изменения недоступны");
+      const next = {
+        bonus: body.bonus ?? Number(row.bonus),
+        advance: body.advance ?? Number(row.advance),
+        deduction: body.deduction ?? Number(row.deduction),
+      };
+      const updated = await tx.payrollItem.update({ where: { id }, data: next });
+      await writeAudit(tx, tenantId, actor, "adjust_payroll", "payroll", id, JSON.stringify(next));
+      return toPlain(updated);
+    });
+  }
+
+  /** Port of demoStore.payPayroll: net salary leaves the chosen TJS bank account as a salary expense. */
+  async pay(tenantId: string, id: string, body: PayPayrollDto, actor: string): Promise<unknown> {
     const result = await prisma.$transaction(async (tx) => {
       const row = await ownedPayrollRow(tx, tenantId, id);
       if (row.paid) throw new ConflictException("Строка уже выплачена");
@@ -65,12 +81,21 @@ export class PayrollService {
       });
       if (net <= 0) throw new BadRequestException("Нечего выплачивать: итог строки нулевой или отрицательный");
 
-      // The payout goes through the tenant's own TJS bank account; live tenants get random account ids.
-      const account = await tx.account.findFirst({
-        where: { tenantId, currency: "TJS", type: "bank" },
-        orderBy: [{ name: "asc" }, { id: "asc" }],
-      });
+      // The payout goes through the chosen TJS bank account; without a choice the first one is used.
+      const requestedAccountId = body?.accountId;
+      const account = requestedAccountId
+        ? await ownedAccount(tx, tenantId, requestedAccountId)
+        : await tx.account.findFirst({
+            where: { tenantId, currency: "TJS", type: "bank" },
+            orderBy: [{ name: "asc" }, { id: "asc" }],
+          });
       if (!account) throw new BadRequestException("Нет банковского счёта в TJS для выплаты");
+      if (requestedAccountId && account.currency !== "TJS") {
+        throw new BadRequestException(`Счёт «${account.name}» в ${account.currency}, выплата в TJS`);
+      }
+      if (requestedAccountId && account.type !== "bank") {
+        throw new BadRequestException(`Счёт «${account.name}» не банковский: выплата идёт с расчётного счёта`);
+      }
       const salaryCategory = await tx.cashCategory.findFirst({
         where: { tenantId, kind: "expense", name: "Зарплата" },
         select: { id: true },

@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 import { formatMoney, payrollNet, sum2, type PayrollRow } from "@wedom/shared";
-import { Badge, Button, DataTable, FilterBar, Modal, PageHeader, PeriodFilter, Tabs, TextField, type DataColumn } from "@wedom/ui";
-import { apiPost, reasonOf } from "@/lib/api-client";
+import { Badge, Button, DataTable, FilterBar, Modal, NumberField, PageHeader, PeriodFilter, SelectField, Tabs, TextField, type DataColumn } from "@wedom/ui";
+import { apiPatch, apiPost, reasonOf } from "@/lib/api-client";
 import { refreshDomains } from "@/lib/api-sync";
 import { useDataMode } from "@/lib/data-mode";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
@@ -25,7 +25,78 @@ export function PayrollScreen() {
   const [accruing, setAccruing] = useState(false);
   const [accrueError, setAccrueError] = useState("");
   const [notice, setNotice] = useState("");
+  const [adjustRow, setAdjustRow] = useState<PayrollRow | null>(null);
+  const [bonus, setBonus] = useState("0");
+  const [advance, setAdvance] = useState("0");
+  const [deduction, setDeduction] = useState("0");
+  const [adjusting, setAdjusting] = useState(false);
+  const [adjustError, setAdjustError] = useState("");
+  const [payRow, setPayRow] = useState<PayrollRow | null>(null);
+  const [payAccountId, setPayAccountId] = useState("");
+  const [paying, setPaying] = useState(false);
+  const [payError, setPayError] = useState("");
   const can = useCan("payroll");
+  const bankAccounts = state.accounts.filter((account) => account.type === "bank" && account.currency === "TJS");
+
+  function openAdjust(row: PayrollRow) {
+    setAdjustRow(row);
+    setBonus(String(row.bonus));
+    setAdvance(String(row.advance));
+    setDeduction(String(row.deduction));
+    setAdjustError("");
+  }
+
+  async function saveAdjust() {
+    if (!adjustRow || adjusting) return;
+    const values = [bonus, advance, deduction].map((value) => Number(value.trim().replace(/\s/g, "").replace(",", ".")));
+    if (values.some((value) => !Number.isFinite(value) || value < 0)) {
+      setAdjustError("Премия, аванс и удержание должны быть неотрицательными числами");
+      return;
+    }
+    setAdjusting(true);
+    setAdjustError("");
+    try {
+      const updated = await apiPatch<PayrollRow>(`/payroll/${encodeURIComponent(adjustRow.id)}`, {
+        bonus: values[0],
+        advance: values[1],
+        deduction: values[2],
+      });
+      await refreshDomains(["payroll"]);
+      setAdjustRow(null);
+      setNotice(`Строка обновлена. К выплате: ${formatMoney(payrollNet(updated), "TJS")}`);
+    } catch (error) {
+      setAdjustError(reasonOf(error));
+    } finally {
+      setAdjusting(false);
+    }
+  }
+
+  function openPay(row: PayrollRow) {
+    setPayRow(row);
+    setPayAccountId(bankAccounts[0]?.id ?? "");
+    setPayError("");
+  }
+
+  async function pay() {
+    if (!payRow || paying) return;
+    if (!payAccountId) {
+      setPayError("Выберите банковский счёт для выплаты");
+      return;
+    }
+    setPaying(true);
+    setPayError("");
+    try {
+      await apiPost(`/payroll/${encodeURIComponent(payRow.id)}/pay`, { accountId: payAccountId });
+      await refreshDomains(["payroll", "cash"]);
+      const net = payrollNet(payRow);
+      setPayRow(null);
+      setNotice(`Выплачено: ${formatMoney(net, "TJS")}`);
+    } catch (error) {
+      setPayError(reasonOf(error));
+    } finally {
+      setPaying(false);
+    }
+  }
 
   async function accrue() {
     if (accruing) return;
@@ -48,6 +119,18 @@ export function PayrollScreen() {
   }
   const scoped = state.payroll.filter((row) => (!range.from || row.period.slice(0, 7) >= range.from.slice(0, 7)) && (!range.to || row.period.slice(0, 7) <= range.to.slice(0, 7)));
   const rows = scoped.filter((row) => tab === "all" || (tab === "paid") === row.paid).sort((a, b) => employeeLabel(state, a.employeeId).localeCompare(employeeLabel(state, b.employeeId), "ru"));
+  const previewNumber = (value: string) => {
+    const parsed = Number(value.trim().replace(/\s/g, "").replace(",", "."));
+    return Number.isFinite(parsed) ? parsed : 0;
+  };
+  const adjustNet = adjustRow
+    ? payrollNet({
+        ...adjustRow,
+        bonus: previewNumber(bonus),
+        advance: previewNumber(advance),
+        deduction: previewNumber(deduction),
+      })
+    : 0;
 
   const columns: DataColumn<PayrollRow>[] = [
     {
@@ -106,18 +189,29 @@ export function PayrollScreen() {
     {
       id: "status",
       header: "Статус",
-      width: "220px",
+      width: "270px",
       sortValue: (row) => (row.paid ? 1 : 0),
       cell: (row) =>
         row.paid ? (
           <Badge tone="sold">Выплачено</Badge>
         ) : (
-          <span className="inline-flex items-center gap-2 whitespace-nowrap">
+          <span className="inline-flex flex-wrap items-center gap-2 whitespace-nowrap">
             <Badge tone="neutral">Не выплачено</Badge>
             {can.edit ? (
-              <Button variant="primary" className="h-7 px-2" onClick={() => void run(actions.payPayroll(row.id))}>
-                Выплатить
-              </Button>
+              <>
+                {live ? (
+                  <Button className="h-7 px-2" onClick={() => openAdjust(row)}>
+                    Изменить
+                  </Button>
+                ) : null}
+                <Button
+                  variant="primary"
+                  className="h-7 px-2"
+                  onClick={() => (live ? openPay(row) : void run(actions.payPayroll(row.id)))}
+                >
+                  Выплатить
+                </Button>
+              </>
             ) : null}
           </span>
         ),
@@ -197,11 +291,92 @@ export function PayrollScreen() {
         <div className="grid gap-3">
           <TextField label="Период" type="month" value={period} onChange={(event) => setPeriod(event.target.value)} />
           <p className="text-[12px] leading-5 text-secondary">
-            Строки создаются по активным сотрудникам с окладом. Премии, авансы и удержания бухгалтер заполняет отдельно.
-            Уже начисленные строки этого периода не дублируются.
+            Строки создаются по активным сотрудникам с окладом. Премии, авансы и удержания заполняются кнопкой
+            «Изменить» в строке. Уже начисленные строки этого периода не дублируются.
           </p>
           {accrueError ? <p className="text-[12px] text-bad-ink">{accrueError}</p> : null}
         </div>
+      </Modal>
+
+      <Modal
+        open={Boolean(adjustRow)}
+        title={adjustRow ? `Изменить · ${employeeLabel(state, adjustRow.employeeId)}` : "Изменить строку"}
+        onClose={() => {
+          if (adjusting) return;
+          setAdjustRow(null);
+          setAdjustError("");
+        }}
+        footer={
+          <>
+            <Button disabled={adjusting} onClick={() => setAdjustRow(null)}>
+              Отмена
+            </Button>
+            <Button variant="primary" disabled={adjusting} onClick={() => void saveAdjust()}>
+              {adjusting ? "Сохраняю…" : "Сохранить"}
+            </Button>
+          </>
+        }
+      >
+        {adjustRow ? (
+          <div className="grid gap-3">
+            <p className="text-[12px] text-secondary">
+              Период {periodLabel(adjustRow.period)} · оклад <span className="num">{formatMoney(adjustRow.baseSalary, "TJS")}</span>
+            </p>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+              <NumberField label="Премия, с." value={bonus} onChange={(event) => setBonus(event.target.value)} />
+              <NumberField label="Аванс, с." value={advance} onChange={(event) => setAdvance(event.target.value)} />
+              <NumberField label="Удержание, с." value={deduction} onChange={(event) => setDeduction(event.target.value)} />
+            </div>
+            <p className="text-[13px] text-secondary">
+              К выплате: <span className="num font-medium text-ink">{formatMoney(adjustNet, "TJS")}</span>
+            </p>
+            {adjustError ? <p className="text-[12px] text-bad-ink">{adjustError}</p> : null}
+          </div>
+        ) : null}
+      </Modal>
+
+      <Modal
+        open={Boolean(payRow)}
+        title="Выплатить зарплату"
+        onClose={() => {
+          if (paying) return;
+          setPayRow(null);
+          setPayError("");
+        }}
+        footer={
+          <>
+            <Button disabled={paying} onClick={() => setPayRow(null)}>
+              Отмена
+            </Button>
+            <Button variant="primary" disabled={paying || bankAccounts.length === 0} onClick={() => void pay()}>
+              {paying ? "Выплачиваю…" : "Выплатить"}
+            </Button>
+          </>
+        }
+      >
+        {payRow ? (
+          <div className="grid gap-3">
+            <p className="text-[13px] text-ink">
+              {employeeLabel(state, payRow.employeeId)} · {periodLabel(payRow.period)}
+            </p>
+            <p className="text-[13px] text-secondary">
+              К выплате: <span className="num font-medium text-ink">{formatMoney(payrollNet(payRow), "TJS")}</span>
+            </p>
+            <SelectField label="Счёт выплаты" value={payAccountId} onChange={(event) => setPayAccountId(event.target.value)}>
+              {bankAccounts.length === 0 ? <option value="">Нет банковского счёта TJS</option> : null}
+              {bankAccounts.map((account) => (
+                <option key={account.id} value={account.id}>
+                  {account.name} · {formatMoney(account.balance, "TJS")}
+                </option>
+              ))}
+            </SelectField>
+            <p className="text-[12px] leading-5 text-secondary">
+              Сумма спишется с выбранного расчётного счёта и попадёт в кассу как расход «Зарплата». Выплаченную строку
+              изменить уже нельзя.
+            </p>
+            {payError ? <p className="text-[12px] text-bad-ink">{payError}</p> : null}
+          </div>
+        ) : null}
       </Modal>
     </>
   );
