@@ -179,7 +179,7 @@ function EmployeeModal({ onClose }: { onClose: () => void }) {
           <TextField label="Телефон" className="num" value={phone} onChange={(event) => setPhone(event.target.value)} placeholder="+992" />
           <NumberField label="Оклад, TJS" value={salary} onChange={(event) => setSalary(event.target.value)} />
         </div>
-        {error ? <p className="text-[12px] text-bad-ink">{error}</p> : null}
+        {error ? <p className="text-[12px] text-bad-ink" role="alert">{error}</p> : null}
       </div>
     </Modal>
   );

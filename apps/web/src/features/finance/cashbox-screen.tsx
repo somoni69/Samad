@@ -524,7 +524,7 @@ export function CashboxScreen() {
             value={draft.purpose}
             onChange={(event) => patchDraft({ purpose: event.currentTarget.value })}
           />
-          {formError ? <p className="sm:col-span-2 text-[12px] text-bad-ink">{formError}</p> : null}
+          {formError ? <p className="sm:col-span-2 text-[12px] text-bad-ink" role="alert">{formError}</p> : null}
         </form>
       </Modal>
 
@@ -572,7 +572,7 @@ export function CashboxScreen() {
               <div className="mt-1">{target.purpose}</div>
             </div>
             <TextField label="Причина" value={reason} onChange={(event) => setReason(event.currentTarget.value)} autoFocus />
-            {liquidateError ? <p className="text-[12px] text-bad-ink">{liquidateError}</p> : null}
+            {liquidateError ? <p className="text-[12px] text-bad-ink" role="alert">{liquidateError}</p> : null}
           </form>
         ) : null}
       </Modal>

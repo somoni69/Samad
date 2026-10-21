@@ -433,7 +433,7 @@ export default function SchedulePage() {
                         </Button>
                       ) : null}
                       <Button onClick={() => openEditor(null)}>Закрыть</Button>
-                      {error ? <p className="w-full text-[12px] text-bad-ink">{error}</p> : null}
+                      {error ? <p className="w-full text-[12px] text-bad-ink" role="alert">{error}</p> : null}
                     </div>
                     <p className="text-[12px] text-secondary md:col-span-3">
                       Готовность прораб отмечает раз в неделю. 100% или дата фактического окончания — работа готова.
@@ -478,7 +478,7 @@ export default function SchedulePage() {
                         Сохранить
                       </Button>
                       <Button onClick={() => setCreating(false)}>Отменить</Button>
-                      {error ? <p className="w-full text-[12px] text-bad-ink">{error}</p> : null}
+                      {error ? <p className="w-full text-[12px] text-bad-ink" role="alert">{error}</p> : null}
                     </div>
                   </form>
                 </Panel>

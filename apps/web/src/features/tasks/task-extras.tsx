@@ -5,6 +5,7 @@ import type { DemoState, TaskBucket } from "@wedom/shared";
 import { Button, FileField, Select, SelectField } from "@wedom/ui";
 import { run } from "@/lib/action-feedback";
 import { scanObjectUrl, uploadScan, useRecords, type RecordRow } from "@/lib/records";
+import { useCan } from "@/lib/permissions";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
 
 export type TaskMeta = {
@@ -42,6 +43,8 @@ export function TaskExtras({
 }) {
   const state = useDemo();
   const actions = useDemoActions();
+  const canTask = useCan("today");
+  const mayEdit = canEdit && canTask.edit;
   const [open, setOpen] = useState(false);
   const [error, setError] = useState("");
   const current: TaskMeta = { taskId: task.id, ...EMPTY, ...meta };
@@ -65,7 +68,7 @@ export function TaskExtras({
       const closed = await run(actions.toggleTask(task.id));
       if (!closed.ok) return;
     }
-    if (current.repeat !== "none") {
+    if (current.repeat !== "none" && canTask.create) {
       await run(actions.addTask({ title: task.title, category: task.category, bucket: NEXT_BUCKET[current.repeat], projectId: task.projectId ?? undefined, phone: task.phone ?? undefined, assigneeId: task.assigneeId }));
     }
   }
@@ -86,12 +89,12 @@ export function TaskExtras({
         </div>
       ) : null}
       <div className="flex flex-wrap gap-1.5">
-        {!current.started && !task.done ? (
+        {!current.started && !task.done && mayEdit ? (
           <button type="button" className={small} onClick={() => write({ started: true, progress: 10 })}>
             Начали
           </button>
         ) : null}
-        {current.started && !task.done ? (
+        {current.started && !task.done && mayEdit ? (
           <Select size="sm" aria-label="Готовность" value={current.progress} onChange={(event) => write({ progress: Number(event.target.value) })} className="min-w-[4.5rem]">
             {[10, 25, 50, 75, 90, 100].map((value) => (
               <option key={value} value={value}>
@@ -100,7 +103,7 @@ export function TaskExtras({
             ))}
           </Select>
         ) : null}
-        {!task.done && canEdit ? (
+        {!task.done && mayEdit ? (
           <button type="button" className={`${small} !border-tint-line !bg-tint !text-navy-hover hover:!border-navy hover:!bg-subtle`} onClick={finish}>
             Готово 100%
           </button>
@@ -114,7 +117,7 @@ export function TaskExtras({
           <SelectField
             label="Исполнитель"
             value={task.assigneeId}
-            disabled={!canEdit}
+            disabled={!mayEdit}
             onChange={async (event) => {
               await run(actions.assignTask(task.id, event.target.value));
             }}
@@ -125,24 +128,30 @@ export function TaskExtras({
               </option>
             ))}
           </SelectField>
-          <label className="grid gap-0.5 text-secondary">
-            Повтор
-            <Select size="sm" value={current.repeat} onChange={(event) => write({ repeat: event.target.value as TaskMeta["repeat"] })} className="w-full">
-              {(Object.keys(REPEAT_LABEL) as TaskMeta["repeat"][]).map((id) => (
-                <option key={id} value={id}>
-                  {REPEAT_LABEL[id]}
-                </option>
-              ))}
-            </Select>
-          </label>
-          {current.repeat !== "none" ? <span className="text-muted">После «Готово 100%» создастся следующая задача.</span> : null}
-          <FileField
-            label="Вложения (PDF, PNG, JPEG, WebP)"
-            text="Прикрепить файлы"
-            multiple
-            accept="image/png,image/jpeg,image/webp,application/pdf"
-            onChange={(event) => void attach(event.target.files)}
-          />
+          {mayEdit && canTask.create ? (
+            <>
+              <label className="grid gap-0.5 text-secondary">
+                Повтор
+                <Select size="sm" value={current.repeat} onChange={(event) => write({ repeat: event.target.value as TaskMeta["repeat"] })} className="w-full">
+                  {(Object.keys(REPEAT_LABEL) as TaskMeta["repeat"][]).map((id) => (
+                    <option key={id} value={id}>
+                      {REPEAT_LABEL[id]}
+                    </option>
+                  ))}
+                </Select>
+              </label>
+              {current.repeat !== "none" ? <span className="text-muted">После «Готово 100%» создастся следующая задача.</span> : null}
+            </>
+          ) : null}
+          {mayEdit ? (
+            <FileField
+              label="Вложения (PDF, PNG, JPEG, WebP)"
+              text="Прикрепить файлы"
+              multiple
+              accept="image/png,image/jpeg,image/webp,application/pdf"
+              onChange={(event) => void attach(event.target.files)}
+            />
+          ) : null}
           {current.files.length ? (
             <div className="flex flex-wrap gap-1">
               {current.files.map((file) => (
@@ -160,7 +169,7 @@ export function TaskExtras({
               ))}
             </div>
           ) : null}
-          {error ? <span className="text-bad-ink">{error}</span> : null}
+          {error ? <span className="text-bad-ink" role="alert">{error}</span> : null}
         </div>
       ) : null}
     </div>

@@ -39,6 +39,7 @@ type ContractRow = {
 export default function ContractsPage() {
   const state = useDemo();
   const can = useCan("contracts");
+  const canTask = useCan("today").create;
   const [search, setSearch] = useState("");
   const [tab, setTab] = useState("all");
   const [currency, setCurrency] = useState("");
@@ -188,7 +189,7 @@ export default function ContractsPage() {
       header: "Заметка",
       width: "120px",
       cell: (row) =>
-        can.create ? (
+        canTask ? (
           <Button
             variant="secondary"
             className="h-11 px-2 md:h-7"

@@ -148,7 +148,7 @@ function AccountModal({ onClose }: { onClose: () => void }) {
             <option value="USD">USD</option>
           </SelectField>
         </div>
-        {error ? <p className="text-[12px] text-bad-ink">{error}</p> : null}
+        {error ? <p className="text-[12px] text-bad-ink" role="alert">{error}</p> : null}
       </div>
     </Modal>
   );

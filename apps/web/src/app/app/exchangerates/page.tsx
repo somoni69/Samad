@@ -139,7 +139,7 @@ function RateModal({ onClose }: { onClose: () => void }) {
     >
       <div className="grid gap-3">
         <NumberField label="Покупка USD→TJS" value={buy} onChange={(event) => setBuy(event.target.value)} autoFocus />
-        {error ? <p className="text-[12px] text-bad-ink">{error}</p> : null}
+        {error ? <p className="text-[12px] text-bad-ink" role="alert">{error}</p> : null}
       </div>
     </Modal>
   );

@@ -459,7 +459,7 @@ export function HousingScreen() {
                 </option>
               ))}
             </SelectField>
-            {payError ? <p className="text-[12px] text-bad-ink">{payError}</p> : null}
+            {payError ? <p className="text-[12px] text-bad-ink" role="alert">{payError}</p> : null}
           </form>
         ) : null}
       </Modal>
@@ -488,7 +488,7 @@ export function HousingScreen() {
           <TextField label="Период" type="month" value={period} onChange={(event) => setPeriod(event.currentTarget.value)} />
           <NumberField label="Тариф, с. за м²" value={tariff} onChange={(event) => setTariff(event.currentTarget.value)} />
           <p className="text-[12px] leading-4 text-secondary">Начисление идёт по сданным квартирам, кроме паркинга. Уже созданные строки этого периода пропускаются.</p>
-          {accrueError ? <p className="text-[12px] text-bad-ink">{accrueError}</p> : null}
+          {accrueError ? <p className="text-[12px] text-bad-ink" role="alert">{accrueError}</p> : null}
         </form>
       </Modal>
 
@@ -531,7 +531,7 @@ export function HousingScreen() {
           </SelectField>
           <TextField label="Телефон" value={phone} onChange={(event) => setPhone(event.currentTarget.value)} />
           <TextField label="Текст" value={text} onChange={(event) => setText(event.currentTarget.value)} />
-          {requestError ? <p className="text-[12px] text-bad-ink">{requestError}</p> : null}
+          {requestError ? <p className="text-[12px] text-bad-ink" role="alert">{requestError}</p> : null}
         </form>
       </Modal>
     </>

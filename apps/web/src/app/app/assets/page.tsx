@@ -226,7 +226,7 @@ export default function AssetsPage() {
           <p className="col-span-2 text-[13px] text-secondary">
             Остаток <span className="num text-ink">{residualPreview === null ? "—" : formatMoney(residualPreview, "TJS")}</span>
           </p>
-          {formError ? <p className="col-span-2 text-[12px] text-bad-ink">{formError}</p> : null}
+          {formError ? <p className="col-span-2 text-[12px] text-bad-ink" role="alert">{formError}</p> : null}
         </form>
       </Modal>
     </>

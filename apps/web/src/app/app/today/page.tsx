@@ -304,7 +304,7 @@ function TaskModal({ onClose }: { onClose: () => void }) {
             ))}
         </SelectField>
         <TextField label="Телефон" className="num" value={phone} onChange={(event) => setPhone(event.target.value)} placeholder="+992" />
-        {error ? <p className="text-[12px] text-bad-ink">{error}</p> : null}
+        {error ? <p className="text-[12px] text-bad-ink" role="alert">{error}</p> : null}
       </div>
     </Modal>
   );

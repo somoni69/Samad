@@ -294,7 +294,7 @@ export function PayrollScreen() {
             Строки создаются по активным сотрудникам с окладом. Премии, авансы и удержания заполняются кнопкой
             «Изменить» в строке. Уже начисленные строки этого периода не дублируются.
           </p>
-          {accrueError ? <p className="text-[12px] text-bad-ink">{accrueError}</p> : null}
+          {accrueError ? <p className="text-[12px] text-bad-ink" role="alert">{accrueError}</p> : null}
         </div>
       </Modal>
 
@@ -330,7 +330,7 @@ export function PayrollScreen() {
             <p className="text-[13px] text-secondary">
               К выплате: <span className="num font-medium text-ink">{formatMoney(adjustNet, "TJS")}</span>
             </p>
-            {adjustError ? <p className="text-[12px] text-bad-ink">{adjustError}</p> : null}
+            {adjustError ? <p className="text-[12px] text-bad-ink" role="alert">{adjustError}</p> : null}
           </div>
         ) : null}
       </Modal>
@@ -374,7 +374,7 @@ export function PayrollScreen() {
               Сумма спишется с выбранного расчётного счёта и попадёт в кассу как расход «Зарплата». Выплаченную строку
               изменить уже нельзя.
             </p>
-            {payError ? <p className="text-[12px] text-bad-ink">{payError}</p> : null}
+            {payError ? <p className="text-[12px] text-bad-ink" role="alert">{payError}</p> : null}
           </div>
         ) : null}
       </Modal>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { formatDate, projectById, type LeadStage } from "@wedom/shared";
 import { Button, DataTable, Modal, Panel, SelectField, TextArea, TextField, type DataColumn } from "@wedom/ui";
 import { useRecords, type RecordRow } from "@/lib/records";
@@ -16,8 +16,10 @@ const SOURCES = ["instagram", "facebook", "site", "banner", "whatsapp", "telegra
 async function copy(text: string) {
   try {
     await navigator.clipboard.writeText(text);
+    return true;
   } catch {
     /* clipboard may be blocked; the text stays visible in the list */
+    return false;
   }
 }
 
@@ -31,8 +33,27 @@ export function CampaignsPanel() {
   const [channel, setChannel] = useState(CHANNELS[0]);
   const [stage, setStage] = useState<LeadStage | "all">("all");
   const [error, setError] = useState("");
+  const [copied, setCopied] = useState("");
+  const [copyError, setCopyError] = useState("");
+  const [markError, setMarkError] = useState("");
+
+  useEffect(() => {
+    if (!copied) return;
+    const timer = window.setTimeout(() => setCopied(""), 1800);
+    return () => window.clearTimeout(timer);
+  }, [copied]);
 
   const audience = (value: LeadStage | "all") => state.leads.filter((lead) => value === "all" || lead.stage === value);
+
+  async function copyList(row: RecordRow<Campaign>, kind: "phones" | "text") {
+    const text = kind === "phones" ? audience(row.data.stage).map((lead) => lead.phone).join("\n") : row.data.text;
+    if (await copy(text)) {
+      setCopyError("");
+      setCopied(`${row.key}:${kind}`);
+    } else {
+      setCopyError("Браузер не разрешил копирование. Выделите текст в таблице и скопируйте вручную.");
+    }
+  }
 
   async function create() {
     if (!title.trim() || !text.trim()) {
@@ -62,14 +83,14 @@ export function CampaignsPanel() {
       header: "Действия",
       cell: (row) => (
         <span className="flex gap-1">
-          <Button variant="secondary" className="h-11 px-2 md:h-7" onClick={() => copy(audience(row.data.stage).map((lead) => lead.phone).join("\n"))}>
-            Номера
+          <Button variant="secondary" className="h-11 px-2 md:h-7" onClick={() => void copyList(row, "phones")}>
+            {copied === `${row.key}:phones` ? "Скопировано" : "Номера"}
           </Button>
-          <Button variant="secondary" className="h-11 px-2 md:h-7" onClick={() => copy(row.data.text)}>
-            Текст
+          <Button variant="secondary" className="h-11 px-2 md:h-7" onClick={() => void copyList(row, "text")}>
+            {copied === `${row.key}:text` ? "Скопировано" : "Текст"}
           </Button>
           {row.data.status === "draft" ? (
-            <Button variant="secondary" className="h-11 px-2 md:h-7" onClick={() => records.save({ ...row.data, status: "sent_manually" }, row.key)}>
+            <Button variant="secondary" className="h-11 px-2 md:h-7" onClick={() => records.save({ ...row.data, status: "sent_manually" }, row.key).then(() => setMarkError("")).catch((failure) => setMarkError(failure instanceof Error ? failure.message : "Не удалось отметить"))}>
               Отправлена
             </Button>
           ) : null}
@@ -89,6 +110,8 @@ export function CampaignsPanel() {
         </Button>
       </div>
       <DataTable exportName="campaigns" rows={[...records.items].reverse()} columns={columns} getRowId={(row) => row.key} empty="Рассылок пока нет" />
+      {copyError ? <p className="mt-2 text-[12px] text-bad-ink" role="alert">{copyError}</p> : null}
+      {markError ? <p className="mt-2 text-[12px] text-bad-ink" role="alert">{markError}</p> : null}
       <Modal
         open={open}
         title="Новая рассылка"
@@ -118,7 +141,7 @@ export function CampaignsPanel() {
             ))}
           </SelectField>
           <TextArea className="col-span-2" label="Текст" rows={4} value={text} onChange={(event) => setText(event.target.value)} />
-          {error ? <p className="col-span-2 text-[12px] text-bad-ink">{error}</p> : null}
+          {error ? <p className="col-span-2 text-[12px] text-bad-ink" role="alert">{error}</p> : null}
         </div>
       </Modal>
     </Panel>
@@ -132,8 +155,25 @@ export function LinksPanel() {
   const [title, setTitle] = useState("");
   const [source, setSource] = useState(SOURCES[0]);
   const [projectId, setProjectId] = useState("");
+  const [copiedKey, setCopiedKey] = useState("");
+  const [linkError, setLinkError] = useState("");
   const origin = typeof window === "undefined" ? "" : window.location.origin;
   const url = `${origin}/?utm_source=${encodeURIComponent(source)}&utm_campaign=${encodeURIComponent(title.trim() || "campaign")}${projectId ? `&project=${encodeURIComponent(projectId)}` : ""}`;
+
+  useEffect(() => {
+    if (!copiedKey) return;
+    const timer = window.setTimeout(() => setCopiedKey(""), 1800);
+    return () => window.clearTimeout(timer);
+  }, [copiedKey]);
+
+  async function copyUrl(row: RecordRow<TrackedLink>) {
+    if (await copy(row.data.url)) {
+      setLinkError("");
+      setCopiedKey(row.key);
+    } else {
+      setLinkError("Браузер не разрешил копирование. Выделите ссылку в таблице и скопируйте вручную.");
+    }
+  }
 
   const columns: DataColumn<RecordRow<TrackedLink>>[] = [
     { id: "title", header: "Название", sortValue: (row) => row.data.title, cell: (row) => row.data.title },
@@ -144,8 +184,8 @@ export function LinksPanel() {
       id: "copy",
       header: "",
       cell: (row) => (
-        <Button variant="secondary" className="h-11 px-2 md:h-7" onClick={() => copy(row.data.url)}>
-          Копировать
+        <Button variant="secondary" className="h-11 px-2 md:h-7" onClick={() => void copyUrl(row)}>
+          {copiedKey === row.key ? "Скопировано" : "Копировать"}
         </Button>
       ),
     },
@@ -173,8 +213,13 @@ export function LinksPanel() {
           variant="primary"
           disabled={!title.trim()}
           onClick={async () => {
-            await records.save({ title: title.trim(), url, source, projectId });
-            setTitle("");
+            try {
+              await records.save({ title: title.trim(), url, source, projectId });
+              setLinkError("");
+              setTitle("");
+            } catch (failure) {
+              setLinkError(failure instanceof Error ? failure.message : "Не удалось сохранить ссылку");
+            }
           }}
         >
           Сохранить
@@ -183,6 +228,7 @@ export function LinksPanel() {
       <p className="num mb-3 break-all border border-line bg-canvas px-2 py-1.5 text-[12px] text-secondary" style={{ borderRadius: 2 }}>
         {url}
       </p>
+      {linkError ? <p className="mb-3 text-[12px] text-bad-ink" role="alert">{linkError}</p> : null}
       <DataTable exportName="links" rows={[...records.items].reverse()} columns={columns} getRowId={(row) => row.key} empty="Ссылок пока нет" />
     </Panel>
   );

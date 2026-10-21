@@ -418,7 +418,7 @@ export default function InvoicesPage() {
             <option value="мешок" />
             <option value="м" />
           </datalist>
-          {formError ? <p className="col-span-2 text-[12px] text-bad-ink">{formError}</p> : null}
+          {formError ? <p className="col-span-2 text-[12px] text-bad-ink" role="alert">{formError}</p> : null}
         </form>
       </Modal>
       <Modal
@@ -449,7 +449,7 @@ export default function InvoicesPage() {
         <form id="liquidate-invoice" onSubmit={confirmLiquidate}>
           <TextArea label="Причина" value={reason} onChange={(event) => setReason(event.target.value)} placeholder="Почему накладная снимается" />
           <p className="mt-2 text-[12px] text-secondary">Без причины документ не снимается. Склад уменьшится на строки этой накладной.</p>
-          {liquidateError ? <p className="mt-2 text-[12px] text-bad-ink">{liquidateError}</p> : null}
+          {liquidateError ? <p className="mt-2 text-[12px] text-bad-ink" role="alert">{liquidateError}</p> : null}
         </form>
       </Modal>
     </>

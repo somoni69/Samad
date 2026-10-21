@@ -123,7 +123,7 @@ function CategoryModal({ preset, onClose }: { preset: Kind; onClose: () => void 
           <option value="income">Приход</option>
           <option value="expense">Расход</option>
         </SelectField>
-        {error ? <p className="text-[12px] text-bad-ink">{error}</p> : null}
+        {error ? <p className="text-[12px] text-bad-ink" role="alert">{error}</p> : null}
       </div>
     </Modal>
   );

@@ -585,7 +585,7 @@ function ProjectModal({ onClose }: { onClose: () => void }) {
       <div className="grid gap-3">
         <TextField label="Название" value={name} onChange={(event) => setName(event.target.value)} autoFocus />
         <TextField label="Адрес" value={address} onChange={(event) => setAddress(event.target.value)} />
-        {error ? <p className="text-[12px] text-bad-ink">{error}</p> : null}
+        {error ? <p className="text-[12px] text-bad-ink" role="alert">{error}</p> : null}
       </div>
     </Modal>
   );
@@ -651,7 +651,7 @@ function BlockModal({ projects, presetProjectId, onClose }: { projects: Project[
             Число этажей задаёт разметку фасада: макет владельца разделится на столько же полос.
           </p>
         ) : null}
-        {error ? <p className="text-[12px] text-bad-ink">{error}</p> : null}
+        {error ? <p className="text-[12px] text-bad-ink" role="alert">{error}</p> : null}
       </div>
     </Modal>
   );
@@ -842,7 +842,7 @@ function ImportModal({ blockId, blockLabel, onClose }: { blockId: string; blockL
           placeholder={"1;2;901;apartment;2;45,5;1200;USD\n1;2;902;parking;0;13,5;620;TJS"}
           onChange={(event) => replaceText(event.target.value)}
         />
-        {error ? <p className="text-[12px] text-bad-ink">{error}</p> : null}
+        {error ? <p className="text-[12px] text-bad-ink" role="alert">{error}</p> : null}
         {report ? (
           <p className="text-[13px] text-ink">
             Добавлено: <span className="num">{report.added}</span>. Пропущено: <span className="num">{report.skipped}</span>.

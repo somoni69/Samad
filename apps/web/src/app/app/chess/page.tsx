@@ -5,6 +5,7 @@ import { clientById, type UnitStatus } from "@wedom/shared";
 import { Button, FileField, FilterBar, KpiGrid, PageHeader, SelectField, STATUS_LABEL, Tabs, TextField } from "@wedom/ui";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
 import { useDataMode } from "@/lib/data-mode";
+import { useCan } from "@/lib/permissions";
 import { prepareFacadeImage } from "@/lib/facade-image";
 import { ChessFacade } from "@/features/sales/chess-facade";
 import {
@@ -22,6 +23,7 @@ import { UnitDialog } from "@/features/sales/unit-dialog";
 export default function ChessPage() {
   const state = useDemo();
   const actions = useDemoActions();
+  const canFacade = useCan("projects").edit;
   const live = useDataMode() === "live";
   const [mode, setMode] = useState("grid");
   const [full, setFull] = useState(false);
@@ -277,24 +279,28 @@ export default function ChessPage() {
               ) : null}
             </p>
           </div>
-          <div className="mb-3 flex flex-wrap items-end gap-2">
-            <FileField
-              className="w-64"
-              label="Рендер фасада"
-              text={facadeBusy ? "Готовлю изображение…" : "Выбрать рендер"}
-              accept="image/webp,image/png,image/jpeg"
-              disabled={facadeBusy}
-              onChange={onFacadeFile}
-            />
-            <Button variant="secondary" onClick={clearFacade} disabled={facadeBusy}>
-              Убрать рендер
-            </Button>
-          </div>
-          <p className="mb-2 text-[12px] leading-4 text-muted">
-            {live
-              ? "PNG, JPEG или WebP — большой файл уменьшится, пропорции макета сохранятся."
-              : "PNG, JPEG или WebP — большой файл уменьшится автоматически."}
-          </p>
+          {canFacade ? (
+            <>
+              <div className="mb-3 flex flex-wrap items-end gap-2">
+                <FileField
+                  className="w-64"
+                  label="Рендер фасада"
+                  text={facadeBusy ? "Готовлю изображение…" : "Выбрать рендер"}
+                  accept="image/webp,image/png,image/jpeg"
+                  disabled={facadeBusy}
+                  onChange={onFacadeFile}
+                />
+                <Button variant="secondary" onClick={clearFacade} disabled={facadeBusy}>
+                  Убрать рендер
+                </Button>
+              </div>
+              <p className="mb-2 text-[12px] leading-4 text-muted">
+                {live
+                  ? "PNG, JPEG или WebP — большой файл уменьшится, пропорции макета сохранятся."
+                  : "PNG, JPEG или WebP — большой файл уменьшится автоматически."}
+              </p>
+            </>
+          ) : null}
           {facadeBusy ? (
             <p className="mb-2 text-[12px] text-secondary" role="status" aria-live="polite">
               Уменьшаю изображение перед загрузкой…
@@ -317,7 +323,7 @@ export default function ChessPage() {
             containPhoto={live}
             onFitChange={live ? setFitDraft : undefined}
           />
-          {live && block.facadeImageUrl ? (
+          {canFacade && live && block.facadeImageUrl ? (
             <div className="mt-3 border-t border-line pt-3">
               {fitOpen ? (
                 <div className="grid gap-3">
