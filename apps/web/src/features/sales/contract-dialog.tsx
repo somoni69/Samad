@@ -14,6 +14,7 @@ import {
 } from "@wedom/shared";
 import { Badge, Button, Modal, NumberField, SelectField, TextField } from "@wedom/ui";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
+import { useCan } from "@/lib/permissions";
 import { SCHEDULE_LABEL, SCHEDULE_TONE } from "@/features/sales/labels";
 import { PhoneActions } from "@/features/sales/phone-actions";
 
@@ -30,6 +31,7 @@ export function ContractDialog({ contractId, onClose }: { contractId: string | n
 function ContractBody({ contractId }: { contractId: string }) {
   const state = useDemo();
   const actions = useDemoActions();
+  const can = useCan("income");
   const contract = state.contracts.find((item) => item.id === contractId);
   const [amount, setAmount] = useState("");
   const [paidAt, setPaidAt] = useState(state.today);
@@ -154,7 +156,8 @@ function ContractBody({ contractId }: { contractId: string }) {
         <p className="text-[13px] text-secondary">График не сформирован</p>
       )}
       {contract.status === "active" ? (
-        <form className="grid grid-cols-2 gap-2 border-t border-line pt-3" onSubmit={submit}>
+        can.create ? (
+          <form className="grid grid-cols-2 gap-2 border-t border-line pt-3" onSubmit={submit}>
           <NumberField label="Сумма" value={amount} onChange={(event) => setAmount(event.target.value)} />
           <TextField label="Дата" type="date" value={paidAt} onChange={(event) => setPaidAt(event.target.value)} />
           <SelectField label="Касса" value={accountId || defaultAccountId} onChange={(event) => setAccountId(event.target.value)}>
@@ -176,7 +179,10 @@ function ContractBody({ contractId }: { contractId: string }) {
               {saving ? "Провожу…" : "Провести платёж"}
             </Button>
           </div>
-        </form>
+          </form>
+        ) : (
+          <p className="text-[13px] text-secondary">Нет прав на приём платежей. Права выдаёт директор в разделе «Пользователи и роли».</p>
+        )
       ) : (
         <p className="text-[13px] text-secondary">{contract.status === "completed" ? "Договор закрыт." : "Договор расторгнут."}</p>
       )}

@@ -5,12 +5,14 @@ import { formatDate, type Client } from "@wedom/shared";
 import { Button, DataTable, FileField, FilterBar, Modal, PageHeader, TextArea, TextField, type DataColumn } from "@wedom/ui";
 import { scanObjectUrl, uploadScan, useRecords } from "@/lib/records";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
+import { useCan } from "@/lib/permissions";
 import { PhoneActions } from "@/features/sales/phone-actions";
 
 type ClientRow = Client & { n: number };
 
 export default function ClientsPage() {
   const state = useDemo();
+  const can = useCan("clients");
   const [search, setSearch] = useState("");
   const [open, setOpen] = useState(false);
   const needle = search.trim().toLocaleLowerCase("ru");
@@ -100,9 +102,11 @@ export default function ClientsPage() {
         title="Клиенты"
         description="Карточки покупателей. Одинаковый телефон или паспорт повторно не сохраняется."
         actions={
-          <Button variant="primary" onClick={() => setOpen(true)}>
-            Новый клиент
-          </Button>
+          can.create ? (
+            <Button variant="primary" onClick={() => setOpen(true)}>
+              Новый клиент
+            </Button>
+          ) : null
         }
       />
       <FilterBar>

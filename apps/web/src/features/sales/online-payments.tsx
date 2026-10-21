@@ -6,6 +6,7 @@ import { Badge, Button, Modal, NumberField, SelectField, TextField } from "@wedo
 import { run } from "@/lib/action-feedback";
 import { useRecords } from "@/lib/records";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
+import { useCan } from "@/lib/permissions";
 
 type OnlinePayment = {
   contractId: string;
@@ -27,6 +28,7 @@ export function useOnlineReviewCount() {
 export function OnlinePaymentsModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const state = useDemo();
   const actions = useDemoActions();
+  const can = useCan("income");
   const records = useRecords<OnlinePayment>("online_payment");
   const [contractId, setContractId] = useState("");
   const [amount, setAmount] = useState("");
@@ -95,7 +97,8 @@ export function OnlinePaymentsModal({ open, onClose }: { open: boolean; onClose:
   return (
     <Modal open={open} title="Онлайн-оплаты на разборе" onClose={onClose} footer={<Button onClick={onClose}>Закрыть</Button>}>
       <p className="mb-3 text-[12px] leading-4 text-muted">Платёжный шлюз не подключён: здесь записи о переводах, о которых сообщил клиент. «Принять» проводит обычный платёж по договору.</p>
-      <div className="mb-3 grid gap-2 sm:grid-cols-[1fr_120px_1fr_auto] sm:items-end">
+      {can.edit ? (
+        <div className="mb-3 grid gap-2 sm:grid-cols-[1fr_120px_1fr_auto] sm:items-end">
         <SelectField label="Договор" value={contractId} onChange={(event) => setContractId(event.target.value)}>
           <option value="">Выберите</option>
           {contracts.slice(0, 200).map((row) => (
@@ -109,7 +112,8 @@ export function OnlinePaymentsModal({ open, onClose }: { open: boolean; onClose:
         <Button variant="primary" onClick={add}>
           Добавить
         </Button>
-      </div>
+        </div>
+      ) : null}
       {error ? <p className="mb-2 text-[12px] text-bad-ink">{error}</p> : null}
       {items.length === 0 ? <p className="py-6 text-center text-[13px] text-secondary">Записей нет</p> : null}
       <ul className="grid gap-2">
@@ -124,28 +128,32 @@ export function OnlinePaymentsModal({ open, onClose }: { open: boolean; onClose:
               </div>
             </div>
             {row.data.status === "review" ? (
-              <div className="flex flex-wrap items-center gap-2">
-                {state.accounts.filter((account) => account.currency === row.data.currency).length > 1 ? (
-                  <SelectField
-                    className="w-44"
-                    value={accountByKey[row.key] ?? ""}
-                    onChange={(event) => setAccountByKey((current) => ({ ...current, [row.key]: event.target.value }))}
-                  >
-                    <option value="">Счёт зачисления…</option>
-                    {state.accounts
-                      .filter((account) => account.currency === row.data.currency)
-                      .map((account) => (
-                        <option key={account.id} value={account.id}>
-                          {account.name}
-                        </option>
-                      ))}
-                  </SelectField>
-                ) : null}
-                <Button variant="primary" onClick={() => decide(row.key, row.data, "accepted")}>
-                  Принять
-                </Button>
-                <Button onClick={() => decide(row.key, row.data, "rejected")}>Отклонить</Button>
-              </div>
+              can.edit ? (
+                <div className="flex flex-wrap items-center gap-2">
+                  {can.create && state.accounts.filter((account) => account.currency === row.data.currency).length > 1 ? (
+                    <SelectField
+                      className="w-44"
+                      value={accountByKey[row.key] ?? ""}
+                      onChange={(event) => setAccountByKey((current) => ({ ...current, [row.key]: event.target.value }))}
+                    >
+                      <option value="">Счёт зачисления…</option>
+                      {state.accounts
+                        .filter((account) => account.currency === row.data.currency)
+                        .map((account) => (
+                          <option key={account.id} value={account.id}>
+                            {account.name}
+                          </option>
+                        ))}
+                    </SelectField>
+                  ) : null}
+                  {can.create ? (
+                    <Button variant="primary" onClick={() => decide(row.key, row.data, "accepted")}>
+                      Принять
+                    </Button>
+                  ) : null}
+                  <Button onClick={() => decide(row.key, row.data, "rejected")}>Отклонить</Button>
+                </div>
+              ) : null
             ) : (
               <Badge tone={row.data.status === "accepted" ? "sold" : "overdue"}>{row.data.status === "accepted" ? "Принято" : "Отклонено"}</Badge>
             )}

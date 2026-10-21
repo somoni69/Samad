@@ -17,6 +17,7 @@ import {
 import { Badge, Button, Modal, NumberField, SelectField, STATUS_LABEL, TextField } from "@wedom/ui";
 import { run } from "@/lib/action-feedback";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
+import { useCan } from "@/lib/permissions";
 import { CATEGORY_LABEL, unitRoomsLabel } from "@/features/sales/labels";
 import { PhoneActions } from "@/features/sales/phone-actions";
 
@@ -102,6 +103,8 @@ function UnitBody({ unit, present }: { unit: Unit; present: boolean }) {
 function AvailableActions({ unit }: { unit: Unit }) {
   const state = useDemo();
   const actions = useDemoActions();
+  const canBook = useCan("chess").edit;
+  const canContract = useCan("contracts").create;
   const [clientId, setClientId] = useState("");
   const [clientQuery, setClientQuery] = useState("");
   const sessionEmployee = state.employees.find((employee) => employee.id === state.users.find((user) => user.id === state.sessionUserId)?.employeeId);
@@ -179,11 +182,14 @@ function AvailableActions({ unit }: { unit: Unit }) {
     <div className="flex flex-col gap-3 border-t border-line pt-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-[13px] font-medium text-ink">Свободное помещение</p>
-        <Button variant="secondary" onClick={book}>
-          Забронировать
-        </Button>
+        {canBook ? (
+          <Button variant="secondary" onClick={book}>
+            Забронировать
+          </Button>
+        ) : null}
       </div>
-      <form className="grid grid-cols-2 gap-2" onSubmit={submit}>
+      {canContract ? (
+        <form className="grid grid-cols-2 gap-2" onSubmit={submit}>
         <p className="col-span-2 text-[12px] text-secondary">
           Стоимость <span className="num text-ink">{formatMoney(unitTotal(unit), unit.currency)}</span>
         </p>
@@ -227,6 +233,9 @@ function AvailableActions({ unit }: { unit: Unit }) {
           </Button>
         </div>
       </form>
+      ) : (
+        <p className="text-[12px] text-secondary">Нет прав на оформление договора. Права выдаёт директор в разделе «Пользователи и роли».</p>
+      )}
     </div>
   );
 }
