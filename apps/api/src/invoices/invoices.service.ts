@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from "@nestjs/common";
 import { prisma, type Prisma } from "@wedom/db";
-import { add2, equivalents, mul2, round2, round3, round4, type Currency } from "@wedom/shared";
+import { add2, equivalents, formatMoney, mul2, round2, round3, round4, type Currency } from "@wedom/shared";
 import { newId, newSeqId, nextDocNumber } from "../common/ids";
 import { alreadyLiquidated, nextCashNumber, rateOnDate, reverseCashOrder, writeAudit, writeNotification } from "../common/ledger";
 import { toPlain } from "../common/plain";
@@ -44,7 +44,7 @@ export class InvoicesService {
       const amounts = equivalents(amount, currency, rate);
       const paidAccount = body.settlement === "paid" ? await paidInvoiceAccount(tx, tenantId, body.accountId, currency) : null;
       if (paidAccount && Number(paidAccount.balance) < amount - 0.001) {
-        throw new BadRequestException(`Недостаточно средств на счёте «${paidAccount.name}»: есть ${Number(paidAccount.balance).toFixed(2)} ${currency}`);
+        throw new BadRequestException(`Недостаточно средств на счёте «${paidAccount.name}»: есть ${formatMoney(Number(paidAccount.balance), currency)}`);
       }
       const categoryId = paidAccount ? await purchaseCategoryId(tx, tenantId) : null;
       const existing = await tx.supplierInvoice.findMany({ where: { tenantId }, select: { number: true } });

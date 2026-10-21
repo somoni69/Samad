@@ -5,6 +5,7 @@ import { employeeById, formatMoney, sum2, type Account, type AccountType, type C
 import { Button, DataTable, KpiGrid, Modal, PageHeader, SelectField, TextField, type DataColumn } from "@wedom/ui";
 import { useCan } from "@/lib/permissions";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
+import { Money } from "@/features/finance/display";
 
 const TYPE_LABEL: Record<AccountType, string> = {
   cash: "Касса",
@@ -52,7 +53,7 @@ export default function AccountsPage() {
           const tjs = sum2(rows.filter((row) => row.currency === "TJS").map((row) => row.balance));
           return `${formatMoney(usd, "USD")} · ${formatMoney(tjs, "TJS")}`;
         },
-        cell: (row) => formatMoney(row.balance, row.currency),
+        cell: (row) => <Money value={row.balance} currency={row.currency} />,
       },
       {
         id: "cashiers",

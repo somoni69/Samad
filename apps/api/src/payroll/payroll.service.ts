@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from "@nestjs/common";
 import { prisma } from "@wedom/db";
-import { payrollNet, round2 } from "@wedom/shared";
+import { formatMoney, payrollNet, round2 } from "@wedom/shared";
 import { todayIso } from "../common/clock";
 import { rateOnDate, stamp, writeAudit } from "../common/ledger";
 import { toPlain } from "../common/plain";
@@ -101,7 +101,7 @@ export class PayrollService {
         select: { id: true },
       });
       const balance = Number(account.balance);
-      if (balance < net - 0.001) throw new BadRequestException(`Недостаточно средств на счёте: есть ${balance.toFixed(2)} TJS`);
+      if (balance < net - 0.001) throw new BadRequestException(`Недостаточно средств на счёте: есть ${formatMoney(balance, "TJS")}`);
 
       await tx.payrollItem.update({ where: { id }, data: { paid: true } });
       await tx.account.update({ where: { id: account.id }, data: { balance: { decrement: net } } });

@@ -19,6 +19,7 @@ import {
 import { Badge, Button, DataTable, FilterBar, KpiGrid, Modal, PageHeader, PeriodFilter, SelectField, Tabs, TextField, type DataColumn } from "@wedom/ui";
 import { useCan } from "@/lib/permissions";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
+import { Money } from "@/features/finance/display";
 import { DOC_LABEL, PAYMENT_LABEL } from "@/features/sales/labels";
 import { OnlinePaymentsModal, useOnlineReviewCount } from "@/features/sales/online-payments";
 
@@ -88,7 +89,7 @@ export default function IncomePage() {
       header: "Сумма",
       numeric: true,
       sortValue: (row) => row.amount,
-      cell: (row) => formatMoney(row.amount, row.currency),
+      cell: (row) => <Money value={row.amount} currency={row.currency} />,
     },
     { id: "rate", header: "Курс", numeric: true, sortValue: (row) => row.exchangeRate, cell: (row) => formatRate(row.exchangeRate) },
     {

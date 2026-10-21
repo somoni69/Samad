@@ -30,6 +30,7 @@ import {
   type DataColumn,
 } from "@wedom/ui";
 import { parseDecimal, parseInteger } from "@/features/directories/parse";
+import { Money } from "@/features/finance/display";
 import { apiPost, reasonOf } from "@/lib/api-client";
 import { refreshDomains } from "@/lib/api-sync";
 import { useDataMode } from "@/lib/data-mode";
@@ -281,7 +282,7 @@ const UNIT_COLUMNS: DataColumn<UnitRow>[] = [
     header: "Цена за м²",
     numeric: true,
     sortValue: (row) => row.pricePerSqm,
-    cell: (row) => formatMoney(row.pricePerSqm, row.currency),
+    cell: (row) => <Money value={row.pricePerSqm} currency={row.currency} />,
   },
   {
     id: "total",
@@ -298,7 +299,7 @@ const UNIT_COLUMNS: DataColumn<UnitRow>[] = [
       }
       return parts.join(" · ");
     },
-    cell: (row) => formatMoney(unitTotal(row), row.currency),
+    cell: (row) => <Money value={unitTotal(row)} currency={row.currency} />,
   },
   {
     id: "status",

@@ -17,6 +17,7 @@ import { Badge, Button, DataTable, FilterBar, Modal, PageHeader, SelectField, Ta
 import { useCan } from "@/lib/permissions";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
 import { escapeHtml, openPrint } from "@/features/print/open-print";
+import { Money } from "@/features/finance/display";
 import { ContractDialog } from "@/features/sales/contract-dialog";
 import { CATEGORY_LABEL, CONTRACT_LABEL } from "@/features/sales/labels";
 import { PhoneActions } from "@/features/sales/phone-actions";
@@ -309,7 +310,7 @@ function moneyColumn(id: string, header: string, read: (row: ContractRow) => num
     header,
     numeric: true,
     sortValue: (row) => read(row),
-    cell: (row) => formatMoney(read(row), row.contract.currency),
+    cell: (row) => <Money value={read(row)} currency={row.contract.currency} />,
     footer: (items) => {
       const currencies = new Set(items.map((row) => row.contract.currency));
       if (currencies.size !== 1) return items.length ? "по валютам" : "";

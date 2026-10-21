@@ -1,6 +1,6 @@
 import { BadRequestException, Injectable } from "@nestjs/common";
 import { prisma } from "@wedom/db";
-import { equivalents, round2 } from "@wedom/shared";
+import { equivalents, formatMoney, round2 } from "@wedom/shared";
 import { newId } from "../common/ids";
 import {
   alreadyLiquidated,
@@ -116,7 +116,7 @@ export class CashService {
       }
       const balance = Number(account.balance);
       if ((body.type === "expense" || twoSided) && balance < body.amount - 0.001) {
-        throw new BadRequestException(`Недостаточно средств: на счёте ${balance.toFixed(2)} ${account.currency}`);
+        throw new BadRequestException(`Недостаточно средств: на счёте ${formatMoney(balance, account.currency)}`);
       }
       if (body.projectId) await ownedProject(tx, tenantId, body.projectId);
       if (body.categoryId) await ownedCategory(tx, tenantId, body.categoryId);

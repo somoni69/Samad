@@ -3,8 +3,17 @@
 import { formatArea, formatMoney, formatQty, telHref, whatsappHref, type Currency } from "@wedom/shared";
 import { formatCount, percentText } from "./labels";
 
+const CURRENCY_SIGN: Record<Currency, string> = { USD: "$", TJS: "с." };
+
+/** Amount and sign are split so a right-aligned column lines up on the decimal separator. */
 export function Money({ value, currency }: { value: number; currency?: Currency }) {
-  return <span className="num whitespace-nowrap">{formatMoney(value, currency)}</span>;
+  const sign = currency ? CURRENCY_SIGN[currency] : "";
+  return (
+    <span className="num inline-flex whitespace-nowrap">
+      <span>{formatMoney(value)}</span>
+      {sign ? <span className="w-6 shrink-0 text-right">{sign}</span> : null}
+    </span>
+  );
 }
 
 export function Count({ value }: { value: number }) {

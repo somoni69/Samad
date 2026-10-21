@@ -1,6 +1,6 @@
 import { BadRequestException, Injectable } from "@nestjs/common";
 import { prisma } from "@wedom/db";
-import { add2, equivalents, mul2, round2, sub2, sum2 } from "@wedom/shared";
+import { add2, equivalents, formatMoney, mul2, round2, sub2, sum2 } from "@wedom/shared";
 import { todayIso } from "../common/clock";
 import { newId, newSeqId } from "../common/ids";
 import { nextCashNumber, rateOnDate, stamp, writeAudit } from "../common/ledger";
@@ -96,7 +96,7 @@ export class HousingService {
     const result = await prisma.$transaction(async (tx) => {
       const row = await ownedCharge(tx, tenantId, id);
       const debt = round2(sub2(Number(row.charged), Number(row.paid)));
-      if (body.amount > debt + 0.001) throw new BadRequestException(`Сумма больше долга: осталось ${debt.toFixed(2)} TJS`);
+      if (body.amount > debt + 0.001) throw new BadRequestException(`Сумма больше долга: осталось ${formatMoney(debt, "TJS")}`);
       const account = await housingAccount(tx, tenantId, body.accountId);
       const unit = await tx.unit.findFirst({ where: { id: row.unitId }, select: { projectId: true } });
       const rate = await rateOnDate(tx, tenantId, todayIso());
