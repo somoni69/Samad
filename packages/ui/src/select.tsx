@@ -367,7 +367,7 @@ export function Select({
                 bottom: pos.bottom,
                 maxHeight: pos.maxHeight,
                 borderRadius: 2,
-                boxShadow: "0 12px 32px rgba(11, 13, 18, 0.14), 0 2px 6px rgba(11, 13, 18, 0.06)",
+                boxShadow: "0 16px 40px -18px oklch(0.23 0.01 70 / 0.35), 0 2px 6px oklch(0.23 0.01 70 / 0.06)",
                 transformOrigin: pos.up ? "bottom center" : "top center",
                 "--select-shift": `${shift}px`,
               } as CSSProperties

@@ -7,8 +7,8 @@ import { TextField } from "./fields";
 import { Select } from "./select";
 
 const panelStyle: CSSProperties = {
-  borderRadius: "var(--radius-panel, 8px)",
-  boxShadow: "var(--shadow-panel, 0 1px 2px rgba(11, 13, 18, 0.025))",
+  borderRadius: "var(--radius-panel, 2px)",
+  boxShadow: "var(--shadow-panel, 0 1px 2px oklch(0.23 0.01 70 / 0.04))",
 };
 
 export function PageHeader({

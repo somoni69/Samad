@@ -199,7 +199,7 @@ export function DataTable<T>({
   const showPagination = model.length > 10 || Boolean(needle) || filtered.length !== rows.length;
 
   return (
-    <div className="min-w-0 border border-line bg-surface" style={{ borderRadius: "var(--radius-panel, 8px)", boxShadow: "var(--shadow-panel, 0 1px 2px rgba(11, 13, 18, 0.025))" }}>
+    <div className="min-w-0 border border-line bg-surface" style={{ borderRadius: "var(--radius-panel, 2px)", boxShadow: "var(--shadow-panel, 0 1px 2px oklch(0.23 0.01 70 / 0.04))" }}>
       {hasTools ? (
         <div className="flex flex-wrap items-center gap-3 rounded-t-[2px] border-b border-line px-3 py-3 print:hidden">
           {toolbar}
@@ -252,7 +252,7 @@ export function DataTable<T>({
                   </svg>
                 </button>
                 {pickerOpen ? (
-                  <div id={pickerId} role="dialog" aria-label="Видимые колонки" data-state="open" className="wedom-popover absolute right-0 top-full z-20 mt-1.5 max-h-72 w-56 max-w-[calc(100vw-2rem)] origin-top-right overflow-auto overscroll-contain border border-line bg-surface p-1.5 text-[13px]" style={{ borderRadius: "var(--radius-panel, 8px)", boxShadow: "var(--shadow-popover, 0 8px 24px rgba(11, 13, 18, 0.12))" }}>
+                  <div id={pickerId} role="dialog" aria-label="Видимые колонки" data-state="open" className="wedom-popover absolute right-0 top-full z-20 mt-1.5 max-h-72 w-56 max-w-[calc(100vw-2rem)] origin-top-right overflow-auto overscroll-contain border border-line bg-surface p-1.5 text-[13px]" style={{ borderRadius: "var(--radius-panel, 2px)", boxShadow: "var(--shadow-popover, 0 16px 40px -18px oklch(0.23 0.01 70 / 0.35))" }}>
                     <div className="px-2 py-1.5 text-[11px] font-medium text-muted">Видимые колонки</div>
                     {columns.map((column) => {
                       const on = !hidden.includes(column.id);

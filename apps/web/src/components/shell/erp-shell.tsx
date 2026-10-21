@@ -250,7 +250,7 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
       <div className="flex min-h-screen items-center justify-center bg-canvas px-4">
         <form
           className="w-full max-w-sm border border-line bg-surface p-6"
-          style={{ borderRadius: 2, boxShadow: "0 8px 24px rgba(17, 19, 21, 0.08)" }}
+          style={{ borderRadius: 2, boxShadow: "var(--shadow-popover)" }}
           onSubmit={async (event) => {
             event.preventDefault();
             if (signingIn) return;
@@ -441,7 +441,7 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
         </div>
       </aside>
       <div className="min-w-0 flex-1" inert={menuOpen}>
-        <header className="sticky top-0 z-20 flex min-h-14 items-center gap-2 border-b border-line bg-canvas px-3 py-1.5 text-[13px] text-secondary print:hidden md:gap-3 md:px-8">
+        <header className="sticky top-0 z-20 flex min-h-[60px] items-center gap-2 border-b border-line bg-canvas px-3 py-1.5 text-[13px] text-secondary print:hidden md:gap-3 md:px-8">
           <button
             ref={menuButtonRef}
             type="button"

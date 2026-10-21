@@ -1,36 +1,68 @@
-# Theme
+# Theme — v2 «Проект»
 
-Current system: v2 «Проект» (October 2026). The full spec lives in `.superdesign/design-system.md`;
-the source of truth for values is `apps/web/src/app/globals.css`.
+Current system: v2 «Проект» (approved 2026-10-20). Full spec: `.superdesign/design-system.md`.
+Source of truth for values: `apps/web/src/app/globals.css` (`@theme inline` + `:root` + `[data-theme="dark"]`).
 
-## Tokens
+## Tailwind ↔ token mapping
 
-Tailwind token names stay as before (`canvas`, `surface`, `subtle`, `line`, `strong`, `field`, `ink`,
-`secondary`, `muted`, `navy`, `terra`/`accent`, `tint`, `scrim`, `primary-hover`) but now point at OKLCH
-custom properties `--c-*`, which switch with the theme:
+Tailwind names stayed stable, so existing screens did not need rewriting. Their values now point at
+OKLCH custom properties that switch with the theme:
 
-| Role | Light «известняк» (`:root`) | Dark «графит» (`[data-theme="dark"]`) |
+| Tailwind | CSS token | Role |
 | --- | --- | --- |
-| paper (`canvas`) | `oklch(0.975 0.005 85)` | `oklch(0.165 0.006 70)` |
-| paper-2 (`surface`) | `oklch(0.993 …)` | `oklch(0.198 …)` |
-| paper-3 (`subtle`) | `oklch(0.952 …)` | `oklch(0.235 …)` |
-| ink | `oklch(0.23 …)` | `oklch(0.94 …)` |
-| action (`navy`) — lapis | `oklch(0.5 0.13 262)` | `oklch(0.76 0.09 258)` |
-| accent (`terra`/`accent`) — brass | `oklch(0.62 0.09 76)` | `oklch(0.8 0.08 82)` |
+| `canvas` | `--c-paper` | page background |
+| `surface` | `--c-paper-2` | panels, inputs |
+| `subtle` | `--c-paper-3` | hover, active nav, fills |
+| `line` | `--c-rule` | hairlines |
+| `strong` | `--c-rule-2` | strong hairlines |
+| `field` | `--c-field` | control borders (≥ 3:1) |
+| `ink` | `--c-ink` | text, primary button fill |
+| `secondary` | `--c-ink-2` | secondary text |
+| `muted` | `--c-ink-3` | muted text |
+| `navy` | `--c-action` | lapis: links, focus, selection |
+| `navy-hover` | `--c-action-hover` | lapis hover |
+| `on-navy` | `--c-on-action` | text on action fills |
+| `tint` / `tint-line` | `--c-wash` / `--c-wash-line` | selected rows, active chips |
+| `terra` / `accent` | `--c-accent` | brass accent, ≤ 5 % of a viewport |
+| `accent-ink` | `--c-accent-ink` | brass text on light |
+| `scrim` | `--c-scrim` | modal backdrop |
+| `ok*`, `bad*` | `--c-ok*`, `--c-bad*` | success / overdue |
 
-- Unit statuses: `--s-{free,res,ins,sold,over}-{bg,line,ink}`; reserved units add a 45° hatch.
-- Radius 2px everywhere (`--radius-*`), hairline rules instead of shadows; no blur, no gradients on UI.
+Do not use `navy` as a brand colour: in v2 it means “action colour”. The Samad wordmark colours are the
+only fixed brand values (`--wm-sa: #2b5ed3`, `--wm-mad: #0b0d12`; dark `#7f9fe6` / `#ffffff`).
+
+## Light / dark
+
+- `:root` — light «известняк»: paper `oklch(0.975 0.005 85)`, panel `oklch(0.993 0.002 85)`, ink `oklch(0.23 0.01 70)`.
+- `[data-theme="dark"]` — graphite: paper `oklch(0.165 0.006 70)`, panel `oklch(0.198 0.007 70)`, ink `oklch(0.94 0.012 85)`.
 - Dark tokens are wrapped in `@media screen`: printing always uses the light set.
-- The landing (`.mkt`, root `data-theme="dark"`) is always dark and adds drawing tokens `--d-*`.
+- Landing is always dark: `(marketing)/layout.tsx` renders `.mkt` with `data-theme="dark"`.
+- CRM, auth and buyer cabinet follow the user: light / dark / system.
+- Persistence: `localStorage["samad-theme"]` = `light` | `dark`; absent = follow system.
+- `THEME_SCRIPT` in `apps/web/src/lib/theme-script.ts` sets `<html data-theme>` before first paint.
+- `ThemeToggle` (`apps/web/src/components/theme/theme-toggle.tsx`) uses a circular View Transition; instant
+  under `prefers-reduced-motion`.
 
 ## Type
 
-- Unbounded (`--ff-display`, `font-display`) — page titles and landing headings, weight 300–400, roman only.
-- Golos Text (`--ff-body`, `font-sans`) — interface and body text.
-- Martian Mono (`--ff-num`, `.num`) — figures, width axis 87.5, tabular numerals.
+| Role | Face | Classes / variables |
+| --- | --- | --- |
+| Display | Unbounded 300–400, roman only | `font-display`, `--ff-display` |
+| Body / UI | Golos Text 400/500/600 | `font-sans` (default `body`), `--ff-body` |
+| Figures | Martian Mono, `wdth 87.5`, tabular | `.num`, `font-mono`, `--ff-num` |
 
-## Theme switching
+Fonts load in `apps/web/src/app/layout.tsx` via `next/font/google`; the CSS variables are declared on `<html>`.
 
-- `samad-theme` in localStorage: `light` | `dark`; absent = follow the system.
-- `THEME_SCRIPT` (`apps/web/src/lib/theme.ts`) sets `html[data-theme]` before first paint.
-- `ThemeToggle` (`apps/web/src/components/theme/theme-toggle.tsx`) — circular View Transition reveal, instant under reduced motion.
+## Shape, space, motion
+
+- Radius `2px` everywhere (`--radius*`); `--radius-panel: 2px` for panels.
+- Borders `1px`; elevation by surface lightness. One shadow for floating layers only:
+  `--shadow-popover: 0 16px 40px -18px ink/35 %`.
+- Spacing: 4, 8, 12, 16, 24, 32, 48, 72, 112 px.
+- Motion: `--ease-out: cubic-bezier(0.16,1,0.3,1)`, 120 ms state, 180 ms normal, 320 ms sheets/theme.
+- Focus: 2px `--c-action` (light) / brass (dark), offset 2px, instant.
+
+## Unit statuses
+
+`--s-{free,res,ins,sold,over}-{bg,line,ink}` in both themes. Reserved (`res`) additionally gets a 45° hatch
+in the chessboard; do not replace it with a solid fill.

@@ -1,36 +1,43 @@
-# Page trees
+# Page trees — v2 «Проект»
 
-## /
-Entry: apps/web/src/app/(marketing)/page.tsx
-Dependencies:
-- apps/web/src/app/(marketing)/layout.tsx
-  - apps/web/src/components/brand/wordmark.tsx
-- apps/web/src/app/layout.tsx
-- apps/web/src/app/globals.css
-- packages/ui/src/badge.tsx
+Current structure (2026-10-21). The CRM reuses the demo screens; only the data source and auth differ.
+Tokens and rules: `.superdesign/design-system.md`, `theme.md`.
 
-## /app/today
-Entry: apps/web/src/app/app/today/page.tsx
-Dependencies:
-- apps/web/src/app/app/layout.tsx
-  - apps/web/src/components/shell/erp-shell.tsx
-    - apps/web/src/components/brand/wordmark.tsx
-- packages/ui/src/chrome.tsx
-- packages/ui/src/button.tsx
+## `/` — landing (always dark)
+Entry: `apps/web/src/app/(marketing)/page.tsx`
+- `(marketing)/layout.tsx` → `.mkt[data-theme="dark"]` + `SiteHeader` / `SiteFooter` (`features/marketing/chrome.tsx`)
+- `Photo` (`components/media/photo.tsx`)
+- `Elevation` (`features/marketing/elevation.tsx`) — SVG elevation drawing of the demo blocks; every window is a real unit
+- `Arrow`, `MODULE_COUNT` (`features/marketing/frame.tsx`)
+- Data: `useDemo`, `licenseOf`, `contractFacts`, `scheduleStatus` (`@wedom/shared`)
+Structure: Map / Diagram hero with the drawing, legend and GOST title block; photo fold with a one-line statement;
+real payment schedule next to an arched photo and a ПКО receipt; module index; tariff figure; mast-headed footer.
+No full-viewport centred hero, no eyebrow labels, no gradient text.
 
-## /app/chess
-Entry: apps/web/src/app/app/chess/page.tsx
-Dependencies:
-- apps/web/src/components/shell/erp-shell.tsx
-- apps/web/src/features/sales/chess-facade.tsx
-- apps/web/src/features/sales/unit-dialog.tsx
-- packages/ui/src/badge.tsx
-- packages/ui/src/modal.tsx
+## `/crm` — live CRM
+Entry: `apps/web/src/app/crm/(app)/page.tsx` (home brief) and `[...slug]/page.tsx` (screen registry).
+- `crm/layout.tsx` → `LiveSession` + `ErpShell`
+- `crm/login`, `crm/register` → `features/crm/auth/*` in `AuthFrame`
+- `[...slug]` maps 32 keys (`today`, `chess`, `contracts`, `cashbox`, …) to the same page components as `/app`
+- The base path inside links is derived in `ErpShell`; the CRM writes only through the API (no mock fallback).
 
-## /app/cashbox
-Entry: apps/web/src/features/finance/cashbox-screen.tsx
-Dependencies:
-- apps/web/src/components/shell/erp-shell.tsx
-- packages/ui/src/data-table.tsx
-- packages/ui/src/modal.tsx
-- apps/web/src/features/finance/cash-journal.tsx
+## `/app` — demo contour
+Entry: `apps/web/src/app/app/page.tsx`; `app/layout.tsx` → `ErpShell`. Same screens, demo data in the browser.
+
+Key screen trees:
+- `/app/today` → `today/page.tsx`; `@wedom/ui` (PageHeader, KpiGrid, Tabs, FilterBar, Modal, fields, Button);
+  `features/tasks/task-extras`; `useDemo`, `useDataMode`
+- `/app/chess` → `chess/page.tsx`; `features/sales/chess-facade`, `chess-grid`, `floor-plan`, `unit-dialog`;
+  `FileField` + `prepareFacadeImage` for the facade upload and calibration
+- `/app/cashbox` → `features/finance/cashbox-screen`; `data-table`, `modal`, `cash-journal`, print forms
+- `/app/contracts` → `contracts/page.tsx`; `DataTable` with totals, `Tabs`, `ContractDialog`, `open-print`
+- `/app/clients` → `clients/page.tsx`; `DataTable`, `Modal`, `FileField`, `uploadScan`, `PhoneActions`
+- `/app/leads` → `leads/page.tsx`; kanban + `DataTable`, `KpiGrid`, `CampaignsPanel`, `LinksPanel`
+- `/app/reports` → `features/finance/reports-screen`; analytics tabs and the construction budget
+- `/app/client-portal` → `client-portal/page.tsx`; portal sessions, code, QR (`QRCodeSVG`)
+- `/app/notifications`, `/app/rules`, `/app/modules`, `/app/users` — director-only sections
+
+## `/lk` — buyer cabinet
+Entry: `apps/web/src/app/lk/page.tsx`; `lk/layout.tsx` (wordmark, theme toggle, site link).
+- Live: phone + 6-digit code → `features/portal/*` reads `/api/portal/me`
+- Demo: the same `BuyerCabinet` with demo data; no staff navigation.

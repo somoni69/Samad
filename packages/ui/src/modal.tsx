@@ -166,7 +166,7 @@ export function Modal({
         aria-labelledby={titleId}
         tabIndex={-1}
         className="wedom-dialog flex max-h-[calc(100vh-1.5rem)] w-full max-w-xl flex-col overflow-hidden border border-line bg-surface outline-none supports-[height:100dvh]:max-h-[calc(100dvh-1.5rem)] sm:max-h-[calc(100vh-4rem)] sm:supports-[height:100dvh]:max-h-[calc(100dvh-4rem)]"
-        style={{ borderRadius: "var(--radius-panel, 8px)", boxShadow: "var(--shadow-popover, 0 12px 32px rgba(11, 13, 18, 0.14))" }}
+        style={{ borderRadius: "var(--radius-panel, 2px)", boxShadow: "var(--shadow-popover, 0 16px 40px -18px oklch(0.23 0.01 70 / 0.35))" }}
       >
         <div className="flex shrink-0 items-center justify-between gap-3 border-b border-line px-4 py-2 sm:px-5">
           <h2 id={titleId} className="min-w-0 break-words text-[16px] font-semibold tracking-[-0.01em] text-ink">{title}</h2>

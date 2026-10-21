@@ -26,13 +26,13 @@ export function openPrint(title: string, bodyHtml: string, doc?: PrintDocRef) {
 function printHtml(popup: Window, title: string, bodyHtml: string) {
   popup.document.write(`<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><title>${escapeHtml(title)}</title>
 <style>
-  body{margin:24px;color:#0B0D12;font-family:Inter,Segoe UI,sans-serif;font-size:13px}
-  h1{font-size:18px;font-weight:600;letter-spacing:-0.02em;margin:0 0 8px}
-  p{color:#4B5565}
+  body{margin:24px;color:oklch(0.23 0.01 70);font-family:"Golos Text","Segoe UI",sans-serif;font-size:13px}
+  h1{font-family:"Unbounded","Segoe UI",sans-serif;font-size:17px;font-weight:400;letter-spacing:-0.02em;margin:0 0 8px}
+  p{color:oklch(0.43 0.012 72)}
   table{width:100%;border-collapse:collapse;margin-top:12px}
-  th,td{border:1px solid #E1E6EE;padding:6px 8px;text-align:left}
-  th{background:#E8ECF3;font-weight:500}
-  .num{font-family:ui-monospace,monospace;font-variant-numeric:tabular-nums}
+  th,td{border:1px solid oklch(0.905 0.008 80);padding:6px 8px;text-align:left}
+  th{background:oklch(0.952 0.006 84);font-weight:500}
+  .num{font-family:"Martian Mono",ui-monospace,monospace;font-variation-settings:"wdth" 87.5;font-variant-numeric:tabular-nums}
   .right{text-align:right}
 </style></head><body>${bodyHtml}</body></html>`);
   popup.document.close();
