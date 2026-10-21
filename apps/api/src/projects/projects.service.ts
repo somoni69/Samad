@@ -1,6 +1,7 @@
-import { BadRequestException, Injectable } from "@nestjs/common";
+import { BadRequestException, ConflictException, Injectable } from "@nestjs/common";
 import { prisma } from "@wedom/db";
 import { round2 } from "@wedom/shared";
+import { todayIso } from "../common/clock";
 import { newId } from "../common/ids";
 import { isFacadeUrl, removeFacade, saveDataUrl } from "../files/facade-storage";
 import { stamp, writeAudit, writeNotification } from "../common/ledger";
@@ -68,6 +69,20 @@ export class ProjectsService {
       const row = await tx.block.update({ where: { id }, data: { lastVerifiedAt: stamp().slice(0, 10) } });
       await writeNotification(tx, tenantId, actor, "График проверен", `${block.name}: без изменений`, "/app/schedule", { critical: false, rule: false });
       await writeAudit(tx, tenantId, actor, "verify_block", "block", id, block.name);
+      return toPlain(row);
+    });
+  }
+
+  /** Delivered block: housing charges only accrue for commissioned blocks, so this is the switch into ЖКХ. */
+  async commission(tenantId: string, id: string, actor: string): Promise<unknown> {
+    return prisma.$transaction(async (tx) => {
+      const block = await ownedBlock(tx, tenantId, id);
+      if (block.constructionStatus === "commissioned") throw new ConflictException("Блок уже сдан");
+      const row = await tx.block.update({
+        where: { id },
+        data: { constructionStatus: "commissioned", commissionedAt: todayIso(), currentStage: "Сдан", readinessPct: 100 },
+      });
+      await writeAudit(tx, tenantId, actor, "commission_block", "block", id, block.name);
       return toPlain(row);
     });
   }

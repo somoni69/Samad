@@ -17,6 +17,6 @@ export class AssetsController {
   @Post()
   @RequirePermission("assets", "create")
   create(@Body() body: CreateAssetDto, @CurrentUser() user: AuthUser) {
-    return this.assets.create(user.tenantId, body);
+    return this.assets.create(user.tenantId, body, user.name);
   }
 }

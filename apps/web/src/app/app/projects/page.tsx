@@ -8,6 +8,7 @@ import {
   projectById,
   sum2,
   unitTotal,
+  type Block,
   type Currency,
   type Project,
   type Unit,
@@ -29,6 +30,8 @@ import {
   type DataColumn,
 } from "@wedom/ui";
 import { parseDecimal, parseInteger } from "@/features/directories/parse";
+import { apiPost, reasonOf } from "@/lib/api-client";
+import { refreshDomains } from "@/lib/api-sync";
 import { useDataMode } from "@/lib/data-mode";
 import { useCan } from "@/lib/permissions";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
@@ -314,8 +317,26 @@ export default function ProjectsPage() {
   const [blockId, setBlockId] = useState("");
   const [importHint, setImportHint] = useState(false);
   const [modal, setModal] = useState<"project" | "block" | "unit" | "import" | null>(null);
+  const [commissionTarget, setCommissionTarget] = useState<Block | null>(null);
+  const [commissioning, setCommissioning] = useState(false);
+  const [commissionError, setCommissionError] = useState("");
 
   const blockOptions = state.blocks.filter((block) => !projectId || block.projectId === projectId);
+
+  async function commissionBlock() {
+    if (!commissionTarget || commissioning) return;
+    setCommissioning(true);
+    setCommissionError("");
+    try {
+      await apiPost(`/projects/blocks/${encodeURIComponent(commissionTarget.id)}/commission`, {});
+      await refreshDomains(["structure"]);
+      setCommissionTarget(null);
+    } catch (error) {
+      setCommissionError(reasonOf(error));
+    } finally {
+      setCommissioning(false);
+    }
+  }
 
   const groups = useMemo(() => {
     return state.projects
@@ -463,6 +484,11 @@ export default function ProjectsPage() {
                       )}{" "}
                       · готовность <span className="num">{block.readinessPct}%</span> · помещений <span className="num">{units.length}</span>
                     </span>
+                    {live && can.edit && block.constructionStatus === "building" ? (
+                      <Button variant="secondary" className="ml-auto" onClick={() => setCommissionTarget(block)}>
+                        Сдать блок
+                      </Button>
+                    ) : null}
                   </div>
                   <DataTable rows={units} columns={UNIT_COLUMNS} getRowId={(row) => row.id} empty="Нет помещений" />
                 </div>
@@ -484,6 +510,37 @@ export default function ProjectsPage() {
         />
       ) : null}
       {modal === "import" && blockId ? <ImportModal blockId={blockId} blockLabel={selectedBlockLabel} onClose={() => setModal(null)} /> : null}
+      {commissionTarget ? (
+        <Modal
+          open
+          title={`Сдать ${commissionTarget.name}`}
+          onClose={() => {
+            if (commissioning) return;
+            setCommissionTarget(null);
+            setCommissionError("");
+          }}
+          footer={
+            <>
+              <Button disabled={commissioning} onClick={() => setCommissionTarget(null)}>
+                Отмена
+              </Button>
+              <Button variant="primary" disabled={commissioning} onClick={() => void commissionBlock()}>
+                {commissioning ? "Перевожу…" : "Сдать блок"}
+              </Button>
+            </>
+          }
+        >
+          <p className="text-[13px] leading-5 text-secondary">
+            Блок получит статус «Сдан», готовность 100% и дату сдачи <span className="num">{formatDate(state.today)}</span>. По его
+            помещениям станет доступно начисление квартплаты. Вернуть блок в стройку нельзя.
+          </p>
+          {commissionError ? (
+            <p className="mt-2 border border-bad bg-bad-bg px-2 py-1.5 text-[13px] text-bad-ink" style={{ borderRadius: 2 }} role="alert">
+              {commissionError}
+            </p>
+          ) : null}
+        </Modal>
+      ) : null}
     </>
   );
 }

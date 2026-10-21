@@ -109,8 +109,12 @@ function AvailableActions({ unit }: { unit: Unit }) {
   const [down, setDown] = useState("");
   const [count, setCount] = useState("12");
   const [firstDue, setFirstDue] = useState(state.today);
+  const [accountId, setAccountId] = useState("");
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
+  const cashAccounts = state.accounts.filter((account) => account.type === "cash" && account.currency === unit.currency);
+  const defaultAccountId = cashAccounts.length === 1 ? cashAccounts[0].id : "";
+  const downValue = Number(down.trim().replace(/\s/g, "").replace(",", "."));
 
   const needle = clientQuery.trim().toLocaleLowerCase("ru");
   const clients = [...state.clients].sort((a, b) => a.fullName.localeCompare(b.fullName, "ru"));
@@ -146,6 +150,15 @@ function AvailableActions({ unit }: { unit: Unit }) {
       setError("Число платежей должно быть нулём или больше");
       return;
     }
+    const cashAccountId = amount > 0 ? accountId || defaultAccountId : undefined;
+    if (amount > 0 && cashAccounts.length === 0) {
+      setError(`Нет кассового счёта в ${unit.currency}. Добавьте его в справочнике «Счета».`);
+      return;
+    }
+    if (amount > 0 && !cashAccountId) {
+      setError("Выберите кассу для первоначального взноса");
+      return;
+    }
     setPending(true);
     const result = await actions.createContract({
       unitId: unit.id,
@@ -154,6 +167,7 @@ function AvailableActions({ unit }: { unit: Unit }) {
       downPayment: amount,
       installmentCount: Math.round(installmentCount),
       firstDue,
+      accountId: cashAccountId,
     });
     if (!result.ok) {
       setPending(false);
@@ -185,6 +199,16 @@ function AvailableActions({ unit }: { unit: Unit }) {
         <NumberField label="Первоначальный взнос" value={down} onChange={(event) => setDown(event.target.value)} />
         <NumberField label="Число платежей" value={count} onChange={(event) => setCount(event.target.value)} min={0} />
         <TextField label="Первый платёж" type="date" value={firstDue} onChange={(event) => setFirstDue(event.target.value)} />
+        {downValue > 0 ? (
+          <SelectField label="Касса для взноса" value={accountId || defaultAccountId} onChange={(event) => setAccountId(event.target.value)}>
+            {cashAccounts.length !== 1 ? <option value="">Выберите кассу</option> : null}
+            {cashAccounts.map((account) => (
+              <option key={account.id} value={account.id}>
+                {account.name}
+              </option>
+            ))}
+          </SelectField>
+        ) : null}
         <SelectField label="Менеджер" value={managerId} onChange={(event) => setManagerId(event.target.value)}>
           {managers.map((employee) => (
             <option key={employee.id} value={employee.id}>

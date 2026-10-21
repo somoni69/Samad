@@ -412,7 +412,7 @@ function startNotificationPoll() {
   notificationPoll = setInterval(async () => {
     if (!apiDomains.has("notifications") || !hasSession() || document.visibilityState !== "visible") return;
     try {
-      const next = (await apiGet<Row[]>("/notifications")).map(adaptNotification);
+      const next = withCrmNotificationHrefs((await apiGet<Row[]>("/notifications")).map(adaptNotification));
       const signature = (rows: { id: string; read: boolean }[]) => rows.map((item) => `${item.id}${item.read ? 1 : 0}`).join();
       if (slice && signature(next) !== signature(slice.notifications ?? [])) {
         slice = { ...slice, notifications: next };
@@ -503,6 +503,11 @@ async function hydrateDomains(domains: DomainKey[]): Promise<void> {
   }
   startNotificationPoll();
   bump();
+}
+
+/** Re-reads one or more domains after a live-only write that has no matching demo action. */
+export async function refreshDomains(domains: DomainKey[]): Promise<void> {
+  await hydrateDomains(domains);
 }
 
 const inflight = new Set<string>();

@@ -47,6 +47,13 @@ export class ProjectsController {
     return this.projects.verify(user.tenantId, id, user.name);
   }
 
+  @Post("blocks/:id/commission")
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission("projects", "edit")
+  commission(@Param("id") id: string, @CurrentUser() user: AuthUser) {
+    return this.projects.commission(user.tenantId, id, user.name);
+  }
+
   @Post("blocks/:id/show-progress")
   @HttpCode(HttpStatus.OK)
   @RequirePermission("projects", "edit")

@@ -30,7 +30,12 @@ const TYPICAL_STAGES: { name: string; days: number; offset?: number; cost: numbe
  * A caller that knows the stage (the progress command) passes it explicitly, preserving the old endpoint behavior.
  */
 async function recalcBlock(tx: Db, blockId: string, currentStageOverride?: string): Promise<void> {
-  const block = await tx.block.findUniqueOrThrow({ where: { id: blockId }, select: { currentStage: true } });
+  const block = await tx.block.findUniqueOrThrow({ where: { id: blockId }, select: { currentStage: true, constructionStatus: true } });
+  // A delivered block keeps its headline: punch-list works must not push it back to «Проектирование».
+  if (block.constructionStatus === "commissioned") {
+    await tx.block.update({ where: { id: blockId }, data: { readinessPct: 100, currentStage: "Сдан" } });
+    return;
+  }
   const rows = await tx.constructionTask.findMany({
     where: { blockId },
     orderBy: [{ plannedStart: "asc" }, { id: "asc" }],

@@ -5,7 +5,7 @@ import { todayIso } from "../common/clock";
 import { forRoles, notify, userOfEmployee } from "../common/notify";
 import { postPaymentOrder, rateOnDate, reallocateContract, stamp, writeAudit } from "../common/ledger";
 import { toPlain } from "../common/plain";
-import { ownedClient, ownedEmployee, ownedUnit } from "../common/tenant-scope";
+import { ownedAccount, ownedClient, ownedEmployee, ownedUnit } from "../common/tenant-scope";
 import type { CreateContractDto } from "./create-contract.dto";
 
 @Injectable()
@@ -59,9 +59,17 @@ export class ContractsService {
       if (claimed.count === 0) throw new ConflictException("Помещение уже продано или оформляется");
 
       const rate = await rateOnDate(tx, tenantId, todayIso());
-      const count = await tx.contract.count({ where: { tenantId } });
-      const number = `ВД-2026-${String(count + 1).padStart(3, "0")}`;
       const signedDate = stamp().slice(0, 10);
+      if (!settled && body.installmentCount < 1) {
+        throw new BadRequestException("Для рассрочки нужен хотя бы один платёж");
+      }
+      const prefix = `ВД-${signedDate.slice(0, 4)}-`;
+      const used = new Set(
+        (await tx.contract.findMany({ where: { tenantId, number: { startsWith: prefix } }, select: { number: true } })).map((row) => row.number),
+      );
+      let seq = used.size + 1;
+      while (used.has(`${prefix}${String(seq).padStart(3, "0")}`)) seq += 1;
+      const number = `${prefix}${String(seq).padStart(3, "0")}`;
 
       const contract = await tx.contract.create({
         data: {
@@ -93,6 +101,14 @@ export class ContractsService {
         });
       }
       if (body.downPayment > 0) {
+        let downAccountId: string | undefined;
+        if (body.accountId) {
+          const account = await ownedAccount(tx, tenantId, body.accountId);
+          if (account.currency !== currency) {
+            throw new BadRequestException(`Счёт «${account.name}» в ${account.currency}, договор в ${currency}`);
+          }
+          downAccountId = account.id;
+        }
         const eq = equivalents(body.downPayment, currency, rate);
         const paymentId = `pay-${id}-down`;
         await tx.clientPayment.create({
@@ -124,6 +140,7 @@ export class ContractsService {
           contractId: id,
           contractNumber: number,
           projectId: unit.projectId,
+          accountId: downAccountId,
         });
       }
       await reallocateContract(tx, id);

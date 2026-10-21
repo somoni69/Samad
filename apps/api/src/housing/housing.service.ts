@@ -83,7 +83,8 @@ export class HousingService {
         })),
         skipDuplicates: true,
       });
-      if (result.count === 0) throw new BadRequestException("Нет сданных помещений: начислять не за что");
+      if (units.length === 0) throw new BadRequestException("Нет сданных помещений: начислять не за что");
+      if (result.count === 0) throw new BadRequestException("За этот период уже начислено");
       await writeAudit(tx, tenantId, actor, "accrue_housing", "housing", body.period, `${result.count} charges at ${body.tariff}`);
       return { ok: true, created: result.count, skipped: units.length - result.count };
     });

@@ -6,10 +6,64 @@ import { writeAudit } from "../common/ledger";
 import { toPlain } from "../common/plain";
 import type { CreateSmsTemplateDto, UpdateRuleDto } from "./settings.dto";
 
+const DEFAULT_RULES = [
+  { eventType: "payment_liquidated", thresholdUsd: null, notifyInApp: true, notifyWhatsapp: true, notifyTelegram: true },
+  { eventType: "cash_order_liquidated", thresholdUsd: null, notifyInApp: true, notifyWhatsapp: true, notifyTelegram: true },
+  { eventType: "large_expense", thresholdUsd: 1000, notifyInApp: true, notifyWhatsapp: true, notifyTelegram: false },
+  { eventType: "large_income", thresholdUsd: 5000, notifyInApp: true, notifyWhatsapp: false, notifyTelegram: true },
+  { eventType: "installment_overdue", thresholdUsd: null, notifyInApp: true, notifyWhatsapp: true, notifyTelegram: false },
+] as const;
+
+const DEFAULT_TEMPLATES = [
+  { name: "Напоминание за 3 дня", channel: "sms", body: "{client_name}, взнос {amount} по договору {contract_num} до {due_date}. Кабинет: {lk_url}" },
+  { name: "Просрочка", channel: "whatsapp", body: "{client_name}, по договору {contract_num} просрочено {amount}. Оплатить можно в офисе или через {lk_url}" },
+  { name: "Подтверждение оплаты", channel: "sms", body: "Принят платёж {amount} по договору {contract_num}. Спасибо." },
+  { name: "Приглашение в кабинет", channel: "whatsapp", body: "{client_name}, ваш кабинет покупателя: {lk_url}" },
+] as const;
+
 @Injectable()
 export class SettingsService {
+  /**
+   * A company registered before the defaults existed (or before this list changes) gets them on the
+   * next read; deterministic ids keep the bootstrap idempotent under parallel requests.
+   */
+  private async ensureDefaults(tenantId: string): Promise<void> {
+    const [rules, templates] = await Promise.all([
+      prisma.alertRule.count({ where: { tenantId } }),
+      prisma.smsTemplate.count({ where: { tenantId } }),
+    ]);
+    if (rules === 0) {
+      await prisma.alertRule.createMany({
+        data: DEFAULT_RULES.map((rule) => ({
+          id: `rule-${tenantId}-${rule.eventType}`,
+          tenantId,
+          eventType: rule.eventType,
+          thresholdUsd: rule.thresholdUsd,
+          notifyInApp: rule.notifyInApp,
+          notifyWhatsapp: rule.notifyWhatsapp,
+          notifyTelegram: rule.notifyTelegram,
+          active: true,
+        })),
+        skipDuplicates: true,
+      });
+    }
+    if (templates === 0) {
+      await prisma.smsTemplate.createMany({
+        data: DEFAULT_TEMPLATES.map((template, index) => ({
+          id: `sms-${tenantId}-${index + 1}`,
+          tenantId,
+          name: template.name,
+          channel: template.channel,
+          body: template.body,
+        })),
+        skipDuplicates: true,
+      });
+    }
+  }
+
   /** Module flags are needed by every signed-in screen, so this read has no right of its own. */
   async get(tenantId: string): Promise<unknown> {
+    await this.ensureDefaults(tenantId);
     const [modules, rules, smsTemplates] = await Promise.all([
       prisma.tenantModule.findMany({ where: { tenantId } }),
       prisma.alertRule.findMany({ where: { tenantId }, orderBy: { id: "asc" } }),

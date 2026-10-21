@@ -2,7 +2,7 @@ import { BadRequestException, ConflictException, Injectable, NotFoundException }
 import { prisma } from "@wedom/db";
 import { mul2, round3, round4, sum2 } from "@wedom/shared";
 import { todayIso } from "../common/clock";
-import { newId, newSeqId } from "../common/ids";
+import { newId, newSeqId, nextDocNumber } from "../common/ids";
 import { writeAudit } from "../common/ledger";
 import { toPlain } from "../common/plain";
 import { ownedProject } from "../common/tenant-scope";
@@ -46,12 +46,8 @@ export class WarehouseService {
       await ownedProject(tx, tenantId, body.fromProjectId);
       const stock = await tx.warehouseStock.findFirst({ where: { tenantId, projectId: body.fromProjectId, material } });
       if (body.type !== "purchase" && !stock) throw new BadRequestException("Такого материала нет на складе объекта");
-      let seq = (await tx.requisition.count({ where: { tenantId } })) + 20;
-      let number = `ЗС-${String(seq).padStart(3, "0")}`;
-      while (await tx.requisition.findFirst({ where: { tenantId, number }, select: { id: true } })) {
-        seq += 1;
-        number = `ЗС-${String(seq).padStart(3, "0")}`;
-      }
+      const existing = await tx.requisition.findMany({ where: { tenantId }, select: { number: true } });
+      const number = nextDocNumber("ЗС-", existing.map((row) => row.number));
       return tx.requisition.create({
         data: {
           id: newSeqId("req"),

@@ -1,7 +1,7 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from "@nestjs/common";
 import { prisma, type Prisma } from "@wedom/db";
 import { add2, equivalents, mul2, round2, round3, round4, type Currency } from "@wedom/shared";
-import { newId, newSeqId } from "../common/ids";
+import { newId, newSeqId, nextDocNumber } from "../common/ids";
 import { alreadyLiquidated, nextCashNumber, rateOnDate, reverseCashOrder, writeAudit, writeNotification } from "../common/ledger";
 import { toPlain } from "../common/plain";
 import { ownedCounterparty, ownedProject, type Db } from "../common/tenant-scope";
@@ -47,13 +47,13 @@ export class InvoicesService {
         throw new BadRequestException(`Недостаточно средств на счёте «${paidAccount.name}»: есть ${Number(paidAccount.balance).toFixed(2)} ${currency}`);
       }
       const categoryId = paidAccount ? await purchaseCategoryId(tx, tenantId) : null;
-      const seq = (await tx.supplierInvoice.count({ where: { tenantId } })) + 10;
+      const existing = await tx.supplierInvoice.findMany({ where: { tenantId }, select: { number: true } });
 
       const invoice = await tx.supplierInvoice.create({
         data: {
           id: newSeqId("inv"),
           tenantId,
-          number: `ПН-${String(seq).padStart(3, "0")}`,
+          number: nextDocNumber("ПН-", existing.map((row) => row.number)),
           date: body.date,
           projectId: body.projectId,
           supplierDoc: body.supplierDoc.trim(),

@@ -17,11 +17,19 @@ async function employeeIdOf(db: Db, userId: string): Promise<string | null> {
 
 @Injectable()
 export class TasksService {
-  async list(tenantId: string): Promise<unknown> {
-    const rows = await prisma.workTask.findMany({ where: { tenantId }, orderBy: [{ dueDate: "asc" }, { id: "asc" }] });
+  async list(tenantId: string, userId: string): Promise<unknown> {
+    const [rows, viewerId] = await Promise.all([
+      prisma.workTask.findMany({ where: { tenantId }, orderBy: [{ dueDate: "asc" }, { id: "asc" }] }),
+      employeeIdOf(prisma, userId),
+    ]);
     // The stored bucket is the column the task was placed in; time moves open tasks between columns.
+    // "Mine" is viewer-specific, so it must never come from the row that was written by another user.
     const today = todayIso();
-    return toPlain(rows.map((row) => (row.done ? row : { ...row, bucket: taskBucketForDate(today, row.dueDate) })));
+    return toPlain(rows.map((row) => ({
+      ...row,
+      bucket: row.done ? row.bucket : taskBucketForDate(today, row.dueDate),
+      mine: Boolean(viewerId && row.assigneeId === viewerId),
+    })));
   }
 
   /** demoStore.moveTask: drag between deadline columns moves the due date. */

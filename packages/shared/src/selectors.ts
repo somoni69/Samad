@@ -78,7 +78,8 @@ export function contractFacts(state: DemoState, contract: Contract, today = TODA
   const items = state.scheduleItems
     .filter((item) => item.contractId === contract.id)
     .sort((a, b) => a.installmentNumber - b.installmentNumber);
-  const duePlanned = sum2(items.filter((item) => item.dueDate <= today).map((item) => item.plannedAmount));
+  // A payment due today is not overdue until the day ends; matches scheduleStatus().
+  const duePlanned = sum2(items.filter((item) => item.dueDate < today).map((item) => item.plannedAmount));
   const shouldHavePaid = add2(contract.downPayment, duePlanned);
   const deviation = round2(sub2(paid, shouldHavePaid));
   const overdue = deviation < 0 ? round2(Math.abs(deviation)) : 0;

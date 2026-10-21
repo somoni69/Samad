@@ -13,7 +13,7 @@ export class TasksController {
   @Get()
   @RequirePermission("today", "view")
   list(@CurrentUser() user: AuthUser) {
-    return this.service.list(user.tenantId);
+    return this.service.list(user.tenantId, user.id);
   }
 
   @Post()

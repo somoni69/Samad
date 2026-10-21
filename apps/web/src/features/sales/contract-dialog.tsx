@@ -12,7 +12,7 @@ import {
   scheduleStatus,
   unitById,
 } from "@wedom/shared";
-import { Badge, Button, Modal, NumberField, TextField } from "@wedom/ui";
+import { Badge, Button, Modal, NumberField, SelectField, TextField } from "@wedom/ui";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
 import { SCHEDULE_LABEL, SCHEDULE_TONE } from "@/features/sales/labels";
 import { PhoneActions } from "@/features/sales/phone-actions";
@@ -34,9 +34,13 @@ function ContractBody({ contractId }: { contractId: string }) {
   const [amount, setAmount] = useState("");
   const [paidAt, setPaidAt] = useState(state.today);
   const [purpose, setPurpose] = useState("Рассрочка");
+  const [accountId, setAccountId] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   if (!contract) return null;
+  const currency = contract.currency;
+  const cashAccounts = state.accounts.filter((item) => item.type === "cash" && item.currency === currency);
+  const defaultAccountId = cashAccounts.length === 1 ? cashAccounts[0].id : "";
 
   const unit = unitById(state, contract.unitId);
   const block = blockById(state, unit?.blockId);
@@ -56,6 +60,15 @@ function ContractBody({ contractId }: { contractId: string }) {
       setError("Укажите сумму и дату платежа");
       return;
     }
+    if (cashAccounts.length === 0) {
+      setError(`Нет кассового счёта в ${currency}. Добавьте его в справочнике «Счета».`);
+      return;
+    }
+    const account = accountId || defaultAccountId;
+    if (!account) {
+      setError("Выберите кассу для проведения платежа");
+      return;
+    }
     setSaving(true);
     const result = await actions.postPayment({
       contractId,
@@ -63,6 +76,7 @@ function ContractBody({ contractId }: { contractId: string }) {
       paidAt,
       paymentType: "installment",
       purpose: purpose.trim() || "Рассрочка",
+      accountId: account,
     });
     setSaving(false);
     if (!result.ok) {
@@ -143,7 +157,15 @@ function ContractBody({ contractId }: { contractId: string }) {
         <form className="grid grid-cols-2 gap-2 border-t border-line pt-3" onSubmit={submit}>
           <NumberField label="Сумма" value={amount} onChange={(event) => setAmount(event.target.value)} />
           <TextField label="Дата" type="date" value={paidAt} onChange={(event) => setPaidAt(event.target.value)} />
-          <TextField className="col-span-2" label="Назначение" value={purpose} onChange={(event) => setPurpose(event.target.value)} />
+          <SelectField label="Касса" value={accountId || defaultAccountId} onChange={(event) => setAccountId(event.target.value)}>
+            {cashAccounts.length !== 1 ? <option value="">Выберите кассу</option> : null}
+            {cashAccounts.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.name}
+              </option>
+            ))}
+          </SelectField>
+          <TextField label="Назначение" value={purpose} onChange={(event) => setPurpose(event.target.value)} />
           {error ? (
             <p className="col-span-2 border border-bad bg-bad-bg px-2 py-1.5 text-[13px] text-bad-ink" style={{ borderRadius: 2 }} role="alert">
               {error}

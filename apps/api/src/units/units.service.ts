@@ -20,10 +20,13 @@ export class UnitsService {
   async add(tenantId: string, body: ImportUnitRowDto & { blockId: string }, actor: string): Promise<unknown> {
     return prisma.$transaction(async (tx) => {
       const block = await ownedBlock(tx, tenantId, body.blockId);
+      const unitNumber = body.unitNumber.trim();
+      const clash = await tx.unit.findFirst({ where: { blockId: block.id, unitNumber }, select: { id: true } });
+      if (clash) throw new ConflictException(`Помещение №${unitNumber} уже есть в этом блоке`);
       const row = await tx.unit.create({
         data: {
           id: newId(`unt-${block.id}`), blockId: block.id, projectId: block.projectId, entrance: body.entrance, floor: body.floor,
-          unitNumber: body.unitNumber.trim(), category: body.category, rooms: body.rooms, areaSqm: body.areaSqm,
+          unitNumber, category: body.category, rooms: body.rooms, areaSqm: body.areaSqm,
           pricePerSqm: body.pricePerSqm, currency: body.currency, status: "available",
         },
       });

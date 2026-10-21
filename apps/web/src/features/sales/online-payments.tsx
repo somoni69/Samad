@@ -31,6 +31,7 @@ export function OnlinePaymentsModal({ open, onClose }: { open: boolean; onClose:
   const [contractId, setContractId] = useState("");
   const [amount, setAmount] = useState("");
   const [reference, setReference] = useState("");
+  const [accountByKey, setAccountByKey] = useState<Record<string, string>>({});
   const [error, setError] = useState("");
 
   const contracts = state.contracts.filter((row) => row.status === "active");
@@ -64,6 +65,16 @@ export function OnlinePaymentsModal({ open, onClose }: { open: boolean; onClose:
 
   async function decide(key: string, row: OnlinePayment, status: "accepted" | "rejected") {
     if (status === "accepted") {
+      const matching = state.accounts.filter((account) => account.currency === row.currency);
+      const accountId = accountByKey[key] ?? (matching.length === 1 ? matching[0].id : "");
+      if (matching.length === 0) {
+        setError(`Нет счёта в ${row.currency}. Добавьте его в справочнике «Счета».`);
+        return;
+      }
+      if (!accountId) {
+        setError("Выберите счёт, на который поступил перевод");
+        return;
+      }
       const result = await run(
         actions.postPayment({
           contractId: row.contractId,
@@ -71,6 +82,7 @@ export function OnlinePaymentsModal({ open, onClose }: { open: boolean; onClose:
           paidAt: state.today,
           paymentType: "installment",
           purpose: `Онлайн-оплата ${row.reference}`.trim(),
+          accountId,
         }),
         setError,
       );
@@ -112,7 +124,23 @@ export function OnlinePaymentsModal({ open, onClose }: { open: boolean; onClose:
               </div>
             </div>
             {row.data.status === "review" ? (
-              <div className="flex gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                {state.accounts.filter((account) => account.currency === row.data.currency).length > 1 ? (
+                  <SelectField
+                    className="w-44"
+                    value={accountByKey[row.key] ?? ""}
+                    onChange={(event) => setAccountByKey((current) => ({ ...current, [row.key]: event.target.value }))}
+                  >
+                    <option value="">Счёт зачисления…</option>
+                    {state.accounts
+                      .filter((account) => account.currency === row.data.currency)
+                      .map((account) => (
+                        <option key={account.id} value={account.id}>
+                          {account.name}
+                        </option>
+                      ))}
+                  </SelectField>
+                ) : null}
                 <Button variant="primary" onClick={() => decide(row.key, row.data, "accepted")}>
                   Принять
                 </Button>

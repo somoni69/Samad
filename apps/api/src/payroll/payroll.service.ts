@@ -5,6 +5,7 @@ import { todayIso } from "../common/clock";
 import { rateOnDate, stamp, writeAudit } from "../common/ledger";
 import { toPlain } from "../common/plain";
 import { ownedPayrollRow } from "../common/tenant-scope";
+import type { AccruePayrollDto } from "./payroll.dto";
 
 @Injectable()
 export class PayrollService {
@@ -14,6 +15,38 @@ export class PayrollService {
       orderBy: [{ period: "desc" }, { employeeId: "asc" }],
     });
     return toPlain(rows);
+  }
+
+  /** Creates the period's rows for active salaried employees; an existing row is never duplicated. */
+  async accrue(tenantId: string, body: AccruePayrollDto, actor: string): Promise<unknown> {
+    return prisma.$transaction(async (tx) => {
+      const employees = await tx.employee.findMany({
+        where: { tenantId, status: "active", salaryTjs: { gt: 0 } },
+        orderBy: { id: "asc" },
+        select: { id: true, salaryTjs: true },
+      });
+      if (employees.length === 0) throw new BadRequestException("Нет активных сотрудников с окладом");
+      const existing = await tx.payrollItem.findMany({ where: { tenantId, period: body.period }, select: { employeeId: true } });
+      const seen = new Set(existing.map((row) => row.employeeId));
+      const fresh = employees.filter((employee) => !seen.has(employee.id));
+      if (fresh.length > 0) {
+        await tx.payrollItem.createMany({
+          data: fresh.map((employee) => ({
+            id: `payr-${employee.id}-${body.period}`,
+            tenantId,
+            employeeId: employee.id,
+            period: body.period,
+            baseSalary: employee.salaryTjs,
+            bonus: 0,
+            advance: 0,
+            deduction: 0,
+            paid: false,
+          })),
+        });
+      }
+      await writeAudit(tx, tenantId, actor, "accrue_payroll", "payroll", body.period, String(fresh.length));
+      return { created: fresh.length, skipped: employees.length - fresh.length };
+    });
   }
 
   /** Port of demoStore.payPayroll: net salary leaves the TJS bank account as a salary expense. */
