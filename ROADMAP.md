@@ -46,8 +46,9 @@ Postgres, API и web сами не стартуют после перезагр�
    `.pgdata-tools\pgsql\bin\pg_isready -h localhost`.
 2. **Сборка пакетов:** `pnpm --filter @wedom/shared build`, `pnpm --filter @wedom/db build`,
    `pnpm --filter @wedom/api build`.
-3. **API:** `node apps\api\dist\main.js` (порт 4000, `DATABASE_URL` из `.env`).
-   Проверка: `http://localhost:4000/api/health` → `db:true`; поле `mail` показывает состояние SMTP.
+3. **API:** `node --env-file=.env apps\api\dist\main.js` (порт 4000).
+   Без `--env-file` процесс не видит `.env`: база может подняться из окружения, но `MAIL_MODE` останется `console`.
+   Проверка: `http://localhost:4000/api/health` → `db:true`, `mail.mode:"smtp"`, `mail.ready:true`.
    Необязательные переменные: `API_PORT`, `FILES_DIR`, `OVERDUE_SCAN=off`.
 4. **Web:** production — `pnpm --filter @wedom/web build`, затем `pnpm --filter @wedom/web start`
    (порт 3000). Для разработки — `pnpm --filter @wedom/web dev`, но **не вместе** с `start` (общая папка `.next`).

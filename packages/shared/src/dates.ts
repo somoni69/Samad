@@ -26,6 +26,17 @@ export function bucketDueDate(today: string, bucket: "overdue" | "today" | "tomo
   return shiftDays(today, days);
 }
 
+/** Effective board column on a given day: a task saved as «today» yesterday is overdue today. */
+export function taskBucketForDate(today: string, dueDate: string): "overdue" | "today" | "tomorrow" | "week" | "next_week" | "later" {
+  const days = daysBetween(today, dueDate);
+  if (days < 0) return "overdue";
+  if (days === 0) return "today";
+  if (days === 1) return "tomorrow";
+  if (days <= 7) return "week";
+  if (days <= 14) return "next_week";
+  return "later";
+}
+
 export function shiftDays(iso: string, days: number): string {
   const date = new Date(Date.parse(iso.slice(0, 10)) + days * 86_400_000);
   return date.toISOString().slice(0, 10);

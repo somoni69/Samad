@@ -1,6 +1,6 @@
 import { Injectable } from "@nestjs/common";
 import { prisma } from "@wedom/db";
-import { bucketDueDate, type TaskBucket } from "@wedom/shared";
+import { bucketDueDate, taskBucketForDate, type TaskBucket } from "@wedom/shared";
 import { todayIso } from "../common/clock";
 import type { AuthUser } from "../auth/auth-user";
 import { writeAudit } from "../common/ledger";
@@ -19,7 +19,9 @@ async function employeeIdOf(db: Db, userId: string): Promise<string | null> {
 export class TasksService {
   async list(tenantId: string): Promise<unknown> {
     const rows = await prisma.workTask.findMany({ where: { tenantId }, orderBy: [{ dueDate: "asc" }, { id: "asc" }] });
-    return toPlain(rows);
+    // The stored bucket is the column the task was placed in; time moves open tasks between columns.
+    const today = todayIso();
+    return toPlain(rows.map((row) => (row.done ? row : { ...row, bucket: taskBucketForDate(today, row.dueDate) })));
   }
 
   /** demoStore.moveTask: drag between deadline columns moves the due date. */

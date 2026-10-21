@@ -305,7 +305,7 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
       >
         <div className="border-b border-line px-3 pb-3.5 pt-4">
           <div className="sidebar-brand flex items-center justify-between gap-2">
-            <Link href="/" aria-label="Samad" className="sidebar-wordmark">
+            <Link href="/" prefetch={false} aria-label="Samad" className="sidebar-wordmark">
               <Wordmark size={24} />
             </Link>
             <button

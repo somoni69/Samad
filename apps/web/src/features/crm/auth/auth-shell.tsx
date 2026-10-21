@@ -16,7 +16,7 @@ function AuthFrame({ children }: { children: ReactNode }) {
     <main className="grid min-h-screen bg-canvas min-[900px]:grid-cols-[minmax(0,1fr)_minmax(0,0.85fr)]">
       <div className="flex min-h-screen min-w-0 flex-col px-5 pb-6 pt-4 sm:px-10 sm:pt-6">
         <div className="flex items-center justify-between gap-3">
-          <Link href="/" aria-label="Samad — на главную" className="inline-flex min-h-11 items-center">
+          <Link href="/" prefetch={false} aria-label="Samad — на главную" className="inline-flex min-h-11 items-center">
             <Wordmark size={24} />
           </Link>
           <ThemeToggle />
