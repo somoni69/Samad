@@ -72,6 +72,7 @@ export default function SchedulePage() {
   const [unit, setUnit] = useState<GanttUnit>("month");
   const [stageId, setStageId] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [draft, setDraft] = useState<WorkDraft>(draftFromRow(null, state.today));
   const [error, setError] = useState("");
   const [full, setFull] = useState(false);
@@ -88,6 +89,7 @@ export default function SchedulePage() {
   function openEditor(row: GanttRow | null) {
     setStageId(row?.id ?? null);
     setCreating(!row);
+    setConfirmDelete(false);
     setDraft(draftFromRow(row, state.today));
     setError("");
   }
@@ -96,6 +98,7 @@ export default function SchedulePage() {
     setBlockId(id);
     setStageId(null);
     setCreating(false);
+    setConfirmDelete(false);
     setError("");
   }
 
@@ -149,7 +152,7 @@ export default function SchedulePage() {
 
   async function removeStage() {
     if (!stage) return;
-    if (!window.confirm(`Удалить работу «${stage.name}»?`)) return;
+    setConfirmDelete(false);
     const result = await run(actions.deleteWork(stage.id), setError);
     if (result.ok) openEditor(null);
   }
@@ -381,9 +384,18 @@ export default function SchedulePage() {
                         </div>
                       </div>
                       {can.edit ? (
-                        <Button variant="danger" onClick={removeStage}>
-                          Удалить работу
-                        </Button>
+                        confirmDelete ? (
+                          <>
+                            <Button variant="danger" onClick={removeStage}>
+                              Удалить
+                            </Button>
+                            <Button onClick={() => setConfirmDelete(false)}>Нет</Button>
+                          </>
+                        ) : (
+                          <Button variant="danger" onClick={() => setConfirmDelete(true)}>
+                            Удалить работу
+                          </Button>
+                        )
                       ) : null}
                     </div>
                     <TextField label="Работа" value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} disabled={!can.edit} maxLength={120} />

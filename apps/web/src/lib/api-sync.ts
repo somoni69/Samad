@@ -694,11 +694,22 @@ function wrap(store: DemoStore): DemoStore {
   out.payPayroll = (rowId: string) => write(`payPayroll:${rowId}`, ["payroll", "cash"], () => apiPost(`/payroll/${encodeURIComponent(rowId)}/pay`, {}), () => store.payPayroll(rowId));
 
   out.addRequisition = (input: Parameters<DemoStore["addRequisition"]>[0]) => write("addRequisition", ["warehouse"], () => apiPost("/warehouse/requisitions", input), () => store.addRequisition(input));
+  out.updateRequisition = (id: string, input: Parameters<DemoStore["updateRequisition"]>[1]) =>
+    write(`updateRequisition:${id}`, ["warehouse"], () => apiPatch(`/warehouse/requisitions/${encodeURIComponent(id)}`, input), () => store.updateRequisition(id, input));
+  out.deleteRequisition = (id: string) =>
+    write(`deleteRequisition:${id}`, ["warehouse"], () => apiDelete(`/warehouse/requisitions/${encodeURIComponent(id)}`), () => store.deleteRequisition(id));
   out.issueRequisition = (id: string) =>
     write(`issueRequisition:${id}`, ["warehouse"], () => apiPost(`/warehouse/requisitions/${encodeURIComponent(id)}/issue`, {}), () => store.issueRequisition(id));
   out.cancelRequisition = (id: string) =>
     write(`cancelRequisition:${id}`, ["warehouse"], () => apiPost(`/warehouse/requisitions/${encodeURIComponent(id)}/cancel`, {}), () => store.cancelRequisition(id));
+  out.addStock = (input: Parameters<DemoStore["addStock"]>[0]) => write("addStock", ["warehouse"], () => apiPost("/warehouse/stocks", input), () => store.addStock(input));
+  out.updateStock = (id: string, input: Parameters<DemoStore["updateStock"]>[1]) =>
+    write(`updateStock:${id}`, ["warehouse"], () => apiPatch(`/warehouse/stocks/${encodeURIComponent(id)}`, input), () => store.updateStock(id, input));
+  out.deleteStock = (id: string) =>
+    write(`deleteStock:${id}`, ["warehouse"], () => apiDelete(`/warehouse/stocks/${encodeURIComponent(id)}`), () => store.deleteStock(id));
   out.postInvoice = (input: Parameters<DemoStore["postInvoice"]>[0]) => write("postInvoice", ["warehouse", "cash"], () => apiPost("/invoices", input), () => store.postInvoice(input));
+  out.updateInvoice = (id: string, input: Parameters<DemoStore["updateInvoice"]>[1]) =>
+    write(`updateInvoice:${id}`, ["warehouse"], () => apiPatch(`/invoices/${encodeURIComponent(id)}`, input), () => store.updateInvoice(id, input));
   out.liquidateInvoice = (id: string, reason: string) =>
     write(`liquidateInvoice:${id}`, ["warehouse", "cash", "audit", "notifications"], () => apiPost(`/invoices/${encodeURIComponent(id)}/liquidate`, { reason }), () => store.liquidateInvoice(id, reason));
 
@@ -716,6 +727,10 @@ function wrap(store: DemoStore): DemoStore {
 
   out.addAsset = (input: Parameters<DemoStore["addAsset"]>[0]) => write("addAsset", ["assets"], () => apiPost("/assets", input), () => store.addAsset(input));
   out.addCounterparty = (input: Parameters<DemoStore["addCounterparty"]>[0]) => write("addCounterparty", ["counterparties"], () => apiPost("/counterparties", input), () => store.addCounterparty(input));
+  out.updateCounterparty = (id: string, input: Parameters<DemoStore["updateCounterparty"]>[1]) =>
+    write(`updateCounterparty:${id}`, ["counterparties"], () => apiPatch(`/counterparties/${encodeURIComponent(id)}`, input), () => store.updateCounterparty(id, input));
+  out.deleteCounterparty = (id: string) =>
+    write(`deleteCounterparty:${id}`, ["counterparties"], () => apiDelete(`/counterparties/${encodeURIComponent(id)}`), () => store.deleteCounterparty(id));
   out.addEmployee = (input: Parameters<DemoStore["addEmployee"]>[0]) => write("addEmployee", ["people"], () => apiPost("/employees", input), () => store.addEmployee(input));
   out.addUser = (input: Parameters<DemoStore["addUser"]>[0]) => write("addUser", ["people"], () => apiPost("/users", input), () => store.addUser(input));
 

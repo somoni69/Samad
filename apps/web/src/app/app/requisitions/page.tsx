@@ -7,6 +7,7 @@ import {
   formatQty,
   projectById,
   sum2,
+  type DemoState,
   type RequisitionStatus,
   type RequisitionType,
 } from "@wedom/shared";
@@ -40,14 +41,19 @@ function parseDecimal(value: string) {
   return Number.isFinite(parsed) ? parsed : Number.NaN;
 }
 
+type Requisition = DemoState["requisitions"][number];
+
 export default function RequisitionsPage() {
   const state = useDemo();
   const actions = useDemoActions();
   const can = useCan("requisitions");
   const [open, setOpen] = useState(false);
+  const [editing, setEditing] = useState<Requisition | null>(null);
   const [saving, setSaving] = useState(false);
   const [tab, setTab] = useState("all");
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [panelError, setPanelError] = useState("");
   const [error, setError] = useState("");
   const [type, setType] = useState<RequisitionType>("writeoff");
   const [fromProjectId, setFromProjectId] = useState(state.projects[0]?.id ?? "");
@@ -189,9 +195,47 @@ export default function RequisitionsPage() {
     },
   ];
 
+  function openCreate() {
+    setEditing(null);
+    setType("writeoff");
+    setFromProjectId(state.projects[0]?.id ?? "");
+    setToLabel("");
+    setMaterial("");
+    setUnit("");
+    setQuantity("");
+    setError("");
+    setOpen(true);
+  }
+
+  function openEdit(row: Requisition) {
+    const line = row.lines[0];
+    setEditing(row);
+    setType(row.type);
+    setFromProjectId(row.fromProjectId);
+    setToLabel(row.toLabel);
+    setMaterial(line?.material ?? "");
+    setUnit(line?.unit ?? "");
+    setQuantity(line ? String(line.quantity) : "");
+    setError("");
+    setOpen(true);
+  }
+
   function closeModal() {
     setOpen(false);
+    setEditing(null);
     setError("");
+  }
+
+  async function removeSelected() {
+    if (!selected) return;
+    const result = await actions.deleteRequisition(selected.id);
+    setConfirmDelete(false);
+    if (!result.ok) {
+      setPanelError(result.reason);
+      return;
+    }
+    setPanelError("");
+    setSelectedId(null);
   }
 
   async function submit(event: FormEvent) {
@@ -203,25 +247,27 @@ export default function RequisitionsPage() {
       return;
     }
     setSaving(true);
-    const result = await actions.addRequisition({
+    const input = {
       type,
       fromProjectId,
       toLabel: toLabel.trim(),
       material: material.trim(),
       unit: unit.trim(),
       quantity: qty,
-    });
+    };
+    const result = editing ? await actions.updateRequisition(editing.id, input) : await actions.addRequisition(input);
     setSaving(false);
     if (!result.ok) {
       setError(result.reason);
       return;
     }
-    setSelectedId(actions.getState().requisitions[0]?.id ?? null);
+    setSelectedId(editing?.id ?? actions.getState().requisitions[0]?.id ?? null);
     setToLabel("");
     setMaterial("");
     setUnit("");
     setQuantity("");
     setError("");
+    setEditing(null);
     setOpen(false);
   }
 
@@ -232,7 +278,7 @@ export default function RequisitionsPage() {
         description="Списание, перемещение и закупка. Отпуск уменьшает остаток материала на объекте."
         actions={
           can.create ? (
-            <Button variant="primary" onClick={() => setOpen(true)}>
+            <Button variant="primary" onClick={openCreate}>
               + Заявка
             </Button>
           ) : null
@@ -252,18 +298,46 @@ export default function RequisitionsPage() {
         rows={tab === "all" ? state.requisitions : state.requisitions.filter((row) => row.status === tab)}
         columns={columns}
         getRowId={(row) => row.id}
-        onRowClick={(row) => setSelectedId(row.id)}
+        onRowClick={(row) => {
+          setSelectedId(row.id);
+          setConfirmDelete(false);
+          setPanelError("");
+        }}
         empty="Нет заявок"
       />
       {selected ? (
         <Panel className="mt-3 px-3 py-3">
-          <div className="flex items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="text-[13px] font-medium text-ink">
               Строки {selected.number}
               <span className="ml-2 font-normal text-secondary">{TYPE_LABEL[selected.type]}</span>
             </div>
-            {can.export ? <Button onClick={() => printRequisition(selected)}>Печать</Button> : null}
+            <div className="flex flex-wrap items-center gap-2">
+              {selected.status === "open" && can.edit ? (
+                <>
+                  <Button onClick={() => openEdit(selected)}>Изменить</Button>
+                  {confirmDelete ? (
+                    <>
+                      <Button variant="danger" onClick={removeSelected}>
+                        Удалить
+                      </Button>
+                      <Button onClick={() => setConfirmDelete(false)}>Нет</Button>
+                    </>
+                  ) : (
+                    <Button variant="danger" onClick={() => setConfirmDelete(true)}>
+                      Удалить
+                    </Button>
+                  )}
+                </>
+              ) : null}
+              {can.export ? <Button onClick={() => printRequisition(selected)}>Печать</Button> : null}
+            </div>
           </div>
+          {panelError ? (
+            <p className="mt-2 border border-bad bg-bad-bg px-2 py-1.5 text-[13px] text-bad-ink" style={{ borderRadius: 2 }} role="alert">
+              {panelError}
+            </p>
+          ) : null}
           <ul className="mt-2 flex flex-col gap-1">
             {selected.lines.map((line, index) => (
               <li key={`${selected.id}-${index}`} className="flex items-baseline justify-between gap-3 text-[13px] text-ink">
@@ -278,13 +352,13 @@ export default function RequisitionsPage() {
       ) : null}
       <Modal
         open={open}
-        title="Заявка на склад"
+        title={editing ? `Изменить ${editing.number}` : "Заявка на склад"}
         onClose={closeModal}
         footer={
           <>
             <Button onClick={closeModal}>Отмена</Button>
             <Button type="submit" form="new-requisition" variant="primary" disabled={saving}>
-              {saving ? "Создаю…" : "Создать"}
+              {saving ? "Сохраняю…" : editing ? "Сохранить" : "Создать"}
             </Button>
           </>
         }

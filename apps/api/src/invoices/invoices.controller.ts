@@ -1,8 +1,9 @@
-import { Body, Controller, HttpCode, HttpStatus, Param, Post } from "@nestjs/common";
+import { Body, Controller, HttpCode, HttpStatus, Param, Patch, Post } from "@nestjs/common";
 import { CurrentUser, type AuthUser } from "../auth/auth-user";
 import { RequirePermission } from "../auth/require-permission.decorator";
 import { LiquidateDto } from "../common/liquidate.dto";
 import { CreateInvoiceDto } from "./create-invoice.dto";
+import { UpdateInvoiceDto } from "./update-invoice.dto";
 import { InvoicesService } from "./invoices.service";
 
 @Controller("invoices")
@@ -20,5 +21,11 @@ export class InvoicesController {
   @RequirePermission("invoices", "liquidate")
   liquidate(@Param("id") id: string, @Body() body: LiquidateDto, @CurrentUser() user: AuthUser) {
     return this.invoices.liquidate(user.tenantId, id, body.reason, user.name);
+  }
+
+  @Patch(":id")
+  @RequirePermission("invoices", "edit")
+  update(@Param("id") id: string, @Body() body: UpdateInvoiceDto, @CurrentUser() user: AuthUser) {
+    return this.invoices.updateMeta(user.tenantId, id, body, user.name);
   }
 }

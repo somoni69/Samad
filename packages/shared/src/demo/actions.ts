@@ -47,9 +47,15 @@ export interface DemoStore {
   postCash: (input: { type: "income" | "expense" | "exchange" | "transfer"; accountId: string; counterAccountId?: string; projectId?: string; categoryId?: string; counterpartyId?: string; amount: number; currency: Currency; purpose: string; txDate: string }) => Promise<ActionResult>;
   liquidateCash: (id: string, reason: string) => Promise<ActionResult>;
   addRequisition: (input: { type: DemoState["requisitions"][number]["type"]; fromProjectId: string; toLabel: string; material: string; unit: string; quantity: number }) => Promise<ActionResult>;
+  updateRequisition: (id: string, input: { type: DemoState["requisitions"][number]["type"]; fromProjectId: string; toLabel: string; material: string; unit: string; quantity: number }) => Promise<ActionResult>;
+  deleteRequisition: (id: string) => Promise<ActionResult>;
   issueRequisition: (id: string) => Promise<ActionResult>;
-  postInvoice: (input: { projectId: string; counterpartyId: string; supplierDoc: string; settlement: "debt" | "paid"; currency: Currency; material: string; unit: string; quantity: number; price: number; date: string; lines?: { material: string; unit: string; quantity: number; price: number }[]; accountId?: string }) => Promise<ActionResult>;
+  postInvoice: (input: { projectId: string; counterpartyId: string; supplierDoc: string; settlement: "debt" | "paid"; currency: Currency; material: string; unit: string; quantity: number; price: number; date: string; lines?: { material: string; unit: string; quantity: number; price: number }[]; accountId?: string; note?: string }) => Promise<ActionResult>;
+  updateInvoice: (id: string, input: { supplierDoc: string; note: string }) => Promise<ActionResult>;
   cancelRequisition: (id: string) => Promise<ActionResult>;
+  addStock: (input: { projectId: string; material: string; unit: string; quantity: number; avgPriceUsd: number; avgPriceTjs: number }) => Promise<ActionResult>;
+  updateStock: (id: string, input: { material: string; unit: string; quantity: number; avgPriceUsd: number; avgPriceTjs: number }) => Promise<ActionResult>;
+  deleteStock: (id: string) => Promise<ActionResult>;
   addAsset: (input: { name: string; inventoryNo: string; molId: string; location: string; projectId: string | null; bookValueTjs: number; depreciationTjs: number }) => Promise<ActionResult>;
   setPlannedBudget: (blockId: string, plannedBudgetTjs: number) => Promise<ActionResult>;
   setFacadeImage: (blockId: string, dataUrl: string | null) => Promise<ActionResult>;
@@ -83,6 +89,8 @@ export interface DemoStore {
   addUnit: (input: { blockId: string; entrance: number; floor: number; unitNumber: string; category: DemoState["units"][number]["category"]; rooms: number; areaSqm: number; pricePerSqm: number; currency: Currency }) => Promise<ActionResult>;
   addEmployee: (input: { fullName: string; position: string; department: string; phone: string; salaryTjs: number }) => Promise<ActionResult>;
   addCounterparty: (input: { name: string; inn: string; contact: string; phone: string; specialty: string }) => Promise<ActionResult>;
+  updateCounterparty: (id: string, input: { name: string; inn: string; contact: string; phone: string; specialty: string }) => Promise<ActionResult>;
+  deleteCounterparty: (id: string) => Promise<ActionResult>;
   addAccount: (input: { name: string; type: DemoState["accounts"][number]["type"]; currency: Currency }) => Promise<ActionResult>;
   addCategory: (input: { name: string; kind: "income" | "expense" }) => Promise<ActionResult>;
   addSmsTemplate: (input: { name: string; channel: "sms" | "whatsapp"; body: string }) => Promise<ActionResult>;
@@ -798,6 +806,42 @@ export const demoStore: DemoStore = {
     });
     return ok;
   },
+  updateRequisition: async (id, input) => {
+    const req = state.requisitions.find((row) => row.id === id);
+    if (!req) return fail("Заявка не найдена");
+    if (req.status !== "open") return fail("Заявка уже обработана");
+    if (!(input.quantity > 0)) return fail("Количество должно быть больше нуля");
+    const material = input.material.trim();
+    const unit = input.unit.trim();
+    if (!material || !unit) return fail("Укажите материал и единицу измерения");
+    if (!state.projects.some((row) => row.id === input.fromProjectId)) return fail("Объект не найден");
+    if (input.type !== "purchase" && !state.stocks.some((row) => row.projectId === input.fromProjectId && row.material === material)) {
+      return fail("Такого материала нет на складе объекта");
+    }
+    let changed = false;
+    patch((draft) => {
+      const current = draft.requisitions.find((row) => row.id === id);
+      if (!current || current.status !== "open") return;
+      const stock = draft.stocks.find((row) => row.projectId === input.fromProjectId && row.material === material);
+      current.type = input.type;
+      current.fromProjectId = input.fromProjectId;
+      current.toLabel = input.toLabel;
+      current.amountUsd = stock ? mul2(input.quantity, stock.avgPriceUsd) : 0;
+      current.amountTjs = stock ? mul2(input.quantity, stock.avgPriceTjs) : 0;
+      current.lines = [{ material, unit, quantity: input.quantity }];
+      changed = true;
+    });
+    return changed ? ok : fail("Заявка уже обработана");
+  },
+  deleteRequisition: async (id) => {
+    const req = state.requisitions.find((row) => row.id === id);
+    if (!req) return fail("Заявка не найдена");
+    if (req.status !== "open") return fail("Обработанную заявку нельзя удалить: история сохраняется");
+    patch((draft) => {
+      draft.requisitions = draft.requisitions.filter((row) => row.id !== id);
+    });
+    return ok;
+  },
   issueRequisition: async (id) => {
     const req = state.requisitions.find((row) => row.id === id);
     if (!req) return fail("Заявка не найдена");
@@ -886,7 +930,7 @@ export const demoStore: DemoStore = {
         exchangeRate: rate,
         amountUsd: eq.usd,
         amountTjs: eq.tjs,
-        note: "",
+        note: input.note?.trim() ?? "",
         status: "posted",
         liquidationReason: null,
         lines: sourceLines.map((line) => ({ ...line, material: line.material.trim(), unit: line.unit.trim(), currency: input.currency })),
@@ -939,6 +983,20 @@ export const demoStore: DemoStore = {
           paymentId: null,
         });
       }
+    });
+    return ok;
+  },
+  updateInvoice: async (id, input) => {
+    const invoice = state.invoices.find((row) => row.id === id);
+    if (!invoice) return fail("Накладная не найдена");
+    if (invoice.status !== "posted") return fail("Ликвидированную накладную нельзя изменить");
+    const supplierDoc = input.supplierDoc.trim();
+    if (!supplierDoc) return fail("Укажите входящий номер");
+    patch((draft) => {
+      const current = draft.invoices.find((row) => row.id === id);
+      if (!current) return;
+      current.supplierDoc = supplierDoc;
+      current.note = input.note.trim();
     });
     return ok;
   },
@@ -999,6 +1057,60 @@ export const demoStore: DemoStore = {
     patch((draft) => {
       const current = draft.requisitions.find((row) => row.id === id);
       if (current && current.status === "open") current.status = "cancelled";
+    });
+    return ok;
+  },
+  addStock: async (input) => {
+    const material = input.material.trim();
+    const unit = input.unit.trim();
+    if (!material || !unit) return fail("Укажите материал и единицу измерения");
+    if (input.quantity < 0 || input.avgPriceUsd < 0 || input.avgPriceTjs < 0) return fail("Количество и цены не могут быть отрицательными");
+    if (!state.projects.some((row) => row.id === input.projectId)) return fail("Объект не найден");
+    if (state.stocks.some((row) => row.projectId === input.projectId && row.material === material)) {
+      return fail("Такой материал уже есть на складе объекта");
+    }
+    patch((draft) => {
+      draft.stocks.push({
+        id: `st-${draft.stocks.length + 10}`,
+        projectId: input.projectId,
+        material,
+        unit,
+        quantity: input.quantity,
+        avgPriceUsd: input.avgPriceUsd,
+        avgPriceTjs: input.avgPriceTjs,
+      });
+    });
+    return ok;
+  },
+  updateStock: async (id, input) => {
+    const stock = state.stocks.find((row) => row.id === id);
+    if (!stock) return fail("Позиция склада не найдена");
+    const material = input.material.trim();
+    const unit = input.unit.trim();
+    if (!material || !unit) return fail("Укажите материал и единицу измерения");
+    if (input.quantity < 0 || input.avgPriceUsd < 0 || input.avgPriceTjs < 0) return fail("Количество и цены не могут быть отрицательными");
+    if (state.stocks.some((row) => row.id !== id && row.projectId === stock.projectId && row.material === material)) {
+      return fail("Такой материал уже есть на складе объекта");
+    }
+    patch((draft) => {
+      const current = draft.stocks.find((row) => row.id === id);
+      if (!current) return;
+      current.material = material;
+      current.unit = unit;
+      current.quantity = input.quantity;
+      current.avgPriceUsd = input.avgPriceUsd;
+      current.avgPriceTjs = input.avgPriceTjs;
+    });
+    return ok;
+  },
+  deleteStock: async (id) => {
+    const stock = state.stocks.find((row) => row.id === id);
+    if (!stock) return fail("Позиция склада не найдена");
+    if (state.requisitions.some((row) => row.status === "open" && row.fromProjectId === stock.projectId && row.lines.some((line) => line.material === stock.material))) {
+      return fail("Есть открытая заявка на этот материал: сначала отпустите или отмените её");
+    }
+    patch((draft) => {
+      draft.stocks = draft.stocks.filter((row) => row.id !== id);
     });
     return ok;
   },
@@ -1321,6 +1433,30 @@ export const demoStore: DemoStore = {
     if (!input.name.trim()) return fail("Нужно название контрагента");
     patch((draft) => {
       draft.counterparties.push({ id: `cp-${draft.counterparties.length + 1}`, ...input, name: input.name.trim() });
+    });
+    return ok;
+  },
+  updateCounterparty: async (id, input) => {
+    if (!input.name.trim()) return fail("Нужно название контрагента");
+    if (!state.counterparties.some((row) => row.id === id)) return fail("Контрагент не найден");
+    patch((draft) => {
+      const row = draft.counterparties.find((item) => item.id === id);
+      if (!row) return;
+      row.name = input.name.trim();
+      row.inn = input.inn;
+      row.contact = input.contact;
+      row.phone = input.phone;
+      row.specialty = input.specialty;
+    });
+    return ok;
+  },
+  deleteCounterparty: async (id) => {
+    if (!state.counterparties.some((row) => row.id === id)) return fail("Контрагент не найден");
+    if (state.invoices.some((row) => row.counterpartyId === id) || state.cashTx.some((row) => row.counterpartyId === id)) {
+      return fail("У контрагента есть накладные или платежи: удаление запрещено, история сохраняется");
+    }
+    patch((draft) => {
+      draft.counterparties = draft.counterparties.filter((row) => row.id !== id);
     });
     return ok;
   },

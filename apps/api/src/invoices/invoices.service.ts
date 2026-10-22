@@ -6,6 +6,7 @@ import { alreadyLiquidated, nextCashNumber, rateOnDate, reverseCashOrder, writeA
 import { toPlain } from "../common/plain";
 import { ownedCounterparty, ownedProject, type Db } from "../common/tenant-scope";
 import type { CreateInvoiceDto, InvoiceLineDto } from "./create-invoice.dto";
+import type { UpdateInvoiceDto } from "./update-invoice.dto";
 
 /** Account for a purchase paid on the spot: the chosen one or the tenant's first cash desk in that currency. */
 async function paidInvoiceAccount(tx: Db, tenantId: string, requested: string | undefined, currency: Currency) {
@@ -113,6 +114,26 @@ export class InvoicesService {
 
       return toPlain(invoice);
     });
+  }
+
+  /** Only descriptive fields: amounts, stock and cash are fixed by posting and unwound by liquidation. */
+  async updateMeta(tenantId: string, id: string, body: UpdateInvoiceDto, actor: string): Promise<unknown> {
+    const result = await prisma.$transaction(async (tx) => {
+      const invoice = await tx.supplierInvoice.findFirst({ where: { id, tenantId } });
+      if (!invoice) throw new NotFoundException("Накладная не найдена");
+      if (invoice.status !== "posted") throw new ConflictException("Ликвидированную накладную нельзя изменить");
+      const row = await tx.supplierInvoice.update({
+        where: { id },
+        data: {
+          ...(body.supplierDoc !== undefined ? { supplierDoc: body.supplierDoc } : {}),
+          ...(body.note !== undefined ? { note: body.note } : {}),
+        },
+        include: { lines: true },
+      });
+      await writeAudit(tx, tenantId, actor, "update_invoice", "invoice", id, row.supplierDoc);
+      return row;
+    });
+    return toPlain(result);
   }
 
   /** demoStore.liquidateInvoice: quantity and average price are rolled back exactly, unless the material is gone. */

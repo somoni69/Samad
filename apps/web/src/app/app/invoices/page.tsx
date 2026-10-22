@@ -34,6 +34,7 @@ interface InvoiceDraft {
   currency: Currency;
   accountId: string;
   date: string;
+  note: string;
   lines: InvoiceLineDraft[];
 }
 
@@ -58,6 +59,7 @@ function blankInvoice(today: string, projectId: string, counterpartyId: string):
     currency: "USD",
     accountId: "",
     date: today,
+    note: "",
     lines: [blankLine()],
   };
 }
@@ -78,9 +80,15 @@ export default function InvoicesPage() {
   const [reason, setReason] = useState("");
   const [liquidating, setLiquidating] = useState(false);
   const [liquidateError, setLiquidateError] = useState("");
+  const [metaId, setMetaId] = useState<string | null>(null);
+  const [metaSupplierDoc, setMetaSupplierDoc] = useState("");
+  const [metaNote, setMetaNote] = useState("");
+  const [metaSaving, setMetaSaving] = useState(false);
+  const [metaError, setMetaError] = useState("");
 
   const opened = state.invoices.find((row) => row.id === openedId) ?? null;
   const liquidateTarget = state.invoices.find((row) => row.id === liquidateId) ?? null;
+  const metaTarget = state.invoices.find((row) => row.id === metaId) ?? null;
   const visibleInvoices = (tab === "all" ? state.invoices : state.invoices.filter((row) => (tab === "posted") === (row.status === "posted"))).filter(inRange);
 
   usePublishHeaderStats(
@@ -264,6 +272,7 @@ export default function InvoicesPage() {
       quantity: first.quantity,
       price: first.price,
       date: draft.date,
+      note: draft.note.trim(),
       lines,
     });
     setSaving(false);
@@ -292,6 +301,32 @@ export default function InvoicesPage() {
     setLiquidateId(null);
     setReason("");
     setLiquidateError("");
+  }
+
+  function openMeta(row: (typeof state.invoices)[number]) {
+    setMetaId(row.id);
+    setMetaSupplierDoc(row.supplierDoc);
+    setMetaNote(row.note);
+    setMetaError("");
+  }
+
+  async function saveMeta(event: FormEvent) {
+    event.preventDefault();
+    if (!metaId || metaSaving) return;
+    const supplierDoc = metaSupplierDoc.trim();
+    if (!supplierDoc) {
+      setMetaError("Укажите входящий номер");
+      return;
+    }
+    setMetaSaving(true);
+    const result = await actions.updateInvoice(metaId, { supplierDoc, note: metaNote.trim() });
+    setMetaSaving(false);
+    if (!result.ok) {
+      setMetaError(result.reason);
+      return;
+    }
+    setMetaId(null);
+    setMetaError("");
   }
 
   return (
@@ -326,7 +361,12 @@ export default function InvoicesPage() {
       <DataTable exportName={can.export ? "invoices" : undefined} rows={(tab === "all" ? state.invoices : state.invoices.filter((row) => (tab === "posted") === (row.status === "posted"))).filter(inRange)} columns={columns} getRowId={(row) => row.id} onRowClick={(row) => setOpenedId(row.id)} empty="Нет накладных" />
       {opened ? (
         <Panel className="mt-3 px-3 py-3">
-          <div className="text-[13px] font-medium text-ink">Строки {opened.number}</div>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="text-[13px] font-medium text-ink">Строки {opened.number}</div>
+            {can.edit && opened.status === "posted" ? (
+              <Button onClick={() => openMeta(opened)}>Изменить реквизиты</Button>
+            ) : null}
+          </div>
           <ul className="mt-2 flex flex-col gap-1">
             {opened.lines.map((line, index) => (
               <li key={`${opened.id}-${index}`} className="flex items-baseline justify-between gap-3 border-b border-line py-1 text-[13px] text-ink last:border-b-0">
@@ -430,6 +470,7 @@ export default function InvoicesPage() {
             <option value="мешок" />
             <option value="м" />
           </datalist>
+          <TextArea className="col-span-2" label="Примечание" rows={2} value={draft.note} onChange={(event) => patchDraft({ note: event.target.value })} />
           {formError ? <p className="col-span-2 text-[12px] text-bad-ink" role="alert">{formError}</p> : null}
         </form>
       </Modal>
@@ -462,6 +503,38 @@ export default function InvoicesPage() {
           <TextArea label="Причина" value={reason} onChange={(event) => setReason(event.target.value)} placeholder="Почему накладная снимается" />
           <p className="mt-2 text-[12px] text-secondary">Без причины документ не снимается. Склад уменьшится на строки этой накладной.</p>
           {liquidateError ? <p className="mt-2 text-[12px] text-bad-ink" role="alert">{liquidateError}</p> : null}
+        </form>
+      </Modal>
+      <Modal
+        open={metaTarget !== null}
+        title={metaTarget ? `Реквизиты ${metaTarget.number}` : "Реквизиты накладной"}
+        onClose={() => {
+          setMetaId(null);
+          setMetaError("");
+        }}
+        footer={
+          <>
+            <Button
+              onClick={() => {
+                setMetaId(null);
+                setMetaError("");
+              }}
+            >
+              Отмена
+            </Button>
+            <Button type="submit" form="invoice-meta" variant="primary" disabled={metaSaving}>
+              {metaSaving ? "Сохраняю…" : "Сохранить"}
+            </Button>
+          </>
+        }
+      >
+        <form id="invoice-meta" className="grid gap-3" onSubmit={saveMeta}>
+          <TextField label="Входящий номер" value={metaSupplierDoc} onChange={(event) => setMetaSupplierDoc(event.target.value)} autoComplete="off" />
+          <TextArea label="Примечание" rows={3} value={metaNote} onChange={(event) => setMetaNote(event.target.value)} />
+          <p className="text-[12px] leading-5 text-secondary">
+            Меняются только реквизиты документа. Суммы, склад и касса фиксируются при проведении, а снимаются ликвидацией.
+          </p>
+          {metaError ? <p className="text-[12px] text-bad-ink" role="alert">{metaError}</p> : null}
         </form>
       </Modal>
     </>

@@ -7,6 +7,8 @@ import { writeAudit } from "../common/ledger";
 import { toPlain } from "../common/plain";
 import { ownedProject } from "../common/tenant-scope";
 import type { CreateRequisitionDto } from "./requisition.dto";
+import type { CreateStockDto, UpdateStockDto } from "./stock.dto";
+import type { UpdateRequisitionDto } from "./update-requisition.dto";
 
 @Injectable()
 export class WarehouseService {
@@ -155,5 +157,124 @@ export class WarehouseService {
       return tx.requisition.findUniqueOrThrow({ where: { id }, include: { lines: true } });
     });
     return toPlain(result);
+  }
+
+  /** demoStore.updateRequisition: an open request can be corrected before it is issued. */
+  async updateRequisition(tenantId: string, id: string, body: UpdateRequisitionDto, actor: string): Promise<unknown> {
+    if (!(body.quantity > 0)) throw new BadRequestException("Количество должно быть больше нуля");
+    const material = body.material.trim();
+    const unit = body.unit.trim();
+    if (!material || !unit) throw new BadRequestException("Укажите материал и единицу измерения");
+    const result = await prisma.$transaction(async (tx) => {
+      const req = await tx.requisition.findFirst({ where: { id, tenantId } });
+      if (!req) throw new NotFoundException("Заявка не найдена");
+      if (req.status !== "open") throw new ConflictException("Заявка уже обработана");
+      await ownedProject(tx, tenantId, body.fromProjectId);
+      const stock = await tx.warehouseStock.findFirst({ where: { tenantId, projectId: body.fromProjectId, material } });
+      if (body.type !== "purchase" && !stock) throw new BadRequestException("Такого материала нет на складе объекта");
+      await tx.requisitionLine.deleteMany({ where: { requisitionId: id } });
+      const row = await tx.requisition.update({
+        where: { id },
+        data: {
+          type: body.type,
+          fromProjectId: body.fromProjectId,
+          toLabel: body.toLabel,
+          amountUsd: stock ? mul2(body.quantity, Number(stock.avgPriceUsd)) : 0,
+          amountTjs: stock ? mul2(body.quantity, Number(stock.avgPriceTjs)) : 0,
+          lines: { create: [{ material, unit, quantity: body.quantity }] },
+        },
+        include: { lines: true },
+      });
+      await writeAudit(tx, tenantId, actor, "update_requisition", "requisition", id, row.number);
+      return row;
+    });
+    return toPlain(result);
+  }
+
+  /** Only an open request can be removed; issued history stays as it is. */
+  async removeRequisition(tenantId: string, id: string, actor: string): Promise<unknown> {
+    await prisma.$transaction(async (tx) => {
+      const req = await tx.requisition.findFirst({ where: { id, tenantId } });
+      if (!req) throw new NotFoundException("Заявка не найдена");
+      if (req.status !== "open") throw new ConflictException("Обработанную заявку нельзя удалить: история сохраняется");
+      await tx.requisitionLine.deleteMany({ where: { requisitionId: id } });
+      await tx.requisition.delete({ where: { id } });
+      await writeAudit(tx, tenantId, actor, "delete_requisition", "requisition", id, req.number);
+    });
+    return { id };
+  }
+
+  /** demoStore.addStock: a manually entered warehouse position, guarded against duplicate material per project. */
+  async addStock(tenantId: string, body: CreateStockDto, actor: string): Promise<unknown> {
+    const material = body.material.trim();
+    const unit = body.unit.trim();
+    if (!material || !unit) throw new BadRequestException("Укажите материал и единицу измерения");
+    const result = await prisma.$transaction(async (tx) => {
+      const project = await ownedProject(tx, tenantId, body.projectId);
+      const clash = await tx.warehouseStock.findFirst({
+        where: { tenantId, projectId: project.id, material },
+        select: { id: true },
+      });
+      if (clash) throw new ConflictException("Такой материал уже есть на складе объекта");
+      const row = await tx.warehouseStock.create({
+        data: {
+          id: newId("st"),
+          tenantId,
+          projectId: project.id,
+          material,
+          unit,
+          quantity: body.quantity,
+          avgPriceUsd: body.avgPriceUsd,
+          avgPriceTjs: body.avgPriceTjs,
+        },
+      });
+      await writeAudit(tx, tenantId, actor, "add_stock", "stock", row.id, material);
+      return row;
+    });
+    return toPlain(result);
+  }
+
+  async updateStock(tenantId: string, id: string, body: UpdateStockDto, actor: string): Promise<unknown> {
+    const result = await prisma.$transaction(async (tx) => {
+      const stock = await tx.warehouseStock.findFirst({ where: { id, tenantId } });
+      if (!stock) throw new NotFoundException("Позиция склада не найдена");
+      const material = body.material ?? stock.material;
+      const unit = body.unit ?? stock.unit;
+      if (!material.trim() || !unit.trim()) throw new BadRequestException("Укажите материал и единицу измерения");
+      const clash = await tx.warehouseStock.findFirst({
+        where: { tenantId, projectId: stock.projectId, material, id: { not: id } },
+        select: { id: true },
+      });
+      if (clash) throw new ConflictException("Такой материал уже есть на складе объекта");
+      const row = await tx.warehouseStock.update({
+        where: { id },
+        data: {
+          material,
+          unit,
+          ...(body.quantity !== undefined ? { quantity: body.quantity } : {}),
+          ...(body.avgPriceUsd !== undefined ? { avgPriceUsd: body.avgPriceUsd } : {}),
+          ...(body.avgPriceTjs !== undefined ? { avgPriceTjs: body.avgPriceTjs } : {}),
+        },
+      });
+      await writeAudit(tx, tenantId, actor, "update_stock", "stock", id, material);
+      return row;
+    });
+    return toPlain(result);
+  }
+
+  /** Removal is refused while an open request still expects this material; nothing is silently written off. */
+  async removeStock(tenantId: string, id: string, actor: string): Promise<unknown> {
+    await prisma.$transaction(async (tx) => {
+      const stock = await tx.warehouseStock.findFirst({ where: { id, tenantId } });
+      if (!stock) throw new NotFoundException("Позиция склада не найдена");
+      const open = await tx.requisition.findFirst({
+        where: { tenantId, fromProjectId: stock.projectId, status: "open", lines: { some: { material: stock.material } } },
+        select: { number: true },
+      });
+      if (open) throw new ConflictException(`Есть открытая заявка ${open.number}: сначала отпустите или отмените её`);
+      await tx.warehouseStock.delete({ where: { id } });
+      await writeAudit(tx, tenantId, actor, "delete_stock", "stock", id, stock.material);
+    });
+    return { id };
   }
 }
