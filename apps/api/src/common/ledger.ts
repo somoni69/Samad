@@ -1,4 +1,4 @@
-import { ConflictException } from "@nestjs/common";
+import { BadRequestException, ConflictException } from "@nestjs/common";
 import type { Prisma } from "@wedom/db";
 import { DEFAULT_USD_TO_TJS, allocate, sum2, type Currency, type DocStatus, type PaymentType } from "@wedom/shared";
 import { newSeqId } from "./ids";
@@ -60,8 +60,15 @@ export async function rateOnDate(db: Db, tenantId: string, date: string): Promis
   return quoted > 0 ? quoted : DEFAULT_USD_TO_TJS;
 }
 
+/** Serializes a read-then-create document number for one tenant and one series. */
+export async function lockNumberSeries(db: Db, key: string): Promise<void> {
+  await db.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${key}))`;
+}
+
 /** Cash order number КО-#### continuing the tenant's own sequence. */
 export async function nextCashNumber(db: Db, tenantId: string): Promise<string> {
+  // The number is read then written, so without this lock two concurrent orders can be handed the same number.
+  await lockNumberSeries(db, `cash:${tenantId}`);
   let seq = (await db.cashTransaction.count({ where: { tenantId } })) + 1;
   let number = `КО-${String(seq).padStart(4, "0")}`;
   while (await db.cashTransaction.findFirst({ where: { tenantId, number }, select: { id: true } })) {
@@ -92,7 +99,7 @@ export async function reallocateContract(db: Db, contractId: string): Promise<vo
     })),
   );
   for (const item of items) {
-    await db.paymentScheduleItem.update({ where: { id: item.id }, data: { paidAmount: item.paidAmount } });
+    await db.paymentScheduleItem.updateMany({ where: { id: item.id, contractId }, data: { paidAmount: item.paidAmount } });
   }
 }
 
@@ -104,7 +111,11 @@ export async function settleContract(db: Db, contractId: string): Promise<void> 
   const settled = sum2(posted.map((row) => Number(row.amount))) >= Number(contract.totalAmount) - 0.001;
   await db.contract.update({ where: { id: contractId }, data: { status: settled ? "completed" : "active" } });
   // A reserved unit keeps its reservation: booking on the chess board is not the same as settlement.
-  await db.unit.updateMany({ where: { id: contract.unitId, status: { not: "reserved" } }, data: { status: settled ? "sold" : "installment" } });
+  // The unit is matched through the contract's own tenant, so a foreign id can never be touched.
+  await db.unit.updateMany({
+    where: { id: contract.unitId, block: { project: { tenantId: contract.tenantId } }, status: { not: "reserved" } },
+    data: { status: settled ? "sold" : "installment" },
+  });
 }
 
 export interface CashOrderRow {
@@ -121,13 +132,15 @@ export interface CashOrderRow {
   status: string;
 }
 
-/** Storno of one cash order: marks it liquidated and reverses its balance effect exactly once. */
-export async function reverseCashOrder(db: Db, order: CashOrderRow, reason: string, actor: string): Promise<void> {
-  if (order.status === "liquidated") return;
-  await db.cashTransaction.update({
-    where: { id: order.id },
+/** Storno of one cash order: marks it liquidated and reverses its balance effect exactly once. False when another session got there first. */
+export async function reverseCashOrder(db: Db, order: CashOrderRow, reason: string, actor: string): Promise<boolean> {
+  if (order.status === "liquidated") return false;
+  // Two sessions can liquidate the same order at once; only the one that flips the status may move the money.
+  const claimed = await db.cashTransaction.updateMany({
+    where: { id: order.id, status: { not: "liquidated" } },
     data: { status: "liquidated", liquidationReason: reason, liquidatedBy: actor },
   });
+  if (claimed.count === 0) return false;
   const amount = Number(order.amount);
   await db.account.updateMany({
     where: { id: order.accountId, tenantId: order.tenantId },
@@ -137,6 +150,7 @@ export async function reverseCashOrder(db: Db, order: CashOrderRow, reason: stri
     const incoming = order.type === "exchange" ? (order.currency === "USD" ? Number(order.amountTjs) : Number(order.amountUsd)) : amount;
     await db.account.updateMany({ where: { id: order.counterAccountId, tenantId: order.tenantId }, data: { balance: { decrement: incoming } } });
   }
+  return true;
 }
 
 export interface PaymentOrderInput {
@@ -163,6 +177,10 @@ export async function postPaymentOrder(db: Db, tenantId: string, input: PaymentO
     ? await db.account.findFirst({ where: { id: input.accountId, tenantId } })
     : await db.account.findFirst({ where: { tenantId, currency: input.currency, type: "cash" }, orderBy: { id: "asc" } });
   if (!account) return null;
+  // The callers filter by currency today, but a mismatched account here would post income in the wrong currency.
+  if (account.currency !== input.currency) {
+    throw new BadRequestException(`Счёт «${account.name}» в ${account.currency}, платёж в ${input.currency}`);
+  }
   await db.account.update({ where: { id: account.id }, data: { balance: { increment: input.amount } } });
   const after = await db.account.findUniqueOrThrow({ where: { id: account.id }, select: { balance: true } });
   await db.cashTransaction.create({

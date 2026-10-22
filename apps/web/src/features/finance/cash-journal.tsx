@@ -58,8 +58,9 @@ export function CashJournal({
   const posted = filtered.filter((tx) => tx.status === "posted");
   const liquidated = filtered.filter((tx) => tx.status === "liquidated");
   const exported = tab === "posted" ? posted : tab === "liquidated" ? liquidated : filtered;
-  const exportedUsd = sum2(exported.map((tx) => tx.amountUsd));
-  const exportedTjs = sum2(exported.map((tx) => tx.amountTjs));
+  // The header always shows the money the journal actually moved; liquidated orders count nowhere, in any tab.
+  const exportedUsd = sum2(posted.map((tx) => tx.amountUsd));
+  const exportedTjs = sum2(posted.map((tx) => tx.amountTjs));
 
   usePublishHeaderStats(
     [
@@ -249,7 +250,11 @@ export function CashJournal({
         value={tab}
         onChange={setTab}
       />
-      {tab === "liquidated" ? <p className="mb-2 text-[12px] text-secondary">Эти ордера не входят в итог проведённых.</p> : null}
+      {tab !== "posted" ? (
+        <p className="mb-2 text-[12px] text-secondary">
+          {tab === "liquidated" ? "Эти ордера не входят в итог проведённых." : "В суммах сверху учтены только проведённые ордера, ликвидированные — нет."}
+        </p>
+      ) : null}
       <DataTable
         rows={exported}
         columns={columns}

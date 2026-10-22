@@ -3,7 +3,7 @@ import { prisma } from "@wedom/db";
 import { buildEqualSchedule, equivalents, mul2, round2, sub2, type Currency } from "@wedom/shared";
 import { todayIso } from "../common/clock";
 import { forRoles, notify, userOfEmployee } from "../common/notify";
-import { postPaymentOrder, rateOnDate, reallocateContract, stamp, writeAudit } from "../common/ledger";
+import { lockNumberSeries, postPaymentOrder, rateOnDate, reallocateContract, stamp, writeAudit } from "../common/ledger";
 import { toPlain } from "../common/plain";
 import { ownedAccount, ownedClient, ownedContract, ownedEmployee, ownedUnit } from "../common/tenant-scope";
 import type { CreateContractDto } from "./create-contract.dto";
@@ -63,6 +63,7 @@ export class ContractsService {
         throw new BadRequestException("Для рассрочки нужен хотя бы один платёж");
       }
       const prefix = `ВД-${signedDate.slice(0, 4)}-`;
+      await lockNumberSeries(tx, `contract:${tenantId}:${prefix}`);
       const used = new Set(
         (await tx.contract.findMany({ where: { tenantId, number: { startsWith: prefix } }, select: { number: true } })).map((row) => row.number),
       );

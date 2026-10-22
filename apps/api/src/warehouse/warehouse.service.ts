@@ -3,7 +3,7 @@ import { prisma } from "@wedom/db";
 import { mul2, round3, round4, sum2 } from "@wedom/shared";
 import { todayIso } from "../common/clock";
 import { newId, newSeqId, nextDocNumber } from "../common/ids";
-import { writeAudit } from "../common/ledger";
+import { lockNumberSeries, writeAudit } from "../common/ledger";
 import { toPlain } from "../common/plain";
 import { ownedProject } from "../common/tenant-scope";
 import type { CreateRequisitionDto } from "./requisition.dto";
@@ -48,6 +48,7 @@ export class WarehouseService {
       await ownedProject(tx, tenantId, body.fromProjectId);
       const stock = await tx.warehouseStock.findFirst({ where: { tenantId, projectId: body.fromProjectId, material } });
       if (body.type !== "purchase" && !stock) throw new BadRequestException("Такого материала нет на складе объекта");
+      await lockNumberSeries(tx, `requisition:${tenantId}`);
       const existing = await tx.requisition.findMany({ where: { tenantId }, select: { number: true } });
       const number = nextDocNumber("ЗС-", existing.map((row) => row.number));
       return tx.requisition.create({
@@ -78,6 +79,13 @@ export class WarehouseService {
       const req = await tx.requisition.findFirst({ where: { id, tenantId }, include: { lines: true } });
       if (!req) throw new NotFoundException("Заявка не найдена");
       if (req.status !== "open") throw new ConflictException("Заявка уже обработана");
+      // Claim the request before reading stock: two sessions that both saw «open» would write the material off twice.
+      // The claim is part of this transaction, so any refusal below rolls it back.
+      const claimed = await tx.requisition.updateMany({
+        where: { id, tenantId, status: "open" },
+        data: { status: "issued", issuedBy: actor },
+      });
+      if (claimed.count === 0) throw new ConflictException("Заявка уже обработана");
 
       if (req.type !== "purchase") {
         for (const line of req.lines) {
@@ -91,8 +99,6 @@ export class WarehouseService {
           }
         }
       }
-
-      await tx.requisition.update({ where: { id }, data: { status: "issued", issuedBy: actor } });
 
       if (req.type !== "purchase") {
         // A destination that names another ЖК of this tenant is a warehouse move; any other label is consumption at the work front.

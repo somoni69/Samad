@@ -14,13 +14,19 @@ export function openPrint(title: string, bodyHtml: string, doc?: PrintDocRef) {
     printHtml(popup, title, bodyHtml);
     return;
   }
-  // With the API on, the PDF comes from the server; any failure (demo ids, API down) falls back to the local HTML form.
+  // With the API on, the PDF comes from the server. A refused export must not print the local form: that would bypass the server's right check.
   fetch(`${API_URL}/documents/${doc.kind}/${encodeURIComponent(doc.id)}?format=pdf`, { credentials: "include" })
-    .then((response) => (response.ok ? response.blob() : Promise.reject(new Error(String(response.status)))))
+    .then((response) => (response.status === 401 || response.status === 403 ? Promise.reject(new Error("denied")) : response.ok ? response.blob() : Promise.reject(new Error(String(response.status)))))
     .then((blob) => {
       popup.location.href = URL.createObjectURL(blob);
     })
-    .catch(() => printHtml(popup, title, bodyHtml));
+    .catch((error: unknown) => {
+      if (error instanceof Error && error.message === "denied") {
+        printHtml(popup, title, "<p>Сервер отказал в выдаче этого документа. Обратитесь к руководителю.</p>");
+        return;
+      }
+      printHtml(popup, title, bodyHtml);
+    });
 }
 
 function printHtml(popup: Window, title: string, bodyHtml: string) {

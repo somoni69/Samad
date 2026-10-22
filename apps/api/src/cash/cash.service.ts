@@ -67,7 +67,9 @@ export class CashService {
       if (order.id.startsWith("cash-inv-")) {
         throw new BadRequestException("Оплата накладной сторнируется вместе с накладной: откройте раздел «Накладные»");
       }
-      await reverseCashOrder(tx, order, text, actor);
+      // Only the session that flipped the order status runs the side effects, so a double click cannot roll back the
+      // housing charge or the payment twice.
+      if (!(await reverseCashOrder(tx, order, text, actor))) alreadyLiquidated("Кассовый ордер");
 
       if (order.paymentId?.startsWith("housing:")) {
         const chargeId = order.paymentId.slice("housing:".length);
@@ -172,7 +174,12 @@ export class CashService {
         throw new BadRequestException(`Недостаточно средств: на счёте ${formatMoney(balance, account.currency)}`);
       }
       if (body.projectId) await ownedProject(tx, tenantId, body.projectId);
-      if (body.categoryId) await ownedCategory(tx, tenantId, body.categoryId);
+      if (body.categoryId) {
+        const category = await ownedCategory(tx, tenantId, body.categoryId);
+        if ((body.type === "income" || body.type === "expense") && category.kind !== body.type) {
+          throw new BadRequestException("Статья не подходит к типу ордера");
+        }
+      }
       if (body.counterpartyId) await ownedCounterparty(tx, tenantId, body.counterpartyId);
 
       const rate = await rateOnDate(tx, tenantId, body.txDate);
@@ -180,7 +187,14 @@ export class CashService {
       if (body.type === "income") {
         await tx.account.update({ where: { id: account.id }, data: { balance: { increment: body.amount } } });
       } else {
-        await tx.account.update({ where: { id: account.id }, data: { balance: { decrement: body.amount } } });
+        // The limit is part of the write itself: a check-then-decrement lets two sessions overdraw the same account.
+        const spent = await tx.account.updateMany({
+          where: { id: account.id, tenantId, balance: { gte: body.amount } },
+          data: { balance: { decrement: body.amount } },
+        });
+        if (spent.count === 0) {
+          throw new BadRequestException(`Недостаточно средств: на счёте ${formatMoney(balance, account.currency)}`);
+        }
       }
       if (target) {
         const incoming = body.type === "exchange" ? (body.currency === "USD" ? eq.tjs : eq.usd) : body.amount;

@@ -2,7 +2,7 @@ import { BadRequestException, ConflictException, Injectable, NotFoundException }
 import { prisma } from "@wedom/db";
 import { formatMoney, payrollNet, round2 } from "@wedom/shared";
 import { todayIso } from "../common/clock";
-import { rateOnDate, stamp, writeAudit } from "../common/ledger";
+import { nextCashNumber, rateOnDate, stamp, writeAudit } from "../common/ledger";
 import { toPlain } from "../common/plain";
 import { ownedAccount, ownedPayrollRow } from "../common/tenant-scope";
 import type { AccruePayrollDto, AdjustPayrollDto, PayPayrollDto } from "./payroll.dto";
@@ -116,8 +116,16 @@ export class PayrollService {
       const balance = Number(account.balance);
       if (balance < net - 0.001) throw new BadRequestException(`Недостаточно средств на счёте: есть ${formatMoney(balance, "TJS")}`);
 
-      await tx.payrollItem.update({ where: { id }, data: { paid: true } });
-      await tx.account.update({ where: { id: account.id }, data: { balance: { decrement: net } } });
+      // Claiming the row is the lock: a second session that races this payout finds paid already set and gets 409.
+      const claimed = await tx.payrollItem.updateMany({ where: { id, paid: false }, data: { paid: true } });
+      if (claimed.count === 0) throw new ConflictException("Строка уже выплачена");
+      const spent = await tx.account.updateMany({
+        where: { id: account.id, tenantId, balance: { gte: net } },
+        data: { balance: { decrement: net } },
+      });
+      if (spent.count === 0) {
+        throw new BadRequestException(`Недостаточно средств на счёте: есть ${formatMoney(balance, "TJS")}`);
+      }
       const after = await tx.account.findUniqueOrThrow({ where: { id: account.id }, select: { balance: true } });
       const rate = await rateOnDate(tx, tenantId, todayIso());
 
@@ -125,7 +133,7 @@ export class PayrollService {
       const cashId = `cash-payr-${row.id}`;
       const order = {
         tenantId,
-        number: `КО-ЗП-${row.employeeId}`,
+        number: await nextCashNumber(tx, tenantId),
         txDate: stamp().slice(0, 10),
         type: "expense",
         accountId: account.id,

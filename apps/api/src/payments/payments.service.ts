@@ -3,6 +3,7 @@ import { prisma } from "@wedom/db";
 import { equivalents, formatMoney, round2, sub2, type Currency } from "@wedom/shared";
 import {
   alreadyLiquidated,
+  nextCashNumber,
   postPaymentOrder,
   rateOnDate,
   reallocateContract,
@@ -55,6 +56,8 @@ export class PaymentsService {
     const result = await prisma.$transaction(async (tx) => {
       const contract = await ownedContract(tx, tenantId, body.contractId);
       if (contract.status === "terminated") throw new ConflictException("Договор расторгнут: платежи не принимаются");
+      // The remaining sum is an aggregate, so two parallel payments could both fit into it. One contract, one writer.
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${contract.id}))`;
       const currency = contract.currency as Currency;
       const paidAgg = await tx.clientPayment.aggregate({
         where: { contractId: contract.id, status: "posted" },
@@ -137,12 +140,42 @@ export class PaymentsService {
       if (order) {
         await reverseCashOrder(tx, order, text, actor);
       } else {
-        // Seeded payments predate the cash-order link: reverse their cash account directly, as the demo does.
+        // Seeded payments predate the cash-order link. Their money still has to leave the account as a document,
+        // otherwise the journal and the balance disagree with no trace of why.
         const account = await tx.account.findFirst({
           where: { tenantId, currency: payment.currency, type: "cash" },
           orderBy: { id: "asc" },
         });
-        if (account) await tx.account.update({ where: { id: account.id }, data: { balance: { decrement: Number(payment.amount) } } });
+        if (account) {
+          const amount = Number(payment.amount);
+          const rate = await rateOnDate(tx, tenantId, payment.paidAt);
+          const eq = equivalents(amount, payment.currency as Currency, rate);
+          await tx.account.update({ where: { id: account.id }, data: { balance: { decrement: amount } } });
+          const after = await tx.account.findUniqueOrThrow({ where: { id: account.id }, select: { balance: true } });
+          await tx.cashTransaction.create({
+            data: {
+              id: newId("cash-storno"),
+              tenantId,
+              number: await nextCashNumber(tx, tenantId),
+              txDate: stamp().slice(0, 10),
+              type: "expense",
+              accountId: account.id,
+              counterAccountId: null,
+              projectId: null,
+              categoryId: null,
+              contractId: payment.contractId,
+              counterpartyId: null,
+              currency: payment.currency,
+              amount,
+              exchangeRate: rate,
+              amountUsd: eq.usd,
+              amountTjs: eq.tjs,
+              balanceAfter: after.balance,
+              purpose: `Сторно платежа ${payment.purpose} без кассового ордера`,
+              status: "posted",
+            },
+          });
+        }
       }
 
       if (payment.contractId) {

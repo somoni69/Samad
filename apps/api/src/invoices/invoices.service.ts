@@ -2,7 +2,7 @@ import { BadRequestException, ConflictException, Injectable, NotFoundException }
 import { prisma, type Prisma } from "@wedom/db";
 import { add2, equivalents, formatMoney, mul2, round2, round3, round4, type Currency } from "@wedom/shared";
 import { newId, newSeqId, nextDocNumber } from "../common/ids";
-import { alreadyLiquidated, nextCashNumber, rateOnDate, reverseCashOrder, writeAudit, writeNotification } from "../common/ledger";
+import { alreadyLiquidated, lockNumberSeries, nextCashNumber, rateOnDate, reverseCashOrder, writeAudit, writeNotification } from "../common/ledger";
 import { toPlain } from "../common/plain";
 import { ownedCounterparty, ownedProject, type Db } from "../common/tenant-scope";
 import type { CreateInvoiceDto, InvoiceLineDto } from "./create-invoice.dto";
@@ -48,6 +48,7 @@ export class InvoicesService {
         throw new BadRequestException(`Недостаточно средств на счёте «${paidAccount.name}»: есть ${formatMoney(Number(paidAccount.balance), currency)}`);
       }
       const categoryId = paidAccount ? await purchaseCategoryId(tx, tenantId) : null;
+      await lockNumberSeries(tx, `invoice:${tenantId}`);
       const existing = await tx.supplierInvoice.findMany({ where: { tenantId }, select: { number: true } });
 
       const invoice = await tx.supplierInvoice.create({
@@ -85,7 +86,14 @@ export class InvoicesService {
       }
 
       if (paidAccount) {
-        await tx.account.update({ where: { id: paidAccount.id }, data: { balance: { decrement: amount } } });
+        // Paying two invoices at once must not spend the same money twice, so the limit is part of the decrement.
+        const spent = await tx.account.updateMany({
+          where: { id: paidAccount.id, tenantId, balance: { gte: amount } },
+          data: { balance: { decrement: amount } },
+        });
+        if (spent.count === 0) {
+          throw new BadRequestException(`Недостаточно средств на счёте «${paidAccount.name}»: есть ${formatMoney(Number(paidAccount.balance), currency)}`);
+        }
         const after = await tx.account.findUniqueOrThrow({ where: { id: paidAccount.id }, select: { balance: true } });
         await tx.cashTransaction.create({
           data: {
@@ -145,6 +153,14 @@ export class InvoicesService {
       if (!invoice) throw new NotFoundException("Накладная не найдена");
       if (invoice.status === "liquidated") alreadyLiquidated("Накладная");
 
+      // Claim the status first: a pre-check that passes in two parallel sessions must not restore the stock twice.
+      // Everything below runs in this transaction, so a later refusal rolls the claim back too.
+      const claimed = await tx.supplierInvoice.updateMany({
+        where: { id, tenantId, status: { not: "liquidated" } },
+        data: { status: "liquidated", liquidationReason: text },
+      });
+      if (claimed.count === 0) alreadyLiquidated("Накладная");
+
       // Nothing is rolled back until every line of the invoice is still on the shelf.
       for (const line of invoice.lines) {
         const stock = await tx.warehouseStock.findFirst({
@@ -156,7 +172,6 @@ export class InvoicesService {
         }
       }
 
-      await tx.supplierInvoice.update({ where: { id }, data: { status: "liquidated", liquidationReason: text } });
       const cashOrder = await tx.cashTransaction.findFirst({ where: { id: `cash-inv-${id}`, tenantId } });
       if (cashOrder) await reverseCashOrder(tx, cashOrder, text, actor);
 

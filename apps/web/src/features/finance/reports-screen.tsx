@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { currentRate, formatDate, formatMoney, formatRate, sum2, type Currency } from "@wedom/shared";
 import { Button, DataTable, FilterBar, KpiGrid, PageHeader, Tabs, type DataColumn } from "@wedom/ui";
+import { useCan } from "@/lib/permissions";
 import { useDemo } from "@/lib/use-demo";
 import { downloadCsv } from "./csv";
 import { Area, Count, Money, Percent, Qty } from "./display";
@@ -49,6 +50,7 @@ const NOTES: Record<ReportTab, string> = {
 
 export function ReportsScreen() {
   const state = useDemo();
+  const can = useCan("reports");
   const [tab, setTab] = useState<ReportTab>("projects");
   const [view, setView] = useState<Currency>("USD");
   const ratePoint = currentRate(state);
@@ -68,7 +70,7 @@ export function ReportsScreen() {
       <PageHeader
         title="Аналитика и отчёты"
         description="Валюта отчёта меняет представление. Если сумма уже есть в этой валюте, показывается она. Иначе сумма умножается или делится на текущий курс покупки доллара."
-        actions={<Button onClick={exportCsv}>CSV</Button>}
+        actions={can.export ? <Button onClick={exportCsv}>CSV</Button> : null}
       />
       <FilterBar>
         <span className="pb-1 text-[12px] text-secondary">Валюта</span>

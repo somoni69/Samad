@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, Injectable } from "@nestjs/common";
 import { prisma } from "@wedom/db";
-import { add2, equivalents, formatMoney, mul2, round2, sub2, sum2 } from "@wedom/shared";
+import { equivalents, formatMoney, mul2, round2, sub2, sum2 } from "@wedom/shared";
 import { todayIso } from "../common/clock";
 import { newId, newSeqId } from "../common/ids";
 import { nextCashNumber, rateOnDate, stamp, writeAudit } from "../common/ledger";
@@ -77,6 +77,7 @@ export class HousingService {
         where: { block: { project: { tenantId }, constructionStatus: "commissioned" }, category: { not: "parking" } },
         select: { id: true, areaSqm: true },
       });
+      if (units.length === 0) throw new BadRequestException("Нет сданных помещений: начислять не за что");
       const result = await tx.housingCharge.createMany({
         data: units.map((unit) => ({
           id: `h-${unit.id}-${body.period}`,
@@ -89,7 +90,6 @@ export class HousingService {
         })),
         skipDuplicates: true,
       });
-      if (units.length === 0) throw new BadRequestException("Нет сданных помещений: начислять не за что");
       if (result.count === 0) throw new BadRequestException("За этот период уже начислено");
       await writeAudit(tx, tenantId, actor, "accrue_housing", "housing", body.period, `${result.count} charges at ${body.tariff}`);
       return { ok: true, created: result.count, skipped: units.length - result.count };
@@ -109,7 +109,13 @@ export class HousingService {
       const eq = equivalents(body.amount, "TJS", rate);
       const categoryId = await housingCategoryId(tx, tenantId);
 
-      await tx.housingCharge.update({ where: { id }, data: { paid: round2(add2(Number(row.paid), body.amount)) } });
+      // The debt limit travels with the write: incrementing only while the charge still has room keeps two
+      // parallel payments from both fitting into the same remainder.
+      const grown = await tx.housingCharge.updateMany({
+        where: { id, paid: { lte: round2(sub2(Number(row.charged), body.amount)) } },
+        data: { paid: { increment: body.amount } },
+      });
+      if (grown.count === 0) throw new BadRequestException(`Сумма больше долга: осталось ${formatMoney(debt, "TJS")}`);
       await tx.account.update({ where: { id: account.id }, data: { balance: { increment: body.amount } } });
       const after = await tx.account.findUniqueOrThrow({ where: { id: account.id }, select: { balance: true } });
       await tx.cashTransaction.create({
