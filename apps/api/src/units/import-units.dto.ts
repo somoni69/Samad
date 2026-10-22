@@ -1,5 +1,5 @@
 import { Type } from "class-transformer";
-import { IsArray, IsIn, IsInt, IsNumber, IsString, ValidateNested } from "class-validator";
+import { IsArray, IsIn, IsInt, IsNumber, IsOptional, IsPositive, IsString, Min, ValidateNested } from "class-validator";
 import type { Currency, UnitCategory } from "@wedom/shared";
 
 const CATEGORIES: UnitCategory[] = ["apartment", "penthouse", "commercial", "parking", "storage"];
@@ -49,4 +49,49 @@ export class ImportUnitsDto {
 export class CreateUnitDto extends ImportUnitRowDto {
   @IsString()
   blockId!: string;
+}
+
+/** Status is missing on purpose: reservation and sale belong to the chess board and the contract. */
+export class UpdateUnitDto {
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  entrance?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  floor?: number;
+
+  @IsOptional()
+  @IsString()
+  unitNumber?: string;
+
+  @IsOptional()
+  @IsIn(CATEGORIES)
+  category?: UnitCategory;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  rooms?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @IsPositive()
+  areaSqm?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0)
+  pricePerSqm?: number;
+
+  @IsOptional()
+  @IsIn(CURRENCIES)
+  currency?: Currency;
 }

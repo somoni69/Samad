@@ -4,7 +4,9 @@ import { useState } from "react";
 import { MIN_PASSWORD, MODULES, NAV_GROUPS, employeeById, ROLE_LABEL, telHref, type Role } from "@wedom/shared";
 import { Badge, Button, Checkbox, DataTable, KpiGrid, Modal, PageHeader, Panel, SelectField, Tabs, TextField, type DataColumn } from "@wedom/ui";
 import { ACTIONS, cellOf, usePermissions, type ActionId, type PermissionMatrix } from "@/lib/permissions";
-import { refreshPermissions } from "@/lib/api-sync";
+import { apiDelete, apiPatch, apiPost, reasonOf } from "@/lib/api-client";
+import { refreshDomains, refreshPermissions } from "@/lib/api-sync";
+import { useDataMode } from "@/lib/data-mode";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
 
 type UserRow = {
@@ -14,6 +16,7 @@ type UserRow = {
   email: string;
   phone: string;
   role: string;
+  roleKey: Role;
   active: boolean;
 };
 
@@ -67,9 +70,11 @@ const COLUMNS: DataColumn<UserRow>[] = [
 export default function UsersPage() {
   const state = useDemo();
   const perms = usePermissions();
+  const live = useDataMode() === "live";
   const allowed = perms.canView(state.role, "users");
   const mayEdit = perms.can(state.role, "users", "edit");
-  const [open, setOpen] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const [editing, setEditing] = useState<UserRow | null>(null);
   const [tab, setTab] = useState("staff");
   const rows: UserRow[] = state.users.map((user) => {
     const employee = employeeById(state, user.employeeId);
@@ -80,6 +85,7 @@ export default function UsersPage() {
       email: user.email,
       phone: user.phone,
       role: ROLE_LABEL[user.role],
+      roleKey: user.role,
       active: user.active,
     };
   });
@@ -88,10 +94,14 @@ export default function UsersPage() {
     <>
       <PageHeader
         title="Пользователи и роли"
-        description="Сотрудники, у которых есть вход в систему, и их роли."
+        description={
+          live && mayEdit
+            ? "Сотрудники, у которых есть вход в систему, и их роли. Клик по строке открывает учётную запись."
+            : "Сотрудники, у которых есть вход в систему, и их роли."
+        }
         actions={
           perms.can(state.role, "users", "create") ? (
-            <Button variant="primary" onClick={() => setOpen(true)}>
+            <Button variant="primary" onClick={() => setCreating(true)}>
               + Пользователь
             </Button>
           ) : null
@@ -108,8 +118,29 @@ export default function UsersPage() {
             value={tab}
             onChange={setTab}
           />
-          {tab === "matrix" ? <RoleMatrix editable={mayEdit} /> : <DataTable exportName="users" rows={rows} columns={COLUMNS} getRowId={(row) => row.id} empty="Нет пользователей" />}
-          {open ? <UserModal onClose={() => setOpen(false)} /> : null}
+          {tab === "matrix" ? (
+            <RoleMatrix editable={mayEdit} />
+          ) : (
+            <DataTable
+              exportName="users"
+              rows={rows}
+              columns={COLUMNS}
+              getRowId={(row) => row.id}
+              empty="Нет пользователей"
+              onRowClick={live && mayEdit && tab === "staff" ? (row) => setEditing(row) : undefined}
+            />
+          )}
+          {creating || editing ? (
+            <UserModal
+              key={editing?.id ?? "new"}
+              user={editing}
+              isSelf={editing !== null && editing.id === state.sessionUserId}
+              onClose={() => {
+                setCreating(false);
+                setEditing(null);
+              }}
+            />
+          ) : null}
         </>
       ) : (
         <Panel className="px-4 py-6 text-[13px] text-secondary">Нет прав на этот раздел. Их выдаёт директор во вкладке «Права ролей».</Panel>
@@ -243,65 +274,183 @@ function RoleMatrix({ editable }: { editable: boolean }) {
     </div>
   );
 }
-function UserModal({ onClose }: { onClose: () => void }) {
+function UserModal({ user, isSelf, onClose }: { user: UserRow | null; isSelf: boolean; onClose: () => void }) {
   const actions = useDemoActions();
-  const [fullName, setFullName] = useState("");
-  const [email, setEmail] = useState("");
-  const [phone, setPhone] = useState("");
-  const [role, setRole] = useState<Role>("sales_manager");
+  const [fullName, setFullName] = useState(user?.name ?? "");
+  const [email, setEmail] = useState(user?.email ?? "");
+  const [phone, setPhone] = useState(user?.phone ?? "");
+  const [role, setRole] = useState<Role>(user?.roleKey ?? "sales_manager");
+  const [active, setActive] = useState(user?.active ?? true);
   const [position, setPosition] = useState("");
   const [password, setPassword] = useState("");
   const [saving, setSaving] = useState(false);
+  const [resetting, setResetting] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [note, setNote] = useState("");
   const [error, setError] = useState("");
 
+  function close() {
+    setError("");
+    onClose();
+  }
+
   async function submit() {
-    if (saving) return;
-    setSaving(true);
-    const result = await actions.addUser({ fullName, email, phone, role, position, password });
-    setSaving(false);
-    if (!result.ok) {
-      setError(result.reason);
+    if (saving || deleting || resetting) return;
+    if (!email.trim()) {
+      setError("Укажите почту для входа.");
       return;
     }
-    onClose();
+    setSaving(true);
+    setError("");
+    try {
+      if (user) {
+        await apiPatch(`/users/${encodeURIComponent(user.id)}`, { email: email.trim(), phone: phone.trim(), role, active });
+        await refreshDomains(["people"]);
+      } else {
+        const result = await actions.addUser({ fullName: fullName.trim(), email: email.trim(), phone: phone.trim(), role, position: position.trim(), password });
+        if (!result.ok) {
+          setError(result.reason);
+          setSaving(false);
+          return;
+        }
+      }
+      onClose();
+    } catch (reason) {
+      setError(reasonOf(reason));
+      setSaving(false);
+    }
+  }
+
+  async function resetPassword() {
+    if (!user || resetting) return;
+    if (password.length < MIN_PASSWORD) {
+      setError(`Пароль должен быть не короче ${MIN_PASSWORD} символов`);
+      return;
+    }
+    setResetting(true);
+    setError("");
+    try {
+      await apiPost(`/users/${encodeURIComponent(user.id)}/password`, { password });
+      setPassword("");
+      setNote("Пароль обновлён; все входы этого пользователя завершены.");
+    } catch (reason) {
+      setError(reasonOf(reason));
+    }
+    setResetting(false);
+  }
+
+  async function remove() {
+    if (!user) return;
+    setDeleting(true);
+    setError("");
+    try {
+      await apiDelete(`/users/${encodeURIComponent(user.id)}`);
+      await refreshDomains(["people"]);
+      onClose();
+    } catch (reason) {
+      setError(reasonOf(reason));
+      setConfirmDelete(false);
+      setDeleting(false);
+    }
   }
 
   return (
     <Modal
       open
-      title="Новый пользователь"
-      onClose={onClose}
+      title={user ? `Учётная запись · ${user.name}` : "Новый пользователь"}
+      onClose={close}
       footer={
-        <>
-          <Button onClick={onClose}>Отмена</Button>
-          <Button variant="primary" disabled={saving} onClick={submit}>
-            {saving ? "Сохраняю…" : "Сохранить"}
-          </Button>
-        </>
+        user && confirmDelete ? (
+          <>
+            <span className="mr-auto text-[12px] text-bad-ink">Вход будет удалён, карточка сотрудника останется в штате.</span>
+            <Button onClick={() => setConfirmDelete(false)} disabled={deleting}>
+              Отмена
+            </Button>
+            <Button variant="danger" onClick={remove} disabled={deleting}>
+              {deleting ? "Удаляю…" : "Удалить безвозвратно"}
+            </Button>
+          </>
+        ) : (
+          <>
+            {user && !isSelf ? (
+              <span className="mr-auto">
+                <Button variant="danger" onClick={() => setConfirmDelete(true)} disabled={saving || resetting}>
+                  Удалить вход
+                </Button>
+              </span>
+            ) : null}
+            <Button onClick={close} disabled={deleting}>
+              Отмена
+            </Button>
+            <Button variant="primary" disabled={saving || deleting || resetting} onClick={submit}>
+              {saving ? "Сохраняю…" : "Сохранить"}
+            </Button>
+          </>
+        )
       }
     >
       <div className="grid gap-3">
-        <TextField label="ФИО" value={fullName} onChange={(event) => setFullName(event.target.value)} autoFocus />
+        {user ? null : <TextField label="ФИО" value={fullName} onChange={(event) => setFullName(event.target.value)} autoFocus />}
         <TextField label="Почта" value={email} onChange={(event) => setEmail(event.target.value)} autoComplete="off" />
         <div className="grid gap-3 sm:grid-cols-2">
           <TextField label="Телефон" className="num" value={phone} onChange={(event) => setPhone(event.target.value)} placeholder="+992" />
-          <TextField label="Должность" value={position} onChange={(event) => setPosition(event.target.value)} />
+          {user ? null : <TextField label="Должность" value={position} onChange={(event) => setPosition(event.target.value)} />}
         </div>
-        <SelectField label="Роль" value={role} onChange={(event) => setRole(event.target.value as Role)}>
-          {ROLES.map((item) => (
-            <option key={item} value={item}>
-              {ROLE_LABEL[item]}
-            </option>
-          ))}
-        </SelectField>
-        <TextField
-          label="Пароль для входа"
-          type="password"
-          value={password}
-          onChange={(event) => setPassword(event.target.value)}
-          autoComplete="new-password"
-          hint={`Не короче ${MIN_PASSWORD} символов. Сотрудник сможет сменить его в меню профиля.`}
-        />
+        {user ? (
+          <>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <SelectField label="Роль" value={role} disabled={isSelf} onChange={(event) => setRole(event.target.value as Role)}>
+                {ROLES.map((item) => (
+                  <option key={item} value={item}>
+                    {ROLE_LABEL[item]}
+                  </option>
+                ))}
+              </SelectField>
+              <div className="flex items-end pb-1">
+                <Checkbox label="Доступ разрешён" checked={active} disabled={isSelf} onChange={setActive} />
+              </div>
+            </div>
+            <div className="border-t border-line pt-3">
+              <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
+                <TextField
+                  label="Новый пароль"
+                  type="password"
+                  value={password}
+                  onChange={(event) => setPassword(event.target.value)}
+                  autoComplete="new-password"
+                  hint={`Не короче ${MIN_PASSWORD} символов. Все активные сессии этого пользователя будут завершены.`}
+                />
+                <Button disabled={resetting || password.length < MIN_PASSWORD} onClick={resetPassword}>
+                  {resetting ? "Меняю…" : "Сменить пароль"}
+                </Button>
+              </div>
+            </div>
+            {isSelf ? <p className="text-[12px] text-muted">Это ваш аккаунт: роль и доступ меняет другой директор.</p> : null}
+            <p className="text-[12px] leading-5 text-secondary">
+              Почта и телефон общий с карточкой сотрудника в «Сотрудниках». Роль применяется сразу, без перезахода.
+            </p>
+          </>
+        ) : (
+          <>
+            <SelectField label="Роль" value={role} onChange={(event) => setRole(event.target.value as Role)}>
+              {ROLES.map((item) => (
+                <option key={item} value={item}>
+                  {ROLE_LABEL[item]}
+                </option>
+              ))}
+            </SelectField>
+            <TextField
+              label="Пароль для входа"
+              type="password"
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              autoComplete="new-password"
+              hint={`Не короче ${MIN_PASSWORD} символов. Сотрудник сможет сменить его в меню профиля.`}
+            />
+          </>
+        )}
+        {note ? <p className="text-[12px] text-ink">{note}</p> : null}
         {error ? (
           <p className="text-[12px] text-bad-ink" role="alert">
             {error}

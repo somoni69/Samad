@@ -1,7 +1,7 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Param, Post } from "@nestjs/common";
+import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Patch, Post } from "@nestjs/common";
 import { CurrentUser, type AuthUser } from "../auth/auth-user";
 import { RequirePermission } from "../auth/require-permission.decorator";
-import { CreateUnitDto, ImportUnitsDto } from "./import-units.dto";
+import { CreateUnitDto, ImportUnitsDto, UpdateUnitDto } from "./import-units.dto";
 import { UnitsService } from "./units.service";
 
 @Controller("units")
@@ -25,6 +25,18 @@ export class UnitsController {
   @RequirePermission("chess", "edit")
   book(@Param("id") id: string, @CurrentUser() user: AuthUser) {
     return this.units.book(user.tenantId, id);
+  }
+
+  @Patch(":id")
+  @RequirePermission("projects", "edit")
+  update(@Param("id") id: string, @Body() body: UpdateUnitDto, @CurrentUser() user: AuthUser) {
+    return this.units.update(user.tenantId, id, body, user.name);
+  }
+
+  @Delete(":id")
+  @RequirePermission("projects", "edit")
+  remove(@Param("id") id: string, @CurrentUser() user: AuthUser) {
+    return this.units.remove(user.tenantId, id, user.name);
   }
 
   @Post("import")

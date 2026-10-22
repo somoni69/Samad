@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Param, Post } from "@nestjs/common";
+import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Patch, Post } from "@nestjs/common";
 import { CurrentUser, type AuthUser } from "../auth/auth-user";
 import { RequirePermission } from "../auth/require-permission.decorator";
 import { ProjectsService } from "./projects.service";
@@ -10,6 +10,8 @@ import {
   PlannedBudgetDto,
   SetForemanDto,
   ShowProgressDto,
+  UpdateBlockDto,
+  UpdateProjectDto,
 } from "./structure.dto";
 
 @Controller("projects")
@@ -38,6 +40,30 @@ export class ProjectsController {
   @RequirePermission("projects", "create")
   addBlock(@Param("id") id: string, @Body() body: CreateBlockDto, @CurrentUser() user: AuthUser) {
     return this.projects.addBlock(user.tenantId, id, body, user.name);
+  }
+
+  @Patch("blocks/:id")
+  @RequirePermission("projects", "edit")
+  updateBlock(@Param("id") id: string, @Body() body: UpdateBlockDto, @CurrentUser() user: AuthUser) {
+    return this.projects.updateBlock(user.tenantId, id, body, user.name);
+  }
+
+  @Delete("blocks/:id")
+  @RequirePermission("projects", "edit")
+  removeBlock(@Param("id") id: string, @CurrentUser() user: AuthUser) {
+    return this.projects.removeBlock(user.tenantId, id, user.name);
+  }
+
+  @Patch(":id")
+  @RequirePermission("projects", "edit")
+  updateProject(@Param("id") id: string, @Body() body: UpdateProjectDto, @CurrentUser() user: AuthUser) {
+    return this.projects.updateProject(user.tenantId, id, body, user.name);
+  }
+
+  @Delete(":id")
+  @RequirePermission("projects", "edit")
+  removeProject(@Param("id") id: string, @CurrentUser() user: AuthUser) {
+    return this.projects.removeProject(user.tenantId, id, user.name);
   }
 
   @Post("blocks/:id/verify")

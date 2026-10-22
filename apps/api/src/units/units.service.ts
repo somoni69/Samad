@@ -2,7 +2,7 @@ import { ConflictException, Injectable } from "@nestjs/common";
 import { prisma } from "@wedom/db";
 import { newId } from "../common/ids";
 import { toPlain } from "../common/plain";
-import type { ImportUnitsDto, ImportUnitRowDto } from "./import-units.dto";
+import type { ImportUnitsDto, ImportUnitRowDto, UpdateUnitDto } from "./import-units.dto";
 import { writeAudit } from "../common/ledger";
 import { ownedBlock, ownedUnit } from "../common/tenant-scope";
 
@@ -32,6 +32,60 @@ export class UnitsService {
       });
       await writeAudit(tx, tenantId, actor, "add_unit", "unit", row.id, row.unitNumber);
       return toPlain(row);
+    });
+  }
+
+  /** A contracted unit keeps its printed number, area and price: the contract total is derived from them. */
+  async update(tenantId: string, id: string, body: UpdateUnitDto, actor: string): Promise<unknown> {
+    return prisma.$transaction(async (tx) => {
+      const unit = await ownedUnit(tx, tenantId, id);
+      const unitNumber = body.unitNumber?.trim() ?? unit.unitNumber;
+      const areaSqm = body.areaSqm ?? Number(unit.areaSqm);
+      const pricePerSqm = body.pricePerSqm ?? Number(unit.pricePerSqm);
+      const currency = body.currency ?? unit.currency;
+      const printed = unitNumber !== unit.unitNumber || areaSqm !== Number(unit.areaSqm) || pricePerSqm !== Number(unit.pricePerSqm) || currency !== unit.currency;
+      if (printed) {
+        const contracts = await tx.contract.count({ where: { unitId: id } });
+        if (contracts > 0) throw new ConflictException("По помещению есть договор: номер, площадь и цена правятся только через него");
+      }
+      if (unitNumber !== unit.unitNumber) {
+        const clash = await tx.unit.findFirst({ where: { blockId: unit.blockId, unitNumber, id: { not: id } }, select: { id: true } });
+        if (clash) throw new ConflictException(`Помещение №${unitNumber} уже есть в этом блоке`);
+      }
+      const row = await tx.unit.update({
+        where: { id },
+        data: {
+          ...(body.entrance !== undefined ? { entrance: body.entrance } : {}),
+          ...(body.floor !== undefined ? { floor: body.floor } : {}),
+          unitNumber,
+          ...(body.category !== undefined ? { category: body.category } : {}),
+          ...(body.rooms !== undefined ? { rooms: body.rooms } : {}),
+          areaSqm,
+          pricePerSqm,
+          currency,
+        },
+      });
+      await writeAudit(tx, tenantId, actor, "update_unit", "unit", id, row.unitNumber);
+      return toPlain(row);
+    });
+  }
+
+  /** Nothing that carries money or a resident request may outlive the unit: those rows store only a unitId. */
+  async remove(tenantId: string, id: string, actor: string): Promise<unknown> {
+    return prisma.$transaction(async (tx) => {
+      const unit = await ownedUnit(tx, tenantId, id);
+      const blockers: [string, Promise<number>][] = [
+        ["договор", tx.contract.count({ where: { unitId: id } })],
+        ["платежи", tx.clientPayment.count({ where: { unitId: id } })],
+        ["начисления ЖКХ", tx.housingCharge.count({ where: { unitId: id } })],
+        ["заявки жильцов", tx.housingRequest.count({ where: { unitId: id } })],
+      ];
+      const counts = await Promise.all(blockers.map(([, count]) => count));
+      const labels = blockers.map(([label], index) => (counts[index] > 0 ? label : null)).filter(Boolean);
+      if (labels.length > 0) throw new ConflictException(`По помещению есть ${labels.join(", ")}: удаление невозможно`);
+      await tx.unit.delete({ where: { id } });
+      await writeAudit(tx, tenantId, actor, "delete_unit", "unit", id, unit.unitNumber);
+      return { id };
     });
   }
 

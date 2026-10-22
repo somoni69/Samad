@@ -4,7 +4,8 @@ import { MODULES } from "@wedom/shared";
 import { newId } from "../common/ids";
 import { writeAudit } from "../common/ledger";
 import { toPlain } from "../common/plain";
-import type { CreateSmsTemplateDto, UpdateRuleDto } from "./settings.dto";
+import { ownedSmsTemplate, type Db } from "../common/tenant-scope";
+import type { CreateSmsTemplateDto, UpdateRuleDto, UpdateSmsTemplateDto } from "./settings.dto";
 
 const DEFAULT_RULES = [
   { eventType: "payment_liquidated", thresholdUsd: null, notifyInApp: true, notifyWhatsapp: true, notifyTelegram: true },
@@ -21,6 +22,16 @@ const DEFAULT_TEMPLATES = [
   { name: "Приглашение в кабинет", channel: "whatsapp", body: "{client_name}, ваш кабинет покупателя: {lk_url}" },
 ] as const;
 
+/** Deleting the last template must not resurrect the defaults, so the bootstrap is remembered per tenant. */
+const SMS_SEED_KEY = "sms_templates_seeded";
+
+const markTemplatesSeeded = (db: Db, tenantId: string) =>
+  db.appRecord.upsert({
+    where: { tenantId_kind_key: { tenantId, kind: "settings", key: SMS_SEED_KEY } },
+    update: {},
+    create: { id: `ar-${tenantId}-sms-seeded`, tenantId, kind: "settings", key: SMS_SEED_KEY, data: { seeded: true } },
+  });
+
 @Injectable()
 export class SettingsService {
   /**
@@ -28,9 +39,13 @@ export class SettingsService {
    * next read; deterministic ids keep the bootstrap idempotent under parallel requests.
    */
   private async ensureDefaults(tenantId: string): Promise<void> {
-    const [rules, templates] = await Promise.all([
+    const [rules, templates, seeded] = await Promise.all([
       prisma.alertRule.count({ where: { tenantId } }),
       prisma.smsTemplate.count({ where: { tenantId } }),
+      prisma.appRecord.findUnique({
+        where: { tenantId_kind_key: { tenantId, kind: "settings", key: SMS_SEED_KEY } },
+        select: { id: true },
+      }),
     ]);
     if (rules === 0) {
       await prisma.alertRule.createMany({
@@ -47,7 +62,11 @@ export class SettingsService {
         skipDuplicates: true,
       });
     }
-    if (templates === 0) {
+    if (templates > 0) {
+      if (!seeded) await markTemplatesSeeded(prisma, tenantId);
+      return;
+    }
+    if (!seeded) {
       await prisma.smsTemplate.createMany({
         data: DEFAULT_TEMPLATES.map((template, index) => ({
           id: `sms-${tenantId}-${index + 1}`,
@@ -58,6 +77,7 @@ export class SettingsService {
         })),
         skipDuplicates: true,
       });
+      await markTemplatesSeeded(prisma, tenantId);
     }
   }
 
@@ -110,6 +130,33 @@ export class SettingsService {
       const row = await tx.smsTemplate.create({ data: { id: newId("sms"), tenantId, name: body.name, channel: body.channel, body: body.body } });
       await writeAudit(tx, tenantId, actor, "add_sms_template", "sms_template", row.id, row.name);
       return toPlain(row);
+    });
+  }
+
+  async updateSmsTemplate(tenantId: string, id: string, body: UpdateSmsTemplateDto, actor: string): Promise<unknown> {
+    return prisma.$transaction(async (tx) => {
+      await ownedSmsTemplate(tx, tenantId, id);
+      const row = await tx.smsTemplate.update({
+        where: { id },
+        data: {
+          ...(body.name !== undefined ? { name: body.name } : {}),
+          ...(body.channel !== undefined ? { channel: body.channel } : {}),
+          ...(body.body !== undefined ? { body: body.body } : {}),
+        },
+      });
+      await writeAudit(tx, tenantId, actor, "update_sms_template", "sms_template", id, row.name);
+      return toPlain(row);
+    });
+  }
+
+  /** Nothing references a template, so the seeded defaults are as removable as a custom one. */
+  async removeSmsTemplate(tenantId: string, id: string, actor: string): Promise<unknown> {
+    return prisma.$transaction(async (tx) => {
+      const template = await ownedSmsTemplate(tx, tenantId, id);
+      await tx.smsTemplate.delete({ where: { id } });
+      await markTemplatesSeeded(tx, tenantId);
+      await writeAudit(tx, tenantId, actor, "delete_sms_template", "sms_template", id, template.name);
+      return { id };
     });
   }
 }

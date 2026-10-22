@@ -20,6 +20,7 @@ import {
   ownedCategory,
   ownedCounterparty,
   ownedProject,
+  ownedRate,
   tenantUnitIds,
 } from "../common/tenant-scope";
 import type {
@@ -30,10 +31,16 @@ import type {
   UpdateAccountDto,
   UpdateCashDto,
   UpdateCategoryDto,
+  UpdateRateDto,
 } from "./cash.dto";
 import { toPlain } from "../common/plain";
 
 type CashAccount = Awaited<ReturnType<typeof ownedAccount>>;
+
+/** The sell quote is always the mirror of the buy one, to 4 decimals, with the demo floor for absurd inputs. */
+function sellOf(buy: number): number {
+  return round2(1 / buy) === 0 ? 0.09 : round2(10000 / buy) / 10000;
+}
 
 @Injectable()
 export class CashService {
@@ -226,7 +233,7 @@ export class CashService {
   async addRate(tenantId: string, body: CreateRateDto, actor: string, email: string): Promise<unknown> {
     const buy = body.buyUsdToTjs;
     if (!(buy > 0)) throw new BadRequestException("Курс должен быть больше нуля");
-    const sell = round2(1 / buy) === 0 ? 0.09 : round2(10000 / buy) / 10000;
+    const sell = sellOf(buy);
     const result = await prisma.$transaction(async (tx) => {
       const id = `fx-${Date.now().toString(36)}`;
       const row = await tx.exchangeRate.create({
@@ -236,6 +243,34 @@ export class CashService {
       return row;
     });
     return toPlain(result);
+  }
+
+  async updateRate(tenantId: string, id: string, body: UpdateRateDto, actor: string): Promise<unknown> {
+    const buy = body.buyUsdToTjs;
+    if (buy === undefined) throw new BadRequestException("Нужен новый курс");
+    if (!(buy > 0)) throw new BadRequestException("Курс должен быть больше нуля");
+    const result = await prisma.$transaction(async (tx) => {
+      await ownedRate(tx, tenantId, id);
+      const row = await tx.exchangeRate.update({ where: { id }, data: { buyUsdToTjs: buy, sellTjsToUsd: sellOf(buy) } });
+      await writeAudit(tx, tenantId, actor, "update_rate", "rate", id, String(buy));
+      return row;
+    });
+    return toPlain(result);
+  }
+
+  /** Documents already posted carry their own snapshot, but removing the live quote would price the next one wrongly. */
+  async removeRate(tenantId: string, id: string, actor: string): Promise<unknown> {
+    return prisma.$transaction(async (tx) => {
+      const rate = await ownedRate(tx, tenantId, id);
+      const live = await tx.exchangeRate.findFirst({
+        where: { tenantId, effectiveFrom: { lte: `${stamp().slice(0, 10)}T23:59:59` } },
+        orderBy: [{ effectiveFrom: "desc" }, { id: "desc" }],
+      });
+      if (live?.id === id) throw new ConflictException("Действующий курс удалить нельзя — измените его или внесите новый");
+      await tx.exchangeRate.delete({ where: { id } });
+      await writeAudit(tx, tenantId, actor, "delete_rate", "rate", id, rate.effectiveFrom);
+      return { id };
+    });
   }
 
   async addAccount(tenantId: string, body: CreateAccountDto, actor: string): Promise<unknown> {

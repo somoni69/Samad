@@ -4,6 +4,9 @@ import { useState } from "react";
 import { currentRate, formatDateTime, formatRate, type ExchangeRate } from "@wedom/shared";
 import { Button, DataTable, FilterBar, KpiGrid, Modal, NumberField, PageHeader, PeriodFilter, Tabs, type DataColumn } from "@wedom/ui";
 import { parseDecimal } from "@/features/directories/parse";
+import { apiDelete, apiPatch, reasonOf } from "@/lib/api-client";
+import { refreshDomains } from "@/lib/api-sync";
+import { useDataMode } from "@/lib/data-mode";
 import { useCan } from "@/lib/permissions";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
 
@@ -51,7 +54,9 @@ const COLUMNS: DataColumn<RateRow>[] = [
 export default function ExchangeRatesPage() {
   const state = useDemo();
   const can = useCan("exchangerates");
-  const [open, setOpen] = useState(false);
+  const live = useDataMode() === "live";
+  const [creating, setCreating] = useState(false);
+  const [editing, setEditing] = useState<ExchangeRate | null>(null);
   const [tab, setTab] = useState("all");
   const [range, setRange] = useState({ from: "", to: "" });
   const latest = currentRate(state);
@@ -66,10 +71,14 @@ export default function ExchangeRatesPage() {
     <>
       <PageHeader
         title="Курс валют"
-        description="Новый курс применяется только к новым операциям."
+        description={
+          live && can.edit
+            ? "Новый курс применяется только к новым операциям. Клик по строке открывает запись для правки."
+            : "Новый курс применяется только к новым операциям."
+        }
         actions={
           can.create ? (
-            <Button variant="primary" onClick={() => setOpen(true)}>
+            <Button variant="primary" onClick={() => setCreating(true)}>
               + Курс
             </Button>
           ) : null
@@ -94,51 +103,131 @@ export default function ExchangeRatesPage() {
       <FilterBar>
         <PeriodFilter today={state.today} from={range.from} to={range.to} onChange={setRange} />
       </FilterBar>
-      <DataTable exportName={can.export ? "exchangerates" : undefined} rows={rows} columns={COLUMNS} getRowId={(row) => row.id} empty="Нет курсов" />
-      {open ? <RateModal onClose={() => setOpen(false)} /> : null}
+      <DataTable
+        exportName={can.export ? "exchangerates" : undefined}
+        rows={rows}
+        columns={COLUMNS}
+        getRowId={(row) => row.id}
+        empty="Нет курсов"
+        onRowClick={live && can.edit ? (row) => setEditing(row) : undefined}
+      />
+      {creating || editing ? (
+        <RateModal
+          key={editing?.id ?? "new"}
+          rate={editing}
+          isCurrent={editing !== null && editing.id === latest?.id}
+          onClose={() => {
+            setCreating(false);
+            setEditing(null);
+          }}
+        />
+      ) : null}
     </>
   );
 }
 
-function RateModal({ onClose }: { onClose: () => void }) {
+function RateModal({ rate, isCurrent, onClose }: { rate: ExchangeRate | null; isCurrent: boolean; onClose: () => void }) {
   const actions = useDemoActions();
-  const [buy, setBuy] = useState("");
+  const [buy, setBuy] = useState(rate ? String(rate.buyUsdToTjs) : "");
   const [saving, setSaving] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [error, setError] = useState("");
 
+  function close() {
+    setError("");
+    onClose();
+  }
+
   async function submit() {
-    if (saving) return;
+    if (saving || deleting) return;
     const buyUsdToTjs = parseDecimal(buy);
     if (buyUsdToTjs == null || buyUsdToTjs <= 0) {
       setError("Укажите курс покупки больше нуля.");
       return;
     }
     setSaving(true);
-    const result = await actions.addExchangeRate(buyUsdToTjs);
-    setSaving(false);
-    if (!result.ok) {
-      setError(result.reason);
-      return;
+    setError("");
+    try {
+      if (rate) {
+        await apiPatch(`/cash/rates/${encodeURIComponent(rate.id)}`, { buyUsdToTjs });
+        await refreshDomains(["cash"]);
+      } else {
+        const result = await actions.addExchangeRate(buyUsdToTjs);
+        if (!result.ok) {
+          setError(result.reason);
+          setSaving(false);
+          return;
+        }
+      }
+      onClose();
+    } catch (reason) {
+      setError(reasonOf(reason));
+      setSaving(false);
     }
-    onClose();
+  }
+
+  async function remove() {
+    if (!rate) return;
+    setDeleting(true);
+    setError("");
+    try {
+      await apiDelete(`/cash/rates/${encodeURIComponent(rate.id)}`);
+      await refreshDomains(["cash"]);
+      onClose();
+    } catch (reason) {
+      setError(reasonOf(reason));
+      setConfirmDelete(false);
+      setDeleting(false);
+    }
   }
 
   return (
     <Modal
       open
-      title="Новый курс"
-      onClose={onClose}
+      title={rate ? "Курс" : "Новый курс"}
+      onClose={close}
       footer={
-        <>
-          <Button onClick={onClose}>Отмена</Button>
-          <Button variant="primary" disabled={saving} onClick={submit}>
-            {saving ? "Сохраняю…" : "Сохранить"}
-          </Button>
-        </>
+        rate && confirmDelete ? (
+          <>
+            <span className="mr-auto text-[12px] text-bad-ink">Запись курса будет удалена без возможности восстановления.</span>
+            <Button onClick={() => setConfirmDelete(false)} disabled={deleting}>
+              Отмена
+            </Button>
+            <Button variant="danger" onClick={remove} disabled={deleting}>
+              {deleting ? "Удаляю…" : "Удалить безвозвратно"}
+            </Button>
+          </>
+        ) : (
+          <>
+            {rate ? (
+              <span className="mr-auto">
+                <Button variant="danger" onClick={() => setConfirmDelete(true)} disabled={saving || isCurrent}>
+                  Удалить курс
+                </Button>
+              </span>
+            ) : null}
+            <Button onClick={close} disabled={deleting}>
+              Отмена
+            </Button>
+            <Button variant="primary" disabled={saving || deleting} onClick={submit}>
+              {saving ? "Сохраняю…" : "Сохранить"}
+            </Button>
+          </>
+        )
       }
     >
       <div className="grid gap-3">
         <NumberField label="Покупка USD→TJS" value={buy} onChange={(event) => setBuy(event.target.value)} autoFocus />
+        {rate ? (
+          <p className="text-[12px] leading-5 text-secondary">
+            Внесён <span className="num">{formatDateTime(rate.effectiveFrom)}</span>, продажа считается автоматически:{" "}
+            <span className="num">{formatRate(rate.sellTjsToUsd)}</span>.{" "}
+            {isCurrent
+              ? "Это действующий курс: удалить его нельзя — измените значение или внесите новый."
+              : "Документы хранят свой курс, поэтому архивную запись можно удалить."}
+          </p>
+        ) : null}
         {error ? <p className="text-[12px] text-bad-ink" role="alert">{error}</p> : null}
       </div>
     </Modal>

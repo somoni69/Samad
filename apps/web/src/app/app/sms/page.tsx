@@ -3,6 +3,9 @@
 import { useState } from "react";
 import type { SmsTemplate } from "@wedom/shared";
 import { Button, DataTable, KpiGrid, Modal, PageHeader, Panel, SelectField, TextArea, TextField, type DataColumn } from "@wedom/ui";
+import { apiDelete, apiPatch, reasonOf } from "@/lib/api-client";
+import { refreshDomains } from "@/lib/api-sync";
+import { useDataMode } from "@/lib/data-mode";
 import { useCan } from "@/lib/permissions";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
 
@@ -51,17 +54,19 @@ const COLUMNS: DataColumn<SmsRow>[] = [
 export default function SmsPage() {
   const state = useDemo();
   const can = useCan("sms");
-  const [open, setOpen] = useState(false);
+  const live = useDataMode() === "live";
+  const [creating, setCreating] = useState(false);
+  const [editing, setEditing] = useState<SmsTemplate | null>(null);
   const rows = state.smsTemplates.map((row, index) => ({ ...row, n: index + 1 }));
 
   return (
     <>
       <PageHeader
         title="SMS шаблоны"
-        description="Тексты для SMS и WhatsApp."
+        description={live && can.edit ? "Тексты для SMS и WhatsApp. Клик по строке открывает шаблон для правки." : "Тексты для SMS и WhatsApp."}
         actions={
           can.create ? (
-            <Button variant="primary" onClick={() => setOpen(true)}>
+            <Button variant="primary" onClick={() => setCreating(true)}>
               + Шаблон
             </Button>
           ) : null
@@ -76,48 +81,118 @@ export default function SmsPage() {
           </span>
         ))}
       </Panel>
-      <DataTable exportName={can.export ? "sms" : undefined} rows={rows} columns={COLUMNS} getRowId={(row) => row.id} empty="Нет шаблонов" />
-      {open ? <SmsModal onClose={() => setOpen(false)} /> : null}
+      <DataTable
+        exportName={can.export ? "sms" : undefined}
+        rows={rows}
+        columns={COLUMNS}
+        getRowId={(row) => row.id}
+        empty="Нет шаблонов"
+        onRowClick={live && can.edit ? (row) => setEditing(row) : undefined}
+      />
+      {creating || editing ? (
+        <SmsModal
+          key={editing?.id ?? "new"}
+          template={editing}
+          onClose={() => {
+            setCreating(false);
+            setEditing(null);
+          }}
+        />
+      ) : null}
     </>
   );
 }
 
-function SmsModal({ onClose }: { onClose: () => void }) {
+function SmsModal({ template, onClose }: { template: SmsTemplate | null; onClose: () => void }) {
   const actions = useDemoActions();
-  const [name, setName] = useState("");
-  const [channel, setChannel] = useState<Channel>("sms");
-  const [body, setBody] = useState("");
+  const [name, setName] = useState(template?.name ?? "");
+  const [channel, setChannel] = useState<Channel>(template?.channel ?? "sms");
+  const [body, setBody] = useState(template?.body ?? "");
   const [saving, setSaving] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [error, setError] = useState("");
 
+  function close() {
+    setError("");
+    onClose();
+  }
+
   async function submit() {
-    if (saving) return;
+    if (saving || deleting) return;
     if (!name.trim() || !body.trim()) {
       setError("Укажите название и текст.");
       return;
     }
     setSaving(true);
-    const result = await actions.addSmsTemplate({ name: name.trim(), channel, body: body.trim() });
-    setSaving(false);
-    if (!result.ok) {
-      setError(result.reason);
-      return;
+    setError("");
+    try {
+      if (template) {
+        await apiPatch(`/settings/sms-templates/${encodeURIComponent(template.id)}`, { name: name.trim(), channel, body: body.trim() });
+        await refreshDomains(["settings"]);
+      } else {
+        const result = await actions.addSmsTemplate({ name: name.trim(), channel, body: body.trim() });
+        if (!result.ok) {
+          setError(result.reason);
+          setSaving(false);
+          return;
+        }
+      }
+      onClose();
+    } catch (reason) {
+      setError(reasonOf(reason));
+      setSaving(false);
     }
-    onClose();
+  }
+
+  async function remove() {
+    if (!template) return;
+    setDeleting(true);
+    setError("");
+    try {
+      await apiDelete(`/settings/sms-templates/${encodeURIComponent(template.id)}`);
+      await refreshDomains(["settings"]);
+      onClose();
+    } catch (reason) {
+      setError(reasonOf(reason));
+      setConfirmDelete(false);
+      setDeleting(false);
+    }
   }
 
   return (
     <Modal
       open
-      title="Новый шаблон"
-      onClose={onClose}
+      title={template ? "Шаблон" : "Новый шаблон"}
+      onClose={close}
       footer={
-        <>
-          <Button onClick={onClose}>Отмена</Button>
-          <Button variant="primary" disabled={saving} onClick={submit}>
-            {saving ? "Сохраняю…" : "Сохранить"}
-          </Button>
-        </>
+        template && confirmDelete ? (
+          <>
+            <span className="mr-auto text-[12px] text-bad-ink">Шаблон будет удалён без возможности восстановления.</span>
+            <Button onClick={() => setConfirmDelete(false)} disabled={deleting}>
+              Отмена
+            </Button>
+            <Button variant="danger" onClick={remove} disabled={deleting}>
+              {deleting ? "Удаляю…" : "Удалить безвозвратно"}
+            </Button>
+          </>
+        ) : (
+          <>
+            {template ? (
+              <span className="mr-auto">
+                <Button variant="danger" onClick={() => setConfirmDelete(true)} disabled={saving}>
+                  Удалить шаблон
+                </Button>
+              </span>
+            ) : null}
+            <Button onClick={close} disabled={deleting}>
+              Отмена
+            </Button>
+            <Button variant="primary" disabled={saving || deleting} onClick={submit}>
+              {saving ? "Сохраняю…" : "Сохранить"}
+            </Button>
+          </>
+        )
       }
     >
       <div className="grid gap-3">

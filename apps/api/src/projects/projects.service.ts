@@ -6,10 +6,21 @@ import { newId } from "../common/ids";
 import { isFacadeUrl, removeFacade, saveDataUrl } from "../files/facade-storage";
 import { stamp, writeAudit, writeNotification } from "../common/ledger";
 import { toPlain } from "../common/plain";
-import { ownedBlock, ownedEmployee, ownedProject } from "../common/tenant-scope";
-import type { CreateBlockDto, CreateProjectDto, FacadeFitDto } from "./structure.dto";
+import { ownedBlock, ownedEmployee, ownedProject, type Db } from "../common/tenant-scope";
+import type { CreateBlockDto, CreateProjectDto, FacadeFitDto, UpdateBlockDto, UpdateProjectDto } from "./structure.dto";
 
 const MAX_FACADE = 3_000_000;
+
+/** Plain projectId columns have no FK, so a project cannot be dropped while money, stock or tasks still name it. */
+const PROJECT_LABELS: [string, (tx: Db, projectId: string) => Promise<number>][] = [
+  ["склад", (tx, projectId) => tx.warehouseStock.count({ where: { projectId } })],
+  ["накладные", (tx, projectId) => tx.supplierInvoice.count({ where: { projectId } })],
+  ["кассовые ордера", (tx, projectId) => tx.cashTransaction.count({ where: { projectId } })],
+  ["требования", (tx, projectId) => tx.requisition.count({ where: { fromProjectId: projectId } })],
+  ["имущество", (tx, projectId) => tx.asset.count({ where: { projectId } })],
+  ["задачи", (tx, projectId) => tx.workTask.count({ where: { projectId } })],
+  ["лиды", (tx, projectId) => tx.lead.count({ where: { projectId } })],
+];
 
 @Injectable()
 export class ProjectsService {
@@ -40,6 +51,38 @@ export class ProjectsService {
     });
   }
 
+  /** demoStore has no rename: reports and documents print the project name, so only free projects move. */
+  async updateProject(tenantId: string, id: string, body: UpdateProjectDto, actor: string): Promise<unknown> {
+    return prisma.$transaction(async (tx) => {
+      const project = await ownedProject(tx, tenantId, id);
+      const name = body.name ?? project.name;
+      if (name !== project.name) {
+        const clash = await tx.project.findFirst({ where: { tenantId, name, id: { not: id } }, select: { id: true } });
+        if (clash) throw new ConflictException(`Объект «${name}» уже есть`);
+      }
+      const row = await tx.project.update({
+        where: { id },
+        data: { name, ...(body.address !== undefined ? { address: body.address } : {}) },
+      });
+      await writeAudit(tx, tenantId, actor, "update_project", "project", id, row.name);
+      return toPlain(row);
+    });
+  }
+
+  async removeProject(tenantId: string, id: string, actor: string): Promise<unknown> {
+    return prisma.$transaction(async (tx) => {
+      const project = await ownedProject(tx, tenantId, id);
+      const blocks = await tx.block.count({ where: { projectId: id } });
+      if (blocks > 0) throw new ConflictException("В объекте ещё есть блоки: сначала удалите их");
+      const used = await Promise.all(PROJECT_LABELS.map(([, count]) => count(tx, id)));
+      const labels = PROJECT_LABELS.map(([label], index) => (used[index] > 0 ? label : null)).filter(Boolean);
+      if (labels.length > 0) throw new ConflictException(`На объекте есть связанные записи: ${labels.join(", ")}. Удаление невозможно`);
+      await tx.project.delete({ where: { id } });
+      await writeAudit(tx, tenantId, actor, "delete_project", "project", id, project.name);
+      return { id };
+    });
+  }
+
   /** demoStore.addBlock: building, planned 2027-12-31, foreman is the tenant's first active employee. */
   async addBlock(tenantId: string, projectId: string, body: CreateBlockDto, actor: string): Promise<unknown> {
     return prisma.$transaction(async (tx) => {
@@ -60,6 +103,43 @@ export class ProjectsService {
       await writeAudit(tx, tenantId, actor, "add_block", "block", row.id, row.name);
       return toPlain(row);
     });
+  }
+
+  /** Geometry is free only before the first unit: floors and entrances are the grid the units hang on. */
+  async updateBlock(tenantId: string, id: string, body: UpdateBlockDto, actor: string): Promise<unknown> {
+    return prisma.$transaction(async (tx) => {
+      const block = await ownedBlock(tx, tenantId, id);
+      const name = body.name ?? block.name;
+      if (name !== block.name) {
+        const clash = await tx.block.findFirst({ where: { projectId: block.projectId, name, id: { not: id } }, select: { id: true } });
+        if (clash) throw new ConflictException(`Блок «${name}» уже есть в этом объекте`);
+      }
+      const floors = body.floors ?? block.floors;
+      const entrances = body.entrances ?? block.entrances;
+      if (floors !== block.floors || entrances !== block.entrances) {
+        const units = await tx.unit.count({ where: { blockId: id } });
+        if (units > 0) throw new ConflictException("В блоке уже есть помещения: этажность и подъезды изменить нельзя");
+      }
+      const row = await tx.block.update({ where: { id }, data: { name, floors, entrances } });
+      await writeAudit(tx, tenantId, actor, "update_block", "block", id, row.name);
+      return toPlain(row);
+    });
+  }
+
+  /** The facade file is deleted with the block, otherwise the storage keeps an image no row points at. */
+  async removeBlock(tenantId: string, id: string, actor: string): Promise<unknown> {
+    const row = await prisma.$transaction(async (tx) => {
+      const block = await ownedBlock(tx, tenantId, id);
+      const units = await tx.unit.count({ where: { blockId: id } });
+      if (units > 0) throw new ConflictException("В блоке ещё есть помещения: сначала удалите их");
+      const stages = await tx.constructionTask.count({ where: { blockId: id } });
+      if (stages > 0) throw new ConflictException("На блоке построен график работ: удаление невозможно");
+      const deleted = await tx.block.delete({ where: { id } });
+      await writeAudit(tx, tenantId, actor, "delete_block", "block", id, block.name);
+      return deleted;
+    });
+    await removeFacade(row.facadeImageUrl);
+    return { id: row.id };
   }
 
   /** demoStore.verifyBlock: stamps lastVerifiedAt and posts a non-critical, non-rule notification. */

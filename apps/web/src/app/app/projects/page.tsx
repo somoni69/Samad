@@ -31,7 +31,7 @@ import {
 } from "@wedom/ui";
 import { parseDecimal, parseInteger } from "@/features/directories/parse";
 import { Money } from "@/features/finance/display";
-import { apiPost, reasonOf } from "@/lib/api-client";
+import { apiDelete, apiPatch, apiPost, reasonOf } from "@/lib/api-client";
 import { refreshDomains } from "@/lib/api-sync";
 import { useDataMode } from "@/lib/data-mode";
 import { useCan } from "@/lib/permissions";
@@ -318,6 +318,9 @@ export default function ProjectsPage() {
   const [blockId, setBlockId] = useState("");
   const [importHint, setImportHint] = useState(false);
   const [modal, setModal] = useState<"project" | "block" | "unit" | "import" | null>(null);
+  const [editProject, setEditProject] = useState<Project | null>(null);
+  const [editBlock, setEditBlock] = useState<Block | null>(null);
+  const [editUnit, setEditUnit] = useState<Unit | null>(null);
   const [commissionTarget, setCommissionTarget] = useState<Block | null>(null);
   const [commissioning, setCommissioning] = useState(false);
   const [commissionError, setCommissionError] = useState("");
@@ -375,7 +378,13 @@ export default function ProjectsPage() {
     <>
       <PageHeader
         title="Проекты"
-        description={live ? "Объект → блок с этажами → помещения. Этажность задаёт разметку фасада." : "Жилые комплексы, блоки и помещения."}
+        description={
+          live && can.edit
+            ? "Объект → блок с этажами → помещения. Этажность задаёт разметку фасада. Клик по помещению открывает его для правки."
+            : live
+              ? "Объект → блок с этажами → помещения. Этажность задаёт разметку фасада."
+              : "Жилые комплексы, блоки и помещения."
+        }
         actions={
           can.create ? (
             <>
@@ -454,6 +463,11 @@ export default function ProjectsPage() {
               <Badge tone={group.project.status === "active" ? "sold" : "neutral"}>
                 {group.project.status === "active" ? "Активный" : "Архив"}
               </Badge>
+              {live && can.edit ? (
+                <Button variant="secondary" className="ml-auto" onClick={() => setEditProject(group.project)}>
+                  Изменить объект
+                </Button>
+              ) : null}
             </div>
             {group.blocks.length === 0 ? (
               <p className="text-[13px] text-secondary">Нет блоков</p>
@@ -485,23 +499,37 @@ export default function ProjectsPage() {
                       )}{" "}
                       · готовность <span className="num">{block.readinessPct}%</span> · помещений <span className="num">{units.length}</span>
                     </span>
-                    {live && can.edit && block.constructionStatus === "building" ? (
-                      <Button variant="secondary" className="ml-auto" onClick={() => setCommissionTarget(block)}>
-                        Сдать блок
-                      </Button>
+                    {live && can.edit ? (
+                      <span className="ml-auto flex flex-wrap items-center gap-2">
+                        <Button variant="secondary" onClick={() => setEditBlock(block)}>
+                          Изменить блок
+                        </Button>
+                        {block.constructionStatus === "building" ? (
+                          <Button variant="secondary" onClick={() => setCommissionTarget(block)}>
+                            Сдать блок
+                          </Button>
+                        ) : null}
+                      </span>
                     ) : null}
                   </div>
-                  <DataTable rows={units} columns={UNIT_COLUMNS} getRowId={(row) => row.id} empty="Нет помещений" />
+                  <DataTable
+                    rows={units}
+                    columns={UNIT_COLUMNS}
+                    getRowId={(row) => row.id}
+                    empty="Нет помещений"
+                    onRowClick={live && can.edit ? (row) => setEditUnit(row) : undefined}
+                  />
                 </div>
               ))
             )}
           </section>
         ))
       )}
-      {modal === "project" ? <ProjectModal onClose={() => setModal(null)} /> : null}
-      {modal === "block" ? <BlockModal projects={state.projects} presetProjectId={projectId} onClose={() => setModal(null)} /> : null}
+      {modal === "project" ? <ProjectModal project={null} onClose={() => setModal(null)} /> : null}
+      {modal === "block" ? <BlockModal block={null} unitCount={0} projects={state.projects} presetProjectId={projectId} onClose={() => setModal(null)} /> : null}
       {modal === "unit" ? (
         <UnitModal
+          unit={null}
           blocks={state.blocks.map((block) => ({
             id: block.id,
             label: `${projectById(state, block.projectId)?.name ?? "Объект"} · ${block.name}`,
@@ -511,6 +539,31 @@ export default function ProjectsPage() {
         />
       ) : null}
       {modal === "import" && blockId ? <ImportModal blockId={blockId} blockLabel={selectedBlockLabel} onClose={() => setModal(null)} /> : null}
+      {editProject ? (
+        <ProjectModal key={editProject.id} project={editProject} onClose={() => setEditProject(null)} />
+      ) : null}
+      {editBlock ? (
+        <BlockModal
+          key={editBlock.id}
+          projects={state.projects}
+          presetProjectId={projectId}
+          block={editBlock}
+          unitCount={state.units.filter((unit) => unit.blockId === editBlock.id).length}
+          onClose={() => setEditBlock(null)}
+        />
+      ) : null}
+      {editUnit ? (
+        <UnitModal
+          key={editUnit.id}
+          blocks={state.blocks.map((block) => ({
+            id: block.id,
+            label: `${projectById(state, block.projectId)?.name ?? "Объект"} · ${block.name}`,
+          }))}
+          presetBlockId={editUnit.blockId}
+          unit={editUnit}
+          onClose={() => setEditUnit(null)}
+        />
+      ) : null}
       {commissionTarget ? (
         <Modal
           open
@@ -546,110 +599,104 @@ export default function ProjectsPage() {
   );
 }
 
-function ProjectModal({ onClose }: { onClose: () => void }) {
+function ProjectModal({ project, onClose }: { project: Project | null; onClose: () => void }) {
   const actions = useDemoActions();
-  const [name, setName] = useState("");
-  const [address, setAddress] = useState("");
+  const [name, setName] = useState(project?.name ?? "");
+  const [address, setAddress] = useState(project?.address ?? "");
   const [saving, setSaving] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [error, setError] = useState("");
 
+  function close() {
+    setError("");
+    onClose();
+  }
+
   async function submit() {
-    if (saving) return;
+    if (saving || deleting) return;
     if (!name.trim() || !address.trim()) {
       setError("Укажите название и адрес.");
       return;
     }
     setSaving(true);
-    const result = await actions.addProject({ name: name.trim(), address: address.trim() });
-    setSaving(false);
-    if (!result.ok) {
-      setError(result.reason);
-      return;
+    setError("");
+    try {
+      if (project) {
+        await apiPatch(`/projects/${encodeURIComponent(project.id)}`, { name: name.trim(), address: address.trim() });
+        await refreshDomains(["structure"]);
+      } else {
+        const result = await actions.addProject({ name: name.trim(), address: address.trim() });
+        if (!result.ok) {
+          setError(result.reason);
+          setSaving(false);
+          return;
+        }
+      }
+      onClose();
+    } catch (reason) {
+      setError(reasonOf(reason));
+      setSaving(false);
     }
-    onClose();
+  }
+
+  async function remove() {
+    if (!project) return;
+    setDeleting(true);
+    setError("");
+    try {
+      await apiDelete(`/projects/${encodeURIComponent(project.id)}`);
+      await refreshDomains(["structure"]);
+      onClose();
+    } catch (reason) {
+      setError(reasonOf(reason));
+      setConfirmDelete(false);
+      setDeleting(false);
+    }
   }
 
   return (
     <Modal
       open
-      title="Новый объект"
-      onClose={onClose}
+      title={project ? "Объект" : "Новый объект"}
+      onClose={close}
       footer={
-        <>
-          <Button onClick={onClose}>Отмена</Button>
-          <Button variant="primary" disabled={saving} onClick={submit}>
-            {saving ? "Сохраняю…" : "Сохранить"}
-          </Button>
-        </>
+        project && confirmDelete ? (
+          <>
+            <span className="mr-auto text-[12px] text-bad-ink">Объект будет удалён без возможности восстановления.</span>
+            <Button onClick={() => setConfirmDelete(false)} disabled={deleting}>
+              Отмена
+            </Button>
+            <Button variant="danger" onClick={remove} disabled={deleting}>
+              {deleting ? "Удаляю…" : "Удалить безвозвратно"}
+            </Button>
+          </>
+        ) : (
+          <>
+            {project ? (
+              <span className="mr-auto">
+                <Button variant="danger" onClick={() => setConfirmDelete(true)} disabled={saving}>
+                  Удалить объект
+                </Button>
+              </span>
+            ) : null}
+            <Button onClick={close} disabled={deleting}>
+              Отмена
+            </Button>
+            <Button variant="primary" disabled={saving || deleting} onClick={submit}>
+              {saving ? "Сохраняю…" : "Сохранить"}
+            </Button>
+          </>
+        )
       }
     >
       <div className="grid gap-3">
         <TextField label="Название" value={name} onChange={(event) => setName(event.target.value)} autoFocus />
         <TextField label="Адрес" value={address} onChange={(event) => setAddress(event.target.value)} />
-        {error ? <p className="text-[12px] text-bad-ink" role="alert">{error}</p> : null}
-      </div>
-    </Modal>
-  );
-}
-
-function BlockModal({ projects, presetProjectId, onClose }: { projects: Project[]; presetProjectId: string; onClose: () => void }) {
-  const actions = useDemoActions();
-  const live = useDataMode() === "live";
-  const [projectId, setProjectId] = useState(presetProjectId || projects[0]?.id || "");
-  const [name, setName] = useState("");
-  const [floors, setFloors] = useState("9");
-  const [entrances, setEntrances] = useState("1");
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
-
-  async function submit() {
-    if (saving) return;
-    const floorCount = parseInteger(floors);
-    const entranceCount = parseInteger(entrances);
-    if (!projectId || !name.trim() || floorCount == null || floorCount < 1 || entranceCount == null || entranceCount < 1) {
-      setError("Укажите объект, название, этажи и подъезды.");
-      return;
-    }
-    setSaving(true);
-    const result = await actions.addBlock({ projectId, name: name.trim(), floors: floorCount, entrances: entranceCount });
-    setSaving(false);
-    if (!result.ok) {
-      setError(result.reason);
-      return;
-    }
-    onClose();
-  }
-
-  return (
-    <Modal
-      open
-      title="Новый блок"
-      onClose={onClose}
-      footer={
-        <>
-          <Button onClick={onClose}>Отмена</Button>
-          <Button variant="primary" disabled={saving} onClick={submit}>
-            {saving ? "Сохраняю…" : "Сохранить"}
-          </Button>
-        </>
-      }
-    >
-      <div className="grid gap-3">
-        <SelectField label="ЖК" value={projectId} onChange={(event) => setProjectId(event.target.value)}>
-          {projects.map((project) => (
-            <option key={project.id} value={project.id}>
-              {project.name}
-            </option>
-          ))}
-        </SelectField>
-        <TextField label="Название" value={name} onChange={(event) => setName(event.target.value)} autoFocus />
-        <div className="grid gap-3 sm:grid-cols-2">
-          <NumberField label="Этажей" inputMode="numeric" value={floors} onChange={(event) => setFloors(event.target.value)} />
-          <NumberField label="Подъездов" inputMode="numeric" value={entrances} onChange={(event) => setEntrances(event.target.value)} />
-        </div>
-        {live ? (
+        {project ? (
           <p className="text-[12px] leading-5 text-secondary">
-            Число этажей задаёт разметку фасада: макет владельца разделится на столько же полос.
+            Название печатается в договорах и отчётах. Удаление доступно пустому объекту: без блоков, кассовых ордеров, склада, накладных,
+            требований, имущества, задач и лидов.
           </p>
         ) : null}
         {error ? <p className="text-[12px] text-bad-ink" role="alert">{error}</p> : null}
@@ -658,22 +705,196 @@ function BlockModal({ projects, presetProjectId, onClose }: { projects: Project[
   );
 }
 
-function UnitModal({ blocks, presetBlockId, onClose }: { blocks: { id: string; label: string }[]; presetBlockId: string; onClose: () => void }) {
+function BlockModal({
+  block,
+  unitCount,
+  projects,
+  presetProjectId,
+  onClose,
+}: {
+  block: Block | null;
+  unitCount: number;
+  projects: Project[];
+  presetProjectId: string;
+  onClose: () => void;
+}) {
   const actions = useDemoActions();
-  const [blockId, setBlockId] = useState(presetBlockId);
-  const [entrance, setEntrance] = useState("1");
-  const [floor, setFloor] = useState("1");
-  const [unitNumber, setUnitNumber] = useState("");
-  const [category, setCategory] = useState<UnitCategory>("apartment");
-  const [rooms, setRooms] = useState("2");
-  const [area, setArea] = useState("");
-  const [price, setPrice] = useState("");
-  const [currency, setCurrency] = useState<Currency>("USD");
+  const live = useDataMode() === "live";
+  const [projectId, setProjectId] = useState(block?.projectId ?? presetProjectId ?? projects[0]?.id ?? "");
+  const [name, setName] = useState(block?.name ?? "");
+  const [floors, setFloors] = useState(String(block?.floors ?? 9));
+  const [entrances, setEntrances] = useState(String(block?.entrances ?? 1));
   const [saving, setSaving] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [error, setError] = useState("");
 
+  const geometryLocked = block !== null && unitCount > 0;
+
+  function close() {
+    setError("");
+    onClose();
+  }
+
   async function submit() {
-    if (saving) return;
+    if (saving || deleting) return;
+    const floorCount = parseInteger(floors);
+    const entranceCount = parseInteger(entrances);
+    if (!projectId || !name.trim() || floorCount == null || floorCount < 1 || entranceCount == null || entranceCount < 1) {
+      setError("Укажите объект, название, этажи и подъезды.");
+      return;
+    }
+    setSaving(true);
+    setError("");
+    try {
+      if (block) {
+        await apiPatch(`/projects/blocks/${encodeURIComponent(block.id)}`, {
+          name: name.trim(),
+          ...(geometryLocked ? {} : { floors: floorCount, entrances: entranceCount }),
+        });
+        await refreshDomains(["structure"]);
+      } else {
+        const result = await actions.addBlock({ projectId, name: name.trim(), floors: floorCount, entrances: entranceCount });
+        if (!result.ok) {
+          setError(result.reason);
+          setSaving(false);
+          return;
+        }
+      }
+      onClose();
+    } catch (reason) {
+      setError(reasonOf(reason));
+      setSaving(false);
+    }
+  }
+
+  async function remove() {
+    if (!block) return;
+    setDeleting(true);
+    setError("");
+    try {
+      await apiDelete(`/projects/blocks/${encodeURIComponent(block.id)}`);
+      await refreshDomains(["structure"]);
+      onClose();
+    } catch (reason) {
+      setError(reasonOf(reason));
+      setConfirmDelete(false);
+      setDeleting(false);
+    }
+  }
+
+  return (
+    <Modal
+      open
+      title={block ? `Блок · ${block.name}` : "Новый блок"}
+      onClose={close}
+      footer={
+        block && confirmDelete ? (
+          <>
+            <span className="mr-auto text-[12px] text-bad-ink">Блок будет удалён без возможности восстановления.</span>
+            <Button onClick={() => setConfirmDelete(false)} disabled={deleting}>
+              Отмена
+            </Button>
+            <Button variant="danger" onClick={remove} disabled={deleting}>
+              {deleting ? "Удаляю…" : "Удалить безвозвратно"}
+            </Button>
+          </>
+        ) : (
+          <>
+            {block ? (
+              <span className="mr-auto">
+                <Button variant="danger" onClick={() => setConfirmDelete(true)} disabled={saving}>
+                  Удалить блок
+                </Button>
+              </span>
+            ) : null}
+            <Button onClick={close} disabled={deleting}>
+              Отмена
+            </Button>
+            <Button variant="primary" disabled={saving || deleting} onClick={submit}>
+              {saving ? "Сохраняю…" : "Сохранить"}
+            </Button>
+          </>
+        )
+      }
+    >
+      <div className="grid gap-3">
+        <SelectField label="ЖК" value={projectId} disabled={block !== null} onChange={(event) => setProjectId(event.target.value)}>
+          {projects.map((project) => (
+            <option key={project.id} value={project.id}>
+              {project.name}
+            </option>
+          ))}
+        </SelectField>
+        <TextField label="Название" value={name} onChange={(event) => setName(event.target.value)} autoFocus={block === null} />
+        <div className="grid gap-3 sm:grid-cols-2">
+          <NumberField
+            label="Этажей"
+            inputMode="numeric"
+            value={floors}
+            disabled={geometryLocked}
+            onChange={(event) => setFloors(event.target.value)}
+          />
+          <NumberField
+            label="Подъездов"
+            inputMode="numeric"
+            value={entrances}
+            disabled={geometryLocked}
+            onChange={(event) => setEntrances(event.target.value)}
+          />
+        </div>
+        {live ? (
+          <p className="text-[12px] leading-5 text-secondary">
+            Число этажей задаёт разметку фасада: макет владельца разделится на столько же полос.
+            {geometryLocked
+              ? ` В блоке уже ${unitCount} помещений, поэтому этажность и подъезды зафиксированы — правьте их через карточки помещений.`
+              : ""}
+          </p>
+        ) : null}
+        {block ? (
+          <p className="text-[12px] leading-5 text-secondary">
+            Блок можно удалить только пустым: без помещений и без построенного графика работ.
+          </p>
+        ) : null}
+        {error ? <p className="text-[12px] text-bad-ink" role="alert">{error}</p> : null}
+      </div>
+    </Modal>
+  );
+}
+
+function UnitModal({
+  unit,
+  blocks,
+  presetBlockId,
+  onClose,
+}: {
+  unit: Unit | null;
+  blocks: { id: string; label: string }[];
+  presetBlockId: string;
+  onClose: () => void;
+}) {
+  const actions = useDemoActions();
+  const [blockId, setBlockId] = useState(unit?.blockId ?? presetBlockId);
+  const [entrance, setEntrance] = useState(String(unit?.entrance ?? 1));
+  const [floor, setFloor] = useState(String(unit?.floor ?? 1));
+  const [unitNumber, setUnitNumber] = useState(unit?.unitNumber ?? "");
+  const [category, setCategory] = useState<UnitCategory>(unit?.category ?? "apartment");
+  const [rooms, setRooms] = useState(String(unit?.rooms ?? 2));
+  const [area, setArea] = useState(unit ? String(unit.areaSqm) : "");
+  const [price, setPrice] = useState(unit ? String(unit.pricePerSqm) : "");
+  const [currency, setCurrency] = useState<Currency>(unit?.currency ?? "USD");
+  const [saving, setSaving] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [error, setError] = useState("");
+
+  function close() {
+    setError("");
+    onClose();
+  }
+
+  async function submit() {
+    if (saving || deleting) return;
     const entranceNo = parseInteger(entrance);
     const floorNo = parseInteger(floor);
     const roomCount = parseInteger(rooms);
@@ -684,41 +905,103 @@ function UnitModal({ blocks, presetBlockId, onClose }: { blocks: { id: string; l
       return;
     }
     setSaving(true);
-    const result = await actions.addUnit({
-      blockId,
-      entrance: entranceNo,
-      floor: floorNo,
-      unitNumber: unitNumber.trim(),
-      category,
-      rooms: roomCount,
-      areaSqm,
-      pricePerSqm,
-      currency,
-    });
-    setSaving(false);
-    if (!result.ok) {
-      setError(result.reason);
-      return;
+    setError("");
+    try {
+      if (unit) {
+        await apiPatch(`/units/${encodeURIComponent(unit.id)}`, {
+          entrance: entranceNo,
+          floor: floorNo,
+          unitNumber: unitNumber.trim(),
+          category,
+          rooms: roomCount,
+          areaSqm,
+          pricePerSqm,
+          currency,
+        });
+        await refreshDomains(["structure"]);
+      } else {
+        const result = await actions.addUnit({
+          blockId,
+          entrance: entranceNo,
+          floor: floorNo,
+          unitNumber: unitNumber.trim(),
+          category,
+          rooms: roomCount,
+          areaSqm,
+          pricePerSqm,
+          currency,
+        });
+        if (!result.ok) {
+          setError(result.reason);
+          setSaving(false);
+          return;
+        }
+      }
+      onClose();
+    } catch (reason) {
+      setError(reasonOf(reason));
+      setSaving(false);
     }
-    onClose();
+  }
+
+  async function remove() {
+    if (!unit) return;
+    setDeleting(true);
+    setError("");
+    try {
+      await apiDelete(`/units/${encodeURIComponent(unit.id)}`);
+      await refreshDomains(["structure"]);
+      onClose();
+    } catch (reason) {
+      setError(reasonOf(reason));
+      setConfirmDelete(false);
+      setDeleting(false);
+    }
   }
 
   return (
     <Modal
       open
-      title="Новое помещение"
-      onClose={onClose}
+      title={unit ? `Помещение · ${unit.unitNumber}` : "Новое помещение"}
+      onClose={close}
       footer={
-        <>
-          <Button onClick={onClose}>Отмена</Button>
-          <Button variant="primary" disabled={saving} onClick={submit}>
-            {saving ? "Сохраняю…" : "Сохранить"}
-          </Button>
-        </>
+        unit && confirmDelete ? (
+          <>
+            <span className="mr-auto text-[12px] text-bad-ink">Помещение будет удалено без возможности восстановления.</span>
+            <Button onClick={() => setConfirmDelete(false)} disabled={deleting}>
+              Отмена
+            </Button>
+            <Button variant="danger" onClick={remove} disabled={deleting}>
+              {deleting ? "Удаляю…" : "Удалить безвозвратно"}
+            </Button>
+          </>
+        ) : (
+          <>
+            {unit ? (
+              <span className="mr-auto">
+                <Button variant="danger" onClick={() => setConfirmDelete(true)} disabled={saving}>
+                  Удалить помещение
+                </Button>
+              </span>
+            ) : null}
+            <Button onClick={close} disabled={deleting}>
+              Отмена
+            </Button>
+            <Button variant="primary" disabled={saving || deleting} onClick={submit}>
+              {saving ? "Сохраняю…" : "Сохранить"}
+            </Button>
+          </>
+        )
       }
     >
       <div className="grid gap-3 sm:grid-cols-2">
-        <SelectField label="Блок" className="sm:col-span-2" value={blockId} onChange={(event) => setBlockId(event.target.value)}>
+        <SelectField
+          label="Блок"
+          className="sm:col-span-2"
+          value={blockId}
+          disabled={unit !== null}
+          onChange={(event) => setBlockId(event.target.value)}
+        >
           {blocks.map((block) => (
             <option key={block.id} value={block.id}>
               {block.label}
@@ -727,7 +1010,7 @@ function UnitModal({ blocks, presetBlockId, onClose }: { blocks: { id: string; l
         </SelectField>
         <NumberField label="Подъезд" inputMode="numeric" value={entrance} onChange={(event) => setEntrance(event.target.value)} />
         <NumberField label="Этаж" inputMode="numeric" value={floor} onChange={(event) => setFloor(event.target.value)} />
-        <TextField label="Номер" className="num" value={unitNumber} onChange={(event) => setUnitNumber(event.target.value)} autoFocus />
+        <TextField label="Номер" className="num" value={unitNumber} onChange={(event) => setUnitNumber(event.target.value)} autoFocus={unit === null} />
         <SelectField label="Категория" value={category} onChange={(event) => setCategory(event.target.value as UnitCategory)}>
           {(Object.keys(CATEGORY_LABEL) as UnitCategory[]).map((id) => (
             <option key={id} value={id}>
@@ -742,6 +1025,12 @@ function UnitModal({ blocks, presetBlockId, onClose }: { blocks: { id: string; l
           <option value="USD">USD</option>
           <option value="TJS">TJS</option>
         </SelectField>
+        {unit ? (
+          <p className="text-[12px] leading-5 text-secondary sm:col-span-2">
+            Статус «{STATUS_LABEL[unit.status]}» меняется в шахматке и в договоре, а не здесь. Номер, площадь и цена недоступны, если по
+            помещению уже есть договор; удаление — если есть договор, платежи, начисления или заявки ЖКХ.
+          </p>
+        ) : null}
         {error ? <p className="text-[12px] text-bad-ink sm:col-span-2">{error}</p> : null}
       </div>
     </Modal>

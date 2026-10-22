@@ -35,3 +35,21 @@ export class CreateSmsTemplateDto {
   @IsNotEmpty()
   body!: string;
 }
+
+export class UpdateSmsTemplateDto {
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @IsNotEmpty()
+  name?: string;
+
+  @IsOptional()
+  @IsIn(["sms", "whatsapp"])
+  channel?: "sms" | "whatsapp";
+
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @IsNotEmpty()
+  body?: string;
+}

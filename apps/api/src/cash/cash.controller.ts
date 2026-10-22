@@ -10,6 +10,7 @@ import {
   UpdateAccountDto,
   UpdateCashDto,
   UpdateCategoryDto,
+  UpdateRateDto,
 } from "./cash.dto";
 import { CashService } from "./cash.service";
 
@@ -33,6 +34,18 @@ export class CashController {
   @RequirePermission("exchangerates", "create")
   addRate(@Body() body: CreateRateDto, @CurrentUser() user: AuthUser) {
     return this.cash.addRate(user.tenantId, body, user.name, user.email);
+  }
+
+  @Patch("rates/:id")
+  @RequirePermission("exchangerates", "edit")
+  updateRate(@Param("id") id: string, @Body() body: UpdateRateDto, @CurrentUser() user: AuthUser) {
+    return this.cash.updateRate(user.tenantId, id, body, user.name);
+  }
+
+  @Delete("rates/:id")
+  @RequirePermission("exchangerates", "edit")
+  removeRate(@Param("id") id: string, @CurrentUser() user: AuthUser) {
+    return this.cash.removeRate(user.tenantId, id, user.name);
   }
 
   @Post("accounts")

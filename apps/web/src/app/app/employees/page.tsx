@@ -2,8 +2,11 @@
 
 import { useState } from "react";
 import { formatMoney, sum2, telHref, type Employee } from "@wedom/shared";
-import { Badge, Button, DataTable, KpiGrid, Modal, NumberField, PageHeader, Tabs, TextField, type DataColumn } from "@wedom/ui";
+import { Badge, Button, DataTable, KpiGrid, Modal, NumberField, PageHeader, SelectField, Tabs, TextField, type DataColumn } from "@wedom/ui";
 import { parseDecimal } from "@/features/directories/parse";
+import { apiDelete, apiPatch, reasonOf } from "@/lib/api-client";
+import { refreshDomains } from "@/lib/api-sync";
+import { useDataMode } from "@/lib/data-mode";
 import { useCan } from "@/lib/permissions";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
 
@@ -81,7 +84,9 @@ const COLUMNS: DataColumn<EmployeeRow>[] = [
 export default function EmployeesPage() {
   const state = useDemo();
   const can = useCan("employees");
-  const [open, setOpen] = useState(false);
+  const live = useDataMode() === "live";
+  const [creating, setCreating] = useState(false);
+  const [editing, setEditing] = useState<Employee | null>(null);
   const [tab, setTab] = useState("active");
   const rows = state.employees.map((employee, index) => ({ ...employee, n: index + 1 }));
   const active = rows.filter((row) => row.status === "active").length;
@@ -91,10 +96,12 @@ export default function EmployeesPage() {
     <>
       <PageHeader
         title="Сотрудники"
-        description="Штат, должности и оклады."
+        description={
+          live && can.edit ? "Штат, должности и оклады. Клик по строке открывает карточку для правки." : "Штат, должности и оклады."
+        }
         actions={
           can.create ? (
-            <Button variant="primary" onClick={() => setOpen(true)}>
+            <Button variant="primary" onClick={() => setCreating(true)}>
               + Сотрудник
             </Button>
           ) : null
@@ -116,57 +123,135 @@ export default function EmployeesPage() {
         value={tab}
         onChange={setTab}
       />
-      <DataTable exportName={can.export ? "employees" : undefined} rows={shown} columns={COLUMNS} getRowId={(row) => row.id} empty="Нет сотрудников" />
-      {open ? <EmployeeModal onClose={() => setOpen(false)} /> : null}
+      <DataTable
+        exportName={can.export ? "employees" : undefined}
+        rows={shown}
+        columns={COLUMNS}
+        getRowId={(row) => row.id}
+        empty="Нет сотрудников"
+        onRowClick={live && can.edit ? (row) => setEditing(row) : undefined}
+      />
+      {creating || editing ? (
+        <EmployeeModal
+          key={editing?.id ?? "new"}
+          employee={editing}
+          onClose={() => {
+            setCreating(false);
+            setEditing(null);
+          }}
+        />
+      ) : null}
     </>
   );
 }
 
-function EmployeeModal({ onClose }: { onClose: () => void }) {
+function EmployeeModal({ employee, onClose }: { employee: Employee | null; onClose: () => void }) {
   const actions = useDemoActions();
-  const [fullName, setFullName] = useState("");
-  const [position, setPosition] = useState("");
-  const [department, setDepartment] = useState("");
-  const [phone, setPhone] = useState("");
-  const [salary, setSalary] = useState("");
+  const [fullName, setFullName] = useState(employee?.fullName ?? "");
+  const [position, setPosition] = useState(employee?.position ?? "");
+  const [department, setDepartment] = useState(employee?.department ?? "");
+  const [phone, setPhone] = useState(employee?.phone ?? "");
+  const [salary, setSalary] = useState(employee ? String(employee.salaryTjs) : "");
+  const [status, setStatus] = useState<Employee["status"]>(employee?.status ?? "active");
   const [saving, setSaving] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [error, setError] = useState("");
 
+  function close() {
+    setError("");
+    onClose();
+  }
+
   async function submit() {
-    if (saving) return;
+    if (saving || deleting) return;
     const salaryTjs = parseDecimal(salary);
     if (!fullName.trim() || !position.trim() || !department.trim() || !phone.trim() || salaryTjs == null) {
       setError("Укажите ФИО, должность, отдел, телефон и оклад.");
       return;
     }
     setSaving(true);
-    const result = await actions.addEmployee({
-      fullName: fullName.trim(),
-      position: position.trim(),
-      department: department.trim(),
-      phone: phone.trim(),
-      salaryTjs,
-    });
-    setSaving(false);
-    if (!result.ok) {
-      setError(result.reason);
-      return;
+    setError("");
+    try {
+      if (employee) {
+        await apiPatch(`/employees/${encodeURIComponent(employee.id)}`, {
+          fullName: fullName.trim(),
+          position: position.trim(),
+          department: department.trim(),
+          phone: phone.trim(),
+          salaryTjs,
+          status,
+        });
+        await refreshDomains(["people"]);
+      } else {
+        const result = await actions.addEmployee({
+          fullName: fullName.trim(),
+          position: position.trim(),
+          department: department.trim(),
+          phone: phone.trim(),
+          salaryTjs,
+        });
+        if (!result.ok) {
+          setError(result.reason);
+          setSaving(false);
+          return;
+        }
+      }
+      onClose();
+    } catch (reason) {
+      setError(reasonOf(reason));
+      setSaving(false);
     }
-    onClose();
+  }
+
+  async function remove() {
+    if (!employee) return;
+    setDeleting(true);
+    setError("");
+    try {
+      await apiDelete(`/employees/${encodeURIComponent(employee.id)}`);
+      await refreshDomains(["people"]);
+      onClose();
+    } catch (reason) {
+      setError(reasonOf(reason));
+      setConfirmDelete(false);
+      setDeleting(false);
+    }
   }
 
   return (
     <Modal
       open
-      title="Новый сотрудник"
-      onClose={onClose}
+      title={employee ? "Сотрудник" : "Новый сотрудник"}
+      onClose={close}
       footer={
-        <>
-          <Button onClick={onClose}>Отмена</Button>
-          <Button variant="primary" disabled={saving} onClick={submit}>
-            {saving ? "Сохраняю…" : "Сохранить"}
-          </Button>
-        </>
+        employee && confirmDelete ? (
+          <>
+            <span className="mr-auto text-[12px] text-bad-ink">Карточка сотрудника будет удалена без возможности восстановления.</span>
+            <Button onClick={() => setConfirmDelete(false)} disabled={deleting}>
+              Отмена
+            </Button>
+            <Button variant="danger" onClick={remove} disabled={deleting}>
+              {deleting ? "Удаляю…" : "Удалить безвозвратно"}
+            </Button>
+          </>
+        ) : (
+          <>
+            {employee ? (
+              <span className="mr-auto">
+                <Button variant="danger" onClick={() => setConfirmDelete(true)} disabled={saving}>
+                  Удалить карточку
+                </Button>
+              </span>
+            ) : null}
+            <Button onClick={close} disabled={deleting}>
+              Отмена
+            </Button>
+            <Button variant="primary" disabled={saving || deleting} onClick={submit}>
+              {saving ? "Сохраняю…" : "Сохранить"}
+            </Button>
+          </>
+        )
       }
     >
       <div className="grid gap-3">
@@ -179,6 +264,18 @@ function EmployeeModal({ onClose }: { onClose: () => void }) {
           <TextField label="Телефон" className="num" value={phone} onChange={(event) => setPhone(event.target.value)} placeholder="+992" />
           <NumberField label="Оклад, TJS" value={salary} onChange={(event) => setSalary(event.target.value)} />
         </div>
+        {employee ? (
+          <>
+            <SelectField label="Статус" value={status} onChange={(event) => setStatus(event.target.value as Employee["status"])}>
+              <option value="active">Работает</option>
+              <option value="dismissed">Уволен</option>
+            </SelectField>
+            <p className="text-[12px] leading-5 text-secondary">
+              Уволенный сотрудник исчезает из выбора исполнителей, но сохраняет историю документов. Удаление доступно только карточке без
+              договоров, зарплаты, задач и учётной записи.
+            </p>
+          </>
+        ) : null}
         {error ? <p className="text-[12px] text-bad-ink" role="alert">{error}</p> : null}
       </div>
     </Modal>

@@ -1,7 +1,7 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Param, Post } from "@nestjs/common";
+import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Patch, Post } from "@nestjs/common";
 import { CurrentUser, type AuthUser } from "../auth/auth-user";
 import { RequirePermission } from "../auth/require-permission.decorator";
-import { CreateSmsTemplateDto, ToggleModuleDto, UpdateRuleDto } from "./settings.dto";
+import { CreateSmsTemplateDto, ToggleModuleDto, UpdateRuleDto, UpdateSmsTemplateDto } from "./settings.dto";
 import { SettingsService } from "./settings.service";
 
 @Controller("settings")
@@ -32,5 +32,17 @@ export class SettingsController {
   @RequirePermission("sms", "create")
   addSms(@Body() body: CreateSmsTemplateDto, @CurrentUser() user: AuthUser) {
     return this.settings.addSmsTemplate(user.tenantId, body, user.name);
+  }
+
+  @Patch("sms-templates/:id")
+  @RequirePermission("sms", "edit")
+  updateSms(@Param("id") id: string, @Body() body: UpdateSmsTemplateDto, @CurrentUser() user: AuthUser) {
+    return this.settings.updateSmsTemplate(user.tenantId, id, body, user.name);
+  }
+
+  @Delete("sms-templates/:id")
+  @RequirePermission("sms", "edit")
+  removeSms(@Param("id") id: string, @CurrentUser() user: AuthUser) {
+    return this.settings.removeSmsTemplate(user.tenantId, id, user.name);
   }
 }

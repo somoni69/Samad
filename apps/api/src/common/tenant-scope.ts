@@ -35,6 +35,9 @@ export const ownedClient = (db: Db, tenantId: string, id: string) =>
 export const ownedEmployee = (db: Db, tenantId: string, id: string) =>
   owned(db.employee.findFirst({ where: { id, tenantId } }), "Сотрудник не найден");
 
+export const ownedUser = (db: Db, tenantId: string, id: string) =>
+  owned(db.user.findFirst({ where: { id, tenantId } }), "Учётная запись не найдена");
+
 export const ownedAccount = (db: Db, tenantId: string, id: string) =>
   owned(db.account.findFirst({ where: { id, tenantId } }), "Счёт не найден");
 
@@ -52,6 +55,12 @@ export const ownedPayment = (db: Db, tenantId: string, id: string) =>
 
 export const ownedCashOrder = (db: Db, tenantId: string, id: string) =>
   owned(db.cashTransaction.findFirst({ where: { id, tenantId } }), "Ордер не найден");
+
+export const ownedRate = (db: Db, tenantId: string, id: string) =>
+  owned(db.exchangeRate.findFirst({ where: { id, tenantId } }), "Курс не найден");
+
+export const ownedSmsTemplate = (db: Db, tenantId: string, id: string) =>
+  owned(db.smsTemplate.findFirst({ where: { id, tenantId } }), "Шаблон не найден");
 
 export const ownedInvoice = (db: Db, tenantId: string, id: string) =>
   owned(db.supplierInvoice.findFirst({ where: { id, tenantId } }), "Накладная не найдена");

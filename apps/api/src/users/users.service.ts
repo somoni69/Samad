@@ -1,11 +1,12 @@
 import { BadRequestException, ConflictException, Injectable } from "@nestjs/common";
 import { prisma, Prisma } from "@wedom/db";
-import { MIN_PASSWORD } from "@wedom/shared";
+import { MIN_PASSWORD, type Role } from "@wedom/shared";
 import { newId } from "../common/ids";
 import { hashPassword } from "../common/password";
 import { toPlain } from "../common/plain";
 import { writeAudit } from "../common/ledger";
-import type { CreateUserDto } from "./create-user.dto";
+import { ownedUser } from "../common/tenant-scope";
+import type { CreateUserDto, UpdateUserDto } from "./create-user.dto";
 
 /** passwordHash must never reach a response, so every read selects the public fields explicitly. */
 const PUBLIC_USER = {
@@ -83,5 +84,74 @@ export class UsersService {
       }
       throw error;
     }
+  }
+
+  async update(tenantId: string, id: string, body: UpdateUserDto, actor: string, currentUserId: string): Promise<unknown> {
+    try {
+      return await prisma.$transaction(async (tx) => {
+        const user = await ownedUser(tx, tenantId, id);
+        const email = body.email?.trim().toLowerCase() ?? user.email;
+        const phone = body.phone?.trim() ?? user.phone;
+        const role = (body.role ?? user.role) as Role;
+        const active = body.active ?? user.active;
+        if (email !== user.email) {
+          const clash = await tx.user.findUnique({ where: { email }, select: { id: true } });
+          if (clash) throw new ConflictException("Такая почта уже есть");
+        }
+        // Editing one's own row is how an admin locks themselves out of the whole tenant.
+        if (id === currentUserId && (role !== user.role || active !== user.active)) {
+          throw new ConflictException("Нельзя менять роль или доступ собственного аккаунта");
+        }
+        await this.guardLastDirector(tx, tenantId, user, role, active);
+
+        const row = await tx.user.update({ where: { id }, data: { email, phone, role, active }, select: PUBLIC_USER });
+        // The sign-in phone and the staff card must not drift apart, exactly as on creation.
+        if (phone !== user.phone) await tx.employee.update({ where: { id: user.employeeId }, data: { phone } });
+        await writeAudit(tx, tenantId, actor, "update_user", "user", id, `${email}/${role}${active ? "" : "/отключён"}`);
+        return toPlain(row);
+      });
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+        throw new ConflictException("Такая почта уже есть");
+      }
+      throw error;
+    }
+  }
+
+  /** A director-issued reset: the hash changes and every live session of that person is revoked. */
+  async setPassword(tenantId: string, id: string, password: string, actor: string): Promise<{ ok: true }> {
+    if (password.length < MIN_PASSWORD) {
+      throw new BadRequestException(`Пароль должен быть не короче ${MIN_PASSWORD} символов`);
+    }
+    const user = await ownedUser(prisma, tenantId, id);
+    await prisma.user.update({ where: { id }, data: { passwordHash: hashPassword(password) } });
+    await prisma.staffSession.updateMany({ where: { userId: id, revokedAt: null }, data: { revokedAt: new Date() } });
+    await writeAudit(prisma, tenantId, actor, "reset_password", "user", id, user.email);
+    return { ok: true };
+  }
+
+  /** The staff card survives: removing a login must not erase payroll and contract history. */
+  async remove(tenantId: string, id: string, actor: string, currentUserId: string): Promise<unknown> {
+    if (id === currentUserId) throw new ConflictException("Нельзя удалить собственный аккаунт");
+    return prisma.$transaction(async (tx) => {
+      const user = await ownedUser(tx, tenantId, id);
+      await this.guardLastDirector(tx, tenantId, user, user.role as Role, false);
+      await tx.user.delete({ where: { id } });
+      await writeAudit(tx, tenantId, actor, "delete_user", "user", id, user.email);
+      return { id };
+    });
+  }
+
+  private async guardLastDirector(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    user: { id: string; role: string; active: boolean },
+    role: Role,
+    active: boolean,
+  ): Promise<void> {
+    if (user.role !== "director" || !user.active) return;
+    if (role === "director" && active) return;
+    const others = await tx.user.count({ where: { tenantId, role: "director", active: true, id: { not: user.id } } });
+    if (others === 0) throw new ConflictException("В компании должен остаться хотя бы один активный директор");
   }
 }

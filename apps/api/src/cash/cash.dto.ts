@@ -55,6 +55,15 @@ export class CreateRateDto {
   buyUsdToTjs!: number;
 }
 
+/** Only the buy quote is editable: the date is when it was entered and the sell value is derived. */
+export class UpdateRateDto {
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 4 })
+  @Min(0.0001)
+  buyUsdToTjs?: number;
+}
+
 export class CreateAccountDto {
   @Transform(trim)
   @IsString()

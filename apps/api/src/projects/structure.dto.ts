@@ -69,3 +69,36 @@ export class SetForemanDto {
   @IsString()
   employeeId!: string | null;
 }
+
+export class UpdateProjectDto {
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @IsNotEmpty()
+  name?: string;
+
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  address?: string;
+}
+
+export class UpdateBlockDto {
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @IsNotEmpty()
+  name?: string;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  floors?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  entrances?: number;
+}
