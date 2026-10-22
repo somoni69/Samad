@@ -14,6 +14,7 @@ import {
 import { Badge, Button, DataTable, KpiGrid, Modal, NumberField, PageHeader, SelectField, Tabs, TextField, type DataColumn } from "@wedom/ui";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
 import { useCan } from "@/lib/permissions";
+import { formatStatAmount, formatStatInt, usePublishHeaderStats } from "@/lib/header-stats";
 import { run } from "@/lib/action-feedback";
 import { escapeHtml, openPrint } from "@/features/print/open-print";
 import { parseAmount } from "./convert";
@@ -82,6 +83,21 @@ export function HousingScreen() {
   });
   const periods = [...new Set(state.housingCharges.map((row) => row.period))].sort();
   const requests = [...state.housingRequests].sort((a, b) => b.at.localeCompare(a.at));
+
+  const periodCharges = state.housingCharges.filter((row) => row.period === period);
+  const chargedTotal = sum2(periodCharges.map((row) => row.charged));
+  const paidTotal = sum2(periodCharges.map((row) => row.paid));
+  const debtTotal = sub2(chargedTotal, paidTotal);
+
+  usePublishHeaderStats(
+    [
+      { label: "Лицевых счетов", value: formatStatInt(rows.length) },
+      { label: "Начислено", value: formatStatAmount(chargedTotal), tone: "info" },
+      { label: "Оплачено", value: formatStatAmount(paidTotal), tone: "success" },
+      { label: "Долг жильцов", value: formatStatAmount(debtTotal), tone: debtTotal > 0 ? "danger" : "default" },
+    ],
+    "housing",
+  );
   const paying = state.housingCharges.find((row) => row.id === payId);
   const payingDebt = paying ? sub2(paying.charged, paying.paid) : 0;
   const payAccounts = state.accounts.filter((account) => account.currency === "TJS");

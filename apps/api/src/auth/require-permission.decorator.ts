@@ -9,6 +9,9 @@ export interface RequiredPermission {
   action: PermissionAction;
 }
 
-/** Declares the role right a route needs; enforced by PermissionsGuard. */
-export const RequirePermission = (module: string, action: PermissionAction) =>
-  SetMetadata(PERMISSION_KEY, { module, action } satisfies RequiredPermission);
+/** Declares the role right a route needs; several modules mean any one of them grants access. */
+export const RequirePermission = (module: string | string[], action: PermissionAction) =>
+  SetMetadata(
+    PERMISSION_KEY,
+    (Array.isArray(module) ? module : [module]).map((module) => ({ module, action })) satisfies RequiredPermission[],
+  );

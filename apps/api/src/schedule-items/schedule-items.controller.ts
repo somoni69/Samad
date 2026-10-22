@@ -8,7 +8,7 @@ export class ScheduleItemsController {
   constructor(private readonly service: ScheduleItemsService) {}
 
   @Get()
-  @RequirePermission("contracts", "view")
+  @RequirePermission(["contracts", "schedule"], "view")
   list(@CurrentUser() user: AuthUser) {
     return this.service.list(user.tenantId);
   }

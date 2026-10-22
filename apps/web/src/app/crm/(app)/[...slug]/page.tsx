@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { CrmScreenGuard } from "./crm-guard";
 import AccountsPage from "@/app/app/accounts/page";
 import AssetsPage from "@/app/app/assets/page";
 import AssistantPage from "@/app/app/assistant/page";
@@ -77,5 +78,9 @@ export default async function CrmScreen({ params }: { params: Promise<{ slug: st
   if (slug.length !== 1) notFound();
   const Screen = SCREENS[slug[0] as keyof typeof SCREENS];
   if (!Screen) notFound();
-  return <Screen />;
+  return (
+    <CrmScreenGuard moduleKey={slug[0]}>
+      <Screen />
+    </CrmScreenGuard>
+  );
 }

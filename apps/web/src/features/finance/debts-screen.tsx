@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { debtRows, formatDate, formatMoney, sum2, type DebtRow } from "@wedom/shared";
 import { Badge, Button, DataTable, FilterBar, KpiGrid, PageHeader, PeriodFilter, SelectField, Tabs, type DataColumn } from "@wedom/ui";
 import { useDemo } from "@/lib/use-demo";
+import { formatStatAmount, formatStatInt, usePublishHeaderStats } from "@/lib/header-stats";
 import { downloadCsv } from "./csv";
 import { Count, Money, Percent, PhoneLinks } from "./display";
 import { formatCurrencyTotals, formatCount } from "./labels";
@@ -28,6 +29,18 @@ export function DebtsScreen() {
     return true;
   });
   const overdue = rows.filter((row) => row.status === "overdue").length;
+  const remainingUsd = sum2(rows.filter((row) => row.currency === "USD").map((row) => row.remaining));
+  const remainingTjs = sum2(rows.filter((row) => row.currency === "TJS").map((row) => row.remaining));
+
+  usePublishHeaderStats(
+    [
+      { label: "Всего задолженностей", value: formatStatInt(rows.length) },
+      { label: "Просрочено", value: formatStatInt(overdue), tone: overdue > 0 ? "danger" : "default" },
+      { label: "USD", value: formatStatAmount(remainingUsd), tone: "success" },
+      { label: "TJS", value: formatStatAmount(remainingTjs), tone: "info" },
+    ],
+    "debts",
+  );
   const kpi = (["USD", "TJS"] as const)
     .filter((currency) => rows.some((row) => row.currency === currency))
     .map((currency) => ({

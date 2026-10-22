@@ -31,6 +31,13 @@ export function employeeLabel(state: DemoState, id: string | null | undefined) {
   return employeeById(state, id)?.fullName ?? "";
 }
 
+/** Two-sided orders move money between accounts: the journal has to show both, or an account's balance cannot be reconciled. */
+export function cashAccountsLabel(state: DemoState, tx: CashTransaction) {
+  const from = accountLabel(state, tx.accountId) || "—";
+  const to = tx.counterAccountId ? accountLabel(state, tx.counterAccountId) : "";
+  return to ? `${from} → ${to}` : from;
+}
+
 export function txParty(state: DemoState, tx: CashTransaction) {
   const parts = [categoryLabel(state, tx.categoryId), counterpartyLabel(state, tx.counterpartyId)].filter(Boolean);
   if (tx.counterAccountId) {

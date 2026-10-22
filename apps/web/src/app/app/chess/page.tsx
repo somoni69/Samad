@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import { clientById, type UnitStatus } from "@wedom/shared";
 import { Button, FileField, FilterBar, KpiGrid, PageHeader, SelectField, STATUS_LABEL, Tabs, TextField } from "@wedom/ui";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
+import { formatStatInt, usePublishHeaderStats } from "@/lib/header-stats";
 import { useDataMode } from "@/lib/data-mode";
 import { useCan } from "@/lib/permissions";
 import { prepareFacadeImage } from "@/lib/facade-image";
@@ -78,6 +79,18 @@ export default function ChessPage() {
   }, [state.units, block, floor, status, rooms, search, clientNames]);
 
   const blockUnits = useMemo(() => (block ? state.units.filter((unit) => unit.blockId === block.id) : []), [state.units, block]);
+  const isFiltered = units.length !== blockUnits.length;
+  const soldInSlice = units.filter((unit) => unit.status === "sold" || unit.status === "installment").length;
+  const conversionPct = units.length > 0 ? ((soldInSlice / units.length) * 100).toFixed(1).replace(".", ",") : "0,0";
+
+  usePublishHeaderStats(
+    [
+      { label: isFiltered ? "В срезе" : "Всего", value: formatStatInt(units.length) },
+      { label: "Продано", value: formatStatInt(soldInSlice), tone: "success" },
+      { label: "Конверсия", value: `${conversionPct}%`, tone: "info" },
+    ],
+    "chess",
+  );
   const savedFit = useMemo(() => parseFacadeFit(block?.facadeImageUrl ?? null), [block?.facadeImageUrl]);
   const fitDirty = Math.abs(fitDraft.top - savedFit.top) > 0.0005 || Math.abs(fitDraft.bottom - savedFit.bottom) > 0.0005;
 

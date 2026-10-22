@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { Building2, CalendarDays, ClipboardList, MessageCircle, Phone } from "lucide-react";
+import { useState, type DragEvent } from "react";
+import { Building2, CalendarDays, MessageCircle, Phone } from "lucide-react";
 import {
   formatDate,
   projectById,
@@ -10,21 +10,26 @@ import {
   type TaskBucket,
   type TaskCategory,
 } from "@wedom/shared";
-import { Button, FilterBar, KpiGrid, Modal, PageHeader, SelectField, Tabs, TextField } from "@wedom/ui";
+import { Button, FilterBar, KpiGrid, Modal, PageHeader, Panel, SelectField, Tabs, TextField } from "@wedom/ui";
 import { TaskExtras, useTaskMeta } from "@/features/tasks/task-extras";
 import { run } from "@/lib/action-feedback";
 import { useCan } from "@/lib/permissions";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
 import { useDataMode } from "@/lib/data-mode";
+import { useStickyList } from "@/lib/use-sticky-list";
 
-const BUCKETS: { id: TaskBucket; label: string }[] = [
-  { id: "overdue", label: "ПРОСРОЧЕНО" },
-  { id: "today", label: "СЕГОДНЯ" },
-  { id: "tomorrow", label: "ЗАВТРА" },
-  { id: "week", label: "НА ЭТОЙ НЕДЕЛЕ" },
-  { id: "next_week", label: "НА СЛЕДУЮЩЕЙ НЕДЕЛЕ" },
-  { id: "later", label: "ПОЗЖЕ" },
-];
+/** Полоска сверху колонки: чем ближе срок, тем тревожнее цвет. */
+const BUCKET_MARK: Record<TaskBucket, string> = {
+  overdue: "var(--c-bad)",
+  today: "var(--c-action)",
+  tomorrow: "var(--s-res-line)",
+  week: "var(--c-ink-2)",
+  next_week: "var(--s-ins-line)",
+  later: "var(--c-field)",
+};
+
+/** Колонки, которые можно свернуть в полоску, — по умолчанию они свёрнуты, как дальние этапы у лидов. */
+const COLLAPSIBLE_BUCKETS: TaskBucket[] = ["next_week", "later"];
 
 const CATEGORY_LABEL: Record<TaskCategory, string> = {
   schedule: "График стройки",
@@ -42,6 +47,8 @@ const BUCKET_LABEL: Record<TaskBucket, string> = {
   later: "Позже",
 };
 
+const BUCKETS: TaskBucket[] = ["overdue", "today", "tomorrow", "week", "next_week", "later"];
+
 export default function TodayPage() {
   const state = useDemo();
   const actions = useDemoActions();
@@ -50,6 +57,8 @@ export default function TodayPage() {
   const [scope, setScope] = useState<"mine" | "all">("all");
   const [showDone, setShowDone] = useState(false);
   const [open, setOpen] = useState(false);
+  const [presetBucket, setPresetBucket] = useState<TaskBucket>("today");
+  const [collapsed, toggleBucket] = useStickyList<TaskBucket>("wedom.today.collapsed", COLLAPSIBLE_BUCKETS);
   const taskMeta = useTaskMeta();
   const [dragId, setDragId] = useState<string | null>(null);
   const [overBucket, setOverBucket] = useState<TaskBucket | null>(null);
@@ -70,7 +79,13 @@ export default function TodayPage() {
               {showDone ? "Скрыть выполненные" : "Показать выполненные"}
             </Button>
             {can.create ? (
-              <Button variant="primary" onClick={() => setOpen(true)}>
+              <Button
+                variant="primary"
+                onClick={() => {
+                  setPresetBucket("today");
+                  setOpen(true);
+                }}
+              >
                 + Задача
               </Button>
             ) : null}
@@ -97,50 +112,99 @@ export default function TodayPage() {
         <span className="pb-1 text-[12px] text-secondary">
           {scope === "mine" ? "Только задачи, назначенные вам." : live ? "Все задачи компании." : "Все задачи демо-контура."}{" "}
           {showDone ? "Выполненные на доске." : "Выполненные скрыты."} Перетащите карточку в другую колонку, и срок перенесётся сам.
+          Колонки «На следующей неделе» и «Позже» можно свернуть в полоску.
         </span>
       </FilterBar>
-      <div className="task-board-scroll overflow-x-auto pb-1">
-        <div className="task-board">
+      <div className="overflow-x-auto">
+        <div
+          className="grid gap-2"
+          style={{
+            gridTemplateColumns: BUCKETS.map((bucket) => (collapsed.includes(bucket) ? "44px" : "minmax(216px, 1fr)")).join(" "),
+            minWidth: 216 * (BUCKETS.length - collapsed.length) + 44 * collapsed.length,
+          }}
+        >
           {BUCKETS.map((bucket) => {
             const items = visible
-              .filter((task) => task.bucket === bucket.id)
+              .filter((task) => task.bucket === bucket)
               .sort((a, b) => a.dueDate.localeCompare(b.dueDate) || a.title.localeCompare(b.title, "ru"));
+            const dropTask = (event: DragEvent<HTMLElement>, target: TaskBucket) => {
+              event.preventDefault();
+              const id = event.dataTransfer.getData("text/plain") || dragId;
+              const task = state.tasks.find((row) => row.id === id);
+              setDragId(null);
+              setOverBucket(null);
+              if (task && task.bucket !== target) void run(actions.moveTask(task.id, target));
+            };
+            if (collapsed.includes(bucket)) {
+              return (
+                <button
+                  key={bucket}
+                  type="button"
+                  onClick={() => toggleBucket(bucket)}
+                  onDragOver={(event) => {
+                    if (!dragId) return;
+                    event.preventDefault();
+                  }}
+                  onDrop={(event) => dropTask(event, bucket)}
+                  aria-label={`Развернуть колонку ${BUCKET_LABEL[bucket]}`}
+                  title="Развернуть"
+                  className="flex min-h-40 flex-col items-center gap-2 border border-line bg-surface py-2 text-[13px] text-ink hover:bg-canvas"
+                  style={{ borderRadius: 2, borderTop: `2px solid ${BUCKET_MARK[bucket]}` }}
+                >
+                  <span className="num text-secondary">{items.length}</span>
+                  <span className="font-medium" style={{ writingMode: "vertical-rl" }}>
+                    {BUCKET_LABEL[bucket]}
+                  </span>
+                </button>
+              );
+            }
             return (
-              <section
-                key={bucket.id}
-                aria-label={bucket.label}
+              <div
+                key={bucket}
                 onDragOver={(event) => {
                   if (!dragId) return;
                   event.preventDefault();
                   event.dataTransfer.dropEffect = "move";
-                  setOverBucket(bucket.id);
+                  if (overBucket !== bucket) setOverBucket(bucket);
                 }}
-                onDragLeave={(event) => {
-                  if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setOverBucket((value) => (value === bucket.id ? null : value));
-                }}
-                onDrop={(event) => {
-                  event.preventDefault();
-                  const id = event.dataTransfer.getData("text/plain") || dragId;
-                  const task = state.tasks.find((row) => row.id === id);
-                  setDragId(null);
-                  setOverBucket(null);
-                  if (task && task.bucket !== bucket.id) void run(actions.moveTask(task.id, bucket.id));
-                }}
-                className={`min-h-24 p-1 transition-colors duration-[120ms] ${overBucket === bucket.id && dragId ? "border border-navy bg-tint" : "border border-transparent"}`}
-                style={{ borderRadius: 2 }}
+                onDrop={(event) => dropTask(event, bucket)}
               >
-                <div className={`mb-2.5 flex items-center justify-between px-0.5 text-[12px] font-semibold ${bucket.id === "overdue" ? "text-bad-ink" : "text-secondary"}`}>
-                  <span>{bucket.label}</span>
-                  <span className={`num min-w-5 rounded-[2px] px-1.5 text-center text-[11px] font-medium leading-5 ${bucket.id === "overdue" && items.length ? "bg-bad-bg text-bad-ink" : "bg-subtle text-secondary"}`}>{items.length}</span>
-                </div>
-                <div className="flex flex-col gap-2">
-                  {items.length === 0 ? (
-                    <div className="flex flex-col items-center gap-1.5 border border-dashed border-line px-2 py-5 text-center text-[12px] text-muted" style={{ borderRadius: 2 }}>
-                      <ClipboardList size={16} aria-hidden />
-                      Нет задач
-                    </div>
-                  ) : (
-                    items.map((task) => {
+                <Panel className={`min-w-[216px] p-2 transition-colors duration-[120ms] ${overBucket === bucket && dragId ? "!border-navy !bg-tint" : ""}`}>
+                  <div className="mb-2 h-0.5" style={{ background: BUCKET_MARK[bucket] }} />
+                  <div className="mb-2 flex items-center justify-between gap-2">
+                    <h2 className="min-w-0 flex-1 truncate text-[13px] font-medium text-ink">{BUCKET_LABEL[bucket]}</h2>
+                    <span className="num text-[12px] text-secondary">{items.length}</span>
+                    {can.create ? (
+                      <button
+                        type="button"
+                        aria-label={`Добавить задачу в колонку ${BUCKET_LABEL[bucket]}`}
+                        title="Добавить задачу"
+                        className="grid h-11 w-11 place-items-center border border-line text-[15px] md:h-7 md:w-7 leading-none text-navy hover:bg-canvas"
+                        style={{ borderRadius: 2 }}
+                        onClick={() => {
+                          setPresetBucket(bucket);
+                          setOpen(true);
+                        }}
+                      >
+                        +
+                      </button>
+                    ) : null}
+                    {COLLAPSIBLE_BUCKETS.includes(bucket) ? (
+                      <button
+                        type="button"
+                        aria-label={`Свернуть колонку ${BUCKET_LABEL[bucket]}`}
+                        title="Свернуть"
+                        className="grid h-11 w-11 place-items-center border border-line text-[13px] md:h-7 md:w-7 leading-none text-secondary hover:bg-canvas"
+                        style={{ borderRadius: 2 }}
+                        onClick={() => toggleBucket(bucket)}
+                      >
+                        ‹
+                      </button>
+                    ) : null}
+                  </div>
+                  <div className="flex min-h-24 flex-col gap-1.5">
+                    {items.length === 0 ? <p className="text-[12px] text-muted">Нет задач</p> : null}
+                    {items.map((task) => {
                       const projectName = task.projectId ? (projectById(state, task.projectId)?.name ?? "Объект не найден") : "Без объекта";
                       const overdue = task.bucket === "overdue" && !task.done;
                       const tone = task.done ? "done" : overdue ? "overdue" : task.bucket === "today" ? "today" : "none";
@@ -204,25 +268,25 @@ export default function TodayPage() {
                           <TaskExtras task={task} meta={taskMeta.byTask.get(task.id)?.data} save={taskMeta.save} canEdit={can.edit} />
                         </div>
                       );
-                    })
-                  )}
-                </div>
-              </section>
+                    })}
+                  </div>
+                </Panel>
+              </div>
             );
           })}
         </div>
       </div>
-      {open ? <TaskModal onClose={() => setOpen(false)} /> : null}
+      {open ? <TaskModal presetBucket={presetBucket} onClose={() => setOpen(false)} /> : null}
     </>
   );
 }
 
-function TaskModal({ onClose }: { onClose: () => void }) {
+function TaskModal({ presetBucket, onClose }: { presetBucket: TaskBucket; onClose: () => void }) {
   const state = useDemo();
   const actions = useDemoActions();
   const [title, setTitle] = useState("");
   const [category, setCategory] = useState<TaskCategory>("reminder");
-  const [bucket, setBucket] = useState<TaskBucket>("today");
+  const [bucket, setBucket] = useState<TaskBucket>(presetBucket);
   const [projectId, setProjectId] = useState("");
   const [phone, setPhone] = useState("");
   const [assigneeId, setAssigneeId] = useState(
@@ -279,9 +343,9 @@ function TaskModal({ onClose }: { onClose: () => void }) {
             ))}
           </SelectField>
           <SelectField label="Срок" value={bucket} onChange={(event) => setBucket(event.target.value as TaskBucket)}>
-            {BUCKETS.map((item) => (
-              <option key={item.id} value={item.id}>
-                {BUCKET_LABEL[item.id]}
+            {BUCKETS.map((id) => (
+              <option key={id} value={id}>
+                {BUCKET_LABEL[id]}
               </option>
             ))}
           </SelectField>

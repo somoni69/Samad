@@ -15,6 +15,7 @@ import {
 } from "@wedom/shared";
 import { Badge, Button, DataTable, FilterBar, Modal, PageHeader, SelectField, Tabs, TextField, type BadgeTone, type DataColumn } from "@wedom/ui";
 import { useCan } from "@/lib/permissions";
+import { formatStatAmount, formatStatInt, usePublishHeaderStats } from "@/lib/header-stats";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
 import { escapeHtml, openPrint } from "@/features/print/open-print";
 import { Money } from "@/features/finance/display";
@@ -89,6 +90,50 @@ export default function ContractsPage() {
   const visibleRows = rows.filter((row) => (tab === "all" || tabOf(row) === tab) && (!currency || row.contract.currency === currency) && (!manager || row.managerName === manager));
   const managers = [...new Set(rows.map((row) => row.managerName).filter(Boolean))].sort((a, b) => a.localeCompare(b, "ru"));
   const count = (id: string) => rows.filter((row) => id === "all" || tabOf(row) === id).length;
+
+  const contractStats = useMemo(() => {
+    let area = 0;
+    let total = 0;
+    let paid = 0;
+    let deviation = 0;
+    let remaining = 0;
+    let overdueDaysSum = 0;
+    let overdueCount = 0;
+    for (const row of visibleRows) {
+      const unit = unitById(state, row.contract.unitId);
+      area += unit?.areaSqm ?? 0;
+      total += row.contract.totalAmount;
+      paid += row.facts.paid;
+      deviation += row.facts.deviation;
+      remaining += row.facts.remaining;
+      if (row.facts.daysOverdue > 0) {
+        overdueDaysSum += row.facts.daysOverdue;
+        overdueCount += 1;
+      }
+    }
+    const pod = total > 0 ? (paid / total) * 100 : 0;
+    const avgOverdue = overdueCount > 0 ? Math.round(overdueDaysSum / overdueCount) : 0;
+    return [
+      { label: "Кол-во", value: formatStatInt(visibleRows.length) },
+      { label: "Площадь", value: `${formatStatAmount(area)} м²` },
+      { label: "Сумма дог.", value: formatStatAmount(total) },
+      { label: "Выручка", value: formatStatAmount(paid), tone: "success" as const },
+      { label: "ПОД", value: `${pod.toFixed(1).replace(".", ",")}%`, tone: "info" as const },
+      {
+        label: "Откл.",
+        value: formatStatAmount(deviation),
+        tone: (deviation < -0.01 ? "danger" : deviation > 0.01 ? "success" : "default") as "danger" | "success" | "default",
+      },
+      {
+        label: "Ср. дн. проср.",
+        value: avgOverdue > 0 ? formatStatInt(avgOverdue) : "-",
+        tone: (avgOverdue > 0 ? "danger" : "default") as "danger" | "default",
+      },
+      { label: "Остаток", value: formatStatAmount(remaining) },
+    ];
+  }, [visibleRows, state]);
+
+  usePublishHeaderStats(contractStats, "contracts");
 
   function printContract(row: ContractRow) {
     const currency = row.contract.currency;

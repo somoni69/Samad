@@ -14,16 +14,17 @@ export class PermissionsGuard implements CanActivate {
   constructor(private readonly reflector: Reflector) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
-    const required = this.reflector.getAllAndOverride<RequiredPermission | undefined>(PERMISSION_KEY, [
+    const required = this.reflector.getAllAndOverride<RequiredPermission[] | undefined>(PERMISSION_KEY, [
       context.getHandler(),
       context.getClass(),
     ]);
-    if (!required) return true;
+    if (!required?.length) return true;
 
     const request = context.switchToHttp().getRequest<{ user?: AuthUser }>();
     const user = request.user;
     if (!user) throw new UnauthorizedException("Sign in first");
-    if (!permissionCell(await loadMatrix(user.tenantId), user.role, required.module, required.action)) {
+    const matrix = await loadMatrix(user.tenantId);
+    if (!required.some(({ module, action }) => permissionCell(matrix, user.role, module, action))) {
       throw new ForbiddenException("Недостаточно прав для этого действия");
     }
     return true;

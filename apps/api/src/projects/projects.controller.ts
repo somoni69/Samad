@@ -17,13 +17,13 @@ export class ProjectsController {
   constructor(private readonly projects: ProjectsService) {}
 
   @Get()
-  @RequirePermission("projects", "view")
+  @RequirePermission(["projects", "chess"], "view")
   list(@CurrentUser() user: AuthUser) {
     return this.projects.list(user.tenantId);
   }
 
   @Get(":id/units")
-  @RequirePermission("projects", "view")
+  @RequirePermission(["projects", "chess"], "view")
   units(@Param("id") id: string, @CurrentUser() user: AuthUser) {
     return this.projects.units(user.tenantId, id);
   }

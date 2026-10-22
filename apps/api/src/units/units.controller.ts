@@ -9,7 +9,7 @@ export class UnitsController {
   constructor(private readonly units: UnitsService) {}
 
   @Get()
-  @RequirePermission("projects", "view")
+  @RequirePermission(["projects", "chess"], "view")
   list(@CurrentUser() user: AuthUser) {
     return this.units.list(user.tenantId);
   }

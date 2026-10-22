@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { ChevronRight, HelpCircle, Pin, PinOff, RefreshCw, X } from "lucide-react";
+import { BookOpen, ChevronRight, Pin, PinOff, RefreshCw, Sigma, X } from "lucide-react";
 import {
   DEMO_PASSWORD,
   MIN_PASSWORD,
@@ -28,10 +28,19 @@ import { apiHealthy } from "@/lib/api-client";
 import { clearActionMessage, useActionMessage } from "@/lib/action-feedback";
 import { demoOnlyDomains, hydrate, isApiBacked, sliceVersion, subscribeSlice } from "@/lib/api-sync";
 import { MODULE_HINTS } from "@/lib/module-hints";
+import { defaultHeaderStats, useCustomHeaderStats, useStatsVisible, type HeaderStatTone } from "@/lib/header-stats";
 import { useDataMode } from "@/lib/data-mode";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
 
 const ROLES = Object.keys(ROLE_LABEL) as Role[];
+
+const STAT_TONE_CLASS: Record<HeaderStatTone, string> = {
+  default: "text-ink",
+  success: "text-ok-ink",
+  info: "text-navy",
+  danger: "text-bad-ink",
+  warning: "text-accent-ink",
+};
 
 export function ErpShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -42,6 +51,7 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
   const actions = useDemoActions();
   const live = useDataMode() === "live";
   const base = path.startsWith("/crm") ? "/crm" : path.startsWith("/demo") ? "/demo" : "/app";
+  const isCrm = base === "/crm";
   const hrefs = useMemo(() => MODULES.map((item) => item.href.replace("/app", base)), [base]);
   const rate = currentRate(state);
   const license = licenseOf(state);
@@ -79,6 +89,20 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
   const demoOnly = demoOnlyDomains();
   const moduleKey = path.split("/")[2] ?? "";
   const hint = MODULE_HINTS[moduleKey];
+  const [statsVisible, toggleStats] = useStatsVisible();
+  const customStats = useCustomHeaderStats(moduleKey);
+  const canUnits = perms.can(state.role, "chess", "view") || perms.can(state.role, "projects", "view");
+  const canCash = perms.can(state.role, "cashbox", "view");
+  const stats = useMemo(
+    () =>
+      customStats && customStats.length > 0
+        ? customStats
+        : defaultHeaderStats(moduleKey, state, isCrm ? { units: canUnits, cash: canCash } : undefined),
+    [customStats, moduleKey, state, isCrm, canUnits, canCash],
+  );
+  // A denied section shows the access panel; its tallies must not leak above it.
+  const moduleAllowed = !isCrm || moduleKey === "" || perms.can(state.role, moduleKey, "view");
+  const hasStats = stats.length > 0 && moduleAllowed;
 
   useEffect(() => {
     void apiHealthy().then(setApiUp);
@@ -441,7 +465,7 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
         </div>
       </aside>
       <div className="min-w-0 flex-1" inert={menuOpen}>
-        <header className="sticky top-0 z-20 flex min-h-[60px] items-center gap-2 border-b border-line bg-canvas px-3 py-1.5 text-[13px] text-secondary print:hidden md:gap-3 md:px-8">
+        <header className="sticky top-0 z-20 flex min-h-[60px] flex-wrap items-center gap-2 border-b border-line bg-canvas px-3 py-1.5 text-[13px] text-secondary print:hidden md:flex-nowrap md:gap-3 md:px-8">
           <button
             ref={menuButtonRef}
             type="button"
@@ -460,14 +484,49 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
             <ChevronRight size={12} className="hidden shrink-0 text-strong md:block" aria-hidden />
             <span className="truncate font-medium text-ink">{activeModule?.title ?? "Главная"}</span>
           </div>
-          <span className="hidden shrink-0 items-center gap-1.5 rounded-[2px] border border-strong px-2 py-1 text-[11px] sm:inline-flex" title={!apiBacked && !live ? "Учебные данные в этом браузере. API не подключён." : "Данные компании из базы."}>
-            <span className="h-1.5 w-1.5 bg-accent" aria-hidden />
-            {!apiBacked && !live ? "Демо-режим" : "База компании"}
-          </span>
+          {hasStats && statsVisible ? (
+            <div
+              role="region"
+              aria-label="Итоги раздела"
+              className="header-stats order-last basis-full w-full max-w-full shrink items-center gap-x-4 gap-y-1.5 overflow-x-auto rounded-[10px] border border-line bg-surface px-3.5 py-1.5 flex md:order-none md:w-auto md:basis-auto"
+            >
+              {stats.map((item, index) => (
+                <div key={`${item.label}-${index}`} className="text-center">
+                  <span className="block whitespace-nowrap text-[10px] leading-none text-muted">{item.label}</span>
+                  <p className={`num mt-1 whitespace-nowrap text-[13px] font-bold leading-none ${STAT_TONE_CLASS[item.tone ?? "default"]}`}>
+                    {item.value}
+                  </p>
+                </div>
+              ))}
+            </div>
+          ) : null}
           {hint ? (
-            <Button variant="ghost" className="shrink-0 px-2" aria-label="Памятка" title="Памятка" onClick={() => setHintOpen(true)}>
-              <HelpCircle size={16} aria-hidden /><span className="hidden lg:inline">Памятка</span>
-            </Button>
+            <button
+              type="button"
+              aria-label="Памятка"
+              title={`Памятка: как работать в разделе «${hint.title}»`}
+              onClick={() => setHintOpen(true)}
+              className="inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-[8px] border border-line bg-surface px-2.5 text-[13px] font-medium text-ink transition-colors hover:bg-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy"
+            >
+              <BookOpen size={15} aria-hidden />
+              <span className="hidden lg:inline">Памятка</span>
+            </button>
+          ) : null}
+          {hasStats ? (
+            <button
+              type="button"
+              aria-pressed={statsVisible}
+              aria-label={statsVisible ? "Скрыть итоги" : "Показать итоги"}
+              title={statsVisible ? "Скрыть итоги" : "Показать итоги"}
+              onClick={toggleStats}
+              className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy ${
+                statsVisible
+                  ? "bg-navy text-on-navy hover:bg-navy-hover"
+                  : "text-ink hover:bg-subtle"
+              }`}
+            >
+              <Sigma size={16} aria-hidden />
+            </button>
           ) : null}
           <Button variant="ghost" className="shrink-0 px-2" onClick={refresh} disabled={refreshing} aria-label={refreshing ? "Обновляю данные" : "Обновить данные"} aria-busy={refreshing} title="Обновить данные">
             <RefreshCw size={15} className={refreshing ? "animate-spin" : ""} aria-hidden /><span className="hidden lg:inline">Обновить</span>

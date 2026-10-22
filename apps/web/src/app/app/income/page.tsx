@@ -18,6 +18,7 @@ import {
 } from "@wedom/shared";
 import { Badge, Button, DataTable, FilterBar, KpiGrid, Modal, PageHeader, PeriodFilter, SelectField, Tabs, TextField, type DataColumn } from "@wedom/ui";
 import { useCan } from "@/lib/permissions";
+import { formatStatAmount, formatStatInt, usePublishHeaderStats } from "@/lib/header-stats";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
 import { Money } from "@/features/finance/display";
 import { DOC_LABEL, PAYMENT_LABEL } from "@/features/sales/labels";
@@ -74,6 +75,17 @@ export default function IncomePage() {
   const postedUsd = sum2(journal.filter((row) => row.status === "posted").map((row) => row.amountUsd));
   const postedTjs = sum2(journal.filter((row) => row.status === "posted").map((row) => row.amountTjs));
   const liquidated = journal.filter((row) => row.status === "liquidated").length;
+  const filteredUsd = sum2(rows.map((row) => row.amountUsd));
+  const filteredTjs = sum2(rows.map((row) => row.amountTjs));
+
+  usePublishHeaderStats(
+    [
+      { label: "Кол-во", value: formatStatInt(rows.length) },
+      { label: "USD", value: formatStatAmount(filteredUsd), tone: "success" },
+      { label: "TJS", value: formatStatAmount(filteredTjs), tone: "info" },
+    ],
+    "income",
+  );
 
   const columns: DataColumn<IncomeRow>[] = [
     { id: "n", header: "N", numeric: true, width: "56px", sortValue: (row) => row.n, cell: (row) => row.n },

@@ -17,7 +17,7 @@ import { parseAmount } from "./convert";
 import { downloadCsv } from "./csv";
 import { Money } from "./display";
 import { ACCOUNT_TYPE_LABEL, CASH_TYPE_LABEL } from "./labels";
-import { accountLabel, projectLabel, txParty } from "./lookup";
+import { cashAccountsLabel, projectLabel, txParty } from "./lookup";
 
 interface CashDraft {
   accountId: string;
@@ -74,7 +74,7 @@ export function CashboxScreen() {
 
   const rows = useMemo(() => {
     return state.cashTx
-      .filter((tx) => (accountFilter ? tx.accountId === accountFilter : true))
+      .filter((tx) => (accountFilter ? tx.accountId === accountFilter || tx.counterAccountId === accountFilter : true))
       .filter((tx) => (typeFilter ? tx.type === typeFilter : true))
       .filter((tx) => (projectFilter ? tx.projectId === projectFilter : true))
       .filter((tx) => (!range.from || tx.txDate.slice(0, 10) >= range.from) && (!range.to || tx.txDate.slice(0, 10) <= range.to))
@@ -203,7 +203,7 @@ export function CashboxScreen() {
 <tr><th>Номер</th><td class="num">${escapeHtml(tx.number)}</td></tr>
 <tr><th>Дата</th><td class="num">${escapeHtml(formatDate(tx.txDate))}</td></tr>
 <tr><th>Тип</th><td>${escapeHtml(CASH_TYPE_LABEL[tx.type])}</td></tr>
-<tr><th>Счёт</th><td>${escapeHtml(accountLabel(state, tx.accountId) || "—")}</td></tr>
+<tr><th>Счёт</th><td>${escapeHtml(cashAccountsLabel(state, tx))}</td></tr>
 <tr><th>Сумма</th><td class="num right">${escapeHtml(formatMoney(tx.amount, tx.currency))}</td></tr>
 <tr><th>Назначение</th><td>${escapeHtml(tx.purpose)}</td></tr>
 </tbody></table>`,
@@ -216,7 +216,7 @@ export function CashboxScreen() {
     const body = rows
       .map((tx) => {
         const status = tx.liquidationReason ? `${statusLabel(tx)}: ${tx.liquidationReason}` : statusLabel(tx);
-        return `<tr><td class="num">${escapeHtml(tx.number)}</td><td class="num">${escapeHtml(formatDate(tx.txDate))}</td><td>${escapeHtml(CASH_TYPE_LABEL[tx.type])}</td><td>${escapeHtml(accountLabel(state, tx.accountId) || "—")}</td><td class="num right">${escapeHtml(formatMoney(tx.amount, tx.currency))}</td><td>${escapeHtml(tx.purpose)}</td><td>${escapeHtml(status)}</td></tr>`;
+        return `<tr><td class="num">${escapeHtml(tx.number)}</td><td class="num">${escapeHtml(formatDate(tx.txDate))}</td><td>${escapeHtml(CASH_TYPE_LABEL[tx.type])}</td><td>${escapeHtml(cashAccountsLabel(state, tx))}</td><td class="num right">${escapeHtml(formatMoney(tx.amount, tx.currency))}</td><td>${escapeHtml(tx.purpose)}</td><td>${escapeHtml(status)}</td></tr>`;
       })
       .join("");
     openPrint(
@@ -247,7 +247,7 @@ export function CashboxScreen() {
           tx.number,
           CASH_TYPE_LABEL[tx.type],
           statusLabel(tx),
-          account?.name ?? "",
+          cashAccountsLabel(state, tx),
           projectLabel(state, tx.projectId),
           txParty(state, tx),
           formatMoney(tx.amount, tx.currency),
@@ -288,8 +288,8 @@ export function CashboxScreen() {
     {
       id: "account",
       header: "Счёт",
-      sortValue: (row) => accountLabel(state, row.accountId),
-      cell: (row) => accountLabel(state, row.accountId) || "—",
+      sortValue: (row) => cashAccountsLabel(state, row),
+      cell: (row) => cashAccountsLabel(state, row),
     },
     {
       id: "project",
@@ -319,7 +319,11 @@ export function CashboxScreen() {
       sortValue: (row) => row.balanceAfter,
       cell: (row) => {
         const account = accountById(state, row.accountId);
-        return <Money value={row.balanceAfter} currency={account?.currency ?? row.currency} />;
+        return (
+          <span title={`Остаток счёта «${account?.name ?? "—"}» после операции`}>
+            <Money value={row.balanceAfter} currency={account?.currency ?? row.currency} />
+          </span>
+        );
       },
     },
     {
@@ -564,7 +568,7 @@ export function CashboxScreen() {
           >
             <div className="text-[13px] text-secondary">
               <div>
-                {formatDate(target.txDate)} · {CASH_TYPE_LABEL[target.type]} · {accountLabel(state, target.accountId) || "—"}
+                {formatDate(target.txDate)} · {CASH_TYPE_LABEL[target.type]} · {cashAccountsLabel(state, target)}
               </div>
               <div className="mt-1 text-ink">
                 <Money value={target.amount} currency={target.currency} />

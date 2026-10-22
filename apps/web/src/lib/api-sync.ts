@@ -13,6 +13,7 @@ import {
 } from "@wedom/shared";
 import {
   API_URL,
+  ApiError,
   apiChangePassword,
   apiDelete,
   apiGet,
@@ -51,6 +52,16 @@ const text = (value: unknown): string => (typeof value === "string" ? value : ""
 const textOrNull = (value: unknown): string | null => (typeof value === "string" && value !== "" ? value : null);
 const num = (value: unknown): number => (typeof value === "number" ? value : Number(value ?? 0));
 const list = (value: unknown): Row[] => (Array.isArray(value) ? (value as Row[]) : []);
+
+/** Two sections share one domain; the one outside the role's rights stays empty instead of failing the whole read. */
+async function getIfAllowed(path: string): Promise<Row[]> {
+  try {
+    return await apiGet<Row[]>(path);
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 403) return [];
+    throw error;
+  }
+}
 
 function adaptClient(r: Row): Of<"clients"> {
   return {
@@ -281,7 +292,7 @@ const GROUPS: Group[] = [
   {
     domain: "contracts",
     load: async () => {
-      const [contracts, schedule] = await Promise.all([apiGet<Row[]>("/contracts"), apiGet<Row[]>("/schedule-items")]);
+      const [contracts, schedule] = await Promise.all([getIfAllowed("/contracts"), getIfAllowed("/schedule-items")]);
       return { contracts: contracts.map(adaptContract), scheduleItems: schedule.map(adaptSchedule) };
     },
   },

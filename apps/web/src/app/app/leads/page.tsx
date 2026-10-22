@@ -18,7 +18,9 @@ import {
 import { Button, DataTable, FilterBar, KpiGrid, Modal, NumberField, PageHeader, Panel, Select, SelectField, Tabs, TextField, type DataColumn } from "@wedom/ui";
 import { run } from "@/lib/action-feedback";
 import { useCan } from "@/lib/permissions";
+import { formatStatInt, usePublishHeaderStats } from "@/lib/header-stats";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
+import { useStickyList } from "@/lib/use-sticky-list";
 import { LEAD_STAGES, SOURCE_LABEL, SOURCE_TONE, STAGE_LABEL, STAGE_MARK } from "@/features/sales/labels";
 import { CampaignsPanel, LinksPanel } from "@/features/sales/lead-tools";
 import { PhoneActions } from "@/features/sales/phone-actions";
@@ -35,7 +37,7 @@ export default function LeadsPage() {
   const [filter, setFilter] = useState<LeadFilter>("all");
   const [open, setOpen] = useState(false);
   const [presetStage, setPresetStage] = useState<LeadStage>("new");
-  const [collapsed, setCollapsed] = useState<LeadStage[]>(["contract", "lost"]);
+  const [collapsed, toggleStage] = useStickyList<LeadStage>("wedom.leads.collapsed", ["contract", "lost"]);
   const pending = useRef<{ name: string; phone: string; stage: LeadStage } | null>(null);
   const [query, setQuery] = useState("");
   const [dragId, setDragId] = useState<string | null>(null);
@@ -59,9 +61,22 @@ export default function LeadsPage() {
     pending.current = null;
     void run(actions.moveLead(lead.id, wanted.stage));
   }, [state.leads, actions]);
-  const toggleStage = (stage: LeadStage) => setCollapsed((list) => (list.includes(stage) ? list.filter((item) => item !== stage) : [...list, stage]));
   const countOf = (value: LeadFilter) => state.leads.filter((lead) => matchLead(lead, value, state.today, mineId)).length;
   const mineName = employeeById(state, mineId)?.fullName;
+
+  const visibleNew = visible.filter((lead) => lead.stage === "new").length;
+  const visibleWaiting = visible.filter((lead) => lead.waiting).length;
+  const visibleActive = visible.filter((lead) => lead.stage !== "contract" && lead.stage !== "lost").length;
+
+  usePublishHeaderStats(
+    [
+      { label: "В выборке", value: formatStatInt(visible.length) },
+      { label: "Новых", value: formatStatInt(visibleNew) },
+      { label: "В работе", value: formatStatInt(visibleActive), tone: "info" },
+      { label: "Ждут ответа", value: formatStatInt(visibleWaiting), tone: visibleWaiting > 0 ? "warning" : "default" },
+    ],
+    "leads",
+  );
 
   return (
     <div>

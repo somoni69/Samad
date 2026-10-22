@@ -9,10 +9,12 @@ import {
   formatRate,
   mul2,
   projectById,
+  sum2,
   type Currency,
   type InvoiceSettlement,
 } from "@wedom/shared";
 import { Badge, Button, DataTable, FilterBar, Modal, PeriodFilter, NumberField, PageHeader, Panel, SelectField, Tabs, TextArea, TextField, type DataColumn } from "@wedom/ui";
+import { formatStatAmount, formatStatInt, usePublishHeaderStats } from "@/lib/header-stats";
 import { useCan } from "@/lib/permissions";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
 
@@ -79,6 +81,16 @@ export default function InvoicesPage() {
 
   const opened = state.invoices.find((row) => row.id === openedId) ?? null;
   const liquidateTarget = state.invoices.find((row) => row.id === liquidateId) ?? null;
+  const visibleInvoices = (tab === "all" ? state.invoices : state.invoices.filter((row) => (tab === "posted") === (row.status === "posted"))).filter(inRange);
+
+  usePublishHeaderStats(
+    [
+      { label: "Кол-во", value: formatStatInt(visibleInvoices.length) },
+      { label: "USD", value: formatStatAmount(sum2(visibleInvoices.map((row) => row.amountUsd))), tone: "success" },
+      { label: "TJS", value: formatStatAmount(sum2(visibleInvoices.map((row) => row.amountTjs))), tone: "info" },
+    ],
+    "invoices",
+  );
   const paidAccounts = state.accounts.filter((account) => account.currency === draft.currency);
   const paidAccountId = draft.accountId || (paidAccounts.find((account) => account.type === "cash") ?? paidAccounts[0])?.id || "";
 

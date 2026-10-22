@@ -519,13 +519,13 @@ body {
   .erp-sidebar button[aria-expanded] { min-height: 44px; }
 }
 
-/* Доска «Дела на сегодня»: шесть колонок по сроку. На телефоне колонка почти во всю ширину, листается вбок. */
-.task-board { display: grid; gap: 12px; grid-template-columns: repeat(6, minmax(200px, 1fr)); min-width: 1200px; }
-@media (max-width: 767px) {
-  .task-board-scroll { scroll-snap-type: x proximity; scroll-padding-inline: 2px; }
-  .task-board { grid-template-columns: repeat(6, 80vw); min-width: 0; }
-  .task-board > section { scroll-snap-align: start; }
+/* Полоса итогов в шапке: показатели раздела прокручиваются вбок, скроллбар не мешает. */
+.header-stats {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
 }
+.header-stats::-webkit-scrollbar { display: none; }
+.header-stats > * { flex: 0 0 auto; }
 
 /* Карточка задачи (доска «Дела на сегодня»). Без цветных полос: срок говорит колонка и чип даты,
    просроченная карточка — тонкой красноватой рамкой, закрытая — приглушённым фоном. */

@@ -11,6 +11,7 @@ import {
 } from "@wedom/shared";
 import { Badge, Button, DataTable, FilterBar, PageHeader, PeriodFilter, SelectField, Tabs, type DataColumn } from "@wedom/ui";
 import { useDemo } from "@/lib/use-demo";
+import { formatStatAmount, formatStatInt, usePublishHeaderStats } from "@/lib/header-stats";
 import { useCan } from "@/lib/permissions";
 import { downloadCsv } from "./csv";
 import { Money } from "./display";
@@ -48,6 +49,17 @@ export function CashJournal({
   const posted = filtered.filter((tx) => tx.status === "posted");
   const liquidated = filtered.filter((tx) => tx.status === "liquidated");
   const exported = tab === "posted" ? posted : tab === "liquidated" ? liquidated : filtered;
+  const exportedUsd = sum2(exported.map((tx) => tx.amountUsd));
+  const exportedTjs = sum2(exported.map((tx) => tx.amountTjs));
+
+  usePublishHeaderStats(
+    [
+      { label: "Кол-во", value: formatStatInt(exported.length) },
+      { label: "USD", value: formatStatAmount(exportedUsd), tone: "success" },
+      { label: "TJS", value: formatStatAmount(exportedTjs), tone: "info" },
+    ],
+    kind === "income" ? "receipts" : "expenses",
+  );
 
   const columns: DataColumn<CashTransaction>[] = [
     { id: "number", header: kind === "income" ? "№ ПКО" : "№ РКО", width: "96px", sortValue: (row) => row.number, cell: (row) => <span className="num">{row.number}</span> },

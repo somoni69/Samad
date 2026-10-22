@@ -2,8 +2,9 @@
 
 import { useState } from "react";
 import { API_URL } from "@/lib/api-client";
-import { counterpartyById, formatDate, formatMoney, payableRows, sum2 } from "@wedom/shared";
+import { counterpartyById, currentRate, formatDate, formatMoney, payableRows, round2, sum2 } from "@wedom/shared";
 import { Button, DataTable, KpiGrid, PageHeader, type DataColumn } from "@wedom/ui";
+import { formatStatAmount, formatStatInt, usePublishHeaderStats } from "@/lib/header-stats";
 import { useDemo } from "@/lib/use-demo";
 import { downloadCsv } from "./csv";
 import { Money, PhoneLinks } from "./display";
@@ -43,6 +44,22 @@ export function PayablesScreen() {
   const [actError, setActError] = useState("");
   const actMonth = month ?? state.today.slice(0, 7);
   const rows = payableRows(state).filter((row) => !month || row.date.startsWith(month)).slice().sort((a, b) => b.date.localeCompare(a.date) || a.supplier.localeCompare(b.supplier, "ru"));
+  const rate = currentRate(state)?.buyUsdToTjs ?? 10.85;
+  const toTjs = (amount: number, currency: "USD" | "TJS") => (currency === "TJS" ? amount : round2(amount * rate));
+
+  usePublishHeaderStats(
+    [
+      { label: "Кол-во", value: formatStatInt(rows.length) },
+      { label: "Начислено", value: formatStatAmount(sum2(rows.map((row) => toTjs(row.amount, row.currency)))), tone: "info" },
+      { label: "Оплачено", value: formatStatAmount(sum2(rows.map((row) => toTjs(row.paid, row.currency)))), tone: "success" },
+      {
+        label: "Мы должны",
+        value: formatStatAmount(sum2(rows.map((row) => toTjs(row.remaining, row.currency)))),
+        tone: sum2(rows.map((row) => toTjs(row.remaining, row.currency))) > 0 ? "danger" : "default",
+      },
+    ],
+    "payables",
+  );
   const kpi = (["USD", "TJS"] as const)
     .filter((currency) => rows.some((row) => row.currency === currency))
     .map((currency) => ({

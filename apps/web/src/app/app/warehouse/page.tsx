@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { add2, formatMoney, formatQty, mul2, projectById, stockValue, toCsv } from "@wedom/shared";
 import { Button, DataTable, FilterBar, PageHeader, TextField, type DataColumn } from "@wedom/ui";
 import { useDemo } from "@/lib/use-demo";
+import { formatStatAmount, formatStatInt, usePublishHeaderStats } from "@/lib/header-stats";
 
 interface StockRow {
   id: string;
@@ -57,6 +58,15 @@ export default function WarehousePage() {
       tjs: rows.reduce((acc, row) => add2(acc, row.sumTjs), 0),
     };
   }, [query, rows, state]);
+
+  usePublishHeaderStats(
+    [
+      { label: "Позиций", value: formatStatInt(rows.length) },
+      { label: "Общая ст-ть, USD", value: formatStatAmount(totals.usd), tone: "success" },
+      { label: "Общая ст-ть, TJS", value: formatStatAmount(totals.tjs), tone: "info" },
+    ],
+    "warehouse",
+  );
 
   const columns = useMemo<DataColumn<StockRow>[]>(
     () => [
