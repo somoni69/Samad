@@ -42,6 +42,8 @@ export function HousingScreen() {
   const actions = useDemoActions();
   const live = useDataMode() === "live";
   const summary = housingSummary(state);
+  // House-maintenance spending is recognised by the category name, so a tenant without that article must not read 0 as "nothing was spent".
+  const houseTracked = state.categories.some((category) => category.name.trim().toLocaleLowerCase("ru") === "обслуживание дома");
   const [tab, setTab] = useState<"charges" | "list" | "requests">("charges");
   const [payId, setPayId] = useState<string | null>(null);
   const [payAmount, setPayAmount] = useState("");
@@ -646,7 +648,7 @@ export function HousingScreen() {
         items={[
           { label: "Начислено", value: formatMoney(summary.charged, "TJS") },
           { label: "Собрано", value: formatMoney(summary.collected, "TJS") },
-          { label: "Потрачено", value: formatMoney(summary.spent, "TJS") },
+          { label: "Потрачено", value: formatMoney(summary.spent, "TJS"), hint: houseTracked ? undefined : "статья «Обслуживание дома» не заведена" },
         ]}
       />
       <Tabs

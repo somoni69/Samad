@@ -9,8 +9,6 @@ import { downloadCsv } from "./csv";
 import { Count, Money, Percent, PhoneLinks } from "./display";
 import { formatCurrencyTotals, formatCount } from "./labels";
 
-const KINDS = ["дольщик", "поставщик", "сотрудник", "прочий долг"] as const;
-
 export function DebtsScreen() {
   const state = useDemo();
   const [status, setStatus] = useState<"all" | DebtRow["status"]>("all");
@@ -20,6 +18,11 @@ export function DebtsScreen() {
   const allRows = debtRows(state).filter((row) => (!range.from || row.date >= range.from) && (!range.to || row.date <= range.to));
   const projects = useMemo(
     () => [...new Set(allRows.map((row) => row.projectName).filter(Boolean))].sort((a, b) => a.localeCompare(b, "ru")),
+    [allRows],
+  );
+  // The filter only offers registers that the debt book actually produces, so it can never show an empty promise.
+  const kindOptions = useMemo(
+    () => [...new Set(allRows.map((row) => row.kind))].sort((a, b) => a.localeCompare(b, "ru")),
     [allRows],
   );
   const rows = allRows.filter((row) => {
@@ -174,7 +177,7 @@ export function DebtsScreen() {
         <PeriodFilter today={state.today} from={range.from} to={range.to} onChange={setRange} />
         <SelectField label="Тип" className="w-44" value={kind} onChange={(event) => setKind(event.currentTarget.value)}>
           <option value="all">Все типы</option>
-          {KINDS.map((item) => (
+          {kindOptions.map((item) => (
             <option key={item} value={item}>
               {item}
             </option>

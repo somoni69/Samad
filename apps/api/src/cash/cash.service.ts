@@ -42,6 +42,63 @@ function sellOf(buy: number): number {
   return round2(1 / buy) === 0 ? 0.09 : round2(10000 / buy) / 10000;
 }
 
+type JournalAccount = { id: string; currency: string; balance: unknown };
+
+type JournalOrder = {
+  id: string;
+  number: string;
+  txDate: string;
+  type: string;
+  status: string;
+  currency: string;
+  amount: unknown;
+  amountUsd: unknown;
+  amountTjs: unknown;
+  accountId: string;
+  counterAccountId: string | null;
+  balanceAfter: unknown;
+};
+
+/** What one order moved on one account, in that account's currency. A liquidated order moved nothing anywhere. */
+function movementOf(tx: JournalOrder, account: JournalAccount): number {
+  const amount = Number(tx.amount);
+  if (tx.status !== "posted") return 0;
+  if (tx.accountId === account.id) return tx.type === "income" ? amount : -amount;
+  if (tx.counterAccountId === account.id) {
+    if (tx.type === "transfer") return amount;
+    if (tx.type === "exchange") return account.currency === "USD" ? Number(tx.amountUsd) : Number(tx.amountTjs);
+  }
+  return 0;
+}
+
+const journalOrder = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+
+/**
+ * balanceAfter is the snapshot taken while posting, so after a liquidation or an order entered backdated every later
+ * row on that account shows a remainder that no longer exists. The journal is a report, so the remainder is rebuilt
+ * here from the orders themselves: what the account opened with, plus the running total in journal order.
+ */
+function rebuildJournalRemainders(accounts: JournalAccount[], transactions: JournalOrder[]): void {
+  const ordered = [...transactions].sort(
+    (a, b) => journalOrder(a.txDate, b.txDate) || journalOrder(a.number, b.number) || journalOrder(a.id, b.id),
+  );
+  const running = new Map<string, number>();
+  for (const account of accounts) {
+    const moved = ordered.reduce((sum, tx) => round2(sum + movementOf(tx, account)), 0);
+    running.set(account.id, round2(Number(account.balance) - moved));
+  }
+  for (const tx of ordered) {
+    const main = accounts.find((row) => row.id === tx.accountId) ?? null;
+    const counter = tx.counterAccountId ? accounts.find((row) => row.id === tx.counterAccountId) ?? null : null;
+    // A transfer or an exchange moves both accounts, but only the main one owns the row's remainder.
+    for (const account of [main, counter]) {
+      if (!account) continue;
+      running.set(account.id, round2(running.get(account.id)! + movementOf(tx, account)));
+    }
+    if (main) tx.balanceAfter = running.get(main.id);
+  }
+}
+
 @Injectable()
 export class CashService {
   async list(tenantId: string): Promise<unknown> {
@@ -51,6 +108,7 @@ export class CashService {
       prisma.cashTransaction.findMany({ where: { tenantId }, orderBy: [{ txDate: "desc" }, { number: "desc" }] }),
       prisma.exchangeRate.findMany({ where: { tenantId }, orderBy: { effectiveFrom: "desc" } }),
     ]);
+    rebuildJournalRemainders(accounts, transactions);
     return toPlain({ accounts, categories, transactions, rates });
   }
 
