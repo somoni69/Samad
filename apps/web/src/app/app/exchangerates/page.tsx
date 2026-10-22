@@ -129,10 +129,14 @@ export default function ExchangeRatesPage() {
 function RateModal({ rate, isCurrent, onClose }: { rate: ExchangeRate | null; isCurrent: boolean; onClose: () => void }) {
   const actions = useDemoActions();
   const [buy, setBuy] = useState(rate ? String(rate.buyUsdToTjs) : "");
+  const [sell, setSell] = useState(rate ? String(rate.sellTjsToUsd) : "");
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [error, setError] = useState("");
+  // The office default: selling somoni at the mirror of its own buy quote, i.e. without a spread.
+  const buyValue = parseDecimal(buy);
+  const mirror = buyValue && buyValue > 0 ? Math.round((10000 / buyValue)) / 10000 : 0;
 
   function close() {
     setError("");
@@ -146,14 +150,19 @@ function RateModal({ rate, isCurrent, onClose }: { rate: ExchangeRate | null; is
       setError("Укажите курс покупки больше нуля.");
       return;
     }
+    const sellTjsToUsd = sell.trim() === "" ? null : parseDecimal(sell);
+    if (sell.trim() !== "" && (sellTjsToUsd == null || sellTjsToUsd <= 0)) {
+      setError("Курс продажи должен быть больше нуля или остаться пустым.");
+      return;
+    }
     setSaving(true);
     setError("");
     try {
       if (rate) {
-        await apiPatch(`/cash/rates/${encodeURIComponent(rate.id)}`, { buyUsdToTjs });
+        await apiPatch(`/cash/rates/${encodeURIComponent(rate.id)}`, { buyUsdToTjs, ...(sellTjsToUsd !== null ? { sellTjsToUsd } : {}) });
         await refreshDomains(["cash"]);
       } else {
-        const result = await actions.addExchangeRate(buyUsdToTjs);
+        const result = await actions.addExchangeRate(buyUsdToTjs, sellTjsToUsd ?? undefined);
         if (!result.ok) {
           setError(result.reason);
           setSaving(false);
@@ -219,10 +228,18 @@ function RateModal({ rate, isCurrent, onClose }: { rate: ExchangeRate | null; is
     >
       <div className="grid gap-3">
         <NumberField label="Покупка USD→TJS" value={buy} onChange={(event) => setBuy(event.target.value)} autoFocus />
+        <NumberField
+          label="Продажа TJS→USD"
+          value={sell}
+          onChange={(event) => setSell(event.target.value)}
+          hint={mirror > 0 ? `пусто — автоматическое зеркало покупки ${formatRate(mirror)}` : undefined}
+        />
+        <p className="text-[12px] leading-5 text-secondary">
+          По покупке считаются приход долларов в сомони и весь учёт, по продаже — обмен сомони на доллары в кассе.
+        </p>
         {rate ? (
           <p className="text-[12px] leading-5 text-secondary">
-            Внесён <span className="num">{formatDateTime(rate.effectiveFrom)}</span>, продажа считается автоматически:{" "}
-            <span className="num">{formatRate(rate.sellTjsToUsd)}</span>.{" "}
+            Внесён <span className="num">{formatDateTime(rate.effectiveFrom)}</span>, продажа: <span className="num">{formatRate(rate.sellTjsToUsd)}</span>.{" "}
             {isCurrent
               ? "Это действующий курс: удалить его нельзя — измените значение или внесите новый."
               : "Документы хранят свой курс, поэтому архивную запись можно удалить."}

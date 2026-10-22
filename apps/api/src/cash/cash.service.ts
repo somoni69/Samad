@@ -1,11 +1,11 @@
 import { BadRequestException, ConflictException, Injectable } from "@nestjs/common";
 import { prisma } from "@wedom/db";
-import { equivalents, formatMoney, round2 } from "@wedom/shared";
+import { equivalents, formatMoney, round2, round4, sellOf } from "@wedom/shared";
 import { newId } from "../common/ids";
 import {
   alreadyLiquidated,
   nextCashNumber,
-  rateOnDate,
+  quotesOnDate,
   reallocateContract,
   reverseCashOrder,
   ruleActive,
@@ -36,11 +36,6 @@ import type {
 import { toPlain } from "../common/plain";
 
 type CashAccount = Awaited<ReturnType<typeof ownedAccount>>;
-
-/** The sell quote is always the mirror of the buy one, to 4 decimals, with the demo floor for absurd inputs. */
-function sellOf(buy: number): number {
-  return round2(1 / buy) === 0 ? 0.09 : round2(10000 / buy) / 10000;
-}
 
 type JournalAccount = { id: string; currency: string; balance: unknown };
 
@@ -240,8 +235,12 @@ export class CashService {
       }
       if (body.counterpartyId) await ownedCounterparty(tx, tenantId, body.counterpartyId);
 
-      const rate = await rateOnDate(tx, tenantId, body.txDate);
-      const eq = equivalents(body.amount, body.currency, rate);
+      const quotes = await quotesOnDate(tx, tenantId, body.txDate);
+      const eq = equivalents(body.amount, body.currency, quotes.buy);
+      // An exchange is a trade, not a valuation: buying dollars with somoni is priced by the office's sell quote, and
+      // the row keeps that traded price so its two legs and its rate snapshot stay mutually consistent.
+      const rate = body.type === "exchange" && body.currency === "TJS" ? round4(1 / quotes.sell) : quotes.buy;
+      const usd = rate === quotes.buy ? eq.usd : round2(body.amount / rate);
       if (body.type === "income") {
         await tx.account.update({ where: { id: account.id }, data: { balance: { increment: body.amount } } });
       } else {
@@ -255,7 +254,7 @@ export class CashService {
         }
       }
       if (target) {
-        const incoming = body.type === "exchange" ? (body.currency === "USD" ? eq.tjs : eq.usd) : body.amount;
+        const incoming = body.type === "exchange" ? (body.currency === "USD" ? eq.tjs : usd) : body.amount;
         await tx.account.update({ where: { id: target.id }, data: { balance: { increment: incoming } } });
       }
       const after = await tx.account.findUniqueOrThrow({ where: { id: account.id }, select: { balance: true } });
@@ -276,7 +275,7 @@ export class CashService {
           currency: body.currency,
           amount: body.amount,
           exchangeRate: rate,
-          amountUsd: eq.usd,
+          amountUsd: usd,
           amountTjs: eq.tjs,
           balanceAfter: after.balance,
           purpose: body.purpose,
@@ -301,11 +300,11 @@ export class CashService {
     return toPlain(result);
   }
 
-  /** Port of demoStore.addExchangeRate (including the sell-rate formula) with an audit row. */
+  /** Port of demoStore.addExchangeRate with an audit row: the sell quote is optional and defaults to the mirror. */
   async addRate(tenantId: string, body: CreateRateDto, actor: string, email: string): Promise<unknown> {
     const buy = body.buyUsdToTjs;
     if (!(buy > 0)) throw new BadRequestException("Курс должен быть больше нуля");
-    const sell = sellOf(buy);
+    const sell = this.sellQuote(buy, body.sellTjsToUsd);
     const result = await prisma.$transaction(async (tx) => {
       const id = `fx-${Date.now().toString(36)}`;
       const row = await tx.exchangeRate.create({
@@ -319,15 +318,28 @@ export class CashService {
 
   async updateRate(tenantId: string, id: string, body: UpdateRateDto, actor: string): Promise<unknown> {
     const buy = body.buyUsdToTjs;
-    if (buy === undefined) throw new BadRequestException("Нужен новый курс");
-    if (!(buy > 0)) throw new BadRequestException("Курс должен быть больше нуля");
+    const wantsSell = body.sellTjsToUsd !== undefined;
+    if (buy === undefined && !wantsSell) throw new BadRequestException("Нужен новый курс");
+    if (buy !== undefined && !(buy > 0)) throw new BadRequestException("Курс должен быть больше нуля");
     const result = await prisma.$transaction(async (tx) => {
-      await ownedRate(tx, tenantId, id);
-      const row = await tx.exchangeRate.update({ where: { id }, data: { buyUsdToTjs: buy, sellTjsToUsd: sellOf(buy) } });
-      await writeAudit(tx, tenantId, actor, "update_rate", "rate", id, String(buy));
+      const current = await ownedRate(tx, tenantId, id);
+      const nextBuy = buy ?? Number(current.buyUsdToTjs);
+      const nextSell = wantsSell ? this.sellQuote(nextBuy, body.sellTjsToUsd) : sellOf(nextBuy);
+      const row = await tx.exchangeRate.update({ where: { id }, data: { buyUsdToTjs: nextBuy, sellTjsToUsd: nextSell } });
+      await writeAudit(tx, tenantId, actor, "update_rate", "rate", id, `${nextBuy} / ${nextSell}`);
       return row;
     });
     return toPlain(result);
+  }
+
+  /**
+   * Both quotes are the office's own: the sell side only defaults to the mirror of the buy rate when it is left empty,
+   * and the column keeps 4 decimals, so the default is rounded the same way the stored value would be.
+   */
+  private sellQuote(buy: number, requested: number | undefined): number {
+    if (requested === undefined) return round4(sellOf(buy));
+    if (!(requested > 0)) throw new BadRequestException("Курс продажи должен быть больше нуля");
+    return round4(requested);
   }
 
   /** Documents already posted carry their own snapshot, but removing the live quote would price the next one wrongly. */

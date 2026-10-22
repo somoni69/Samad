@@ -1,8 +1,8 @@
 import { bucketDueDate, daysBetween, monthKey, shiftDays } from "../dates";
-import { add2, equivalents, mul2, phoneDigits, round2, round3, round4, sub2 } from "../money";
+import { add2, equivalents, mul2, phoneDigits, round2, round3, round4, sellOf, sub2 } from "../money";
 import { buildEqualSchedule } from "../schedule";
 import type { ConstructionTask, Currency, DemoState, LeadStage, PaymentType, Role, RuleEvent } from "../types";
-import { createInitialState, rateOn, rateOnAt, reallocate } from "./generate";
+import { createInitialState, quotesOnAt, rateOn, rateOnAt, reallocate } from "./generate";
 
 /** Password every seeded demo user signs in with; a real deployment replaces it per user. */
 export const DEMO_PASSWORD = "samad-demo";
@@ -74,7 +74,7 @@ export interface DemoStore {
   toggleModule: (key: string, enabled: boolean) => Promise<ActionResult>;
   toggleRule: (id: string, active: boolean) => Promise<ActionResult>;
   setRuleThreshold: (id: string, thresholdUsd: number) => Promise<ActionResult>;
-  addExchangeRate: (buyUsdToTjs: number) => Promise<ActionResult>;
+  addExchangeRate: (buyUsdToTjs: number, sellTjsToUsd?: number) => Promise<ActionResult>;
   payPayroll: (rowId: string) => Promise<ActionResult>;
   accrueHousing: (period: string, tariff: number) => Promise<ActionResult>;
   payHousing: (chargeId: string, amount: number, accountId?: string) => Promise<ActionResult>;
@@ -687,8 +687,13 @@ export const demoStore: DemoStore = {
     patch((draft) => {
       const current = draft.accounts.find((row) => row.id === input.accountId);
       if (!current) return;
-      const rate = rateOnAt(draft, input.txDate);
-      const eq = equivalents(input.amount, input.currency, rate);
+      const quotes = quotesOnAt(draft, input.txDate);
+      const eq = equivalents(input.amount, input.currency, quotes.buy);
+      // An exchange is a trade, not a valuation: selling somoni is priced by the office's own sell quote, and the row
+      // keeps that traded price so its two legs and its rate snapshot stay mutually consistent.
+      const sellSide = input.type === "exchange" && input.currency === "TJS";
+      const rate = sellSide ? round4(1 / quotes.sell) : quotes.buy;
+      const usd = sellSide ? round2(input.amount / rate) : eq.usd;
       const id = `cash-new-${draft.cashTx.length + 1}`;
       if (input.type === "expense") current.balance = round2(sub2(current.balance, input.amount));
       if (input.type === "income") current.balance = add2(current.balance, input.amount);
@@ -696,7 +701,7 @@ export const demoStore: DemoStore = {
         const target = draft.accounts.find((row) => row.id === input.counterAccountId);
         current.balance = round2(sub2(current.balance, input.amount));
         if (target) {
-          const incoming = input.type === "exchange" ? (input.currency === "USD" ? eq.tjs : eq.usd) : input.amount;
+          const incoming = input.type === "exchange" ? (input.currency === "USD" ? eq.tjs : usd) : input.amount;
           target.balance = add2(target.balance, incoming);
         }
       }
@@ -714,7 +719,7 @@ export const demoStore: DemoStore = {
         currency: input.currency,
         amount: input.amount,
         exchangeRate: rate,
-        amountUsd: eq.usd,
+        amountUsd: usd,
         amountTjs: eq.tjs,
         balanceAfter: current.balance,
         purpose: input.purpose,
@@ -1156,15 +1161,17 @@ export const demoStore: DemoStore = {
     });
     return ok;
   },
-  addExchangeRate: async (buyUsdToTjs) => {
+  addExchangeRate: async (buyUsdToTjs, sellTjsToUsd) => {
     if (!(buyUsdToTjs > 0)) return fail("Курс должен быть больше нуля");
+    if (sellTjsToUsd !== undefined && !(sellTjsToUsd > 0)) return fail("Курс продажи должен быть больше нуля");
+    const sell = sellTjsToUsd === undefined ? sellOf(buyUsdToTjs) : round4(sellTjsToUsd);
     patch((draft) => {
       const user = draft.users.find((item) => item.id === draft.sessionUserId);
       draft.rates.push({
         id: `fx-${draft.rates.length + 1}`,
         effectiveFrom: `${draft.today}T12:00:00`,
         buyUsdToTjs,
-        sellTjsToUsd: round2(1 / buyUsdToTjs) === 0 ? 0.09 : round2(10000 / buyUsdToTjs) / 10000,
+        sellTjsToUsd: sell,
         createdBy: user?.email ?? "director@samad.demo",
       });
       draft.audit.unshift({

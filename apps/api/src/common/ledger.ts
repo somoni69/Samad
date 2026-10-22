@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException } from "@nestjs/common";
 import type { Prisma } from "@wedom/db";
-import { DEFAULT_USD_TO_TJS, allocate, sum2, type Currency, type DocStatus, type PaymentType } from "@wedom/shared";
+import { DEFAULT_USD_TO_TJS, allocate, sellOf, sum2, type Currency, type DocStatus, type PaymentType } from "@wedom/shared";
 import { newSeqId } from "./ids";
 import { nowStamp } from "./clock";
 import type { Db } from "./tenant-scope";
@@ -47,8 +47,8 @@ export async function ruleActive(tx: Prisma.TransactionClient, tenantId: string,
   return Boolean(rule);
 }
 
-/** Rate in effect on a document date, exactly like demo rateOnAt(): the last quote up to that day, else the default. */
-export async function rateOnDate(db: Db, tenantId: string, date: string): Promise<number> {
+/** Both office quotes in effect on a document date: buy prices USD→TJS, sell prices what the client gets in USD. */
+export async function quotesOnDate(db: Db, tenantId: string, date: string): Promise<{ buy: number; sell: number }> {
   const day = date.slice(0, 10);
   // effectiveFrom carries a time of day, so the bound is the end of that day: a quote entered this
   // morning must already apply to a document dated today.
@@ -56,8 +56,14 @@ export async function rateOnDate(db: Db, tenantId: string, date: string): Promis
     where: { tenantId, effectiveFrom: { lte: `${day}T23:59:59` } },
     orderBy: [{ effectiveFrom: "desc" }, { id: "desc" }],
   });
-  const quoted = row ? Number(row.buyUsdToTjs) : 0;
-  return quoted > 0 ? quoted : DEFAULT_USD_TO_TJS;
+  const buy = row && Number(row.buyUsdToTjs) > 0 ? Number(row.buyUsdToTjs) : DEFAULT_USD_TO_TJS;
+  const sell = row && Number(row.sellTjsToUsd) > 0 ? Number(row.sellTjsToUsd) : sellOf(buy);
+  return { buy, sell };
+}
+
+/** Rate in effect on a document date, exactly like demo rateOnAt(): the last quote up to that day, else the default. */
+export async function rateOnDate(db: Db, tenantId: string, date: string): Promise<number> {
+  return (await quotesOnDate(db, tenantId, date)).buy;
 }
 
 /** Serializes a read-then-create document number for one tenant and one series. */

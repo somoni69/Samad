@@ -1,6 +1,6 @@
 import { addMonths, daysBetween } from "../dates";
 import { MODULES } from "../modules";
-import { add2, equivalents, mul2, round2, round3, sub2, DEFAULT_USD_TO_TJS } from "../money";
+import { add2, equivalents, mul2, round2, round3, sellOf, sub2, DEFAULT_USD_TO_TJS } from "../money";
 import { buildEqualSchedule } from "../schedule";
 import type {
   Account,
@@ -992,6 +992,11 @@ export function rateOn(state: DemoState): number {
 
 /** Rate in effect on a document date; a document dated before the first quote uses the default rate. */
 export function rateOnAt(state: DemoState, date: string): number {
+  return quotesOnAt(state, date).buy;
+}
+
+/** Both office quotes in effect on a date: buy prices USD→TJS, sell prices what the client gets in dollars. */
+export function quotesOnAt(state: DemoState, date: string): { buy: number; sell: number } {
   const day = date.slice(0, 10);
   // effectiveFrom carries a time of day, so both sides are compared as calendar dates:
   // a quote entered this morning must already apply to a document dated today.
@@ -999,7 +1004,8 @@ export function rateOnAt(state: DemoState, date: string): number {
     .filter((rate) => rate.effectiveFrom.slice(0, 10) <= day)
     .sort((a, b) => a.effectiveFrom.localeCompare(b.effectiveFrom))
     .at(-1);
-  return quoted?.buyUsdToTjs ?? RATE;
+  const buy = quoted?.buyUsdToTjs ?? RATE;
+  return { buy, sell: quoted?.sellTjsToUsd ?? sellOf(buy) };
 }
 
 export { daysBetween };

@@ -33,6 +33,11 @@ export function sum2(values: number[]): number {
 
 export const DEFAULT_USD_TO_TJS = 10.85;
 
+/** The default sell quote is the mirror of the buy one, to 4 decimals, with the floor for absurd inputs. */
+export function sellOf(buy: number): number {
+  return round2(1 / buy) === 0 ? 0.09 : round4(round2(10000 / buy) / 10000);
+}
+
 export function equivalents(amount: number, currency: Currency, usdToTjs = DEFAULT_USD_TO_TJS) {
   if (currency === "USD") {
     return { usd: round2(amount), tjs: mul2(amount, usdToTjs), rate: usdToTjs };

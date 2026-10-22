@@ -53,15 +53,28 @@ export class CreateRateDto {
   @IsNumber({ maxDecimalPlaces: 4 })
   @Min(0.0001)
   buyUsdToTjs!: number;
+
+  /** What the client receives in dollars for one somoni; without it the office trades at the mirror of the buy quote. */
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 4 })
+  @Min(0.0001)
+  sellTjsToUsd?: number;
 }
 
-/** Only the buy quote is editable: the date is when it was entered and the sell value is derived. */
+/** Only the quotes are editable: the date is when the office entered them. */
 export class UpdateRateDto {
   @IsOptional()
   @Type(() => Number)
   @IsNumber({ maxDecimalPlaces: 4 })
   @Min(0.0001)
   buyUsdToTjs?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 4 })
+  @Min(0.0001)
+  sellTjsToUsd?: number;
 }
 
 export class CreateAccountDto {

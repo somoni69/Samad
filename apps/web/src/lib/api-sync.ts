@@ -686,8 +686,13 @@ function wrap(store: DemoStore): DemoStore {
   out.postCash = (input: Parameters<DemoStore["postCash"]>[0]) => write("postCash", CASH_DOMAINS, () => apiPost("/cash", input), () => store.postCash(input));
   out.liquidateCash = (id: string, reason: string) =>
     write(`liquidateCash:${id}`, ["cash", "housing", "audit", "notifications"], () => apiPost(`/cash/${encodeURIComponent(id)}/liquidate`, { reason }), () => store.liquidateCash(id, reason));
-  out.addExchangeRate = (buyUsdToTjs: number) =>
-    write(`addExchangeRate:${buyUsdToTjs}`, ["cash", "audit"], () => apiPost("/cash/rates", { buyUsdToTjs }), () => store.addExchangeRate(buyUsdToTjs));
+  out.addExchangeRate = (buyUsdToTjs: number, sellTjsToUsd?: number) =>
+    write(
+      `addExchangeRate:${buyUsdToTjs}:${sellTjsToUsd ?? ""}`,
+      ["cash", "audit"],
+      () => apiPost("/cash/rates", { buyUsdToTjs, ...(sellTjsToUsd !== undefined ? { sellTjsToUsd } : {}) }),
+      () => store.addExchangeRate(buyUsdToTjs, sellTjsToUsd),
+    );
   out.addAccount = (input: Parameters<DemoStore["addAccount"]>[0]) => write("addAccount", ["cash"], () => apiPost("/cash/accounts", input), () => store.addAccount(input));
   out.addCategory = (input: Parameters<DemoStore["addCategory"]>[0]) => write("addCategory", ["cash"], () => apiPost("/cash/categories", input), () => store.addCategory(input));
 
