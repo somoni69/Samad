@@ -77,3 +77,52 @@ export class CreateCategoryDto {
   @IsIn(["income", "expense"])
   kind!: "income" | "expense";
 }
+
+export class UpdateAccountDto {
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @IsNotEmpty()
+  name?: string;
+
+  @IsOptional()
+  @IsIn(ACCOUNT_TYPES)
+  type?: AccountType;
+
+  @IsOptional()
+  @IsIn(CURRENCIES)
+  currency?: Currency;
+}
+
+export class UpdateCategoryDto {
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @IsNotEmpty()
+  name?: string;
+
+  @IsOptional()
+  @IsIn(["income", "expense"])
+  kind?: "income" | "expense";
+}
+
+/** Only the descriptive fields change: amount, account and type are fixed once the order is posted. */
+export class UpdateCashDto {
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @IsNotEmpty()
+  purpose?: string;
+
+  @IsOptional()
+  @IsString()
+  projectId?: string | null;
+
+  @IsOptional()
+  @IsString()
+  categoryId?: string | null;
+
+  @IsOptional()
+  @IsString()
+  counterpartyId?: string | null;
+}

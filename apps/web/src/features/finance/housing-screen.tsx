@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 import {
   formatArea,
   formatDateTime,
@@ -12,6 +12,9 @@ import {
   type HousingRequest,
 } from "@wedom/shared";
 import { Badge, Button, DataTable, KpiGrid, Modal, NumberField, PageHeader, SelectField, Tabs, TextField, type DataColumn } from "@wedom/ui";
+import { apiDelete, apiPatch, reasonOf } from "@/lib/api-client";
+import { refreshDomains } from "@/lib/api-sync";
+import { useDataMode } from "@/lib/data-mode";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
 import { useCan } from "@/lib/permissions";
 import { formatStatAmount, formatStatInt, usePublishHeaderStats } from "@/lib/header-stats";
@@ -37,8 +40,9 @@ interface HousingUnitRow {
 export function HousingScreen() {
   const state = useDemo();
   const actions = useDemoActions();
+  const live = useDataMode() === "live";
   const summary = housingSummary(state);
-  const [tab, setTab] = useState<"charges" | "requests">("charges");
+  const [tab, setTab] = useState<"charges" | "list" | "requests">("charges");
   const [payId, setPayId] = useState<string | null>(null);
   const [payAmount, setPayAmount] = useState("");
   const [payAccountId, setPayAccountId] = useState("");
@@ -54,6 +58,20 @@ export function HousingScreen() {
   const [requestError, setRequestError] = useState("");
   const [receiptId, setReceiptId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [editCharge, setEditCharge] = useState<HousingCharge | null>(null);
+  const [chargeTariff, setChargeTariff] = useState("");
+  const [chargeError, setChargeError] = useState("");
+  const [chargeSaving, setChargeSaving] = useState(false);
+  const [deleteCharge, setDeleteCharge] = useState<HousingCharge | null>(null);
+  const [chargeDeleting, setChargeDeleting] = useState(false);
+  const [editRequest, setEditRequest] = useState<HousingRequest | null>(null);
+  const [requestUnitId, setRequestUnitId] = useState("");
+  const [requestPhone, setRequestPhone] = useState("");
+  const [requestText, setRequestText] = useState("");
+  const [requestEditError, setRequestEditError] = useState("");
+  const [requestSaving, setRequestSaving] = useState(false);
+  const [deleteRequest, setDeleteRequest] = useState<HousingRequest | null>(null);
+  const [requestDeleting, setRequestDeleting] = useState(false);
   const can = useCan("housing");
 
   const commissioned = new Set(state.blocks.filter((block) => block.constructionStatus === "commissioned").map((block) => block.id));
@@ -82,6 +100,9 @@ export function HousingScreen() {
     };
   });
   const periods = [...new Set(state.housingCharges.map((row) => row.period))].sort();
+  const flatCharges = [...state.housingCharges].sort(
+    (a, b) => b.period.localeCompare(a.period) || unitCaption(state, a.unitId).localeCompare(unitCaption(state, b.unitId), "ru"),
+  );
   const requests = [...state.housingRequests].sort((a, b) => b.at.localeCompare(a.at));
 
   const periodCharges = state.housingCharges.filter((row) => row.period === period);
@@ -180,6 +201,95 @@ export function HousingScreen() {
       return;
     }
     setAccrueOpen(false);
+  }
+
+  function openEditCharge(charge: HousingCharge) {
+    setEditCharge(charge);
+    setChargeTariff(String(charge.tariffPerSqm));
+    setChargeError("");
+  }
+
+  async function submitChargeEdit(event: FormEvent) {
+    event.preventDefault();
+    if (!editCharge || chargeSaving) return;
+    const value = parseAmount(chargeTariff);
+    if (!(value > 0)) {
+      setChargeError("Укажите тариф больше нуля");
+      return;
+    }
+    setChargeSaving(true);
+    setChargeError("");
+    try {
+      await apiPatch(`/housing/charges/${encodeURIComponent(editCharge.id)}`, { tariff: value });
+      await refreshDomains(["housing"]);
+      setEditCharge(null);
+    } catch (reason) {
+      setChargeError(reasonOf(reason));
+    } finally {
+      setChargeSaving(false);
+    }
+  }
+
+  async function removeCharge() {
+    if (!deleteCharge || chargeDeleting) return;
+    setChargeDeleting(true);
+    setChargeError("");
+    try {
+      await apiDelete(`/housing/charges/${encodeURIComponent(deleteCharge.id)}`);
+      await refreshDomains(["housing"]);
+      setDeleteCharge(null);
+    } catch (reason) {
+      setChargeError(reasonOf(reason));
+    } finally {
+      setChargeDeleting(false);
+    }
+  }
+
+  function openEditRequest(row: HousingRequest) {
+    setEditRequest(row);
+    setRequestUnitId(row.unitId);
+    setRequestPhone(row.phone);
+    setRequestText(row.text);
+    setRequestEditError("");
+  }
+
+  async function submitRequestEdit(event: FormEvent) {
+    event.preventDefault();
+    if (!editRequest || requestSaving) return;
+    if (!requestUnitId || !requestText.trim() || !requestPhone.trim()) {
+      setRequestEditError("Укажите квартиру, телефон и текст заявки");
+      return;
+    }
+    setRequestSaving(true);
+    setRequestEditError("");
+    try {
+      await apiPatch(`/housing/requests/${encodeURIComponent(editRequest.id)}`, {
+        unitId: requestUnitId,
+        phone: requestPhone.trim(),
+        text: requestText.trim(),
+      });
+      await refreshDomains(["housing"]);
+      setEditRequest(null);
+    } catch (reason) {
+      setRequestEditError(reasonOf(reason));
+    } finally {
+      setRequestSaving(false);
+    }
+  }
+
+  async function removeRequest() {
+    if (!deleteRequest || requestDeleting) return;
+    setRequestDeleting(true);
+    setRequestEditError("");
+    try {
+      await apiDelete(`/housing/requests/${encodeURIComponent(deleteRequest.id)}`);
+      await refreshDomains(["housing"]);
+      setDeleteRequest(null);
+    } catch (reason) {
+      setRequestEditError(reasonOf(reason));
+    } finally {
+      setRequestDeleting(false);
+    }
   }
 
   function openRequest() {
@@ -293,6 +403,32 @@ export function HousingScreen() {
     })),
   ];
 
+  const requestActionColumn: DataColumn<HousingRequest> = {
+    id: "actions",
+    header: "Действия",
+    width: "220px",
+    cell: (row) =>
+      live && can.edit ? (
+        <span className="inline-flex items-center gap-1">
+          <Button className="h-7 px-2" onClick={() => openEditRequest(row)}>
+            Изменить
+          </Button>
+          <Button
+            variant="danger"
+            className="h-7 px-2"
+            onClick={() => {
+              setRequestEditError("");
+              setDeleteRequest(row);
+            }}
+          >
+            Удалить
+          </Button>
+        </span>
+      ) : (
+        "—"
+      ),
+  };
+
   const requestColumns: DataColumn<HousingRequest>[] = [
     {
       id: "date",
@@ -335,7 +471,103 @@ export function HousingScreen() {
         </span>
       ),
     },
+    ...(live ? [requestActionColumn] : []),
   ];
+
+  const chargeListColumns: DataColumn<HousingCharge>[] = [
+    {
+      id: "period",
+      header: "Период",
+      width: "110px",
+      sortValue: (row) => row.period,
+      cell: (row) => periodLabel(row.period),
+    },
+    {
+      id: "unit",
+      header: "Квартира",
+      sortValue: (row) => unitCaption(state, row.unitId),
+      cell: (row) => <span className="whitespace-nowrap">{unitCaption(state, row.unitId)}</span>,
+    },
+    {
+      id: "area",
+      header: "Площадь",
+      numeric: true,
+      width: "110px",
+      sortValue: (row) => row.areaSqm,
+      cell: (row) => <Area value={row.areaSqm} />,
+    },
+    {
+      id: "tariff",
+      header: "Тариф",
+      numeric: true,
+      sortValue: (row) => row.tariffPerSqm,
+      cell: (row) => <Money value={row.tariffPerSqm} currency="TJS" />,
+    },
+    {
+      id: "charged",
+      header: "Начислено",
+      numeric: true,
+      sortValue: (row) => row.charged,
+      footer: (items) => formatMoney(sum2(items.map((row) => row.charged)), "TJS"),
+      cell: (row) => <Money value={row.charged} currency="TJS" />,
+    },
+    {
+      id: "paid",
+      header: "Оплачено",
+      numeric: true,
+      sortValue: (row) => row.paid,
+      footer: (items) => formatMoney(sum2(items.map((row) => row.paid)), "TJS"),
+      cell: (row) => <Money value={row.paid} currency="TJS" />,
+    },
+    {
+      id: "debt",
+      header: "Долг",
+      numeric: true,
+      sortValue: (row) => sub2(row.charged, row.paid),
+      footer: (items) => formatMoney(sum2(items.map((row) => sub2(row.charged, row.paid))), "TJS"),
+      cell: (row) => <Money value={sub2(row.charged, row.paid)} currency="TJS" />,
+    },
+    {
+      id: "actions",
+      header: "Действия",
+      width: "220px",
+      cell: (row) =>
+        live && can.edit && row.paid <= 0 ? (
+          <span className="inline-flex items-center gap-1">
+            <Button className="h-7 px-2" onClick={() => openEditCharge(row)}>
+              Изменить
+            </Button>
+            <Button
+              variant="danger"
+              className="h-7 px-2"
+              onClick={() => {
+                setChargeError("");
+                setDeleteCharge(row);
+              }}
+            >
+              Удалить
+            </Button>
+          </span>
+        ) : (
+          <span title={row.paid > 0 ? "Сначала ликвидируйте кассовый ордер оплаты" : undefined}>—</span>
+        ),
+    },
+  ];
+
+  function exportChargeList() {
+    downloadCsv("начисления-квартплаты.csv", [
+      ["Период", "Квартира", "Площадь", "Тариф", "Начислено", "Оплачено", "Долг"],
+      ...flatCharges.map((row) => [
+        periodLabel(row.period),
+        unitCaption(state, row.unitId),
+        formatArea(row.areaSqm),
+        formatMoney(row.tariffPerSqm, "TJS"),
+        formatMoney(row.charged, "TJS"),
+        formatMoney(row.paid, "TJS"),
+        formatMoney(sub2(row.charged, row.paid), "TJS"),
+      ]),
+    ]);
+  }
 
   function exportCharges() {
     downloadCsv("квартплата.csv", [
@@ -396,6 +628,8 @@ export function HousingScreen() {
                 </Button>
               ) : null}
             </>
+          ) : tab === "list" ? (
+            <>{can.export ? <Button onClick={exportChargeList}>CSV</Button> : null}</>
           ) : (
             <>
               {can.export ? <Button onClick={exportRequests}>CSV</Button> : null}
@@ -418,13 +652,16 @@ export function HousingScreen() {
       <Tabs
         tabs={[
           { id: "charges", label: "Квартиры и оплаты" },
+          ...(live ? [{ id: "list", label: "Начисления", count: flatCharges.length }] : []),
           { id: "requests", label: "Заявки жильцов" },
         ]}
         value={tab}
-        onChange={(id) => setTab(id === "requests" ? "requests" : "charges")}
+        onChange={(id) => setTab(id === "requests" ? "requests" : id === "list" ? "list" : "charges")}
       />
       {tab === "charges" ? (
         <DataTable rows={rows} columns={chargeColumns} getRowId={(row) => row.id} empty="Нет начислений по сданным квартирам" />
+      ) : tab === "list" ? (
+        <DataTable rows={flatCharges} columns={chargeListColumns} getRowId={(row) => row.id} empty="Нет начислений" />
       ) : (
         <DataTable rows={requests} columns={requestColumns} getRowId={(row) => row.id} empty="Нет заявок" />
       )}
@@ -549,6 +786,136 @@ export function HousingScreen() {
           <TextField label="Текст" value={text} onChange={(event) => setText(event.currentTarget.value)} />
           {requestError ? <p className="text-[12px] text-bad-ink" role="alert">{requestError}</p> : null}
         </form>
+      </Modal>
+
+      <Modal
+        open={Boolean(editCharge)}
+        title={editCharge ? `Изменить начисление · ${periodLabel(editCharge.period)}` : "Изменить начисление"}
+        onClose={() => {
+          if (chargeSaving) return;
+          setEditCharge(null);
+          setChargeError("");
+        }}
+        footer={
+          <>
+            <Button disabled={chargeSaving} onClick={() => setEditCharge(null)}>
+              Отмена
+            </Button>
+            <Button variant="primary" type="submit" form="housing-charge-edit" disabled={chargeSaving}>
+              {chargeSaving ? "Сохраняю…" : "Сохранить"}
+            </Button>
+          </>
+        }
+      >
+        {editCharge ? (
+          <form id="housing-charge-edit" className="flex flex-col gap-3" onSubmit={submitChargeEdit}>
+            <p className="text-[13px] text-secondary">
+              {unitCaption(state, editCharge.unitId)} · площадь <span className="num">{formatArea(editCharge.areaSqm)}</span>
+            </p>
+            <NumberField label="Тариф, с. за м²" value={chargeTariff} onChange={(event) => setChargeTariff(event.currentTarget.value)} autoFocus />
+            <p className="text-[12px] leading-5 text-secondary">Начисленная сумма пересчитывается по площади квартиры. Оплаченное начисление изменить нельзя.</p>
+            {chargeError ? <p className="text-[12px] text-bad-ink" role="alert">{chargeError}</p> : null}
+          </form>
+        ) : null}
+      </Modal>
+
+      <Modal
+        open={Boolean(deleteCharge)}
+        title="Удалить начисление"
+        onClose={() => {
+          if (chargeDeleting) return;
+          setDeleteCharge(null);
+          setChargeError("");
+        }}
+        footer={
+          <>
+            <Button disabled={chargeDeleting} onClick={() => setDeleteCharge(null)}>
+              Отмена
+            </Button>
+            <Button variant="danger" disabled={chargeDeleting} onClick={() => void removeCharge()}>
+              {chargeDeleting ? "Удаляю…" : "Удалить безвозвратно"}
+            </Button>
+          </>
+        }
+      >
+        {deleteCharge ? (
+          <div className="grid gap-3">
+            <p className="text-[13px] text-ink">
+              {unitCaption(state, deleteCharge.unitId)} · {periodLabel(deleteCharge.period)}
+            </p>
+            <p className="text-[12px] leading-5 text-secondary">
+              Начисление без оплат будет удалено. Если по нему уже поступали деньги, сначала ликвидируйте кассовый ордер.
+            </p>
+            {chargeError ? <p className="text-[12px] text-bad-ink" role="alert">{chargeError}</p> : null}
+          </div>
+        ) : null}
+      </Modal>
+
+      <Modal
+        open={Boolean(editRequest)}
+        title="Изменить заявку"
+        onClose={() => {
+          if (requestSaving) return;
+          setEditRequest(null);
+          setRequestEditError("");
+        }}
+        footer={
+          <>
+            <Button disabled={requestSaving} onClick={() => setEditRequest(null)}>
+              Отмена
+            </Button>
+            <Button variant="primary" type="submit" form="housing-request-edit" disabled={requestSaving}>
+              {requestSaving ? "Сохраняю…" : "Сохранить"}
+            </Button>
+          </>
+        }
+      >
+        {editRequest ? (
+          <form id="housing-request-edit" className="flex flex-col gap-3" onSubmit={submitRequestEdit}>
+            <SelectField label="Квартира" value={requestUnitId} onChange={(event) => setRequestUnitId(event.currentTarget.value)}>
+              <option value="">Выберите квартиру</option>
+              {units.map((unit) => (
+                <option key={unit.id} value={unit.id}>
+                  {unitCaption(state, unit.id)}
+                </option>
+              ))}
+            </SelectField>
+            <TextField label="Телефон" value={requestPhone} onChange={(event) => setRequestPhone(event.currentTarget.value)} />
+            <TextField label="Текст" value={requestText} onChange={(event) => setRequestText(event.currentTarget.value)} />
+            {requestEditError ? <p className="text-[12px] text-bad-ink" role="alert">{requestEditError}</p> : null}
+          </form>
+        ) : null}
+      </Modal>
+
+      <Modal
+        open={Boolean(deleteRequest)}
+        title="Удалить заявку"
+        onClose={() => {
+          if (requestDeleting) return;
+          setDeleteRequest(null);
+          setRequestEditError("");
+        }}
+        footer={
+          <>
+            <Button disabled={requestDeleting} onClick={() => setDeleteRequest(null)}>
+              Отмена
+            </Button>
+            <Button variant="danger" disabled={requestDeleting} onClick={() => void removeRequest()}>
+              {requestDeleting ? "Удаляю…" : "Удалить безвозвратно"}
+            </Button>
+          </>
+        }
+      >
+        {deleteRequest ? (
+          <div className="grid gap-3">
+            <p className="text-[13px] text-ink">
+              {unitCaption(state, deleteRequest.unitId)} · {deleteRequest.author}
+            </p>
+            <p className="max-h-32 overflow-y-auto text-[13px] text-secondary">{deleteRequest.text}</p>
+            <p className="text-[12px] leading-5 text-secondary">Заявка будет удалена без возможности восстановления.</p>
+            {requestEditError ? <p className="text-[12px] text-bad-ink" role="alert">{requestEditError}</p> : null}
+          </div>
+        ) : null}
       </Modal>
     </>
   );

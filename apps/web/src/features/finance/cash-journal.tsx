@@ -9,8 +9,9 @@ import {
   type CashTransaction,
   type CashType,
 } from "@wedom/shared";
-import { Badge, Button, DataTable, FilterBar, PageHeader, PeriodFilter, SelectField, Tabs, type DataColumn } from "@wedom/ui";
-import { useDemo } from "@/lib/use-demo";
+import { Badge, Button, DataTable, FilterBar, Modal, PageHeader, PeriodFilter, SelectField, Tabs, TextField, type DataColumn } from "@wedom/ui";
+import { useDemo, useDemoActions } from "@/lib/use-demo";
+import { useDataMode } from "@/lib/data-mode";
 import { formatStatAmount, formatStatInt, usePublishHeaderStats } from "@/lib/header-stats";
 import { useCan } from "@/lib/permissions";
 import { downloadCsv } from "./csv";
@@ -30,12 +31,20 @@ export function CashJournal({
   description: string;
 }) {
   const state = useDemo();
+  const actions = useDemoActions();
+  const live = useDataMode() === "live";
   const can = useCan(kind === "income" ? "receipts" : "expenses");
+  const cashCan = useCan("cashbox");
   const [projectId, setProjectId] = useState("");
   const [categoryId, setCategoryId] = useState("");
   const [tab, setTab] = useState("posted");
   const [range, setRange] = useState({ from: "", to: "" });
+  const [liquidateId, setLiquidateId] = useState<string | null>(null);
+  const [reason, setReason] = useState("");
+  const [liquidateError, setLiquidateError] = useState("");
+  const [saving, setSaving] = useState(false);
   const categories = state.categories.filter((category) => category.kind === kind);
+  const target = state.cashTx.find((tx) => tx.id === liquidateId);
 
   const filtered = useMemo(() => {
     return state.cashTx
@@ -60,6 +69,50 @@ export function CashJournal({
     ],
     kind === "income" ? "receipts" : "expenses",
   );
+
+  function closeLiquidation() {
+    setLiquidateId(null);
+    setReason("");
+    setLiquidateError("");
+  }
+
+  async function submitLiquidation() {
+    if (!liquidateId || saving) return;
+    if (!reason.trim()) {
+      setLiquidateError("Укажите причину ликвидации");
+      return;
+    }
+    setSaving(true);
+    const result = await actions.liquidateCash(liquidateId, reason.trim());
+    setSaving(false);
+    if (!result.ok) {
+      setLiquidateError(result.reason);
+      return;
+    }
+    closeLiquidation();
+  }
+
+  const actionColumn: DataColumn<CashTransaction> = {
+    id: "action",
+    header: "Ликвидация",
+    width: "150px",
+    cell: (row) =>
+      row.status === "posted" ? (
+        <Button
+          variant="danger"
+          className="h-7 px-2"
+          onClick={() => {
+            setLiquidateId(row.id);
+            setReason("");
+            setLiquidateError("");
+          }}
+        >
+          Ликвидировать
+        </Button>
+      ) : (
+        "—"
+      ),
+  };
 
   const columns: DataColumn<CashTransaction>[] = [
     { id: "number", header: kind === "income" ? "№ ПКО" : "№ РКО", width: "96px", sortValue: (row) => row.number, cell: (row) => <span className="num">{row.number}</span> },
@@ -138,6 +191,7 @@ export function CashJournal({
         </span>
       ),
     },
+    ...(live && cashCan.liquidate ? [actionColumn] : []),
   ];
 
   function exportCsv() {
@@ -202,6 +256,45 @@ export function CashJournal({
         getRowId={(row) => row.id}
         empty={tab === "liquidated" ? "Нет ликвидированных" : kind === "income" ? "Нет проведённых приходов" : "Нет проведённых расходов"}
       />
+
+      <Modal
+        open={Boolean(target)}
+        title={target ? `Ликвидировать ${target.number}` : "Ликвидация"}
+        onClose={closeLiquidation}
+        footer={
+          <>
+            <Button onClick={closeLiquidation} disabled={saving}>
+              Отмена
+            </Button>
+            <Button variant="danger" onClick={() => void submitLiquidation()} disabled={saving}>
+              {saving ? "Ликвидирую…" : "Ликвидировать"}
+            </Button>
+          </>
+        }
+      >
+        {target ? (
+          <div className="flex flex-col gap-3">
+            <div className="text-[13px] text-secondary">
+              <div>
+                {formatDate(target.txDate)} · {accountLabel(state, target.accountId)}
+              </div>
+              <div className="mt-1 text-ink">
+                <Money value={target.amount} currency={target.currency} />
+              </div>
+              <div className="mt-1">{target.purpose}</div>
+            </div>
+            <TextField label="Причина" value={reason} onChange={(event) => setReason(event.currentTarget.value)} autoFocus />
+            <p className="text-[12px] leading-5 text-secondary">
+              Ликвидация возвращает сумму на счёт и оставляет ордер в журнале. Ордер, созданный документом, сторнируется вместе с ним.
+            </p>
+            {liquidateError ? (
+              <p className="border border-bad bg-bad-bg px-2 py-1.5 text-[13px] text-bad-ink" style={{ borderRadius: 2 }} role="alert">
+                {liquidateError}
+              </p>
+            ) : null}
+          </div>
+        ) : null}
+      </Modal>
     </>
   );
 }

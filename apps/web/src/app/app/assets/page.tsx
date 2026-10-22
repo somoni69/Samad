@@ -7,6 +7,9 @@ import { downloadCsv } from "@/features/finance/csv";
 import { Money } from "@/features/finance/display";
 import { dash } from "@/features/finance/labels";
 import { employeeLabel, projectLabel } from "@/features/finance/lookup";
+import { apiDelete, apiPatch, reasonOf } from "@/lib/api-client";
+import { refreshDomains } from "@/lib/api-sync";
+import { useDataMode } from "@/lib/data-mode";
 import { useCan } from "@/lib/permissions";
 import { formatStatAmount, formatStatInt, usePublishHeaderStats } from "@/lib/header-stats";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
@@ -46,7 +49,9 @@ export default function AssetsPage() {
   const state = useDemo();
   const actions = useDemoActions();
   const can = useCan("assets");
+  const live = useDataMode() === "live";
   const [creating, setCreating] = useState(false);
+  const [editing, setEditing] = useState<Asset | null>(null);
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState("");
   const [draft, setDraft] = useState<AssetDraft>(() => blankAsset(state.employees[0]?.id ?? "", state.projects[0]?.id ?? ""));
@@ -188,7 +193,11 @@ export default function AssetsPage() {
     <>
       <PageHeader
         title="Имущество"
-        description="Карточки основных средств. Остаток — балансовая стоимость минус износ, в сомони."
+        description={
+          live && can.edit
+            ? "Карточки основных средств. Остаток — балансовая стоимость минус износ, в сомони. Клик по строке открывает карточку для правки."
+            : "Карточки основных средств. Остаток — балансовая стоимость минус износ, в сомони."
+        }
         actions={
           <>
             {can.create ? (
@@ -200,7 +209,14 @@ export default function AssetsPage() {
           </>
         }
       />
-      <DataTable rows={rows} columns={columns} getRowId={(row) => row.id} empty="Нет имущества" />
+      <DataTable
+        rows={rows}
+        columns={columns}
+        getRowId={(row) => row.id}
+        empty="Нет имущества"
+        onRowClick={live && can.edit ? (row) => setEditing(state.assets.find((asset) => asset.id === row.id) ?? null) : undefined}
+      />
+      {editing ? <EditAssetModal key={editing.id} asset={editing} onClose={() => setEditing(null)} /> : null}
       <Modal
         open={creating}
         title="Имущество"
@@ -242,5 +258,147 @@ export default function AssetsPage() {
         </form>
       </Modal>
     </>
+  );
+}
+
+function EditAssetModal({ asset, onClose }: { asset: Asset; onClose: () => void }) {
+  const state = useDemo();
+  const can = useCan("assets");
+  const [name, setName] = useState(asset.name);
+  const [inventoryNo, setInventoryNo] = useState(asset.inventoryNo);
+  const [molId, setMolId] = useState(asset.molId);
+  const [location, setLocation] = useState(asset.location);
+  const [projectId, setProjectId] = useState(asset.projectId ?? "");
+  const [bookValue, setBookValue] = useState(String(asset.bookValueTjs));
+  const [depreciation, setDepreciation] = useState(String(asset.depreciationTjs));
+  const [saving, setSaving] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [error, setError] = useState("");
+
+  const book = parseDecimal(bookValue);
+  const wear = parseDecimal(depreciation);
+  const residual = Number.isFinite(book) && Number.isFinite(wear) ? sub2(book, wear) : null;
+
+  function close() {
+    setError("");
+    onClose();
+  }
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    if (saving || deleting) return;
+    if (!name.trim() || !inventoryNo.trim() || !molId) {
+      setError("Укажите наименование, инвентарный номер и МОЛ.");
+      return;
+    }
+    if (!Number.isFinite(book) || !Number.isFinite(wear) || book < 0 || wear < 0) {
+      setError("Стоимость и износ должны быть неотрицательными числами.");
+      return;
+    }
+    if (wear > book) {
+      setError("Износ не может быть больше балансовой стоимости.");
+      return;
+    }
+    setSaving(true);
+    setError("");
+    try {
+      await apiPatch(`/assets/${encodeURIComponent(asset.id)}`, {
+        name: name.trim(),
+        inventoryNo: inventoryNo.trim(),
+        molId,
+        location: location.trim(),
+        projectId: projectId || null,
+        bookValueTjs: book,
+        depreciationTjs: wear,
+      });
+      await refreshDomains(["assets"]);
+      onClose();
+    } catch (reason) {
+      setError(reasonOf(reason));
+      setSaving(false);
+    }
+  }
+
+  async function remove() {
+    if (deleting) return;
+    setDeleting(true);
+    setError("");
+    try {
+      await apiDelete(`/assets/${encodeURIComponent(asset.id)}`);
+      await refreshDomains(["assets"]);
+      onClose();
+    } catch (reason) {
+      setError(reasonOf(reason));
+      setConfirmDelete(false);
+      setDeleting(false);
+    }
+  }
+
+  return (
+    <Modal
+      open
+      title="Карточка имущества"
+      onClose={close}
+      footer={
+        confirmDelete ? (
+          <>
+            <span className="mr-auto text-[12px] text-bad-ink">Карточка будет удалена без возможности восстановления.</span>
+            <Button onClick={() => setConfirmDelete(false)} disabled={deleting}>
+              Отмена
+            </Button>
+            <Button variant="danger" onClick={() => void remove()} disabled={deleting}>
+              {deleting ? "Удаляю…" : "Удалить безвозвратно"}
+            </Button>
+          </>
+        ) : (
+          <>
+            {can.edit ? (
+              <span className="mr-auto">
+                <Button variant="danger" onClick={() => setConfirmDelete(true)} disabled={saving || deleting}>
+                  Удалить позицию
+                </Button>
+              </span>
+            ) : null}
+            <Button onClick={close} disabled={deleting}>
+              Отмена
+            </Button>
+            <Button type="submit" form="edit-asset" variant="primary" disabled={saving || deleting}>
+              {saving ? "Сохраняю…" : "Сохранить"}
+            </Button>
+          </>
+        )
+      }
+    >
+      <form id="edit-asset" className="grid grid-cols-2 gap-3" onSubmit={submit}>
+        <TextField className="col-span-2" label="Наименование" value={name} onChange={(event) => setName(event.target.value)} autoComplete="off" />
+        <TextField label="Инв. номер" value={inventoryNo} onChange={(event) => setInventoryNo(event.target.value)} autoComplete="off" />
+        <SelectField label="МОЛ" value={molId} onChange={(event) => setMolId(event.target.value)}>
+          {state.employees.map((employee) => (
+            <option key={employee.id} value={employee.id}>
+              {employee.fullName}
+            </option>
+          ))}
+        </SelectField>
+        <TextField className="col-span-2" label="Место" value={location} onChange={(event) => setLocation(event.target.value)} autoComplete="off" />
+        <SelectField className="col-span-2" label="Объект" value={projectId} onChange={(event) => setProjectId(event.target.value)}>
+          <option value="">Офис</option>
+          {state.projects.map((project) => (
+            <option key={project.id} value={project.id}>
+              {project.name}
+            </option>
+          ))}
+        </SelectField>
+        <NumberField label="Баланс, сомони" value={bookValue} onChange={(event) => setBookValue(event.target.value)} autoComplete="off" />
+        <NumberField label="Износ, сомони" value={depreciation} onChange={(event) => setDepreciation(event.target.value)} autoComplete="off" />
+        <p className="col-span-2 text-[13px] text-secondary">
+          Остаток <span className="num text-ink">{residual === null ? "—" : formatMoney(residual, "TJS")}</span>
+        </p>
+        <p className="col-span-2 text-[12px] leading-5 text-secondary">
+          Износ не может превышать балансовую стоимость. Инвентарный номер уникален внутри компании.
+        </p>
+        {error ? <p className="col-span-2 text-[12px] text-bad-ink" role="alert">{error}</p> : null}
+      </form>
+    </Modal>
   );
 }

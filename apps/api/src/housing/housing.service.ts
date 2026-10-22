@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable } from "@nestjs/common";
+import { BadRequestException, ConflictException, Injectable } from "@nestjs/common";
 import { prisma } from "@wedom/db";
 import { add2, equivalents, formatMoney, mul2, round2, sub2, sum2 } from "@wedom/shared";
 import { todayIso } from "../common/clock";
@@ -6,7 +6,13 @@ import { newId, newSeqId } from "../common/ids";
 import { nextCashNumber, rateOnDate, stamp, writeAudit } from "../common/ledger";
 import { toPlain } from "../common/plain";
 import { ownedAccount, ownedCharge, ownedHousingRequest, ownedUnit, tenantUnitIds, type Db } from "../common/tenant-scope";
-import type { AccrueHousingDto, CreateHousingRequestDto, PayHousingDto } from "./housing.dto";
+import type {
+  AccrueHousingDto,
+  CreateHousingRequestDto,
+  PayHousingDto,
+  UpdateHousingChargeDto,
+  UpdateHousingRequestDto,
+} from "./housing.dto";
 
 /** Owner of a unit is the client of its latest live contract; demo seed also kept clients under `cl-<unitId>`. */
 async function ownerOfUnit(tx: Db, tenantId: string, unitId: string) {
@@ -135,6 +141,66 @@ export class HousingService {
       return tx.housingCharge.findUniqueOrThrow({ where: { id } });
     });
     return toPlain(result);
+  }
+
+  /** A charge that already received money is corrected through the cash order, not by rewriting its history. */
+  async updateCharge(tenantId: string, id: string, body: UpdateHousingChargeDto, actor: string): Promise<unknown> {
+    const result = await prisma.$transaction(async (tx) => {
+      const row = await ownedCharge(tx, tenantId, id);
+      if (Number(row.paid) > 0) {
+        throw new ConflictException("По начислению есть оплата: сначала ликвидируйте кассовый ордер");
+      }
+      if (body.tariff === undefined) return row;
+      const updated = await tx.housingCharge.update({
+        where: { id },
+        data: {
+          tariffPerSqm: body.tariff,
+          charged: mul2(Number(row.areaSqm), body.tariff),
+        },
+      });
+      await writeAudit(tx, tenantId, actor, "update_housing_charge", "housing", id, String(body.tariff));
+      return updated;
+    });
+    return toPlain(result);
+  }
+
+  async removeCharge(tenantId: string, id: string, actor: string): Promise<unknown> {
+    await prisma.$transaction(async (tx) => {
+      const row = await ownedCharge(tx, tenantId, id);
+      if (Number(row.paid) > 0) {
+        throw new ConflictException("По начислению есть оплата: сначала ликвидируйте кассовый ордер");
+      }
+      await tx.housingCharge.delete({ where: { id } });
+      await writeAudit(tx, tenantId, actor, "delete_housing_charge", "housing", id, row.period);
+    });
+    return { id };
+  }
+
+  async updateRequest(tenantId: string, id: string, body: UpdateHousingRequestDto, actor: string): Promise<unknown> {
+    const result = await prisma.$transaction(async (tx) => {
+      const row = await ownedHousingRequest(tx, tenantId, id);
+      if (body.unitId) await ownedUnit(tx, tenantId, body.unitId);
+      const updated = await tx.housingRequest.update({
+        where: { id },
+        data: {
+          ...(body.unitId !== undefined ? { unitId: body.unitId } : {}),
+          ...(body.text !== undefined ? { text: body.text } : {}),
+          ...(body.phone !== undefined ? { phone: body.phone } : {}),
+        },
+      });
+      await writeAudit(tx, tenantId, actor, "update_housing_request", "housing", id, row.id);
+      return updated;
+    });
+    return toPlain(result);
+  }
+
+  async removeRequest(tenantId: string, id: string, actor: string): Promise<unknown> {
+    await prisma.$transaction(async (tx) => {
+      const row = await ownedHousingRequest(tx, tenantId, id);
+      await tx.housingRequest.delete({ where: { id } });
+      await writeAudit(tx, tenantId, actor, "delete_housing_request", "housing", id, row.id);
+    });
+    return { id };
   }
 
   async addRequest(tenantId: string, body: CreateHousingRequestDto): Promise<unknown> {

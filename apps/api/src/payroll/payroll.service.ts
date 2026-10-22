@@ -65,6 +65,19 @@ export class PayrollService {
     });
   }
 
+  /** An unpaid row can be removed; a paid one is history and is cancelled through its cash order first. */
+  async remove(tenantId: string, id: string, actor: string): Promise<unknown> {
+    await prisma.$transaction(async (tx) => {
+      const row = await ownedPayrollRow(tx, tenantId, id);
+      if (row.paid) {
+        throw new ConflictException("Строка выплачена: сначала ликвидируйте кассовый ордер зарплаты");
+      }
+      await tx.payrollItem.delete({ where: { id } });
+      await writeAudit(tx, tenantId, actor, "delete_payroll", "payroll", id, row.period);
+    });
+    return { id };
+  }
+
   /** Port of demoStore.payPayroll: net salary leaves the chosen TJS bank account as a salary expense. */
   async pay(tenantId: string, id: string, body: PayPayrollDto, actor: string): Promise<unknown> {
     const result = await prisma.$transaction(async (tx) => {

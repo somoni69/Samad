@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Param, Patch, Post } from "@nestjs/common";
+import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Patch, Post } from "@nestjs/common";
 import { CurrentUser, type AuthUser } from "../auth/auth-user";
 import { RequirePermission } from "../auth/require-permission.decorator";
 import { AccruePayrollDto, AdjustPayrollDto, PayPayrollDto } from "./payroll.dto";
@@ -32,5 +32,11 @@ export class PayrollController {
   @RequirePermission("payroll", "edit")
   pay(@Param("id") id: string, @Body() body: PayPayrollDto, @CurrentUser() user: AuthUser) {
     return this.payroll.pay(user.tenantId, id, body, user.name);
+  }
+
+  @Delete(":id")
+  @RequirePermission("payroll", "edit")
+  remove(@Param("id") id: string, @CurrentUser() user: AuthUser) {
+    return this.payroll.remove(user.tenantId, id, user.name);
   }
 }

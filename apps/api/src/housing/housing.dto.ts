@@ -40,3 +40,29 @@ export class CreateHousingRequestDto {
   @IsString()
   phone!: string;
 }
+
+export class UpdateHousingChargeDto {
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 4 })
+  @Min(0.0001)
+  tariff?: number;
+}
+
+export class UpdateHousingRequestDto {
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty()
+  unitId?: string;
+
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @IsNotEmpty()
+  text?: string;
+
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  phone?: string;
+}

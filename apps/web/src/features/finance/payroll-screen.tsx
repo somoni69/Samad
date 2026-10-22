@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { formatMoney, payrollNet, sum2, type PayrollRow } from "@wedom/shared";
 import { Badge, Button, DataTable, FilterBar, Modal, NumberField, PageHeader, PeriodFilter, SelectField, Tabs, TextField, type DataColumn } from "@wedom/ui";
-import { apiPatch, apiPost, reasonOf } from "@/lib/api-client";
+import { apiDelete, apiPatch, apiPost, reasonOf } from "@/lib/api-client";
 import { refreshDomains } from "@/lib/api-sync";
 import { useDataMode } from "@/lib/data-mode";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
@@ -35,6 +35,9 @@ export function PayrollScreen() {
   const [payAccountId, setPayAccountId] = useState("");
   const [paying, setPaying] = useState(false);
   const [payError, setPayError] = useState("");
+  const [deleteRow, setDeleteRow] = useState<PayrollRow | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
   const can = useCan("payroll");
   const bankAccounts = state.accounts.filter((account) => account.type === "bank" && account.currency === "TJS");
 
@@ -95,6 +98,22 @@ export function PayrollScreen() {
       setPayError(reasonOf(error));
     } finally {
       setPaying(false);
+    }
+  }
+
+  async function removeRow() {
+    if (!deleteRow || deleting) return;
+    setDeleting(true);
+    setDeleteError("");
+    try {
+      await apiDelete(`/payroll/${encodeURIComponent(deleteRow.id)}`);
+      await refreshDomains(["payroll"]);
+      setDeleteRow(null);
+      setNotice(`Строка ${periodLabel(deleteRow.period)} удалена`);
+    } catch (error) {
+      setDeleteError(reasonOf(error));
+    } finally {
+      setDeleting(false);
     }
   }
 
@@ -211,6 +230,18 @@ export function PayrollScreen() {
                 >
                   Выплатить
                 </Button>
+                {live ? (
+                  <Button
+                    variant="danger"
+                    className="h-7 px-2"
+                    onClick={() => {
+                      setDeleteRow(row);
+                      setDeleteError("");
+                    }}
+                  >
+                    Удалить
+                  </Button>
+                ) : null}
               </>
             ) : null}
           </span>
@@ -375,6 +406,38 @@ export function PayrollScreen() {
               изменить уже нельзя.
             </p>
             {payError ? <p className="text-[12px] text-bad-ink" role="alert">{payError}</p> : null}
+          </div>
+        ) : null}
+      </Modal>
+
+      <Modal
+        open={Boolean(deleteRow)}
+        title="Удалить строку ведомости"
+        onClose={() => {
+          if (deleting) return;
+          setDeleteRow(null);
+          setDeleteError("");
+        }}
+        footer={
+          <>
+            <Button disabled={deleting} onClick={() => setDeleteRow(null)}>
+              Отмена
+            </Button>
+            <Button variant="danger" disabled={deleting} onClick={() => void removeRow()}>
+              {deleting ? "Удаляю…" : "Удалить безвозвратно"}
+            </Button>
+          </>
+        }
+      >
+        {deleteRow ? (
+          <div className="grid gap-3">
+            <p className="text-[13px] text-ink">
+              {employeeLabel(state, deleteRow.employeeId)} · {periodLabel(deleteRow.period)}
+            </p>
+            <p className="text-[12px] leading-5 text-secondary">
+              Строка ещё не выплачена, поэтому её можно удалить. Начисление за период можно будет создать заново.
+            </p>
+            {deleteError ? <p className="text-[12px] text-bad-ink" role="alert">{deleteError}</p> : null}
           </div>
         ) : null}
       </Modal>
