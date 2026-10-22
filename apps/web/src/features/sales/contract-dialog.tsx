@@ -15,23 +15,43 @@ import {
 import { Badge, Button, Modal, NumberField, SelectField, TextField } from "@wedom/ui";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
 import { useCan } from "@/lib/permissions";
-import { SCHEDULE_LABEL, SCHEDULE_TONE } from "@/features/sales/labels";
+import { CATEGORY_LABEL, CONTRACT_LABEL, SCHEDULE_LABEL, SCHEDULE_TONE } from "@/features/sales/labels";
 import { PhoneActions } from "@/features/sales/phone-actions";
 
-export function ContractDialog({ contractId, onClose }: { contractId: string | null; onClose: () => void }) {
+export function ContractDialog({
+  contractId,
+  onClose,
+  onPrint,
+  onNote,
+}: {
+  contractId: string | null;
+  onClose: () => void;
+  onPrint?: (contractId: string) => void;
+  onNote?: (contractId: string) => void;
+}) {
   const state = useDemo();
   const contract = state.contracts.find((item) => item.id === contractId);
   return (
     <Modal open={Boolean(contract)} title={contract ? `Договор ${contract.number}` : "Договор"} onClose={onClose}>
-      {contract ? <ContractBody key={contract.id} contractId={contract.id} /> : null}
+      {contract ? <ContractBody key={contract.id} contractId={contract.id} onPrint={onPrint} onNote={onNote} /> : null}
     </Modal>
   );
 }
 
-function ContractBody({ contractId }: { contractId: string }) {
+function ContractBody({
+  contractId,
+  onPrint,
+  onNote,
+}: {
+  contractId: string;
+  onPrint?: (contractId: string) => void;
+  onNote?: (contractId: string) => void;
+}) {
   const state = useDemo();
   const actions = useDemoActions();
   const can = useCan("income");
+  const canContract = useCan("contracts");
+  const canTasks = useCan("today");
   const contract = state.contracts.find((item) => item.id === contractId);
   const [amount, setAmount] = useState("");
   const [paidAt, setPaidAt] = useState(state.today);
@@ -53,6 +73,9 @@ function ContractBody({ contractId }: { contractId: string }) {
   const schedule = state.scheduleItems
     .filter((item) => item.contractId === contract.id)
     .sort((a, b) => a.installmentNumber - b.installmentNumber);
+  const contractTone = contract.status === "terminated" || facts.overdue > 0 ? "overdue" : contract.status === "completed" ? "sold" : "installment";
+  const contractStatus =
+    contract.status === "terminated" ? CONTRACT_LABEL.terminated : contract.status === "completed" ? CONTRACT_LABEL.completed : facts.overdue > 0 ? "Просрочен" : CONTRACT_LABEL.active;
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -92,35 +115,62 @@ function ContractBody({ contractId }: { contractId: string }) {
   return (
     <div className="flex flex-col gap-3">
       <div>
-        <p className="num text-[13px] text-ink">{contract.number}</p>
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge tone={contractTone}>{contractStatus}</Badge>
+          <span className="text-[12px] text-secondary">{currency}</span>
+        </div>
         <p className="mt-1 text-[13px] text-ink">{client?.fullName ?? "—"}</p>
         <div className="mt-1">
           <PhoneActions phone={client?.phone ?? ""} wrap />
         </div>
         <p className="mt-2 text-[12px] text-secondary">
           {project?.name ?? "—"} · {block?.name ?? "—"} · подъезд <span className="num">{unit?.entrance ?? "—"}</span> · этаж{" "}
-          <span className="num">{unit?.floor ?? "—"}</span> · № <span className="num">{unit?.unitNumber ?? "—"}</span>
+          <span className="num">{unit?.floor ?? "—"}</span> · {unit ? CATEGORY_LABEL[unit.category] : "—"} · №{" "}
+          <span className="num">{unit?.unitNumber ?? "—"}</span>
         </p>
         <p className="mt-1 text-[12px] text-secondary">
           Менеджер: {manager?.fullName ?? "—"} · от <span className="num">{formatDate(contract.signedDate)}</span>
         </p>
       </div>
-      <dl className="grid grid-cols-2 gap-x-3 sm:grid-cols-4">
-        <Mini label="Выплачено" value={formatMoney(facts.paid, contract.currency)} />
+      {onPrint || onNote ? (
+        <div className="flex flex-wrap gap-2">
+          {canTasks.create && onNote ? (
+            <Button variant="secondary" className="h-9" onClick={() => onNote(contract.id)}>
+              Создать заметку
+            </Button>
+          ) : null}
+          {canContract.export && onPrint ? (
+            <Button variant="secondary" className="h-9" onClick={() => onPrint(contract.id)}>
+              Печать
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
+      <dl className="grid grid-cols-2 gap-x-3 gap-y-2 sm:grid-cols-4">
+        <Mini label="Сумма договора" value={formatMoney(contract.totalAmount, currency)} />
+        <Mini label="Первый взнос" value={formatMoney(contract.downPayment, currency)} />
+        <Mini
+          label="Выплачено"
+          value={formatMoney(facts.paid, currency)}
+          hint={`${facts.paidPercent.toLocaleString("ru-RU", { maximumFractionDigits: 1 })}%`}
+        />
+        <Mini label="Остаток" value={formatMoney(facts.remaining, currency)} />
+        <Mini label="К оплате" value={formatMoney(facts.nextAmount, currency)} hint={facts.nextDate ? formatDate(facts.nextDate) : undefined} />
         <Mini
           label="Долг"
           value={
             facts.overdue > 0 ? (
               <Badge tone="overdue">
-                <span className="num">{formatMoney(facts.overdue, contract.currency)}</span>
+                <span className="num">{formatMoney(facts.overdue, currency)}</span>
               </Badge>
             ) : (
-              formatMoney(0, contract.currency)
+              formatMoney(0, currency)
             )
           }
         />
-        <Mini label="К оплате" value={formatMoney(facts.nextAmount, contract.currency)} hint={facts.nextDate ? formatDate(facts.nextDate) : undefined} />
-        <Mini label="Остаток" value={formatMoney(facts.remaining, contract.currency)} />
+        <Mini label="Должно быть оплачено" value={formatMoney(facts.shouldHavePaid, currency)} />
+        <Mini label="Отклонение" value={formatMoney(facts.deviation, currency)} />
+        <Mini label="Просрочка" value={facts.daysOverdue > 0 ? `${facts.daysOverdue} дн.` : "нет"} />
       </dl>
       {schedule.length ? (
         <div className="overflow-x-auto border border-line" style={{ borderRadius: 2 }}>

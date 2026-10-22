@@ -21,12 +21,13 @@ import { escapeHtml, openPrint } from "@/features/print/open-print";
 import { Money } from "@/features/finance/display";
 import { ContractDialog } from "@/features/sales/contract-dialog";
 import { CATEGORY_LABEL, CONTRACT_LABEL } from "@/features/sales/labels";
-import { PhoneActions } from "@/features/sales/phone-actions";
 
 type ContractRow = {
   id: string;
   contract: Contract;
   facts: ContractFacts;
+  projectId: string;
+  blockId: string;
   projectName: string;
   blockName: string;
   entrance: number | null;
@@ -41,11 +42,12 @@ type ContractRow = {
 export default function ContractsPage() {
   const state = useDemo();
   const can = useCan("contracts");
-  const canTask = useCan("today").create;
   const [search, setSearch] = useState("");
   const [tab, setTab] = useState("all");
   const [currency, setCurrency] = useState("");
   const [manager, setManager] = useState("");
+  const [projectFilter, setProjectFilter] = useState("");
+  const [blockFilter, setBlockFilter] = useState("");
   const actions = useDemoActions();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [noteFor, setNoteFor] = useState<ContractRow | null>(null);
@@ -66,6 +68,8 @@ export default function ContractsPage() {
           id: contract.id,
           contract,
           facts: contractFacts(state, contract, state.today),
+          projectId: project?.id ?? "",
+          blockId: block?.id ?? "",
           projectName: project?.name ?? "",
           blockName: block?.name ?? "",
           entrance: unit?.entrance ?? null,
@@ -87,8 +91,19 @@ export default function ContractsPage() {
   }, [state, needle]);
 
   const tabOf = (row: ContractRow) => (row.contract.status === "terminated" ? "terminated" : row.contract.status === "completed" ? "completed" : row.facts.overdue > 0 ? "overdue" : "active");
-  const visibleRows = rows.filter((row) => (tab === "all" || tabOf(row) === tab) && (!currency || row.contract.currency === currency) && (!manager || row.managerName === manager));
+  const visibleRows = rows.filter(
+    (row) =>
+      (tab === "all" || tabOf(row) === tab) &&
+      (!currency || row.contract.currency === currency) &&
+      (!manager || row.managerName === manager) &&
+      (!projectFilter || row.projectId === projectFilter) &&
+      (!blockFilter || row.blockId === blockFilter),
+  );
   const managers = [...new Set(rows.map((row) => row.managerName).filter(Boolean))].sort((a, b) => a.localeCompare(b, "ru"));
+  const projectIdsWithContracts = new Set(state.contracts.map((contract) => unitById(state, contract.unitId)?.projectId).filter((id): id is string => Boolean(id)));
+  const blockIdsWithContracts = new Set(state.contracts.map((contract) => unitById(state, contract.unitId)?.blockId).filter((id): id is string => Boolean(id)));
+  const projects = state.projects.filter((project) => projectIdsWithContracts.has(project.id));
+  const blocks = state.blocks.filter((block) => blockIdsWithContracts.has(block.id) && (!projectFilter || block.projectId === projectFilter));
   const count = (id: string) => rows.filter((row) => id === "all" || tabOf(row) === id).length;
 
   const contractStats = useMemo(() => {
@@ -183,92 +198,47 @@ export default function ContractsPage() {
         <div className="flex flex-col items-start gap-1">
           <Badge tone={statusTone(row)}>{statusLabel(row)}</Badge>
           <span className="num text-[12px]">{row.contract.number}</span>
+          {row.facts.daysOverdue > 0 ? <span className="num text-[11px] text-bad-ink">просрочка {row.facts.daysOverdue} дн.</span> : null}
         </div>
       ),
     },
-    { id: "project", header: "ЖК", sortValue: (row) => row.projectName, cell: (row) => row.projectName || "—" },
-    { id: "block", header: "Блок", sortValue: (row) => row.blockName, cell: (row) => row.blockName || "—" },
-    { id: "entrance", header: "Подъезд", numeric: true, sortValue: (row) => row.entrance ?? 0, cell: (row) => row.entrance ?? "—" },
-    { id: "floor", header: "Этаж", numeric: true, sortValue: (row) => row.floor ?? 0, cell: (row) => row.floor ?? "—" },
-    { id: "category", header: "Тип помещения", sortValue: (row) => row.category, cell: (row) => row.category || "—" },
-    { id: "number", header: "№", numeric: true, sortValue: (row) => row.unitNumber, cell: (row) => row.unitNumber || "—" },
+    {
+      id: "premise",
+      header: "Помещение",
+      sortValue: (row) => row.unitNumber,
+      cell: (row) => (
+        <div className="flex flex-col gap-0.5">
+          <span>
+            <span className="num">{row.unitNumber ? `№ ${row.unitNumber}` : "—"}</span>
+            {row.category ? <span className="text-secondary"> · {row.category}</span> : null}
+          </span>
+          <span className="text-[11px] text-muted">{[row.projectName, row.blockName].filter(Boolean).join(" · ") || "—"}</span>
+        </div>
+      ),
+    },
     { id: "name", header: "ФИО", sortValue: (row) => row.clientName, cell: (row) => row.clientName || "—" },
-    { id: "phone", header: "Телефон", sortValue: (row) => row.phone, cell: (row) => <PhoneActions phone={row.phone} /> },
-    { id: "manager", header: "Менеджер", sortValue: (row) => row.managerName, cell: (row) => row.managerName || "—" },
-    { id: "currency", header: "Валюта", sortValue: (row) => row.contract.currency, cell: (row) => row.contract.currency },
     moneyColumn("total", "Сумма договора", (row) => row.contract.totalAmount),
     {
-      id: "pod",
-      header: "ПОД",
+      id: "paid",
+      header: "Выплачено",
       numeric: true,
-      sortValue: (row) => row.facts.paidPercent,
-      cell: (row) => <span className="num">{row.facts.paidPercent.toLocaleString("ru-RU", { maximumFractionDigits: 1 })}%</span>,
+      sortValue: (row) => row.facts.paid,
+      cell: (row) => (
+        <div className="flex flex-col items-end gap-0.5">
+          <Money value={row.facts.paid} currency={row.contract.currency} />
+          <span className="num text-[11px] text-muted">{row.facts.paidPercent.toLocaleString("ru-RU", { maximumFractionDigits: 1 })}%</span>
+        </div>
+      ),
+      footer: (items) => moneyFooter(items, (row) => row.facts.paid),
     },
-    moneyColumn("paid", "Выплачено", (row) => row.facts.paid),
-    moneyColumn("down", "Первоначальный взнос", (row) => row.contract.downPayment),
-    moneyColumn("deviation", "ОТКЛ.", (row) => row.facts.deviation),
-    {
-      id: "debt",
-      header: "Долг",
-      numeric: true,
-      sortValue: (row) => row.facts.overdue,
-      cell: (row) =>
-        row.facts.overdue > 0 ? (
-          <Badge tone="overdue">
-            <span className="num">{formatMoney(row.facts.overdue, row.contract.currency)}</span>
-          </Badge>
-        ) : (
-          formatMoney(0, row.contract.currency)
-        ),
-    },
-    {
-      id: "daysOverdue",
-      header: "ДН.ПР.",
-      numeric: true,
-      sortValue: (row) => row.facts.daysOverdue,
-      cell: (row) => (row.facts.daysOverdue > 0 ? <Badge tone="overdue">{row.facts.daysOverdue}</Badge> : <span className="text-muted">0</span>),
-    },
-    moneyColumn("next", "К оплате", (row) => row.facts.nextAmount),
     moneyColumn("left", "Остаток", (row) => row.facts.remaining),
-    {
-      id: "note",
-      header: "Заметка",
-      width: "120px",
-      cell: (row) =>
-        canTask ? (
-          <Button
-            variant="secondary"
-            className="h-11 px-2 md:h-7"
-            onClick={(event) => {
-              event.stopPropagation();
-              setNoteText("");
-              setNoteError("");
-              setNoteFor(row);
-            }}
-          >
-            Создать заметку
-          </Button>
-        ) : null,
-    },
-    {
-      id: "print",
-      header: "Печать",
-      width: "104px",
-      cell: (row) =>
-        can.export ? (
-          <Button
-            variant="secondary"
-            className="h-11 px-2 md:h-7"
-            onClick={(event) => {
-              event.stopPropagation();
-              printContract(row);
-            }}
-          >
-            Печать
-          </Button>
-        ) : null,
-    },
   ];
+
+  function openNote(row: ContractRow) {
+    setNoteText("");
+    setNoteError("");
+    setNoteFor(row);
+  }
 
   function closeNote() {
     setNoteFor(null);
@@ -294,7 +264,7 @@ export default function ContractsPage() {
 
   return (
     <div>
-      <PageHeader title="Договоры" description="Сумма, выплаты и график. Строка открывает платежи по договору." />
+      <PageHeader title="Договоры" description="Сумма, выплаты и график. Строка открывает карточку договора." />
       <Tabs
         tabs={[
           { id: "all", label: "Все", count: count("all") },
@@ -308,6 +278,33 @@ export default function ContractsPage() {
       />
       <FilterBar>
         <TextField className="w-80" label="Поиск" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="ФИО, телефон, договор, помещение" />
+        <SelectField
+          label="ЖК"
+          value={projectFilter}
+          onChange={(event) => {
+            const next = event.target.value;
+            setProjectFilter(next);
+            if (blockFilter && blockById(state, blockFilter)?.projectId !== next) setBlockFilter("");
+          }}
+        >
+          <option value="">Все ЖК</option>
+          {projects.map((project) => (
+            <option key={project.id} value={project.id}>
+              {project.name}
+            </option>
+          ))}
+        </SelectField>
+        <SelectField label="Блок" value={blockFilter} onChange={(event) => setBlockFilter(event.target.value)}>
+          <option value="">Все блоки</option>
+          {blocks.map((block) => {
+            const projectName = projectById(state, block.projectId)?.name;
+            return (
+              <option key={block.id} value={block.id}>
+                {projectFilter || !projectName ? block.name : `${projectName} · ${block.name}`}
+              </option>
+            );
+          })}
+        </SelectField>
         <SelectField label="Валюта" value={currency} onChange={(event) => setCurrency(event.target.value)}>
           <option value="">Все валюты</option>
           <option value="USD">USD</option>
@@ -344,9 +341,29 @@ export default function ContractsPage() {
           </p>
         ) : null}
       </Modal>
-      <ContractDialog contractId={selectedId} onClose={() => setSelectedId(null)} />
+      <ContractDialog
+        contractId={selectedId}
+        onClose={() => setSelectedId(null)}
+        onPrint={(id) => {
+          const row = rows.find((item) => item.contract.id === id);
+          if (row) printContract(row);
+        }}
+        onNote={(id) => {
+          const row = rows.find((item) => item.contract.id === id);
+          if (!row) return;
+          setSelectedId(null);
+          openNote(row);
+        }}
+      />
     </div>
   );
+}
+
+function moneyFooter(items: ContractRow[], read: (row: ContractRow) => number) {
+  const currencies = new Set(items.map((row) => row.contract.currency));
+  if (currencies.size !== 1) return items.length ? "по валютам" : "";
+  const [only] = [...currencies];
+  return formatMoney(items.reduce((sum, row) => sum + read(row), 0), only);
 }
 
 function moneyColumn(id: string, header: string, read: (row: ContractRow) => number): DataColumn<ContractRow> {
@@ -356,12 +373,7 @@ function moneyColumn(id: string, header: string, read: (row: ContractRow) => num
     numeric: true,
     sortValue: (row) => read(row),
     cell: (row) => <Money value={read(row)} currency={row.contract.currency} />,
-    footer: (items) => {
-      const currencies = new Set(items.map((row) => row.contract.currency));
-      if (currencies.size !== 1) return items.length ? "по валютам" : "";
-      const [only] = [...currencies];
-      return formatMoney(items.reduce((sum, row) => sum + read(row), 0), only);
-    },
+    footer: (items) => moneyFooter(items, read),
   };
 }
 
