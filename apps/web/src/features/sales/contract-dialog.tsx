@@ -12,7 +12,7 @@ import {
   scheduleStatus,
   unitById,
 } from "@wedom/shared";
-import { Badge, Button, Modal, NumberField, SelectField, TextField } from "@wedom/ui";
+import { Badge, Button, Modal, NumberField, SelectField, TextArea, TextField } from "@wedom/ui";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
 import { useCan } from "@/lib/permissions";
 import { CATEGORY_LABEL, CONTRACT_LABEL, SCHEDULE_LABEL, SCHEDULE_TONE } from "@/features/sales/labels";
@@ -59,6 +59,10 @@ function ContractBody({
   const [accountId, setAccountId] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [terminateOpen, setTerminateOpen] = useState(false);
+  const [terminateReason, setTerminateReason] = useState("");
+  const [terminateError, setTerminateError] = useState("");
+  const [terminating, setTerminating] = useState(false);
   if (!contract) return null;
   const currency = contract.currency;
   const cashAccounts = state.accounts.filter((item) => item.type === "cash" && item.currency === currency);
@@ -110,6 +114,24 @@ function ContractBody({
     }
     setAmount("");
     setError("");
+  }
+
+  async function terminate() {
+    const text = terminateReason.trim();
+    if (!text) {
+      setTerminateError("Укажите причину расторжения");
+      return;
+    }
+    setTerminating(true);
+    const result = await actions.terminateContract(contractId, text);
+    setTerminating(false);
+    if (!result.ok) {
+      setTerminateError(result.reason);
+      return;
+    }
+    setTerminateOpen(false);
+    setTerminateReason("");
+    setTerminateError("");
   }
 
   return (
@@ -236,6 +258,49 @@ function ContractBody({
       ) : (
         <p className="text-[13px] text-secondary">{contract.status === "completed" ? "Договор закрыт." : "Договор расторгнут."}</p>
       )}
+      {contract.status === "active" && canContract.liquidate ? (
+        <div className="border-t border-line pt-3">
+          {terminateOpen ? (
+            <div className="flex flex-col gap-2">
+              <p className="text-[12px] leading-4 text-secondary">
+                Платежи по договору останутся в истории, помещение вернётся в продажу. Действие необратимо.
+              </p>
+              <TextArea
+                rows={2}
+                label="Причина расторжения"
+                value={terminateReason}
+                onChange={(event) => {
+                  setTerminateReason(event.target.value);
+                  setTerminateError("");
+                }}
+              />
+              {terminateError ? (
+                <p className="border border-bad bg-bad-bg px-2 py-1.5 text-[13px] text-bad-ink" style={{ borderRadius: 2 }} role="alert">
+                  {terminateError}
+                </p>
+              ) : null}
+              <div className="flex flex-wrap justify-end gap-2">
+                <Button
+                  onClick={() => {
+                    setTerminateOpen(false);
+                    setTerminateReason("");
+                    setTerminateError("");
+                  }}
+                >
+                  Отмена
+                </Button>
+                <Button variant="danger" onClick={terminate} disabled={terminating}>
+                  {terminating ? "Расторгаю…" : "Расторгнуть договор"}
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <Button variant="danger" onClick={() => setTerminateOpen(true)}>
+              Расторгнуть договор
+            </Button>
+          )}
+        </div>
+      ) : null}
     </div>
   );
 }

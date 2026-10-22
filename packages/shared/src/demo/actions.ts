@@ -34,7 +34,12 @@ export interface DemoStore {
   moveLead: (id: string, stage: LeadStage) => Promise<ActionResult>;
   moveTask: (id: string, bucket: DemoState["tasks"][number]["bucket"]) => Promise<ActionResult>;
   addLead: (input: { clientName: string; phone: string; source: DemoState["leads"][number]["source"]; projectId: string; roomsLabel: string; budget: number; managerId: string }) => Promise<ActionResult>;
+  updateLead: (id: string, input: { clientName: string; phone: string; source: DemoState["leads"][number]["source"]; projectId: string; roomsLabel: string; budget: number; managerId: string }) => Promise<ActionResult>;
+  deleteLead: (id: string) => Promise<ActionResult>;
   addClient: (input: { fullName: string; phone: string; passportSeries: string; inn: string; address: string; birthDate?: string; passportIssuedBy?: string; passportIssuedAt?: string }) => Promise<ActionResult>;
+  updateClient: (id: string, input: { fullName: string; phone: string; passportSeries: string; inn: string; address: string; note: string; birthDate?: string; passportIssuedBy?: string; passportIssuedAt?: string }) => Promise<ActionResult>;
+  deleteClient: (id: string) => Promise<ActionResult>;
+  terminateContract: (id: string, reason: string) => Promise<ActionResult>;
   bookUnit: (unitId: string) => Promise<ActionResult>;
   createContract: (input: { unitId: string; clientId: string; managerId: string; downPayment: number; installmentCount: number; firstDue: string; accountId?: string }) => Promise<ContractResult>;
   postPayment: (input: { contractId: string; amount: number; paidAt: string; paymentType: PaymentType; purpose: string; accountId?: string }) => Promise<ActionResult>;
@@ -365,6 +370,105 @@ export const demoStore: DemoStore = {
         address: input.address,
         note: "",
         portalActive: false,
+      });
+    });
+    return ok;
+  },
+  updateLead: async (id, input) => {
+    const clientName = input.clientName.trim();
+    const phone = input.phone.trim();
+    if (!clientName || !phone) return fail("Укажите ФИО и телефон");
+    if (!state.projects.some((row) => row.id === input.projectId)) return fail("Объект не найден");
+    if (!state.employees.some((row) => row.id === input.managerId)) return fail("Сотрудник не найден");
+    let found = false;
+    patch((draft) => {
+      const lead = draft.leads.find((row) => row.id === id);
+      if (!lead) return;
+      found = true;
+      lead.clientName = clientName;
+      lead.phone = phone;
+      lead.source = input.source;
+      lead.projectId = input.projectId;
+      lead.roomsLabel = input.roomsLabel.trim();
+      lead.budget = input.budget;
+      lead.managerId = input.managerId;
+    });
+    return found ? ok : fail("Лид не найден");
+  },
+  deleteLead: async (id) => {
+    if (!state.leads.some((row) => row.id === id)) return fail("Лид не найден");
+    patch((draft) => {
+      draft.leads = draft.leads.filter((row) => row.id !== id);
+    });
+    return ok;
+  },
+  updateClient: async (id, input) => {
+    const fullName = input.fullName.trim();
+    const phone = input.phone.trim();
+    if (!fullName) return fail("Укажите ФИО");
+    if (!phone) return fail("Укажите телефон");
+    const passportSeries = input.passportSeries.trim();
+    const clash = state.clients.some(
+      (client) => client.id !== id && (client.phone === phone || (passportSeries !== "" && client.passportSeries === passportSeries)),
+    );
+    if (clash) return fail("Клиент с таким телефоном или паспортом уже есть");
+    let found = false;
+    patch((draft) => {
+      const client = draft.clients.find((row) => row.id === id);
+      if (!client) return;
+      found = true;
+      client.fullName = fullName;
+      client.phone = phone;
+      client.passportSeries = passportSeries;
+      client.passportIssuedBy = input.passportIssuedBy?.trim() ?? "";
+      client.passportIssuedAt = input.passportIssuedAt?.trim() ?? "";
+      client.birthDate = input.birthDate?.trim() ?? "";
+      client.inn = input.inn.trim();
+      client.address = input.address.trim();
+      client.note = input.note.trim();
+    });
+    return found ? ok : fail("Клиент не найден");
+  },
+  deleteClient: async (id) => {
+    if (!state.clients.some((row) => row.id === id)) return fail("Клиент не найден");
+    if (state.contracts.some((row) => row.clientId === id) || state.payments.some((row) => row.clientId === id)) {
+      return fail("У клиента есть договоры или платежи: карточку нельзя удалить, история сохраняется");
+    }
+    patch((draft) => {
+      draft.clients = draft.clients.filter((row) => row.id !== id);
+      draft.portalSessions = draft.portalSessions.filter((row) => row.clientId !== id);
+    });
+    return ok;
+  },
+  terminateContract: async (id, reason) => {
+    const text = reason.trim();
+    if (!text) return fail("Нужна причина расторжения");
+    const contract = state.contracts.find((row) => row.id === id);
+    if (!contract) return fail("Договор не найден");
+    if (contract.status === "terminated") return fail("Договор уже расторгнут");
+    if (contract.status === "completed") return fail("Договор полностью оплачен: расторжение невозможно");
+    patch((draft) => {
+      const current = draft.contracts.find((row) => row.id === id);
+      if (!current) return;
+      current.status = "terminated";
+      const unit = draft.units.find((row) => row.id === current.unitId);
+      if (unit && unit.status === "installment") unit.status = "available";
+      draft.audit.unshift({
+        id: `au-${draft.audit.length + 1}`,
+        at: `${draft.today}T12:00:00`,
+        actor: actorName(),
+        action: "terminate_contract",
+        entity: "contract",
+        entityId: id,
+        reason: text,
+      });
+      notify(draft, {
+        author: actorName(),
+        title: "Договор расторгнут",
+        body: `${current.number}: ${text}`,
+        href: "/app/contracts",
+        critical: false,
+        rule: false,
       });
     });
     return ok;

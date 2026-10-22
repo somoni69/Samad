@@ -5,7 +5,7 @@ import { todayIso } from "../common/clock";
 import { forRoles, notify, userOfEmployee } from "../common/notify";
 import { postPaymentOrder, rateOnDate, reallocateContract, stamp, writeAudit } from "../common/ledger";
 import { toPlain } from "../common/plain";
-import { ownedAccount, ownedClient, ownedEmployee, ownedUnit } from "../common/tenant-scope";
+import { ownedAccount, ownedClient, ownedContract, ownedEmployee, ownedUnit } from "../common/tenant-scope";
 import type { CreateContractDto } from "./create-contract.dto";
 
 @Injectable()
@@ -35,8 +35,7 @@ export class ContractsService {
   }
 
   /** Port of demoStore.createContract: unit -> installment/sold, schedule, down payment with its cash order, audit. */
-  async create(tenantId: string, body: CreateContractDto, actor: string): Promise<unknown> {
-    const result = await prisma.$transaction(async (tx) => {
+  async create(tenantId: string, body: CreateContractDto, actor: string): Promise<unknown> {    const result = await prisma.$transaction(async (tx) => {
       const unit = await ownedUnit(tx, tenantId, body.unitId);
       const client = await ownedClient(tx, tenantId, body.clientId);
       await ownedEmployee(tx, tenantId, body.managerId);
@@ -153,6 +152,36 @@ export class ContractsService {
         audience: [...forRoles("director", "sales_head"), ...(await userOfEmployee(tx, body.managerId))],
       });
       return contract;
+    });
+    return toPlain(result);
+  }
+
+  /**
+   * Cancels an active contract: the unit returns to sale, while posted payments and their cash orders stay in
+   * the ledger as history. A completed contract cannot be cancelled because it has nothing left to unwind.
+   */
+  async terminate(tenantId: string, id: string, reason: string, actor: string): Promise<unknown> {
+    const text = reason.trim();
+    if (!text) throw new BadRequestException("Нужна причина расторжения");
+    const result = await prisma.$transaction(async (tx) => {
+      const contract = await ownedContract(tx, tenantId, id);
+      if (contract.status === "terminated") throw new ConflictException("Договор уже расторгнут");
+      if (contract.status === "completed") throw new ConflictException("Договор полностью оплачен: расторжение невозможно");
+      const claimed = await tx.contract.updateMany({
+        where: { id, status: { not: "terminated" } },
+        data: { status: "terminated" },
+      });
+      if (claimed.count === 0) throw new ConflictException("Договор уже расторгнут");
+      await tx.unit.updateMany({ where: { id: contract.unitId, status: "installment" }, data: { status: "available" } });
+      await writeAudit(tx, tenantId, actor, "terminate_contract", "contract", id, text);
+      await notify(tx, tenantId, {
+        author: actor,
+        title: "Договор расторгнут",
+        body: `${contract.number}: ${text}`,
+        href: "/app/contracts",
+        audience: [...forRoles("director", "sales_head"), ...(await userOfEmployee(tx, contract.managerId))],
+      });
+      return tx.contract.findUniqueOrThrow({ where: { id } });
     });
     return toPlain(result);
   }

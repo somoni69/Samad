@@ -15,6 +15,7 @@ export default function ClientsPage() {
   const can = useCan("clients");
   const [search, setSearch] = useState("");
   const [open, setOpen] = useState(false);
+  const [editing, setEditing] = useState<Client | null>(null);
   const needle = search.trim().toLocaleLowerCase("ru");
   const rows = useMemo<ClientRow[]>(() => {
     return state.clients
@@ -100,7 +101,7 @@ export default function ClientsPage() {
     <div>
       <PageHeader
         title="Клиенты"
-        description="Карточки покупателей. Одинаковый телефон или паспорт повторно не сохраняется."
+        description="Карточки покупателей. Одинаковый телефон или паспорт повторно не сохраняется. Клик по строке открывает карточку для правки."
         actions={
           can.create ? (
             <Button variant="primary" onClick={() => setOpen(true)}>
@@ -112,8 +113,24 @@ export default function ClientsPage() {
       <FilterBar>
         <TextField className="w-72" label="Поиск" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="ФИО, телефон, паспорт, ИНН, адрес" />
       </FilterBar>
-      <DataTable search={false} exportName="clients" rows={rows} columns={columns} getRowId={(row) => row.id} empty="Нет клиентов" />
-      <ClientModal open={open} onClose={() => setOpen(false)} />
+      <DataTable
+        search={false}
+        exportName="clients"
+        rows={rows}
+        columns={columns}
+        getRowId={(row) => row.id}
+        empty="Нет клиентов"
+        onRowClick={can.edit ? (row) => setEditing(row) : undefined}
+      />
+      <ClientModal
+        key={editing?.id ?? "new"}
+        open={open || Boolean(editing)}
+        client={editing}
+        onClose={() => {
+          setOpen(false);
+          setEditing(null);
+        }}
+      />
     </div>
   );
 }
@@ -130,17 +147,23 @@ function parseDocumentText(text: string) {
   return { name, phone: phone.trim(), passport, inn };
 }
 
-function ClientModal({ open, onClose }: { open: boolean; onClose: () => void }) {
+function ClientModal({ open, client, onClose }: { open: boolean; client: Client | null; onClose: () => void }) {
   const actions = useDemoActions();
-  const [fullName, setFullName] = useState("");
-  const [phone, setPhone] = useState("");
-  const [passportSeries, setPassportSeries] = useState("");
-  const [passportIssuedBy, setPassportIssuedBy] = useState("");
-  const [passportIssuedAt, setPassportIssuedAt] = useState("");
-  const [birthDate, setBirthDate] = useState("");
-  const [inn, setInn] = useState("");
-  const [address, setAddress] = useState("");
+  const can = useCan("clients");
+  const editing = client !== null;
+  const [fullName, setFullName] = useState(client?.fullName ?? "");
+  const [phone, setPhone] = useState(client?.phone ?? "");
+  const [passportSeries, setPassportSeries] = useState(client?.passportSeries ?? "");
+  const [passportIssuedBy, setPassportIssuedBy] = useState(client?.passportIssuedBy ?? "");
+  const [passportIssuedAt, setPassportIssuedAt] = useState(client?.passportIssuedAt ?? "");
+  const [birthDate, setBirthDate] = useState(client?.birthDate ?? "");
+  const [inn, setInn] = useState(client?.inn ?? "");
+  const [address, setAddress] = useState(client?.address ?? "");
+  const [note, setNote] = useState(client?.note ?? "");
   const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [files, setFiles] = useState<File[]>([]);
   const [pasted, setPasted] = useState("");
   const [parseNote, setParseNote] = useState("");
@@ -161,24 +184,55 @@ function ClientModal({ open, onClose }: { open: boolean; onClose: () => void }) 
     onClose();
   }
 
+  async function remove() {
+    if (!client) return;
+    setDeleting(true);
+    const result = await actions.deleteClient(client.id);
+    setDeleting(false);
+    if (!result.ok) {
+      setError(result.reason);
+      return;
+    }
+    onClose();
+  }
+
   async function submit(event: FormEvent) {
     event.preventDefault();
+    if (saving || deleting) return;
     if (!fullName.trim() || !phone.trim()) {
       setError("Укажите ФИО и телефон");
       return;
     }
-    const result = await actions.addClient({
-      fullName: fullName.trim(),
-      phone: phone.trim(),
-      passportSeries: passportSeries.trim(),
-      passportIssuedBy: passportIssuedBy.trim(),
-      passportIssuedAt: passportIssuedAt,
-      birthDate,
-      inn: inn.trim(),
-      address: address.trim(),
-    });
+    setSaving(true);
+    const result = client
+      ? await actions.updateClient(client.id, {
+          fullName: fullName.trim(),
+          phone: phone.trim(),
+          passportSeries: passportSeries.trim(),
+          passportIssuedBy: passportIssuedBy.trim(),
+          passportIssuedAt,
+          birthDate,
+          inn: inn.trim(),
+          address: address.trim(),
+          note: note.trim(),
+        })
+      : await actions.addClient({
+          fullName: fullName.trim(),
+          phone: phone.trim(),
+          passportSeries: passportSeries.trim(),
+          passportIssuedBy: passportIssuedBy.trim(),
+          passportIssuedAt,
+          birthDate,
+          inn: inn.trim(),
+          address: address.trim(),
+        });
+    setSaving(false);
     if (!result.ok) {
       setError(result.reason);
+      return;
+    }
+    if (client) {
+      onClose();
       return;
     }
     const failed: string[] = [];
@@ -215,15 +269,34 @@ function ClientModal({ open, onClose }: { open: boolean; onClose: () => void }) 
   return (
     <Modal
       open={open}
-      title="Новый клиент"
+      title={client ? "Карточка клиента" : "Новый клиент"}
       onClose={close}
       footer={
-        <>
-          <Button onClick={close}>Отмена</Button>
-          <Button variant="primary" type="submit" form="add-client">
-            Сохранить
-          </Button>
-        </>
+        client && can.edit && confirmDelete ? (
+          <>
+            <span className="mr-auto text-[12px] text-bad-ink">Карточка будет удалена без возможности восстановления.</span>
+            <Button onClick={() => setConfirmDelete(false)} disabled={deleting}>
+              Отмена
+            </Button>
+            <Button variant="danger" onClick={remove} disabled={deleting}>
+              {deleting ? "Удаляю…" : "Удалить безвозвратно"}
+            </Button>
+          </>
+        ) : (
+          <>
+            {client && can.edit ? (
+              <span className="mr-auto">
+                <Button variant="danger" onClick={() => setConfirmDelete(true)} disabled={saving || deleting}>
+                  Удалить клиента
+                </Button>
+              </span>
+            ) : null}
+            <Button onClick={close}>Отмена</Button>
+            <Button variant="primary" type="submit" form="add-client" disabled={saving || deleting}>
+              {saving ? "Сохраняю…" : "Сохранить"}
+            </Button>
+          </>
+        )
       }
     >
       <form id="add-client" className="grid grid-cols-2 gap-2" onSubmit={submit}>
@@ -235,36 +308,42 @@ function ClientModal({ open, onClose }: { open: boolean; onClose: () => void }) 
         <TextField label="Паспорт выдан" type="date" value={passportIssuedAt} onChange={(event) => setPassportIssuedAt(event.target.value)} />
         <TextField className="col-span-2" label="Орган выдачи" value={passportIssuedBy} onChange={(event) => setPassportIssuedBy(event.target.value)} />
         <TextField className="col-span-2" label="Адрес" value={address} onChange={(event) => setAddress(event.target.value)} />
-        <div className="col-span-2 border border-line bg-canvas p-2" style={{ borderRadius: 2 }}>
-          <p className="text-[12px] font-medium text-ink">Сканы паспорта (необязательно, до 4 файлов)</p>
-          <p className="mt-0.5 text-[12px] text-muted">PNG, JPEG, WebP или PDF до 1,4 МБ. Файлы хранятся на сервере и открываются только после входа.</p>
-          <FileField
-            className="mt-1.5"
-            multiple
-            accept="image/png,image/jpeg,image/webp,application/pdf"
-            aria-label="Сканы паспорта"
-            text="Выбрать файлы"
-            names={files.map((file) => file.name)}
-            onChange={(event) => setFiles(Array.from(event.target.files ?? []).slice(0, 4))}
-          />
-        </div>
-        <div className="col-span-2 border border-line bg-canvas p-2" style={{ borderRadius: 2 }}>
-          <p className="text-[12px] font-medium text-ink">Разбор текста документа</p>
-          <p className="mt-0.5 text-[12px] text-muted">Распознавания по фотографии нет. Вставьте текст из документа или сообщения, поля заполнятся по шаблону, проверьте их.</p>
-          <TextArea
-            className="mt-1.5"
-            rows={2}
-            value={pasted}
-            onChange={(event) => setPasted(event.target.value)}
-            aria-label="Текст документа"
-          />
-          <div className="mt-1.5 flex items-center gap-2">
-            <Button disabled={!pasted.trim()} onClick={assist}>
-              Разобрать текст
-            </Button>
-            {parseNote ? <span className="text-[12px] text-secondary">{parseNote}</span> : null}
-          </div>
-        </div>
+        {editing ? (
+          <TextArea className="col-span-2" rows={2} label="Примечание" value={note} onChange={(event) => setNote(event.target.value)} />
+        ) : (
+          <>
+            <div className="col-span-2 border border-line bg-canvas p-2" style={{ borderRadius: 2 }}>
+              <p className="text-[12px] font-medium text-ink">Сканы паспорта (необязательно, до 4 файлов)</p>
+              <p className="mt-0.5 text-[12px] text-muted">PNG, JPEG, WebP или PDF до 1,4 МБ. Файлы хранятся на сервере и открываются только после входа.</p>
+              <FileField
+                className="mt-1.5"
+                multiple
+                accept="image/png,image/jpeg,image/webp,application/pdf"
+                aria-label="Сканы паспорта"
+                text="Выбрать файлы"
+                names={files.map((file) => file.name)}
+                onChange={(event) => setFiles(Array.from(event.target.files ?? []).slice(0, 4))}
+              />
+            </div>
+            <div className="col-span-2 border border-line bg-canvas p-2" style={{ borderRadius: 2 }}>
+              <p className="text-[12px] font-medium text-ink">Разбор текста документа</p>
+              <p className="mt-0.5 text-[12px] text-muted">Распознавания по фотографии нет. Вставьте текст из документа или сообщения, поля заполнятся по шаблону, проверьте их.</p>
+              <TextArea
+                className="mt-1.5"
+                rows={2}
+                value={pasted}
+                onChange={(event) => setPasted(event.target.value)}
+                aria-label="Текст документа"
+              />
+              <div className="mt-1.5 flex items-center gap-2">
+                <Button disabled={!pasted.trim()} onClick={assist}>
+                  Разобрать текст
+                </Button>
+                {parseNote ? <span className="text-[12px] text-secondary">{parseNote}</span> : null}
+              </div>
+            </div>
+          </>
+        )}
         {error ? (
           <p className="col-span-2 border border-bad bg-bad-bg px-2 py-1.5 text-[13px] text-bad-ink" style={{ borderRadius: 2 }} role="alert">
             {error}

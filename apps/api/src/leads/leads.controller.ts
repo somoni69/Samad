@@ -1,7 +1,7 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Param, Post } from "@nestjs/common";
+import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Patch, Post } from "@nestjs/common";
 import { CurrentUser, type AuthUser } from "../auth/auth-user";
 import { RequirePermission } from "../auth/require-permission.decorator";
-import { CreateLeadDto, MoveLeadDto } from "./lead.dto";
+import { CreateLeadDto, MoveLeadDto, UpdateLeadDto } from "./lead.dto";
 import { LeadsService } from "./leads.service";
 
 @Controller("leads")
@@ -25,5 +25,17 @@ export class LeadsController {
   @RequirePermission("leads", "edit")
   move(@Param("id") id: string, @Body() body: MoveLeadDto, @CurrentUser() user: AuthUser) {
     return this.leads.move(user.tenantId, id, body.stage);
+  }
+
+  @Patch(":id")
+  @RequirePermission("leads", "edit")
+  update(@Param("id") id: string, @Body() body: UpdateLeadDto, @CurrentUser() user: AuthUser) {
+    return this.leads.update(user.tenantId, id, body, user.name);
+  }
+
+  @Delete(":id")
+  @RequirePermission("leads", "edit")
+  remove(@Param("id") id: string, @CurrentUser() user: AuthUser) {
+    return this.leads.remove(user.tenantId, id, user.name);
   }
 }

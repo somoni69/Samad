@@ -1,7 +1,8 @@
-import { Body, Controller, Get, Param, Post } from "@nestjs/common";
+import { Body, Controller, Get, HttpCode, HttpStatus, Param, Post } from "@nestjs/common";
 import { CurrentUser, type AuthUser } from "../auth/auth-user";
 import { RequirePermission } from "../auth/require-permission.decorator";
 import { CreateContractDto } from "./create-contract.dto";
+import { TerminateContractDto } from "./terminate-contract.dto";
 import { ContractsService } from "./contracts.service";
 
 @Controller("contracts")
@@ -24,5 +25,12 @@ export class ContractsController {
   @RequirePermission("contracts", "view")
   get(@Param("id") id: string, @CurrentUser() user: AuthUser) {
     return this.contracts.get(user.tenantId, id);
+  }
+
+  @Post(":id/terminate")
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission("contracts", "liquidate")
+  terminate(@Param("id") id: string, @Body() body: TerminateContractDto, @CurrentUser() user: AuthUser) {
+    return this.contracts.terminate(user.tenantId, id, body.reason, user.name);
   }
 }

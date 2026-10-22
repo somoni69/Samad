@@ -588,6 +588,9 @@ function wrap(store: DemoStore): DemoStore {
     write(`assignTask:${id}:${assigneeId}`, ["tasks"], () => apiPost(`/tasks/${encodeURIComponent(id)}/assignee`, { assigneeId }), () => store.assignTask(id, assigneeId));
 
   out.addLead = (input: Parameters<DemoStore["addLead"]>[0]) => write("addLead", ["leads"], () => apiPost("/leads", input), () => store.addLead(input));
+  out.updateLead = (id: string, input: Parameters<DemoStore["updateLead"]>[1]) =>
+    write(`updateLead:${id}`, ["leads"], () => apiPatch(`/leads/${encodeURIComponent(id)}`, input), () => store.updateLead(id, input));
+  out.deleteLead = (id: string) => write(`deleteLead:${id}`, ["leads"], () => apiDelete(`/leads/${encodeURIComponent(id)}`), () => store.deleteLead(id));
   out.moveLead = (id: string, stage: string) =>
     write(`moveLead:${id}:${stage}`, ["leads"], () => apiPost(`/leads/${encodeURIComponent(id)}/stage`, { stage }), () => store.moveLead(id, stage as Parameters<DemoStore["moveLead"]>[1]));
 
@@ -597,6 +600,14 @@ function wrap(store: DemoStore): DemoStore {
     if (clash) return Promise.resolve(fail("Клиент с таким телефоном или паспортом уже есть"));
     return write("addClient", ["clients"], () => apiPost("/clients", input), () => store.addClient(input));
   };
+  out.updateClient = (id: string, input: Parameters<DemoStore["updateClient"]>[1]) => {
+    const clash = current("clients").some(
+      (client) => client.id !== id && (client.phone === input.phone || (input.passportSeries !== "" && client.passportSeries === input.passportSeries)),
+    );
+    if (clash) return Promise.resolve(fail("Клиент с таким телефоном или паспортом уже есть"));
+    return write(`updateClient:${id}`, ["clients"], () => apiPatch(`/clients/${encodeURIComponent(id)}`, input), () => store.updateClient(id, input));
+  };
+  out.deleteClient = (id: string) => write(`deleteClient:${id}`, ["clients"], () => apiDelete(`/clients/${encodeURIComponent(id)}`), () => store.deleteClient(id));
   out.closePortalSession = (clientId: string) =>
     write(`closePortalSession:${clientId}`, ["clients"], () => apiPost(`/portal/sessions/${encodeURIComponent(clientId)}/close`, {}), () => store.closePortalSession(clientId));
   out.issuePortalAccess = async (clientId: string) => {
@@ -669,6 +680,8 @@ function wrap(store: DemoStore): DemoStore {
     write("postPayment", CONTRACT_DOMAINS, () => apiPost("/payments", input), () => store.postPayment(input));
   out.liquidatePayment = (id: string, reason: string) =>
     write(`liquidatePayment:${id}`, [...CONTRACT_DOMAINS, "audit"], () => apiPost(`/payments/${encodeURIComponent(id)}/liquidate`, { reason }), () => store.liquidatePayment(id, reason));
+  out.terminateContract = (id: string, reason: string) =>
+    write(`terminateContract:${id}`, ["contracts", "structure"], () => apiPost(`/contracts/${encodeURIComponent(id)}/terminate`, { reason }), () => store.terminateContract(id, reason));
 
   out.postCash = (input: Parameters<DemoStore["postCash"]>[0]) => write("postCash", CASH_DOMAINS, () => apiPost("/cash", input), () => store.postCash(input));
   out.liquidateCash = (id: string, reason: string) =>

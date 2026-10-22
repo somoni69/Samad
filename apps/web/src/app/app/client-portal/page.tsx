@@ -104,14 +104,27 @@ export default function ClientPortalPage() {
       header: "",
       cell: (row) =>
         can.edit ? (
-          <Button
-            variant={row.active ? "secondary" : "primary"}
-            className="h-6 px-2 text-[12px]"
-            disabled={issuing === row.id}
-            onClick={() => issue(row.id, row.name)}
-          >
-            {issuing === row.id ? "Выпуск…" : row.active ? "Новый код" : "Открыть доступ"}
-          </Button>
+          <div className="flex flex-wrap items-center gap-1">
+            <Button
+              variant={row.active ? "secondary" : "primary"}
+              className="h-6 px-2 text-[12px]"
+              disabled={issuing === row.id}
+              onClick={() => issue(row.id, row.name)}
+            >
+              {issuing === row.id ? "Выпуск…" : row.active ? "Новый код" : "Открыть доступ"}
+            </Button>
+            {row.active ? (
+              <Button
+                variant="danger"
+                className="h-6 px-2 text-[12px]"
+                onClick={async () => {
+                  await run(actions.closePortalSession(row.id));
+                }}
+              >
+                Закрыть
+              </Button>
+            ) : null}
+          </div>
         ) : null,
     },
   ];

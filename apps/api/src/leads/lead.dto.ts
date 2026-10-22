@@ -1,5 +1,5 @@
 import { Transform, Type } from "class-transformer";
-import { IsIn, IsNotEmpty, IsNumber, IsString, Min } from "class-validator";
+import { IsIn, IsNotEmpty, IsNumber, IsOptional, IsString, Min } from "class-validator";
 import type { LeadSource, LeadStage } from "@wedom/shared";
 
 const STAGES: LeadStage[] = ["new", "progress", "showing", "reserve", "contract", "lost"];
@@ -36,6 +36,45 @@ export class CreateLeadDto {
   @IsString()
   @IsNotEmpty()
   managerId!: string;
+}
+
+export class UpdateLeadDto {
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @IsNotEmpty()
+  clientName?: string;
+
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @IsNotEmpty()
+  phone?: string;
+
+  @IsOptional()
+  @IsIn(SOURCES)
+  source?: LeadSource;
+
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty()
+  projectId?: string;
+
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  roomsLabel?: string;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0)
+  budget?: number;
+
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty()
+  managerId?: string;
 }
 
 export class MoveLeadDto {
