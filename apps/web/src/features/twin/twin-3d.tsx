@@ -2,7 +2,8 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentRef } from "react";
 import { Canvas, useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
-import { CameraControls, Html } from "@react-three/drei";
+import { CameraControls, Environment, Html, Lightformer } from "@react-three/drei";
+import { Bloom, EffectComposer, N8AO, SMAA, Vignette } from "@react-three/postprocessing";
 import * as THREE from "three";
 import { PARADISE_PROJECT_ID, formatArea, type Unit, type UnitStatus } from "@wedom/shared";
 import { Button, Modal, STATUS_LABEL } from "@wedom/ui";
@@ -24,11 +25,18 @@ const TOWER_D = 18;
 type TimeOfDay = "day" | "evening" | "night";
 type Weather = "clear" | "rain" | "snow";
 
-const SKY: Record<TimeOfDay, { bg: string; sun: string; sunI: number; hemiSky: string; hemiGround: string; hemiI: number; sunPos: [number, number, number]; windows: number; lamps: number }> = {
-  day: { bg: "#dfe8f2", sun: "#ffffff", sunI: 2.6, hemiSky: "#eef4fb", hemiGround: "#b9b1a4", hemiI: 1.1, sunPos: [160, 260, 120], windows: 0, lamps: 0 },
-  evening: { bg: "#e8c6a4", sun: "#ffb27a", sunI: 1.6, hemiSky: "#f3d7bd", hemiGround: "#6f6257", hemiI: 0.7, sunPos: [-260, 70, 120], windows: 0.55, lamps: 0.8 },
-  night: { bg: "#0f1a2b", sun: "#8fa6d8", sunI: 0.35, hemiSky: "#2a3a5a", hemiGround: "#101418", hemiI: 0.35, sunPos: [-120, 220, -160], windows: 1.25, lamps: 1.6 },
+type Preset = { top: string; horizon: string; bottom: string; fog: string; sun: string; sunI: number; hemiSky: string; hemiGround: string; hemiI: number; sunPos: [number, number, number]; env: number; windows: number; lamps: number; stars: number; exposure: number };
+
+const SKY: Record<TimeOfDay, Preset> = {
+  day: { top: "#7fa7d4", horizon: "#dfe9f2", bottom: "#e9edf0", fog: "#dde6ee", sun: "#fff1dc", sunI: 2.5, hemiSky: "#d4e2f2", hemiGround: "#a89c86", hemiI: 0.55, sunPos: [170, 240, 130], env: 0.45, windows: 0, lamps: 0, stars: 0, exposure: 1 },
+  evening: { top: "#4f5f8f", horizon: "#f2a66f", bottom: "#e8b48d", fog: "#d9a988", sun: "#ff9a5a", sunI: 2.1, hemiSky: "#f1c7a6", hemiGround: "#5e4f47", hemiI: 0.5, sunPos: [-280, 45, 110], env: 0.3, windows: 0.9, lamps: 1.4, stars: 0.15, exposure: 1 },
+  night: { top: "#050a16", horizon: "#1b2a44", bottom: "#121a28", fog: "#141f31", sun: "#9db2e6", sunI: 0.3, hemiSky: "#2b3c5e", hemiGround: "#0c1016", hemiI: 0.2, sunPos: [-140, 210, -170], env: 0.1, windows: 2.4, lamps: 3.2, stars: 1, exposure: 1.05 },
 };
+
+/** Shared animated light levels, eased in Atmosphere and read by materials each frame. */
+const LIGHT = { windows: 0, lamps: 0 };
+
+type Quality = "high" | "medium" | "low";
 
 /** Block id -> place on the podium ring. Front row А Б В faces the main street, back row Г Д Е the canal. */
 const PLACES: Record<string, { x: number; z: number; letter: string }> = {
@@ -55,59 +63,159 @@ function topStatus(units: Unit[]): UnitStatus | null {
 
 /* ---------- textures ---------- */
 
-/** One tile = 4 bays (12 m) x 1 floor: windows, balcony slab and a bronze fin. */
-function facadeTexture() {
+function noiseCanvas(size: number, base: string, spread: number, seed: number, specks = 0) {
   const canvas = document.createElement("canvas");
-  canvas.width = 256;
-  canvas.height = 64;
+  canvas.width = canvas.height = size;
   const g = canvas.getContext("2d")!;
-  g.fillStyle = "#f1ede6";
-  g.fillRect(0, 0, 256, 64);
-  for (let bay = 0; bay < 4; bay += 1) {
-    const x = bay * 64;
-    g.fillStyle = "#56697c";
-    g.fillRect(x + 9, 10, 46, 40);
-    g.fillStyle = "#7d90a3";
-    g.fillRect(x + 9, 10, 46, 6);
-    g.fillStyle = "#e2ddd3";
-    g.fillRect(x + 31, 10, 2, 40);
-    g.fillStyle = "#d6cfc3";
-    g.fillRect(x + 4, 50, 56, 6);
-    g.fillStyle = "#c9c2b6";
-    g.fillRect(x + 4, 44, 56, 2);
+  g.fillStyle = base;
+  g.fillRect(0, 0, size, size);
+  const random = rng(seed);
+  const image = g.getImageData(0, 0, size, size);
+  for (let i = 0; i < image.data.length; i += 4) {
+    const n = (random() - 0.5) * spread;
+    image.data[i] += n;
+    image.data[i + 1] += n;
+    image.data[i + 2] += n;
   }
-  g.fillStyle = "#8a6a4f";
-  g.fillRect(126, 0, 6, 64);
-  g.fillStyle = "#e6e0d6";
-  g.fillRect(0, 60, 256, 4);
-  const texture = new THREE.CanvasTexture(canvas);
+  g.putImageData(image, 0, 0);
+  for (let i = 0; i < specks; i += 1) {
+    g.fillStyle = random() < 0.5 ? "rgba(0,0,0,0.08)" : "rgba(255,255,255,0.08)";
+    g.fillRect(random() * size, random() * size, 1 + random() * 3, 1 + random() * 3);
+  }
+  return canvas;
+}
+
+function noiseTexture(base: string, spread: number, seed: number, repeat: number, specks = 0) {
+  const texture = new THREE.CanvasTexture(noiseCanvas(256, base, spread, seed, specks));
   texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+  texture.repeat.set(repeat, repeat);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 4;
   return texture;
 }
 
-/** 8 bays x 8 floors of randomly lit windows for evening and night. */
+/** Tile = 4 bays (12 m) x 1 floor. Draws colour, and a matching roughness/metalness map so glass reflects. */
+function drawFacade(g: CanvasRenderingContext2D, mode: "color" | "pbr") {
+  const W = 512;
+  const H = 128;
+  const c = mode === "color";
+  g.fillStyle = c ? "#efe9df" : "rgb(0,235,0)";
+  g.fillRect(0, 0, W, H);
+  if (c) {
+    const random = rng(3);
+    for (let i = 0; i < 900; i += 1) {
+      g.fillStyle = random() < 0.5 ? "rgba(90,70,50,0.05)" : "rgba(255,255,255,0.06)";
+      g.fillRect(random() * W, random() * H, 2, 2);
+    }
+  }
+  for (let bay = 0; bay < 4; bay += 1) {
+    const x = bay * 128;
+    // frame
+    g.fillStyle = c ? "#4a4f55" : "rgb(0,120,140)";
+    g.fillRect(x + 16, 18, 96, 84);
+    // glass panes
+    const pane = (px: number, pw: number) => {
+      if (c) {
+        const grad = g.createLinearGradient(0, 22, 0, 98);
+        grad.addColorStop(0, "#9fb4c6");
+        grad.addColorStop(0.45, "#5d7488");
+        grad.addColorStop(1, "#3e5163");
+        g.fillStyle = grad;
+      } else g.fillStyle = "rgb(0,25,200)";
+      g.fillRect(px, 22, pw, 76);
+    };
+    pane(x + 20, 42);
+    pane(x + 66, 42);
+    // balcony slab and railing line
+    g.fillStyle = c ? "#d9d2c6" : "rgb(0,220,0)";
+    g.fillRect(x + 8, 102, 112, 10);
+    g.fillStyle = c ? "rgba(60,66,72,0.55)" : "rgb(0,110,160)";
+    g.fillRect(x + 8, 80, 112, 3);
+    for (let r = 0; r < 12; r += 1) g.fillRect(x + 10 + r * 9.5, 80, 1.5, 22);
+  }
+  // bronze vertical accent and floor line
+  g.fillStyle = c ? "#8b6a4c" : "rgb(0,90,180)";
+  g.fillRect(252, 0, 8, H);
+  g.fillStyle = c ? "#e2dbcf" : "rgb(0,230,0)";
+  g.fillRect(0, 120, W, 8);
+}
+
+function facadeTextures() {
+  const make = (mode: "color" | "pbr") => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 512;
+    canvas.height = 128;
+    drawFacade(canvas.getContext("2d")!, mode);
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+    texture.anisotropy = 4;
+    if (mode === "color") texture.colorSpace = THREE.SRGBColorSpace;
+    return texture;
+  };
+  return { map: make("color"), pbr: make("pbr") };
+}
+
+/** 8 bays x 8 floors of randomly lit windows for evening and night (matches the 2-pane window layout). */
 function windowGlowTexture() {
   const canvas = document.createElement("canvas");
-  canvas.width = 512;
-  canvas.height = 512;
+  canvas.width = 1024;
+  canvas.height = 1024;
   const g = canvas.getContext("2d")!;
   g.fillStyle = "#000000";
-  g.fillRect(0, 0, 512, 512);
+  g.fillRect(0, 0, 1024, 1024);
   const random = rng(11);
   for (let row = 0; row < 8; row += 1) {
     for (let bay = 0; bay < 8; bay += 1) {
-      if (random() < 0.42) continue;
+      if (random() < 0.45) continue;
       const warm = random();
-      g.fillStyle = warm < 0.7 ? "#ffd59a" : warm < 0.9 ? "#ffe9c4" : "#cfe2ff";
-      g.fillRect(bay * 64 + 9, row * 64 + 10, 46, 40);
+      g.fillStyle = warm < 0.7 ? "#ffcf8a" : warm < 0.9 ? "#ffe6bd" : "#c9dcff";
+      const dim = 0.55 + random() * 0.45;
+      g.globalAlpha = dim;
+      g.fillRect(bay * 128 + 20, row * 128 + 22, 88, 76);
     }
   }
+  g.globalAlpha = 1;
   const texture = new THREE.CanvasTexture(canvas);
   texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.repeat.set(0.5, 0.125);
+  return texture;
+}
+
+/** Tileable normal map of gentle ripples for the canal. */
+function waterNormalTexture() {
+  const size = 256;
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = size;
+  const g = canvas.getContext("2d")!;
+  const image = g.createImageData(size, size);
+  const waves = [
+    [3, 2, 0.9],
+    [-5, 3, 0.6],
+    [7, -4, 0.35],
+    [2, 9, 0.25],
+  ];
+  for (let y = 0; y < size; y += 1) {
+    for (let x = 0; x < size; x += 1) {
+      let dx = 0;
+      let dy = 0;
+      for (const [kx, ky, a] of waves) {
+        const phase = ((kx * x + ky * y) / size) * Math.PI * 2;
+        const d = Math.cos(phase) * a;
+        dx += d * kx * 0.06;
+        dy += d * ky * 0.06;
+      }
+      const i = (y * size + x) * 4;
+      image.data[i] = 128 + dx * 60;
+      image.data[i + 1] = 128 + dy * 60;
+      image.data[i + 2] = 255;
+      image.data[i + 3] = 255;
+    }
+  }
+  g.putImageData(image, 0, 0);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+  texture.repeat.set(40, 2);
   return texture;
 }
 
@@ -130,6 +238,7 @@ function towerGeometry(w: number, h: number, d: number) {
 /* ---------- instancing helper ---------- */
 
 function Instanced({ geometry, material, matrices, colors, cast = true, receive = false }: { geometry: THREE.BufferGeometry; material: THREE.Material; matrices: THREE.Matrix4[]; colors?: THREE.Color[]; cast?: boolean; receive?: boolean }) {
+  // Decorative instances never take pointer events, so blocks and floors stay clickable through them.
   const ref = useRef<THREE.InstancedMesh>(null);
   useLayoutEffect(() => {
     const mesh = ref.current;
@@ -140,7 +249,8 @@ function Instanced({ geometry, material, matrices, colors, cast = true, receive 
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     mesh.computeBoundingSphere();
   }, [matrices, colors]);
-  return <instancedMesh ref={ref} args={[geometry, material, matrices.length]} castShadow={cast} receiveShadow={receive} />;
+  if (matrices.length === 0) return null;
+  return <instancedMesh ref={ref} args={[geometry, material, matrices.length]} castShadow={cast} receiveShadow={receive} raycast={() => null} />;
 }
 
 const m4 = (x: number, y: number, z: number, sx = 1, sy = 1, sz = 1, ry = 0) =>
@@ -148,14 +258,16 @@ const m4 = (x: number, y: number, z: number, sx = 1, sy = 1, sz = 1, ry = 0) =>
 
 /* ---------- district ---------- */
 
-function District({ time, quality }: { time: TimeOfDay; quality: "high" | "low" }) {
+function District({ quality }: { quality: Quality }) {
   const assets = useMemo(() => {
     const random = rng(42);
     const unit = new THREE.BoxGeometry(1, 1, 1);
-    // Neighbour buildings around, away from the canal and the streets.
+    const pick = <T,>(list: T[]) => list[Math.floor(random() * list.length)];
+    // Neighbour buildings around, away from the canal and the streets; some with a darker roof cap.
     const neighbours: THREE.Matrix4[] = [];
     const neighbourColors: THREE.Color[] = [];
-    const palette = ["#e9e5de", "#ddd8cf", "#e4e8ec", "#d7d2c9", "#eae2d6"];
+    const caps: THREE.Matrix4[] = [];
+    const palette = ["#ebe6dd", "#ddd6ca", "#e3e7ea", "#d5cec2", "#ece2d3", "#d9dcd6"];
     const zones: [number, number, number, number][] = [
       [-300, 300, 90, 280],
       [-300, -118, -95, 80],
@@ -168,144 +280,221 @@ function District({ time, quality }: { time: TimeOfDay; quality: "high" | "low" 
           const w = 14 + random() * 14;
           const d = 14 + random() * 14;
           const h = 9 + random() * (random() < 0.2 ? 45 : 22);
-          neighbours.push(m4(x + 17 + (random() - 0.5) * 6, h / 2, z + 17 + (random() - 0.5) * 6, w, h, d));
-          neighbourColors.push(new THREE.Color(palette[Math.floor(random() * palette.length)]));
+          const cx = x + 17 + (random() - 0.5) * 6;
+          const cz = z + 17 + (random() - 0.5) * 6;
+          neighbours.push(m4(cx, h / 2, cz, w, h, d));
+          neighbourColors.push(new THREE.Color(pick(palette)).offsetHSL(0, 0, (random() - 0.5) * 0.04));
+          caps.push(m4(cx, h + 0.5, cz, w + 0.4, 1, d + 0.4));
+          if (random() < 0.5) caps.push(m4(cx + (random() - 0.5) * w * 0.4, h + 1.6, cz + (random() - 0.5) * d * 0.4, 3 + random() * 3, 2, 3 + random() * 3));
         }
       }
     }
-    // Lane markings on the main street (z = 68) and the side street (x = -100).
+    // Lane markings on the main street (z = 68) and the side street (x = -100), plus zebra crossings.
     const dashes: THREE.Matrix4[] = [];
     for (let x = -300; x < 300; x += 9) dashes.push(m4(x, 0.06, 68, 4, 0.02, 0.25));
     for (let z = -100; z < 300; z += 9) dashes.push(m4(-100, 0.06, z, 0.25, 0.02, 4));
-    // Parking spots east of the complex and cars on them.
+    for (let i = 0; i < 7; i += 1) dashes.push(m4(-6 + i * 2, 0.06, 68, 1, 0.02, 12));
+    for (let i = 0; i < 6; i += 1) dashes.push(m4(-106 + i * 2.4, 0.06, 50, 1.2, 0.02, 9));
+    // Kerbs along the main street.
+    const kerbs: THREE.Matrix4[] = [m4(0, 0.15, 59.8, 620, 0.3, 0.4), m4(0, 0.15, 76.2, 620, 0.3, 0.4)];
+    // Parking spots east of the complex and varied cars (sedan, SUV, van).
     const stripes: THREE.Matrix4[] = [];
     const cars: THREE.Matrix4[] = [];
     const cabins: THREE.Matrix4[] = [];
+    const wheels: THREE.Matrix4[] = [];
     const carColors: THREE.Color[] = [];
-    const carPalette = ["#f4f4f2", "#1f2933", "#9aa5b1", "#2b5ed3", "#7a1f1f", "#c8ccd0"];
+    const carPalette = ["#f4f4f2", "#1f2933", "#9aa5b1", "#2b5ed3", "#7a1f1f", "#c8ccd0", "#3f5946", "#d9c9a8", "#0f172a"];
+    const car = (x: number, z: number, ry: number) => {
+      const kind = random();
+      const [len, h, w, cab, cabH] = kind < 0.55 ? [4.4, 0.9, 1.85, 2.3, 0.65] : kind < 0.85 ? [4.7, 1.2, 1.95, 2.8, 0.75] : [5.2, 1.5, 2.0, 3.6, 0.9];
+      cars.push(m4(x, 0.35 + h / 2, z, len, h, w, ry));
+      const off = new THREE.Vector3(kind < 0.55 ? -0.2 : -0.4, 0, 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), ry);
+      cabins.push(m4(x + off.x, 0.35 + h + cabH / 2, z + off.z, cab, cabH, w - 0.15, ry));
+      for (const [ax, az] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+        const p = new THREE.Vector3(ax * len * 0.32, 0, az * w * 0.5).applyAxisAngle(new THREE.Vector3(0, 1, 0), ry);
+        wheels.push(m4(x + p.x, 0.36, z + p.z, 0.72, 0.3, 0.72, ry).multiply(new THREE.Matrix4().makeRotationX(Math.PI / 2)));
+      }
+      carColors.push(new THREE.Color(pick(carPalette)));
+    };
     for (let row = 0; row < 2; row += 1) {
       for (let slot = 0; slot < 14; slot += 1) {
         const x = 94 + row * 22;
         const z = -40 + slot * 6;
         stripes.push(m4(x, 0.06, z - 3, 10, 0.02, 0.18));
-        if (random() < 0.6) {
-          cars.push(m4(x, 0.75, z, 4.4, 1.1, 1.9));
-          cabins.push(m4(x + 0.3, 1.6, z, 2.4, 0.7, 1.7));
-          carColors.push(new THREE.Color(carPalette[Math.floor(random() * carPalette.length)]));
-        }
+        if (random() < 0.65) car(x, z, 0);
       }
     }
-    for (let i = 0; i < 10; i += 1) {
-      const x = -260 + i * 52 + random() * 10;
-      const z = i % 2 ? 64.5 : 71.5;
-      cars.push(m4(x, 0.75, z, 4.4, 1.1, 1.9));
-      cabins.push(m4(x + 0.3, 1.6, z, 2.4, 0.7, 1.7));
-      carColors.push(new THREE.Color(carPalette[Math.floor(random() * carPalette.length)]));
-    }
-    // Trees: courtyard and street rows.
+    for (let i = 0; i < 12; i += 1) car(-280 + i * 48 + random() * 10, i % 2 ? 64.5 : 71.5, 0);
+    for (let i = 0; i < 6; i += 1) car(i % 2 ? -102.5 : -97.5, -60 + i * 55 + random() * 10, Math.PI / 2);
+    // Vegetation: round deciduous and conical trees, bushes; colour varies per instance.
     const trunks: THREE.Matrix4[] = [];
     const crowns: THREE.Matrix4[] = [];
     const crownColors: THREE.Color[] = [];
-    const greens = ["#6f9a5b", "#5e8a4f", "#7fa865", "#6a9157"];
-    const tree = (x: number, z: number, s: number) => {
-      trunks.push(m4(x, 1.6 * s, z, 0.5 * s, 3.2 * s, 0.5 * s));
-      crowns.push(m4(x, 4.6 * s, z, 2.6 * s, 2.8 * s, 2.6 * s, random() * 3));
-      crownColors.push(new THREE.Color(greens[Math.floor(random() * greens.length)]));
+    const cones: THREE.Matrix4[] = [];
+    const coneColors: THREE.Color[] = [];
+    const bushes: THREE.Matrix4[] = [];
+    const bushColors: THREE.Color[] = [];
+    const greens = ["#6f9a5b", "#5e8a4f", "#7fa865", "#6a9157", "#86a76a", "#9bab5f"];
+    const darks = ["#3f6b4a", "#47734f", "#365f43"];
+    const tree = (x: number, z: number, s: number, conifer = random() < 0.22) => {
+      trunks.push(m4(x, 1.4 * s, z, 0.45 * s, 2.8 * s, 0.45 * s));
+      if (conifer) {
+        cones.push(m4(x, 5 * s, z, 2.2 * s, 6 * s, 2.2 * s, random() * 3));
+        coneColors.push(new THREE.Color(pick(darks)).offsetHSL(0, 0, (random() - 0.5) * 0.05));
+      } else {
+        crowns.push(m4(x, 4.4 * s, z, (2.4 + random() * 0.6) * s, (2.6 + random() * 0.6) * s, (2.4 + random() * 0.6) * s, random() * 3));
+        crownColors.push(new THREE.Color(pick(greens)).offsetHSL((random() - 0.5) * 0.02, 0, (random() - 0.5) * 0.06));
+        if (random() < 0.5) {
+          crowns.push(m4(x + (random() - 0.5) * 1.6 * s, 5.6 * s, z + (random() - 0.5) * 1.6 * s, 1.6 * s, 1.7 * s, 1.6 * s, random() * 3));
+          crownColors.push(new THREE.Color(pick(greens)).offsetHSL(0, 0, 0.03));
+        }
+      }
     };
-    const courtyardTrees = quality === "high" ? 34 : 18;
+    const bush = (x: number, z: number, s = 1) => {
+      bushes.push(m4(x, 0.5 * s, z, 1.4 * s, 1 * s, 1.4 * s, random() * 3));
+      bushColors.push(new THREE.Color(pick(greens)).offsetHSL(0, 0, -0.06 + random() * 0.05));
+    };
+    const high = quality !== "low";
+    const courtyardTrees = high ? 40 : 18;
     for (let i = 0; i < courtyardTrees; i += 1) {
       const x = -46 + random() * 92;
       const z = -21 + random() * 42;
       if (Math.abs(x + 25) < 11 && Math.abs(z - 6) < 9) continue;
       if (Math.abs(x - 25) < 11 && Math.abs(z + 6) < 9) continue;
       if (Math.abs(x) < 3 || Math.abs(z) < 3) continue;
-      tree(x, z, 0.8 + random() * 0.5);
+      tree(x, z, 0.75 + random() * 0.55, random() < 0.15);
     }
-    for (let x = -290; x < 290; x += quality === "high" ? 14 : 24) {
-      tree(x, 59, 0.9);
-      tree(x + 7, 78, 0.9);
+    if (high) for (let i = 0; i < 70; i += 1) {
+      const x = -48 + random() * 96;
+      const z = random() < 0.5 ? -23 + random() * 3 : 20 + random() * 3;
+      bush(x, z, 0.7 + random() * 0.5);
     }
-    for (let z = -95; z < 290; z += quality === "high" ? 14 : 24) tree(-110, z, 0.9);
-    // Street lights.
+    for (let x = -290; x < 290; x += high ? 14 : 24) {
+      tree(x, 57, 0.85 + random() * 0.2, false);
+      tree(x + 7, 79, 0.85 + random() * 0.2, false);
+    }
+    for (let z = -95; z < 290; z += high ? 14 : 24) tree(-110, z, 0.9, false);
+    for (let x = -280; x < 280; x += high ? 9 : 18) tree(x + random() * 4, -112 + random() * 2, 0.8 + random() * 0.3);
+    // Street lights (main, side street, embankment).
     const poles: THREE.Matrix4[] = [];
     const heads: THREE.Matrix4[] = [];
     for (let x = -290; x < 290; x += 26) {
-      poles.push(m4(x, 3.5, 61, 0.25, 7, 0.25));
-      heads.push(m4(x, 7.1, 61.8, 0.9, 0.3, 1.8));
+      poles.push(m4(x, 3.5, 61, 0.22, 7, 0.22));
+      poles.push(m4(x, 7, 61.6, 0.15, 0.15, 1.4));
+      heads.push(m4(x, 6.9, 62.2, 0.7, 0.25, 1.2));
     }
     for (let z = -90; z < 290; z += 26) {
-      poles.push(m4(-92, 3.5, z, 0.25, 7, 0.25));
-      heads.push(m4(-92.8, 7.1, z, 1.8, 0.3, 0.9));
+      poles.push(m4(-92, 3.5, z, 0.22, 7, 0.22));
+      heads.push(m4(-92.8, 6.9, z, 1.2, 0.25, 0.7));
     }
-    for (const [x, z] of [[-30, -15], [30, 15], [-30, 15], [30, -15], [0, 20], [0, -20]]) {
-      poles.push(m4(x, 2, z, 0.18, 4, 0.18));
-      heads.push(m4(x, 4.1, z, 0.6, 0.3, 0.6));
+    for (let x = -280; x < 280; x += 22) {
+      poles.push(m4(x, 2, -113.5, 0.15, 4, 0.15));
+      heads.push(m4(x, 4.15, -113.5, 0.5, 0.35, 0.5));
     }
-    const trunkGeometry = new THREE.CylinderGeometry(0.5, 0.5, 1, 6);
-    const crownGeometry = new THREE.IcosahedronGeometry(1, 0);
-    return { unit, neighbours, neighbourColors, dashes, stripes, cars, cabins, carColors, trunks, crowns, crownColors, poles, heads, trunkGeometry, crownGeometry };
+    const trunkGeometry = new THREE.CylinderGeometry(0.4, 0.55, 1, 6);
+    const crownGeometry = new THREE.IcosahedronGeometry(1, 1);
+    const coneGeometry = new THREE.ConeGeometry(1, 1, 7);
+    const bushGeometry = new THREE.IcosahedronGeometry(1, 0);
+    const wheelGeometry = new THREE.CylinderGeometry(0.5, 0.5, 1, 10);
+    return { unit, neighbours, neighbourColors, caps, dashes, kerbs, stripes, cars, cabins, wheels, carColors, trunks, crowns, crownColors, cones, coneColors, bushes, bushColors, poles, heads, trunkGeometry, crownGeometry, coneGeometry, bushGeometry, wheelGeometry };
   }, [quality]);
 
   const materials = useMemo(
     () => ({
-      neighbour: new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 0.9 }),
-      paint: new THREE.MeshBasicMaterial({ color: "#f5f3ee" }),
-      car: new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 0.4, metalness: 0.3 }),
-      cabin: new THREE.MeshStandardMaterial({ color: "#26313c", roughness: 0.2, metalness: 0.4 }),
-      trunk: new THREE.MeshStandardMaterial({ color: "#7a5a42", roughness: 1 }),
-      crown: new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 0.95, flatShading: true }),
-      pole: new THREE.MeshStandardMaterial({ color: "#5b6470", roughness: 0.6, metalness: 0.4 }),
-      head: new THREE.MeshStandardMaterial({ color: "#d9dde2", emissive: "#ffd9a0", emissiveIntensity: 0 }),
+      neighbour: new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 0.92, map: noiseTexture("#f2f2f2", 14, 7, 1) }),
+      cap: new THREE.MeshStandardMaterial({ color: "#bdb6aa", roughness: 1 }),
+      paint: new THREE.MeshStandardMaterial({ color: "#f2f0ea", roughness: 0.8 }),
+      kerb: new THREE.MeshStandardMaterial({ color: "#c9c4ba", roughness: 0.95 }),
+      car: new THREE.MeshPhysicalMaterial({ color: "#ffffff", roughness: 0.35, metalness: 0.5, clearcoat: 0.8, clearcoatRoughness: 0.2 }),
+      cabin: new THREE.MeshStandardMaterial({ color: "#1d2733", roughness: 0.08, metalness: 0.6 }),
+      wheel: new THREE.MeshStandardMaterial({ color: "#1b1d20", roughness: 0.8 }),
+      trunk: new THREE.MeshStandardMaterial({ color: "#6e533e", roughness: 1 }),
+      crown: new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 0.9, flatShading: true }),
+      pole: new THREE.MeshStandardMaterial({ color: "#4d5560", roughness: 0.5, metalness: 0.6 }),
+      head: new THREE.MeshStandardMaterial({ color: "#dfe2e6", emissive: "#ffd39a", emissiveIntensity: 0, toneMapped: true }),
     }),
     [],
   );
+  const ground = useMemo(
+    () => ({
+      grass: noiseTexture("#c8c8c0", 18, 1, 60, 3000),
+      asphalt: noiseTexture("#55595f", 26, 2, 40, 4000),
+      paving: noiseTexture("#e9e5dc", 16, 3, 30, 2000),
+      lot: noiseTexture("#5d6168", 24, 4, 8, 2000),
+    }),
+    [],
+  );
+  const water = useMemo(() => {
+    const normalMap = waterNormalTexture();
+    return new THREE.MeshPhysicalMaterial({ color: "#4f7f9c", roughness: 0.06, metalness: 0, transmission: 0, reflectivity: 0.6, normalMap, normalScale: new THREE.Vector2(0.35, 0.35), envMapIntensity: 1.4 });
+  }, []);
 
-  useEffect(() => {
-    materials.head.emissiveIntensity = SKY[time].lamps * 2;
-  }, [time, materials]);
+  useFrame((_, delta) => {
+    materials.head.emissiveIntensity = LIGHT.lamps * 2.2;
+    const map = water.normalMap!;
+    map.offset.x += delta * 0.006;
+    map.offset.y += delta * 0.02;
+  });
 
   return (
     <group>
       {/* ground, streets, sidewalks, canal */}
       <mesh rotation-x={-Math.PI / 2} receiveShadow>
-        <planeGeometry args={[900, 900]} />
-        <meshStandardMaterial color="#d9d6cc" roughness={1} />
+        <planeGeometry args={[1400, 1400]} />
+        <meshStandardMaterial map={ground.grass} roughness={1} />
       </mesh>
       <mesh rotation-x={-Math.PI / 2} position={[0, 0.03, 68]} receiveShadow>
         <planeGeometry args={[620, 16]} />
-        <meshStandardMaterial color="#4a4f57" roughness={0.9} />
+        <meshStandardMaterial map={ground.asphalt} roughness={0.85} />
       </mesh>
       <mesh rotation-x={-Math.PI / 2} position={[-100, 0.03, 100]} receiveShadow>
         <planeGeometry args={[14, 400]} />
-        <meshStandardMaterial color="#4a4f57" roughness={0.9} />
+        <meshStandardMaterial map={ground.asphalt} roughness={0.85} />
       </mesh>
-      <mesh rotation-x={-Math.PI / 2} position={[0, 0.02, 58]} receiveShadow>
-        <planeGeometry args={[620, 4]} />
-        <meshStandardMaterial color="#ebe7df" roughness={1} />
+      <mesh rotation-x={-Math.PI / 2} position={[0, 0.02, 57]} receiveShadow>
+        <planeGeometry args={[620, 6]} />
+        <meshStandardMaterial map={ground.paving} roughness={1} />
+      </mesh>
+      <mesh rotation-x={-Math.PI / 2} position={[0, 0.02, 79]} receiveShadow>
+        <planeGeometry args={[620, 6]} />
+        <meshStandardMaterial map={ground.paving} roughness={1} />
       </mesh>
       <mesh rotation-x={-Math.PI / 2} position={[0, 0.02, 0]} receiveShadow>
         <planeGeometry args={[164, 114]} />
-        <meshStandardMaterial color="#e7e3da" roughness={1} />
+        <meshStandardMaterial map={ground.paving} roughness={1} />
       </mesh>
       <mesh rotation-x={-Math.PI / 2} position={[105, 0.025, 0]} receiveShadow>
         <planeGeometry args={[42, 92]} />
-        <meshStandardMaterial color="#5a5f66" roughness={0.9} />
+        <meshStandardMaterial map={ground.lot} roughness={0.9} />
       </mesh>
-      <mesh rotation-x={-Math.PI / 2} position={[0, 0.04, -132]}>
-        <planeGeometry args={[900, 38]} />
-        <meshStandardMaterial color={time === "night" ? "#22344a" : "#6d93b0"} roughness={0.15} metalness={0.2} />
+      <mesh rotation-x={-Math.PI / 2} position={[0, 0.04, -132]} material={water}>
+        <planeGeometry args={[1400, 38]} />
       </mesh>
-      <mesh rotation-x={-Math.PI / 2} position={[0, 0.03, -110]} receiveShadow>
-        <planeGeometry args={[900, 6]} />
-        <meshStandardMaterial color="#cfc8bb" roughness={1} />
+      {/* embankment walls and promenade */}
+      <mesh position={[0, 0.3, -112.8]} receiveShadow>
+        <boxGeometry args={[1400, 1, 0.8]} />
+        <meshStandardMaterial color="#bfb6a6" roughness={1} />
+      </mesh>
+      <mesh position={[0, 0.3, -151.2]} receiveShadow>
+        <boxGeometry args={[1400, 1, 0.8]} />
+        <meshStandardMaterial color="#bfb6a6" roughness={1} />
+      </mesh>
+      <mesh rotation-x={-Math.PI / 2} position={[0, 0.03, -108]} receiveShadow>
+        <planeGeometry args={[1400, 8]} />
+        <meshStandardMaterial map={ground.paving} color="#efe7da" roughness={1} />
       </mesh>
       <Instanced geometry={assets.unit} material={materials.neighbour} matrices={assets.neighbours} colors={assets.neighbourColors} receive />
-      <Instanced geometry={assets.unit} material={materials.paint} matrices={assets.dashes} cast={false} />
-      <Instanced geometry={assets.unit} material={materials.paint} matrices={assets.stripes} cast={false} />
+      <Instanced geometry={assets.unit} material={materials.cap} matrices={assets.caps} receive />
+      <Instanced geometry={assets.unit} material={materials.paint} matrices={assets.dashes} cast={false} receive />
+      <Instanced geometry={assets.unit} material={materials.kerb} matrices={assets.kerbs} cast={false} receive />
+      <Instanced geometry={assets.unit} material={materials.paint} matrices={assets.stripes} cast={false} receive />
       <Instanced geometry={assets.unit} material={materials.car} matrices={assets.cars} colors={assets.carColors} />
       <Instanced geometry={assets.unit} material={materials.cabin} matrices={assets.cabins} />
+      {quality !== "low" ? <Instanced geometry={assets.wheelGeometry} material={materials.wheel} matrices={assets.wheels} cast={false} /> : null}
       <Instanced geometry={assets.trunkGeometry} material={materials.trunk} matrices={assets.trunks} />
       <Instanced geometry={assets.crownGeometry} material={materials.crown} matrices={assets.crowns} colors={assets.crownColors} />
+      <Instanced geometry={assets.coneGeometry} material={materials.crown} matrices={assets.cones} colors={assets.coneColors} />
+      <Instanced geometry={assets.bushGeometry} material={materials.crown} matrices={assets.bushes} colors={assets.bushColors} cast={false} receive />
       <Instanced geometry={assets.unit} material={materials.pole} matrices={assets.poles} />
       <Instanced geometry={assets.unit} material={materials.head} matrices={assets.heads} cast={false} />
     </group>
@@ -314,21 +503,96 @@ function District({ time, quality }: { time: TimeOfDay; quality: "high" | "low" 
 
 /* ---------- courtyard: paths, playground, rest zone ---------- */
 
-function Courtyard() {
+function Courtyard({ quality }: { quality: Quality }) {
+  const lamp = useRef<THREE.MeshStandardMaterial>(null);
+  const items = useMemo(() => {
+    const random = rng(77);
+    const flowers: THREE.Matrix4[] = [];
+    const flowerColors: THREE.Color[] = [];
+    const petals = ["#d9677a", "#e8b04a", "#f2e4d4", "#a77dc2", "#e58a5c"];
+    for (const [cx, cz] of [[-12, 12], [12, -12], [-40, -14], [40, 14], [-12, -14], [12, 14]]) {
+      for (let i = 0; i < 26; i += 1) {
+        flowers.push(m4(cx + (random() - 0.5) * 7, 0.35, cz + (random() - 0.5) * 3.2, 0.5, 0.5, 0.5, random() * 3));
+        flowerColors.push(new THREE.Color(petals[Math.floor(random() * petals.length)]));
+      }
+    }
+    const beds: THREE.Matrix4[] = [[-12, 12], [12, -12], [-40, -14], [40, 14], [-12, -14], [12, 14]].map(([x, z]) => m4(x, 0.2, z, 8, 0.4, 4));
+    const benches: THREE.Matrix4[] = [];
+    for (const [x, z, ry] of [[-6, 4, 0], [6, -4, 0], [-30, -3.5, 0], [30, 3.5, 0], [-45, 4, Math.PI / 2], [45, -4, Math.PI / 2], [-3.5, 16, Math.PI / 2], [3.5, -16, Math.PI / 2]]) {
+      benches.push(m4(x, 0.45, z, 2.4, 0.12, 0.7, ry));
+      benches.push(m4(x, 0.22, z, 2.2, 0.44, 0.1, ry));
+    }
+    const lamps: THREE.Matrix4[] = [];
+    const lampHeads: THREE.Matrix4[] = [];
+    for (const [x, z] of [[-30, -15], [30, 15], [-30, 15], [30, -15], [0, 20], [0, -20], [-14, 3], [14, -3], [-46, 0], [46, 0]]) {
+      lamps.push(m4(x, 1.8, z, 0.12, 3.6, 0.12));
+      lampHeads.push(m4(x, 3.75, z, 0.45, 0.45, 0.45));
+    }
+    const people: THREE.Matrix4[] = [];
+    const peopleColors: THREE.Color[] = [];
+    if (quality === "high") {
+      const clothes = ["#2b3a55", "#8a3b3b", "#e2d6c3", "#3f5946", "#5b6470", "#c48a3a"];
+      for (let i = 0; i < 26; i += 1) {
+        const onX = random() < 0.5;
+        const x = onX ? -48 + random() * 96 : (random() - 0.5) * 3;
+        const z = onX ? (random() - 0.5) * 3 : -24 + random() * 48;
+        const s = 0.85 + random() * 0.25;
+        people.push(m4(x, 0.85 * s, z, 0.45 * s, 1.7 * s, 0.45 * s));
+        peopleColors.push(new THREE.Color(clothes[Math.floor(random() * clothes.length)]));
+      }
+      for (let i = 0; i < 18; i += 1) {
+        const s = 0.85 + random() * 0.25;
+        people.push(m4(-250 + random() * 500, 0.85 * s, 56 + random() * 2, 0.45 * s, 1.7 * s, 0.45 * s));
+        peopleColors.push(new THREE.Color(clothes[Math.floor(random() * clothes.length)]));
+      }
+    }
+    return { flowers, flowerColors, beds, benches, lamps, lampHeads, people, peopleColors, unit: new THREE.BoxGeometry(1, 1, 1), sphere: new THREE.IcosahedronGeometry(1, 1), capsule: new THREE.CapsuleGeometry(0.5, 0.6, 2, 6) };
+  }, [quality]);
+  const mats = useMemo(
+    () => ({
+      flower: new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 0.8, flatShading: true }),
+      bed: new THREE.MeshStandardMaterial({ color: "#6b5444", roughness: 1 }),
+      wood: new THREE.MeshStandardMaterial({ color: "#9a7556", roughness: 0.8 }),
+      metal: new THREE.MeshStandardMaterial({ color: "#4d5560", roughness: 0.5, metalness: 0.6 }),
+      lamp: new THREE.MeshStandardMaterial({ color: "#f1efe9", emissive: "#ffd7a1", emissiveIntensity: 0 }),
+      person: new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 0.9 }),
+      lawn: noiseTexture("#a3bc86", 26, 21, 14, 2500),
+      path: noiseTexture("#ebe5d9", 14, 22, 10, 1200),
+    }),
+    [],
+  );
+  useFrame(() => {
+    mats.lamp.emissiveIntensity = LIGHT.lamps * 2;
+    if (lamp.current) lamp.current.emissiveIntensity = LIGHT.windows * 0.4;
+  });
   return (
-    <group>
+    <group position={[0, 0, 0]}>
       <mesh rotation-x={-Math.PI / 2} position={[0, 0.05, 0]} receiveShadow>
         <planeGeometry args={[102, 52]} />
-        <meshStandardMaterial color="#a9bf8f" roughness={1} />
+        <meshStandardMaterial map={mats.lawn} roughness={1} />
       </mesh>
       <mesh rotation-x={-Math.PI / 2} position={[0, 0.07, 0]} receiveShadow>
         <planeGeometry args={[102, 4]} />
-        <meshStandardMaterial color="#e9e4da" />
+        <meshStandardMaterial map={mats.path} roughness={0.95} />
       </mesh>
       <mesh rotation-x={-Math.PI / 2} position={[0, 0.07, 0]} receiveShadow>
         <planeGeometry args={[4, 52]} />
-        <meshStandardMaterial color="#e9e4da" />
+        <meshStandardMaterial map={mats.path} roughness={0.95} />
       </mesh>
+      <mesh rotation-x={-Math.PI / 2} position={[0, 0.075, 0]} receiveShadow>
+        <ringGeometry args={[5, 8, 40]} />
+        <meshStandardMaterial map={mats.path} roughness={0.95} />
+      </mesh>
+      <mesh position={[0, 0.3, 0]} castShadow receiveShadow>
+        <cylinderGeometry args={[2.2, 2.4, 0.6, 24]} />
+        <meshStandardMaterial color="#d8d0c2" roughness={0.9} />
+      </mesh>
+      <Instanced geometry={items.unit} material={mats.bed} matrices={items.beds} cast={false} receive />
+      <Instanced geometry={items.sphere} material={mats.flower} matrices={items.flowers} colors={items.flowerColors} cast={false} />
+      <Instanced geometry={items.unit} material={mats.wood} matrices={items.benches} />
+      <Instanced geometry={items.unit} material={mats.metal} matrices={items.lamps} />
+      <Instanced geometry={items.sphere} material={mats.lamp} matrices={items.lampHeads} cast={false} />
+      <Instanced geometry={items.capsule} material={mats.person} matrices={items.people} colors={items.peopleColors} />
       {/* playground */}
       <group position={[-25, 0, 6]}>
         <mesh rotation-x={-Math.PI / 2} position={[0, 0.08, 0]} receiveShadow>
@@ -337,52 +601,64 @@ function Courtyard() {
         </mesh>
         <mesh position={[-4, 1.5, -2]} castShadow>
           <boxGeometry args={[3, 3, 3]} />
-          <meshStandardMaterial color="#2b5ed3" />
+          <meshStandardMaterial color="#2b5ed3" roughness={0.6} />
+        </mesh>
+        <mesh position={[-4, 3.4, -2]} castShadow>
+          <coneGeometry args={[2.3, 1.6, 4]} />
+          <meshStandardMaterial color="#e3b341" roughness={0.6} />
         </mesh>
         <mesh position={[-1.2, 1.2, -2]} rotation-z={-0.6} castShadow>
           <boxGeometry args={[4.5, 0.25, 1.2]} />
-          <meshStandardMaterial color="#e3b341" />
+          <meshStandardMaterial color="#e3b341" roughness={0.5} />
         </mesh>
         {[-1, 1].map((side) => (
           <mesh key={side} position={[4 + side * 2.2, 1.4, 3]} castShadow>
             <cylinderGeometry args={[0.12, 0.12, 2.8, 6]} />
-            <meshStandardMaterial color="#5b6470" />
+            <meshStandardMaterial color="#5b6470" metalness={0.5} roughness={0.5} />
           </mesh>
         ))}
         <mesh position={[4, 2.8, 3]} rotation-z={Math.PI / 2} castShadow>
           <cylinderGeometry args={[0.12, 0.12, 4.6, 6]} />
-          <meshStandardMaterial color="#5b6470" />
+          <meshStandardMaterial color="#5b6470" metalness={0.5} roughness={0.5} />
         </mesh>
+        {[-1, 1].map((side) => (
+          <mesh key={`s${side}`} position={[4 + side * 0.9, 1, 3]} castShadow>
+            <boxGeometry args={[0.6, 0.08, 0.3]} />
+            <meshStandardMaterial color="#c0392b" />
+          </mesh>
+        ))}
         <mesh position={[4, 0.15, -3]} receiveShadow>
           <boxGeometry args={[4, 0.3, 4]} />
-          <meshStandardMaterial color="#e8d5a8" />
+          <meshStandardMaterial color="#e8d5a8" roughness={1} />
         </mesh>
       </group>
       {/* rest zone: pergola, benches, pond */}
       <group position={[25, 0, -6]}>
         <mesh rotation-x={-Math.PI / 2} position={[0, 0.08, 0]} receiveShadow>
           <planeGeometry args={[18, 14]} />
-          <meshStandardMaterial color="#d8cfbf" />
+          <meshStandardMaterial map={mats.path} roughness={0.95} />
         </mesh>
         {[-3, 3].flatMap((x) => [-2.5, 2.5].map((z) => [x, z] as const)).map(([x, z]) => (
           <mesh key={`${x}${z}`} position={[x, 1.4, z]} castShadow>
             <boxGeometry args={[0.3, 2.8, 0.3]} />
-            <meshStandardMaterial color="#8a6a4f" />
+            <meshStandardMaterial color="#8a6a4f" roughness={0.8} />
           </mesh>
         ))}
-        <mesh position={[0, 2.9, 0]} castShadow>
-          <boxGeometry args={[7, 0.2, 6]} />
-          <meshStandardMaterial color="#8a6a4f" />
-        </mesh>
+        {Array.from({ length: 9 }, (_, i) => (
+          <mesh key={`r${i}`} position={[-3.6 + i * 0.9, 2.9, 0]} castShadow>
+            <boxGeometry args={[0.18, 0.2, 6.4]} />
+            <meshStandardMaterial color="#8a6a4f" roughness={0.8} />
+          </mesh>
+        ))}
         {[-5, 5].map((z) => (
           <mesh key={z} position={[0, 0.45, z]} castShadow>
             <boxGeometry args={[4, 0.3, 0.8]} />
-            <meshStandardMaterial color="#b08a66" />
+            <meshStandardMaterial color="#b08a66" roughness={0.8} />
           </mesh>
         ))}
         <mesh rotation-x={-Math.PI / 2} position={[6, 0.1, 0]}>
-          <circleGeometry args={[2.6, 24]} />
-          <meshStandardMaterial color="#7fa3bf" roughness={0.1} />
+          <circleGeometry args={[2.6, 32]} />
+          <meshPhysicalMaterial ref={lamp} color="#5f8eab" roughness={0.05} emissive="#ffd7a1" emissiveIntensity={0} />
         </mesh>
       </group>
     </group>
@@ -393,9 +669,75 @@ function Courtyard() {
 
 type BlockInfo = { id: string; name: string; floors: number; x: number; z: number; letter: string };
 
+/** Facade relief shared by all towers: balcony slabs with glass rails, bronze fins, parapets, rooftop plant, canopies. */
+function Details({ blocks, quality }: { blocks: BlockInfo[]; quality: Quality }) {
+  const data = useMemo(() => {
+    const slabs: THREE.Matrix4[] = [];
+    const rails: THREE.Matrix4[] = [];
+    const fins: THREE.Matrix4[] = [];
+    const parapets: THREE.Matrix4[] = [];
+    const plant: THREE.Matrix4[] = [];
+    const random = rng(5);
+    for (const block of blocks) {
+      const floors = block.floors - 2;
+      const height = floors * FLOOR_H;
+      const base = PODIUM_H;
+      for (let f = 1; f < floors; f += 1) {
+        const y = base + f * FLOOR_H - 0.12;
+        for (const side of [1, -1]) {
+          const z = block.z + side * (TOWER_D / 2 + 0.7);
+          for (const bx of [-7.5, 7.5]) {
+            slabs.push(m4(block.x + bx, y, z, 7, 0.22, 1.4));
+            if (quality !== "low") rails.push(m4(block.x + bx, y + 0.55, block.z + side * (TOWER_D / 2 + 1.38), 7, 1, 0.05));
+          }
+        }
+      }
+      for (const side of [1, -1]) {
+        for (const fx of [-11.6, -0.2, 11.6]) fins.push(m4(block.x + fx, base + height / 2 + 1, block.z + side * (TOWER_D / 2 + 0.35), 0.5, height + 2, 0.7));
+        for (const fz of [-8.6, 0, 8.6]) fins.push(m4(block.x + side * (TOWER_W / 2 + 0.3), base + height / 2 + 1, block.z + fz, 0.6, height + 2, 0.45));
+      }
+      const top = base + height;
+      parapets.push(m4(block.x, top + 0.55, block.z + TOWER_D / 2 - 0.15, TOWER_W, 1.1, 0.3));
+      parapets.push(m4(block.x, top + 0.55, block.z - TOWER_D / 2 + 0.15, TOWER_W, 1.1, 0.3));
+      parapets.push(m4(block.x + TOWER_W / 2 - 0.15, top + 0.55, block.z, 0.3, 1.1, TOWER_D));
+      parapets.push(m4(block.x - TOWER_W / 2 + 0.15, top + 0.55, block.z, 0.3, 1.1, TOWER_D));
+      for (let i = 0; i < 4; i += 1) plant.push(m4(block.x - 8 + random() * 16, top + 3.6, block.z - 5 + random() * 10, 1.6 + random(), 1.2, 1.6 + random()));
+    }
+    // Podium: roof parapet line and entrance canopies on the street and courtyard sides.
+    const canopies: THREE.Matrix4[] = [];
+    for (const x of [-60, -30, 0, 30, 60]) canopies.push(m4(x, 4.7, 50.8, x === 0 ? 14 : 6, 0.3, 2.6));
+    for (const x of [-30, 30]) canopies.push(m4(x, 4.7, -50.8, 6, 0.3, 2.6));
+    canopies.push(m4(0, 7.2, 50.6, 16, 0.4, 3));
+    const posts: THREE.Matrix4[] = [m4(-7.5, 3.6, 51.9, 0.3, 7.2, 0.3), m4(7.5, 3.6, 51.9, 0.3, 7.2, 0.3)];
+    return { slabs, rails, fins, parapets, plant, canopies, posts, unit: new THREE.BoxGeometry(1, 1, 1) };
+  }, [blocks, quality]);
+  const mats = useMemo(
+    () => ({
+      slab: new THREE.MeshStandardMaterial({ color: "#e7e1d6", roughness: 0.85 }),
+      rail: new THREE.MeshPhysicalMaterial({ color: "#9fb6c6", roughness: 0.05, metalness: 0.1, transparent: true, opacity: 0.45, depthWrite: false }),
+      fin: new THREE.MeshStandardMaterial({ color: "#8b6a4c", roughness: 0.45, metalness: 0.55 }),
+      parapet: new THREE.MeshStandardMaterial({ color: "#d9d3c8", roughness: 0.9 }),
+      plant: new THREE.MeshStandardMaterial({ color: "#9aa2aa", roughness: 0.6, metalness: 0.4 }),
+      canopy: new THREE.MeshStandardMaterial({ color: "#3b4148", roughness: 0.4, metalness: 0.6 }),
+    }),
+    [],
+  );
+  return (
+    <group>
+      <Instanced geometry={data.unit} material={mats.slab} matrices={data.slabs} receive />
+      <Instanced geometry={data.unit} material={mats.rail} matrices={data.rails} cast={false} />
+      <Instanced geometry={data.unit} material={mats.fin} matrices={data.fins} receive />
+      <Instanced geometry={data.unit} material={mats.parapet} matrices={data.parapets} receive />
+      <Instanced geometry={data.unit} material={mats.plant} matrices={data.plant} receive />
+      <Instanced geometry={data.unit} material={mats.canopy} matrices={data.canopies} receive />
+      <Instanced geometry={data.unit} material={mats.canopy} matrices={data.posts} />
+    </group>
+  );
+}
+
+
 function Complex({
   blocks,
-  time,
   hovered,
   selected,
   availability,
@@ -406,7 +748,6 @@ function Complex({
   labels,
 }: {
   blocks: BlockInfo[];
-  time: TimeOfDay;
   hovered: string | null;
   selected: string | null;
   availability: boolean;
@@ -418,16 +759,18 @@ function Complex({
 }) {
   const [hoverFloor, setHoverFloor] = useState<string | null>(null);
   const shared = useMemo(() => {
-    const wall = new THREE.MeshStandardMaterial({ map: facadeTexture(), emissive: new THREE.Color("#ffffff"), emissiveMap: windowGlowTexture(), emissiveIntensity: 0, roughness: 0.75 });
-    const roof = new THREE.MeshStandardMaterial({ color: "#cfcac1", roughness: 1 });
+    const { map, pbr } = facadeTextures();
+    const wall = new THREE.MeshStandardMaterial({ map, roughnessMap: pbr, metalnessMap: pbr, roughness: 1, metalness: 1, envMapIntensity: 1.2, emissive: new THREE.Color("#ffffff"), emissiveMap: windowGlowTexture(), emissiveIntensity: 0 });
+    const roof = new THREE.MeshStandardMaterial({ map: noiseTexture("#c9c3b8", 18, 31, 4, 600), roughness: 1 });
     return { wall, roof, materials: [wall, wall, roof, roof, wall, wall] };
   }, []);
-  const glass = useMemo(() => new THREE.MeshStandardMaterial({ color: "#405a70", roughness: 0.15, metalness: 0.3, emissive: new THREE.Color("#ffcf8f"), emissiveIntensity: 0 }), []);
+  const glass = useMemo(() => new THREE.MeshPhysicalMaterial({ color: "#3d5568", roughness: 0.06, metalness: 0.35, envMapIntensity: 1.5, clearcoat: 0.6, emissive: new THREE.Color("#ffcf8f"), emissiveIntensity: 0 }), []);
+  const stone = useMemo(() => new THREE.MeshStandardMaterial({ map: noiseTexture("#ece6dc", 12, 33, 6, 800), roughness: 0.9 }), []);
 
-  useEffect(() => {
-    shared.wall.emissiveIntensity = SKY[time].windows;
-    glass.emissiveIntensity = SKY[time].windows * 0.6;
-  }, [time, shared, glass]);
+  useFrame(() => {
+    shared.wall.emissiveIntensity = LIGHT.windows;
+    glass.emissiveIntensity = LIGHT.windows * 0.55;
+  });
 
   const geometries = useMemo(() => {
     const map = new Map<number, THREE.BoxGeometry>();
@@ -453,10 +796,22 @@ function Complex({
           <mesh position={[0, 2.2, 0]} castShadow receiveShadow material={glass}>
             <boxGeometry args={[w - 0.6, 4.4, d - 0.6]} />
           </mesh>
-          <mesh position={[0, 5.7, 0]} castShadow receiveShadow>
+          <mesh position={[0, 5.7, 0]} castShadow receiveShadow material={stone}>
             <boxGeometry args={[w, 2.6, d]} />
-            <meshStandardMaterial color="#ece7de" roughness={0.9} />
           </mesh>
+          <mesh position={[0, 7.25, 0]} castShadow receiveShadow material={stone}>
+            <boxGeometry args={[w + 0.3, 0.5, d + 0.3]} />
+          </mesh>
+          {Array.from({ length: Math.floor(Math.max(w, d) / 4) }, (_, i) => {
+            const along = w > d;
+            const t = -Math.max(w, d) / 2 + 2 + i * 4;
+            return (
+              <mesh key={i} position={along ? [t, 2.2, 0] : [0, 2.2, t]}>
+                <boxGeometry args={along ? [0.18, 4.4, d - 0.2] : [w - 0.2, 4.4, 0.18]} />
+                <meshStandardMaterial color="#2f343a" roughness={0.4} metalness={0.6} />
+              </mesh>
+            );
+          })}
           <mesh position={[0, 4.5, 0]}>
             <boxGeometry args={[w + 0.4, 0.25, d + 0.4]} />
             <meshStandardMaterial color="#8a6a4f" />
@@ -489,9 +844,8 @@ function Complex({
                 onSelect(block.id);
               }}
             />
-            <mesh position={[0, height + 1.5, 0]} castShadow>
+            <mesh position={[0, height + 1.5, 0]} castShadow receiveShadow material={stone}>
               <boxGeometry args={[TOWER_W - 8, 3, TOWER_D - 6]} />
-              <meshStandardMaterial color="#e3ded5" />
             </mesh>
             {isHover && !isSelected ? (
               <mesh position={[0, height / 2, 0]}>
@@ -583,37 +937,159 @@ function Particles({ kind, count, reduced }: { kind: "rain" | "snow"; count: num
   );
 }
 
-function Atmosphere({ time, weather, quality }: { time: TimeOfDay; weather: Weather; quality: "high" | "low" }) {
+const SKY_VERTEX = `varying vec3 vDir; void main() { vDir = normalize(position); vec4 p = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * p; }`;
+const SKY_FRAGMENT = `uniform vec3 top; uniform vec3 horizon; uniform vec3 bottom; uniform vec3 sunDir; uniform vec3 sunColor; uniform float sunAmt;
+varying vec3 vDir;
+void main() {
+  float h = vDir.y;
+  vec3 col = h > 0.0 ? mix(horizon, top, pow(clamp(h, 0.0, 1.0), 0.55)) : mix(horizon, bottom, clamp(-h * 4.0, 0.0, 1.0));
+  float s = max(dot(normalize(vDir), normalize(sunDir)), 0.0);
+  col += sunColor * (pow(s, 900.0) * 1.4 + pow(s, 12.0) * 0.22) * sunAmt;
+  gl_FragColor = vec4(col, 1.0);
+  #include <colorspace_fragment>
+}`;
+
+type Live = { top: THREE.Color; horizon: THREE.Color; bottom: THREE.Color; fog: THREE.Color; sun: THREE.Color; hemiSky: THREE.Color; hemiGround: THREE.Color; sunPos: THREE.Vector3; sunI: number; hemiI: number; env: number; windows: number; lamps: number; stars: number; near: number; far: number };
+
+function presetTarget(time: TimeOfDay, weather: Weather): Live {
+  const p = SKY[time];
+  const wet = weather !== "clear";
+  const grey = new THREE.Color(time === "night" ? "#1b2230" : time === "evening" ? "#9c8f88" : "#bcc3ca");
+  const mix = (hex: string, amount: number) => new THREE.Color(hex).lerp(grey, wet ? amount : 0);
+  const dim = wet ? 0.5 : 1;
+  return {
+    top: mix(p.top, 0.6),
+    horizon: mix(p.horizon, 0.55),
+    bottom: mix(p.bottom, 0.5),
+    fog: mix(p.fog, 0.6),
+    sun: new THREE.Color(p.sun),
+    hemiSky: new THREE.Color(p.hemiSky),
+    hemiGround: new THREE.Color(p.hemiGround),
+    sunPos: new THREE.Vector3(...p.sunPos),
+    sunI: p.sunI * dim,
+    hemiI: p.hemiI * (wet ? 1.15 : 1),
+    env: p.env * (wet ? 0.8 : 1),
+    windows: p.windows,
+    lamps: p.lamps,
+    stars: wet ? 0 : p.stars,
+    near: wet ? 120 : 360,
+    far: wet ? 620 : 1350,
+  };
+}
+
+function Atmosphere({ time, weather, quality, reduced }: { time: TimeOfDay; weather: Weather; quality: Quality; reduced: boolean }) {
   const { scene } = useThree();
-  const sky = SKY[time];
-  const background = useMemo(() => {
-    const color = new THREE.Color(sky.bg);
-    if (weather !== "clear") color.lerp(new THREE.Color(time === "night" ? "#1d2533" : "#b9c0c8"), 0.45);
-    return color;
-  }, [sky.bg, weather, time]);
+  const hemi = useRef<THREE.HemisphereLight>(null);
+  const sun = useRef<THREE.DirectionalLight>(null);
+  const live = useRef<Live>(presetTarget(time, weather));
+  const skyMaterial = useMemo(
+    () =>
+      new THREE.ShaderMaterial({
+        uniforms: { top: { value: new THREE.Color() }, horizon: { value: new THREE.Color() }, bottom: { value: new THREE.Color() }, sunDir: { value: new THREE.Vector3() }, sunColor: { value: new THREE.Color() }, sunAmt: { value: 1 } },
+        vertexShader: SKY_VERTEX,
+        fragmentShader: SKY_FRAGMENT,
+        side: THREE.BackSide,
+        depthWrite: false,
+        fog: false,
+      }),
+    [],
+  );
+  const stars = useMemo(() => {
+    const random = rng(99);
+    const count = 1400;
+    const positions = new Float32Array(count * 3);
+    for (let i = 0; i < count; i += 1) {
+      const theta = random() * Math.PI * 2;
+      const y = 0.08 + random() * 0.92;
+      const r = Math.sqrt(1 - y * y);
+      positions.set([Math.cos(theta) * r * 1400, y * 1400, Math.sin(theta) * r * 1400], i * 3);
+    }
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+    const material = new THREE.PointsMaterial({ color: "#e8eeff", size: 1.6, sizeAttenuation: false, transparent: true, opacity: 0, depthWrite: false, fog: false });
+    return { geometry, material };
+  }, []);
+  const moon = useMemo(() => new THREE.MeshBasicMaterial({ color: "#f3efe2", transparent: true, opacity: 0, fog: false }), []);
+  const fog = useMemo(() => new THREE.Fog("#dde6ee", 360, 1350), []);
+
   useEffect(() => {
-    scene.background = background;
-    scene.fog = new THREE.Fog(background, weather === "clear" ? 320 : 120, weather === "clear" ? 1100 : 560);
-  }, [scene, background, weather]);
-  const dim = weather === "clear" ? 1 : 0.55;
+    scene.fog = fog;
+    scene.background = null;
+    return () => {
+      scene.fog = null;
+    };
+  }, [scene, fog]);
+
+  useFrame((_, delta) => {
+    const target = presetTarget(time, weather);
+    const cur = live.current;
+    // ~600 ms ease between presets; instant with reduced motion.
+    const k = reduced ? 1 : 1 - Math.exp(-Math.min(delta, 0.1) * 7);
+    for (const key of ["top", "horizon", "bottom", "fog", "sun", "hemiSky", "hemiGround"] as const) cur[key].lerp(target[key], k);
+    cur.sunPos.lerp(target.sunPos, k);
+    for (const key of ["sunI", "hemiI", "env", "windows", "lamps", "stars", "near", "far"] as const) cur[key] += (target[key] - cur[key]) * k;
+    LIGHT.windows = cur.windows;
+    LIGHT.lamps = cur.lamps;
+    const u = skyMaterial.uniforms;
+    (u.top.value as THREE.Color).copy(cur.top);
+    (u.horizon.value as THREE.Color).copy(cur.horizon);
+    (u.bottom.value as THREE.Color).copy(cur.bottom);
+    (u.sunDir.value as THREE.Vector3).copy(cur.sunPos).normalize();
+    (u.sunColor.value as THREE.Color).copy(cur.sun);
+    u.sunAmt.value = Math.max(0, 1 - cur.stars) * (weather === "clear" ? 1 : 0.15);
+    fog.color.copy(cur.fog);
+    fog.near = cur.near;
+    fog.far = cur.far;
+    stars.material.opacity = cur.stars * 0.9;
+    moon.opacity = cur.stars;
+    scene.environmentIntensity = cur.env;
+    if (hemi.current) {
+      hemi.current.color.copy(cur.hemiSky);
+      hemi.current.groundColor.copy(cur.hemiGround);
+      hemi.current.intensity = cur.hemiI;
+    }
+    if (sun.current) {
+      sun.current.color.copy(cur.sun);
+      sun.current.intensity = cur.sunI;
+      sun.current.position.copy(cur.sunPos);
+    }
+  });
+
+  const size = quality === "high" ? 2048 : 1024;
   return (
     <>
-      <hemisphereLight args={[sky.hemiSky, sky.hemiGround, sky.hemiI]} />
+      <mesh material={skyMaterial} scale={1500} raycast={() => null} frustumCulled={false}>
+        <sphereGeometry args={[1, 32, 16]} />
+      </mesh>
+      <points geometry={stars.geometry} material={stars.material} raycast={() => null} frustumCulled={false} />
+      <mesh position={[-620, 700, -900]} material={moon} raycast={() => null}>
+        <sphereGeometry args={[22, 24, 12]} />
+      </mesh>
+      {/* Procedural studio-like environment for reflections in glass, cars and water; no downloads. Off on low quality. */}
+      {quality === "low" ? null : (
+      <Environment resolution={64} frames={1}>
+        <Lightformer form="rect" intensity={2.2} color="#ffffff" position={[0, 6, 0]} rotation-x={Math.PI / 2} scale={[14, 14, 1]} />
+        <Lightformer form="rect" intensity={0.9} color="#cfe0f5" position={[0, 1.5, -9]} scale={[22, 3, 1]} />
+        <Lightformer form="rect" intensity={0.7} color="#f3dcc4" position={[0, 1.5, 9]} rotation-y={Math.PI} scale={[22, 3, 1]} />
+        <Lightformer form="rect" intensity={0.5} color="#dfe7ef" position={[9, 1.5, 0]} rotation-y={-Math.PI / 2} scale={[22, 3, 1]} />
+        <Lightformer form="rect" intensity={0.5} color="#dfe7ef" position={[-9, 1.5, 0]} rotation-y={Math.PI / 2} scale={[22, 3, 1]} />
+      </Environment>
+      )}
+      <hemisphereLight ref={hemi} />
       <directionalLight
-        position={sky.sunPos}
-        color={sky.sun}
-        intensity={sky.sunI * dim}
+        ref={sun}
         castShadow
-        shadow-mapSize-width={quality === "high" ? 2048 : 1024}
-        shadow-mapSize-height={quality === "high" ? 2048 : 1024}
-        shadow-camera-left={-170}
-        shadow-camera-right={170}
-        shadow-camera-top={170}
-        shadow-camera-bottom={-170}
-        shadow-camera-near={10}
-        shadow-camera-far={700}
-        shadow-bias={-0.0004}
-        shadow-normalBias={0.6}
+        shadow-mapSize-width={size}
+        shadow-mapSize-height={size}
+        shadow-camera-left={-150}
+        shadow-camera-right={150}
+        shadow-camera-top={150}
+        shadow-camera-bottom={-150}
+        shadow-camera-near={20}
+        shadow-camera-far={800}
+        shadow-bias={-0.00025}
+        shadow-normalBias={0.35}
+        shadow-radius={quality === "high" ? 4 : 2}
       />
     </>
   );
@@ -637,6 +1113,44 @@ function FpsMeter({ onFps }: { onFps: (fps: number) => void }) {
   return null;
 }
 
+/** Gentle post: ambient occlusion (high), bloom only for lit windows/lamps after dusk, vignette, SMAA. */
+function Post({ ao, bloom }: { ao: boolean; bloom: number }) {
+  const vignette = <Vignette offset={0.32} darkness={0.42} />;
+  const glow = <Bloom mipmapBlur luminanceThreshold={0.95} luminanceSmoothing={0.2} intensity={bloom} radius={0.6} />;
+  const occlusion = <N8AO aoRadius={5} distanceFalloff={1.2} intensity={1.6} halfRes quality="performance" />;
+  if (ao && bloom > 0)
+    return (
+      <EffectComposer multisampling={0} frameBufferType={THREE.HalfFloatType}>
+        {occlusion}
+        {glow}
+        {vignette}
+        <SMAA />
+      </EffectComposer>
+    );
+  if (ao)
+    return (
+      <EffectComposer multisampling={0} frameBufferType={THREE.HalfFloatType}>
+        {occlusion}
+        {vignette}
+        <SMAA />
+      </EffectComposer>
+    );
+  if (bloom > 0)
+    return (
+      <EffectComposer multisampling={0} frameBufferType={THREE.HalfFloatType}>
+        {glow}
+        {vignette}
+        <SMAA />
+      </EffectComposer>
+    );
+  return (
+    <EffectComposer multisampling={0} frameBufferType={THREE.HalfFloatType}>
+      {vignette}
+      <SMAA />
+    </EffectComposer>
+  );
+}
+
 /* ---------- page ---------- */
 
 const HOME = { position: [210, 150, 250] as const, target: [0, 22, 0] as const };
@@ -653,19 +1167,37 @@ export default function Twin3D() {
   const [unitId, setUnitId] = useState<string | null>(null);
   const [visible, setVisible] = useState(true);
   const [fps, setFps] = useState(0);
-  const [quality, setQuality] = useState<"high" | "low">("high");
+  const [quality, setQualityState] = useState<Quality>("high");
+  const manualQuality = useRef(false);
+  const slowSeconds = useRef(0);
   const [reduced, setReduced] = useState(false);
   const controls = useRef<ComponentRef<typeof CameraControls>>(null);
 
   useEffect(() => {
     const small = window.matchMedia("(max-width: 768px), (pointer: coarse)");
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
-    setQuality(small.matches ? "low" : "high");
+    setQualityState(small.matches ? "low" : "high");
     setReduced(motion.matches);
     const onVisibility = () => setVisible(document.visibilityState === "visible");
     document.addEventListener("visibilitychange", onVisibility);
     return () => document.removeEventListener("visibilitychange", onVisibility);
   }, []);
+
+  function setQuality(value: Quality) {
+    manualQuality.current = true;
+    setQualityState(value);
+  }
+
+  // Auto-lower quality when the frame rate stays under 30 fps for 4 s (unless the user picked a level).
+  function onFps(value: number) {
+    setFps(value);
+    if (manualQuality.current) return;
+    slowSeconds.current = value < 30 ? slowSeconds.current + 1 : 0;
+    if (slowSeconds.current >= 4) {
+      slowSeconds.current = 0;
+      setQualityState((current) => (current === "high" ? "medium" : "low"));
+    }
+  }
 
   useEffect(() => {
     document.body.style.cursor = hovered ? "pointer" : "";
@@ -727,17 +1259,17 @@ export default function Twin3D() {
         ) : (
           <Canvas
             shadows="soft"
-            dpr={[1, quality === "high" ? 1.75 : 1.25]}
-            frameloop={visible ? "always" : "never"}
-            camera={{ position: [...HOME.position], fov: 40, near: 1, far: 2000 }}
-            gl={{ antialias: quality === "high", powerPreference: "high-performance" }}
+            dpr={[1, quality === "high" ? 1.75 : quality === "medium" ? 1.5 : 1]}
+            frameloop={visible && !pick && !unitId ? "always" : "never"}
+            camera={{ position: [...HOME.position], fov: 40, near: 1, far: 4000 }}
+            gl={{ antialias: quality === "low", powerPreference: "high-performance", toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 0.95, outputColorSpace: THREE.SRGBColorSpace }}
           >
-            <Atmosphere time={time} weather={weather} quality={quality} />
-            <District time={time} quality={quality} />
-            <Courtyard />
+            <Atmosphere time={time} weather={weather} quality={quality} reduced={reduced} />
+            <District quality={quality} />
+            <Courtyard quality={quality} />
+            <Details blocks={blocks} quality={quality} />
             <Complex
               blocks={blocks}
-              time={time}
               hovered={hovered}
               selected={selected}
               availability={availability}
@@ -747,7 +1279,7 @@ export default function Twin3D() {
               onFloor={(blockId, floor) => setPick({ blockId, floor })}
               labels={labels}
             />
-            {weather !== "clear" ? <Particles kind={weather} count={quality === "high" ? (weather === "rain" ? 5000 : 3000) : 1500} reduced={reduced} /> : null}
+            {weather !== "clear" ? <Particles kind={weather} count={quality === "high" ? (weather === "rain" ? 5000 : 3000) : quality === "medium" ? 2500 : 1200} reduced={reduced} /> : null}
             {labels ? (
               <>
                 {[
@@ -766,7 +1298,8 @@ export default function Twin3D() {
               </>
             ) : null}
             <CameraControls ref={controls} minDistance={30} maxDistance={560} maxPolarAngle={Math.PI * 0.47} dollyToCursor smoothTime={reduced ? 0 : 0.35} />
-            <FpsMeter onFps={setFps} />
+            <FpsMeter onFps={onFps} />
+            {quality !== "low" ? <Post ao={quality === "high"} bloom={time === "day" ? 0 : time === "night" ? 0.55 : 0.3} /> : null}
           </Canvas>
         )}
 
@@ -799,7 +1332,18 @@ export default function Twin3D() {
               Сбросить камеру
             </button>
           </div>
+          <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Качество">
+            <span className="pr-1 text-secondary">Качество:</span>
+            {(["high", "medium", "low"] as const).map((item) => (
+              <button key={item} type="button" className={segment(quality === item)} style={{ borderRadius: 4 }} aria-pressed={quality === item} onClick={() => setQuality(item)}>
+                {item === "high" ? "высокое" : item === "medium" ? "среднее" : "низкое"}
+              </button>
+            ))}
+          </div>
         </div>
+
+        {/* solid dim over the scene while a floor or unit dialog is open */}
+        {pick || unitId ? <div className="absolute inset-0 z-40 bg-[#0b0e13]/80" aria-hidden /> : null}
 
         {/* legend + status */}
         <div className="absolute bottom-2 left-2 z-30 flex max-w-[calc(100%-16px)] flex-wrap items-center gap-x-3 gap-y-1 border border-line bg-surface px-2 py-1.5 text-[11px] text-secondary" style={{ borderRadius: 6 }} aria-label="Легенда">
