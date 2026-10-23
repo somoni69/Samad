@@ -20,7 +20,7 @@ import {
 import { Wordmark } from "@/components/brand/wordmark";
 import { NavIcon } from "@/components/shell/nav-icons";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
-import { loadScope, setScope } from "@/lib/project-scope";
+import { getScope, loadScope, setScope, subscribeScope } from "@/lib/project-scope";
 import { usePermissions } from "@/lib/permissions";
 import { RouteWarmup } from "@/components/shell/route-warmup";
 import { Button, Modal, Select, TextField } from "@wedom/ui";
@@ -107,6 +107,9 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     void apiHealthy().then(setApiUp);
   }, []);
+
+  // Keep the sidebar selector in sync when a page switches the complex (3D map "Показать Paradise Hall").
+  useEffect(() => subscribeScope(() => setProject(getScope())), []);
 
   useEffect(() => {
     loadScope();

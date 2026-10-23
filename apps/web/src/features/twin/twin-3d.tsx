@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentRef } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentRef } from "react";
 import { Canvas, useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
 import { CameraControls, Environment, Html, Lightformer } from "@react-three/drei";
 import { Bloom, EffectComposer, N8AO, SMAA, Vignette } from "@react-three/postprocessing";
@@ -9,6 +9,7 @@ import { PARADISE_PROJECT_ID, formatArea, type Unit, type UnitStatus } from "@we
 import { Button, Modal, STATUS_LABEL } from "@wedom/ui";
 import { UnitDialog } from "@/features/sales/unit-dialog";
 import { useDemo } from "@/lib/use-demo";
+import { getScope, setScope, subscribeScope } from "@/lib/project-scope";
 
 /**
  * Procedural 3D district map of Paradise Hall (prototype). Original stylized model: block sizes, layout and
@@ -1206,13 +1207,22 @@ export default function Twin3D() {
     };
   }, [hovered]);
 
-  const blocks = useMemo<BlockInfo[]>(
+  const scope = useSyncExternalStore(subscribeScope, getScope, () => "");
+  // The scene never depends on data being present: without Paradise Hall rows it shows the standard massing
+  // (А-В 17 floors, Г-Е 18) with no availability colours.
+  const dataBlocks = useMemo<BlockInfo[]>(
     () =>
       state.blocks
         .filter((block) => block.projectId === PARADISE_PROJECT_ID && PLACES[block.id])
         .map((block) => ({ id: block.id, name: block.name, floors: block.floors, ...PLACES[block.id] })),
     [state.blocks],
   );
+  const hasData = dataBlocks.length > 0;
+  const blocks = useMemo<BlockInfo[]>(
+    () => (hasData ? dataBlocks : Object.entries(PLACES).map(([id, place]) => ({ id, name: `Блок ${place.letter}`, floors: "АБВ".includes(place.letter) ? 17 : 18, ...place }))),
+    [hasData, dataBlocks],
+  );
+  const otherScope = Boolean(scope) && scope !== PARADISE_PROJECT_ID;
   const units = useMemo(() => state.units.filter((unit) => unit.projectId === PARADISE_PROJECT_ID), [state.units]);
   const byFloor = useMemo(() => {
     const map = new Map<string, Unit[]>();
@@ -1254,9 +1264,21 @@ export default function Twin3D() {
   return (
     <div>
       <div className="relative overflow-hidden border border-line bg-canvas" style={{ borderRadius: 6, height: "min(76vh, 760px)", minHeight: 420 }}>
-        {blocks.length === 0 ? (
-          <p className="grid h-full place-items-center p-6 text-center text-[13px] text-secondary">Проект Paradise Hall не найден в данных или скрыт выбором ЖК в меню.</p>
-        ) : (
+        {!hasData ? (
+          <div className="absolute bottom-12 right-2 z-30 max-w-[min(340px,calc(100%-16px))] border border-line bg-surface p-2 text-[12px] text-secondary shadow-sm" style={{ borderRadius: 6 }} role="status">
+            {otherScope ? (
+              <>
+                <div className="text-ink">В меню выбран другой ЖК - показана модель без статусов квартир.</div>
+                <button type="button" className={`${segment(false)} mt-1.5 w-full`} style={{ borderRadius: 4 }} onClick={() => setScope(PARADISE_PROJECT_ID)}>
+                  Показать Paradise Hall
+                </button>
+              </>
+            ) : (
+              <div>Данных Paradise Hall нет в этой базе - модель показана без статусов квартир.</div>
+            )}
+          </div>
+        ) : null}
+        {(
           <Canvas
             shadows="soft"
             dpr={[1, quality === "high" ? 1.75 : quality === "medium" ? 1.5 : 1]}
@@ -1384,7 +1406,7 @@ export default function Twin3D() {
       </p>
 
       <Modal open={Boolean(pick)} title={pick ? `${blocks.find((block) => block.id === pick.blockId)?.name ?? ""} · этаж ${pick.floor}` : ""} onClose={() => setPick(null)} footer={<Button onClick={() => setPick(null)}>Закрыть</Button>}>
-        <p className="mb-2 text-[12px] text-muted">Статусы и номера - пример для прототипа. Цена договорная.</p>
+        <p className="mb-2 text-[12px] text-muted">{pickUnits.length ? "Статусы и номера - пример для прототипа. Цена договорная." : "Квартиры этого этажа не загружены."}</p>
         <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
           {pickUnits.map((unit) => (
             <button
