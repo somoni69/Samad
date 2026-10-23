@@ -27,3 +27,6 @@ apps/web/out
 apps/api/storage/
 
 .dev-mkt
+
+# Developer renders (copyrighted, prototype only) - never commit
+apps/web/public/twin-private/

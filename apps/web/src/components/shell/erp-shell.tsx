@@ -380,7 +380,10 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
             </span>
           </Link>
           {NAV_GROUPS.map((group) => {
-            const items = MODULES.filter((item) => item.group === group.id && perms.canView(state.role, item.key) && (item.toggleable ? state.modules[item.key] !== false : true));
+            const items = MODULES.filter((item) => item.group === group.id && perms.canView(state.role, item.key) && (item.toggleable ? state.modules[item.key] !== false : true)).flatMap((item) =>
+              // Clickable facade prototype rides on the chessboard rights; the /crm router does not serve it yet.
+              item.key === "chess" && !isCrm ? [item, { ...item, key: "twin", title: "Цифровой фасад", href: "/app/twin" }] : [item],
+            );
             if (!items.length) return null;
             return (
               <div key={group.id} className="mb-3">

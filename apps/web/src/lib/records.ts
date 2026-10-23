@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { API_URL, apiGet, apiPost, apiPut, hasSession, reasonOf } from "@/lib/api-client";
 
 /** Small JSON documents (permissions, online payments, campaigns, links, task extras, scan metadata). API-backed with a token, browser storage otherwise. */
-export type RecordKind = "permissions" | "online_payment" | "campaign" | "link" | "task_meta" | "client_scan";
+export type RecordKind = "permissions" | "online_payment" | "campaign" | "link" | "task_meta" | "client_scan" | "twin_mapping";
 
 export interface RecordRow<T> {
   key: string;
