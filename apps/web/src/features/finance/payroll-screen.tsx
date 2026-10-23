@@ -14,6 +14,9 @@ import { Money } from "./display";
 import { periodLabel } from "./labels";
 import { employeeLabel } from "./lookup";
 
+/** Row actions share one compact width so the status cell reads as a block instead of three ragged buttons. */
+const ROW_ACTION = "min-w-[88px] justify-center px-2";
+
 export function PayrollScreen() {
   const state = useDemo();
   const actions = useDemoActions();
@@ -208,24 +211,25 @@ export function PayrollScreen() {
     {
       id: "status",
       header: "Статус",
-      width: "270px",
+      width: "292px",
       sortValue: (row) => (row.paid ? 1 : 0),
       cell: (row) =>
         row.paid ? (
           <Badge tone="sold">Выплачено</Badge>
         ) : (
-          <span className="inline-flex flex-wrap items-center gap-2 whitespace-nowrap">
+          <span className="flex flex-col items-start gap-1.5 whitespace-nowrap">
             <Badge tone="neutral">Не выплачено</Badge>
             {can.edit ? (
-              <>
+              // One line, one size: equal-width actions keep the eye on the money instead of on the ragged buttons.
+              <span className="flex items-center gap-1.5">
                 {live ? (
-                  <Button className="h-7 px-2" onClick={() => openAdjust(row)}>
+                  <Button className={ROW_ACTION} onClick={() => openAdjust(row)}>
                     Изменить
                   </Button>
                 ) : null}
                 <Button
                   variant="primary"
-                  className="h-7 px-2"
+                  className={ROW_ACTION}
                   onClick={() => (live ? openPay(row) : void run(actions.payPayroll(row.id)))}
                 >
                   Выплатить
@@ -233,7 +237,7 @@ export function PayrollScreen() {
                 {live ? (
                   <Button
                     variant="danger"
-                    className="h-7 px-2"
+                    className={ROW_ACTION}
                     onClick={() => {
                       setDeleteRow(row);
                       setDeleteError("");
@@ -242,7 +246,7 @@ export function PayrollScreen() {
                     Удалить
                   </Button>
                 ) : null}
-              </>
+              </span>
             ) : null}
           </span>
         ),

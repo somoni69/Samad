@@ -58,6 +58,11 @@ export class PaymentsService {
       if (contract.status === "terminated") throw new ConflictException("Договор расторгнут: платежи не принимаются");
       // The remaining sum is an aggregate, so two parallel payments could both fit into it. One contract, one writer.
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${contract.id}))`;
+      // The down payment is carved out of the schedule principal when the contract is signed, so a second one would
+      // be counted as settled money that no installment is ever credited against.
+      if (body.paymentType === "down") {
+        throw new BadRequestException("Первый взнос проводится при подписании договора: новый платёж проведите как рассрочку");
+      }
       const currency = contract.currency as Currency;
       const paidAgg = await tx.clientPayment.aggregate({
         where: { contractId: contract.id, status: "posted" },

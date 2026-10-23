@@ -59,6 +59,14 @@ export class PayrollService {
         advance: body.advance ?? Number(row.advance),
         deduction: body.deduction ?? Number(row.deduction),
       };
+      // A row cannot owe the company money: advances and deductions stop at what was accrued for the period.
+      const accrued = round2(Number(row.baseSalary) + next.bonus);
+      const subtracted = round2(next.advance + next.deduction);
+      if (subtracted > accrued + 0.001) {
+        throw new BadRequestException(
+          `Аванс и удержание больше начисленного: есть ${formatMoney(accrued, "TJS")}, вычитаете ${formatMoney(subtracted, "TJS")}`,
+        );
+      }
       const updated = await tx.payrollItem.update({ where: { id }, data: next });
       await writeAudit(tx, tenantId, actor, "adjust_payroll", "payroll", id, JSON.stringify(next));
       return toPlain(updated);
