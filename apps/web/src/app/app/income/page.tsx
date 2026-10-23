@@ -75,8 +75,10 @@ export default function IncomePage() {
   const postedUsd = sum2(journal.filter((row) => row.status === "posted").map((row) => row.amountUsd));
   const postedTjs = sum2(journal.filter((row) => row.status === "posted").map((row) => row.amountTjs));
   const liquidated = journal.filter((row) => row.status === "liquidated").length;
-  const filteredUsd = sum2(rows.map((row) => row.amountUsd));
-  const filteredTjs = sum2(rows.map((row) => row.amountTjs));
+  // A liquidated payment moved no money, so it is never added to the register's totals, whatever tab is open.
+  const filteredPosted = rows.filter((row) => row.status === "posted");
+  const filteredUsd = sum2(filteredPosted.map((row) => row.amountUsd));
+  const filteredTjs = sum2(filteredPosted.map((row) => row.amountTjs));
 
   usePublishHeaderStats(
     [

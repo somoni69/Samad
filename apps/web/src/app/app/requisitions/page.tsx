@@ -64,12 +64,14 @@ export default function RequisitionsPage() {
 
   const selected = state.requisitions.find((row) => row.id === selectedId) ?? state.requisitions[0] ?? null;
   const visibleRequisitions = tab === "all" ? state.requisitions : state.requisitions.filter((row) => row.status === tab);
+  // A cancelled request never left the shelf, so its priced amount stays out of the register totals.
+  const activeRequisitions = visibleRequisitions.filter((row) => row.status !== "cancelled");
 
   usePublishHeaderStats(
     [
       { label: "Кол-во", value: formatStatInt(visibleRequisitions.length) },
-      { label: "USD", value: formatStatAmount(sum2(visibleRequisitions.map((row) => row.amountUsd))), tone: "success" },
-      { label: "TJS", value: formatStatAmount(sum2(visibleRequisitions.map((row) => row.amountTjs))), tone: "info" },
+      { label: "USD", value: formatStatAmount(sum2(activeRequisitions.map((row) => row.amountUsd))), tone: "success" },
+      { label: "TJS", value: formatStatAmount(sum2(activeRequisitions.map((row) => row.amountTjs))), tone: "info" },
     ],
     "requisitions",
   );

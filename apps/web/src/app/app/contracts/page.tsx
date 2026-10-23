@@ -2,12 +2,14 @@
 
 import { useMemo, useState } from "react";
 import {
+  add2,
   blockById,
   clientById,
   contractFacts,
   employeeById,
   formatDate,
   formatMoney,
+  moneyBasis,
   projectById,
   unitById,
   type Contract,
@@ -107,6 +109,8 @@ export default function ContractsPage() {
   const count = (id: string) => rows.filter((row) => id === "all" || tabOf(row) === id).length;
 
   const contractStats = useMemo(() => {
+    // Dollars and somoni never add into one number: the slice keeps its own currency, a mixed one prices into dollars.
+    const { base, amount: toBase } = moneyBasis(state, visibleRows.map((row) => row.contract.currency));
     let area = 0;
     let total = 0;
     let paid = 0;
@@ -117,10 +121,10 @@ export default function ContractsPage() {
     for (const row of visibleRows) {
       const unit = unitById(state, row.contract.unitId);
       area += unit?.areaSqm ?? 0;
-      total += row.contract.totalAmount;
-      paid += row.facts.paid;
-      deviation += row.facts.deviation;
-      remaining += row.facts.remaining;
+      total = add2(total, toBase(row.contract.totalAmount, row.contract.currency));
+      paid = add2(paid, toBase(row.facts.paid, row.contract.currency));
+      deviation = add2(deviation, toBase(row.facts.deviation, row.contract.currency));
+      remaining = add2(remaining, toBase(row.facts.remaining, row.contract.currency));
       if (row.facts.daysOverdue > 0) {
         overdueDaysSum += row.facts.daysOverdue;
         overdueCount += 1;
@@ -131,11 +135,11 @@ export default function ContractsPage() {
     return [
       { label: "Кол-во", value: formatStatInt(visibleRows.length) },
       { label: "Площадь", value: `${formatStatAmount(area)} м²` },
-      { label: "Сумма дог.", value: formatStatAmount(total) },
-      { label: "Выручка", value: formatStatAmount(paid), tone: "success" as const },
+      { label: `Сумма дог., ${base}`, value: formatStatAmount(total) },
+      { label: `Выручка, ${base}`, value: formatStatAmount(paid), tone: "success" as const },
       { label: "ПОД", value: `${pod.toFixed(1).replace(".", ",")}%`, tone: "info" as const },
       {
-        label: "Откл.",
+        label: `Откл., ${base}`,
         value: formatStatAmount(deviation),
         tone: (deviation < -0.01 ? "danger" : deviation > 0.01 ? "success" : "default") as "danger" | "success" | "default",
       },
@@ -144,7 +148,7 @@ export default function ContractsPage() {
         value: avgOverdue > 0 ? formatStatInt(avgOverdue) : "-",
         tone: (avgOverdue > 0 ? "danger" : "default") as "danger" | "default",
       },
-      { label: "Остаток", value: formatStatAmount(remaining) },
+      { label: `Остаток, ${base}`, value: formatStatAmount(remaining) },
     ];
   }, [visibleRows, state]);
 

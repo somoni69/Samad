@@ -41,9 +41,10 @@ const pad2 = (value: number) => String(value).padStart(2, "0");
 const shortDate = (iso: string) => `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.slice(2, 4)}`;
 
 function makeSpan(start: string, end: string, from: string, to: string, label: string): AxisSpan {
-  const span = Math.max(1, daysBetween(start, end));
+  // Inclusive of the last day, exactly like ganttModel(): the grid lines and the bars share one coordinate system.
+  const span = Math.max(1, daysBetween(start, end) + 1);
   const leftPct = Math.max(0, Math.min(100, (daysBetween(start, from) / span) * 100));
-  const rightPct = Math.max(0, Math.min(100, (daysBetween(start, to) / span) * 100));
+  const rightPct = Math.max(0, Math.min(100, ((daysBetween(start, to) + 1) / span) * 100));
   return { label, from, to, leftPct, widthPct: Math.max(0.2, rightPct - leftPct) };
 }
 
@@ -436,7 +437,7 @@ export function GanttChart({
                             cursor: onMove ? "grab" : "pointer",
                           }}
                           title={onMove ? "Потяните, чтобы сдвинуть план" : undefined}
-                          onPointerDown={(event) => onBarPointerDown(event, row.id, Math.max(1, daysBetween(model.start, model.end)))}
+                          onPointerDown={(event) => onBarPointerDown(event, row.id, Math.max(1, daysBetween(model.start, model.end) + 1))}
                           onPointerMove={(event) => {
                             const state = dragRef.current;
                             if (!state) return;

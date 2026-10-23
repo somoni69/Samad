@@ -1,16 +1,13 @@
 import { Injectable } from "@nestjs/common";
 import { prisma } from "@wedom/db";
-
-function round2(value: number) {
-  return Math.round(value * 100) / 100;
-}
+import { add2, round2 } from "@wedom/shared";
 
 function addCount(bucket: Record<string, number>, key: string) {
   bucket[key] = (bucket[key] ?? 0) + 1;
 }
 
 function addAmount(bucket: Record<string, number>, key: string, amount: number) {
-  bucket[key] = (bucket[key] ?? 0) + amount;
+  bucket[key] = add2(bucket[key] ?? 0, amount);
 }
 
 function money(bucket: Record<string, number>) {

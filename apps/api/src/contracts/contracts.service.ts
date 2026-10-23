@@ -35,15 +35,18 @@ export class ContractsService {
   }
 
   /** Port of demoStore.createContract: unit -> installment/sold, schedule, down payment with its cash order, audit. */
-  async create(tenantId: string, body: CreateContractDto, actor: string): Promise<unknown> {    const result = await prisma.$transaction(async (tx) => {
+  async create(tenantId: string, body: CreateContractDto, actor: string): Promise<unknown> {
+    const result = await prisma.$transaction(async (tx) => {
       const unit = await ownedUnit(tx, tenantId, body.unitId);
       const client = await ownedClient(tx, tenantId, body.clientId);
       await ownedEmployee(tx, tenantId, body.managerId);
 
-      const id = `ct-new-${unit.id}`;
-      if (await tx.contract.findUnique({ where: { id }, select: { id: true } })) {
-        throw new ConflictException("Договор на это помещение уже есть");
-      }
+      // A terminated contract stays in the ledger but must not own the premises forever, so the next contract on
+      // the same unit gets its own id; the atomic unit claim below is what still blocks a double sale.
+      const base = `ct-new-${unit.id}`;
+      const taken = new Set((await tx.contract.findMany({ where: { unitId: unit.id }, select: { id: true } })).map((row) => row.id));
+      let id = base;
+      for (let n = 2; taken.has(id); n += 1) id = `${base}-${n}`;
 
       const currency = unit.currency as Currency;
       const total = mul2(Number(unit.areaSqm), Number(unit.pricePerSqm));

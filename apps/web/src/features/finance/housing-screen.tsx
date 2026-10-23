@@ -107,17 +107,14 @@ export function HousingScreen() {
   );
   const requests = [...state.housingRequests].sort((a, b) => b.at.localeCompare(a.at));
 
-  const periodCharges = state.housingCharges.filter((row) => row.period === period);
-  const chargedTotal = sum2(periodCharges.map((row) => row.charged));
-  const paidTotal = sum2(periodCharges.map((row) => row.paid));
-  const debtTotal = sub2(chargedTotal, paidTotal);
-
+  // The header answers "what does the house owe us in total", so it uses every period: the period picker
+  // belongs to the accrual form and must not silently narrow the numbers shown next to the table footer.
   usePublishHeaderStats(
     [
       { label: "Лицевых счетов", value: formatStatInt(rows.length) },
-      { label: "Начислено", value: formatStatAmount(chargedTotal), tone: "info" },
-      { label: "Оплачено", value: formatStatAmount(paidTotal), tone: "success" },
-      { label: "Долг жильцов", value: formatStatAmount(debtTotal), tone: debtTotal > 0 ? "danger" : "default" },
+      { label: "Начислено", value: formatStatAmount(summary.charged), tone: "info" },
+      { label: "Оплачено", value: formatStatAmount(summary.collected), tone: "success" },
+      { label: "Долг жильцов", value: formatStatAmount(summary.debt), tone: summary.debt > 0 ? "danger" : "default" },
     ],
     "housing",
   );

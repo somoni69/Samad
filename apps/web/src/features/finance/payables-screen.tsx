@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { API_URL } from "@/lib/api-client";
-import { counterpartyById, currentRate, formatDate, formatMoney, payableRows, round2, sum2 } from "@wedom/shared";
+import { counterpartyById, currentRate, DEFAULT_USD_TO_TJS, formatDate, formatMoney, payableRows, round2, sum2 } from "@wedom/shared";
 import { Button, DataTable, KpiGrid, PageHeader, type DataColumn } from "@wedom/ui";
 import { formatStatAmount, formatStatInt, usePublishHeaderStats } from "@/lib/header-stats";
 import { useDemo } from "@/lib/use-demo";

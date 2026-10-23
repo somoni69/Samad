@@ -2,9 +2,11 @@
 
 import { useEffect, useSyncExternalStore } from "react";
 import {
+  add2,
   blocksSummary,
   contractFacts,
   currentRate,
+  DEFAULT_USD_TO_TJS,
   debtRows,
   duplicatePhones,
   formatArea,
@@ -12,6 +14,7 @@ import {
   formatRate,
   housingSummary,
   MODULES,
+  moneyBasis,
   payableRows,
   payrollNet,
   round2,
@@ -194,6 +197,7 @@ export function defaultHeaderStats(
 
     case "contracts": {
       const active = state.contracts.filter((row) => row.status !== "terminated");
+      const { base, amount: toBase } = moneyBasis(state, active.map((contract) => contract.currency));
       let area = 0;
       let total = 0;
       let paid = 0;
@@ -205,10 +209,10 @@ export function defaultHeaderStats(
         const unit = unitById(state, contract.unitId);
         const facts = contractFacts(state, contract, state.today);
         area = round2(area + (unit?.areaSqm ?? 0));
-        total = round2(total + contract.totalAmount);
-        paid = round2(paid + facts.paid);
-        deviation = round2(deviation + facts.deviation);
-        remaining = round2(remaining + facts.remaining);
+        total = add2(total, toBase(contract.totalAmount, contract.currency));
+        paid = add2(paid, toBase(facts.paid, contract.currency));
+        deviation = add2(deviation, toBase(facts.deviation, contract.currency));
+        remaining = add2(remaining, toBase(facts.remaining, contract.currency));
         if (facts.daysOverdue > 0) {
           overdueDaysSum += facts.daysOverdue;
           overdueCount += 1;
@@ -219,11 +223,11 @@ export function defaultHeaderStats(
       return [
         { label: "Кол-во", value: formatStatInt(active.length) },
         { label: "Площадь", value: formatArea(area) },
-        { label: "Сумма дог.", value: formatStatAmount(total) },
-        { label: "Выручка", value: formatStatAmount(paid), tone: "success" },
+        { label: `Сумма дог., ${base}`, value: formatStatAmount(total) },
+        { label: `Выручка, ${base}`, value: formatStatAmount(paid), tone: "success" },
         { label: "ПОД", value: `${pod.toFixed(1).replace(".", ",")}%`, tone: "info" },
         {
-          label: "Откл.",
+          label: `Откл., ${base}`,
           value: formatStatAmount(deviation),
           tone: deviation < -0.01 ? "danger" : deviation > 0.01 ? "success" : "default",
         },
@@ -232,7 +236,7 @@ export function defaultHeaderStats(
           value: avgOverdue > 0 ? formatStatInt(avgOverdue) : "-",
           tone: avgOverdue > 0 ? "danger" : "default",
         },
-        { label: "Остаток", value: formatStatAmount(remaining) },
+        { label: `Остаток, ${base}`, value: formatStatAmount(remaining) },
       ];
     }
 
@@ -353,7 +357,7 @@ export function defaultHeaderStats(
 
     case "payables": {
       const rows = payableRows(state);
-      const rate = currentRate(state)?.buyUsdToTjs ?? 10.85;
+      const rate = currentRate(state)?.buyUsdToTjs ?? DEFAULT_USD_TO_TJS;
       const toTjs = (amount: number, currency: "USD" | "TJS") => (currency === "TJS" ? amount : round2(amount * rate));
       const accrued = sum2(rows.map((row) => toTjs(row.amount, row.currency)));
       const paid = sum2(rows.map((row) => toTjs(row.paid, row.currency)));

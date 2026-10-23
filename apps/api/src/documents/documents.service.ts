@@ -1,6 +1,7 @@
 import { Injectable, NotFoundException } from "@nestjs/common";
 import { prisma } from "@wedom/db";
-import { formatArea, formatDate, formatMoney, formatQty, sum2, type Currency } from "@wedom/shared";
+import { add2, formatArea, formatDate, formatMoney, formatQty, round2, sub2, sum2, type Currency } from "@wedom/shared";
+import { todayIso } from "../common/clock";
 import { tenantUnitIds } from "../common/tenant-scope";
 import type { PrintDoc } from "./document";
 
@@ -73,7 +74,7 @@ export class DocumentsService {
   private async reconciliation(counterpartyId: string, tenantId: string, period?: string): Promise<PrintDoc> {
     const party = await prisma.counterparty.findFirst({ where: { id: counterpartyId, tenantId } });
     if (!party) throw new NotFoundException("Контрагент не найден");
-    const month = /^\d{4}-\d{2}$/.test(period ?? "") ? (period as string) : new Date().toISOString().slice(0, 7);
+    const month = /^\d{4}-\d{2}$/.test(period ?? "") ? (period as string) : todayIso().slice(0, 7);
     const end = `${month}-31`;
     const [invoices, payments] = await Promise.all([
       prisma.supplierInvoice.findMany({ where: { tenantId, counterpartyId, status: "posted", date: { lte: end } }, orderBy: { date: "asc" } }),
@@ -86,8 +87,11 @@ export class DocumentsService {
       ...debtPayments.map((row) => ({ date: row.txDate, text: `Оплата ${row.number}`, currency: row.currency as Currency, charge: 0, paid: num(row.amount) })),
     ].sort((a, b) => a.date.localeCompare(b.date));
     const balance = new Map<Currency, number>();
-    for (const event of events) balance.set(event.currency, (balance.get(event.currency) ?? 0) + event.charge - event.paid);
-    const balanceLines = [...balance.entries()].map(([currency, value]) => `Сальдо на конец периода (${currency}): ${formatMoney(Math.round(value * 100) / 100, currency)} ${value > 0 ? "- мы должны поставщику" : value < 0 ? "- поставщик должен нам" : "- расчёты закрыты"}`);
+    for (const event of events) balance.set(event.currency, add2(sub2(balance.get(event.currency) ?? 0, event.paid), event.charge));
+    const balanceLines = [...balance.entries()].map(([currency, value]) => {
+      const closing = round2(value);
+      return `Сальдо на конец периода (${currency}): ${formatMoney(closing, currency)} ${closing > 0 ? "- мы должны поставщику" : closing < 0 ? "- поставщик должен нам" : "- расчёты закрыты"}`;
+    });
     return {
       title: `Акт сверки ${party.name} ${periodLabel(month)}`,
       heading: "Акт сверки взаиморасчётов",
@@ -153,7 +157,7 @@ export class DocumentsService {
         ["Тариф", formatMoney(num(charge.tariffPerSqm), "TJS")],
         ["Начислено", formatMoney(charged, "TJS")],
         ["Оплачено", formatMoney(paid, "TJS")],
-        ["Долг", formatMoney(Math.round((charged - paid) * 100) / 100, "TJS")],
+        ["Долг", formatMoney(sub2(charged, paid), "TJS")],
       ],
     };
   }

@@ -1,8 +1,7 @@
 import { licenseQuote } from "./billing";
 import { daysBetween, monthKey, shiftDays } from "./dates";
-import { add2, mul2, round2, sub2, sum2 } from "./money";
+import { add2, DEFAULT_USD_TO_TJS, mul2, round2, sub2, sum2 } from "./money";
 import type {
-  CashTransaction,
   ConstructionTask,
   Contract,
   Currency,
@@ -13,7 +12,8 @@ import type {
 import { TODAY } from "./types";
 
 export function currentRate(state: DemoState) {
-  return [...state.rates].sort((a, b) => a.effectiveFrom.localeCompare(b.effectiveFrom)).at(-1);
+  // Same winner as the API's quotesOnDate(): newest timestamp, then the larger id.
+  return [...state.rates].sort((a, b) => a.effectiveFrom.localeCompare(b.effectiveFrom) || a.id.localeCompare(b.id)).at(-1);
 }
 
 export function projectById(state: DemoState, id: string | null | undefined) {
@@ -244,8 +244,25 @@ function toUsd(amount: number, currency: Currency, rate: number) {
   return currency === "USD" ? amount : round2(amount / rate);
 }
 
+/**
+ * A register can mix dollar and somoni rows, and adding them is not a total. A slice that holds one currency keeps it;
+ * a mixed one is priced into dollars with the office's current buy quote, so header sums stay readable and honest.
+ */
+export function moneyBasis(state: DemoState, currencies: Currency[]): {
+  base: Currency;
+  amount: (value: number, currency: Currency) => number;
+} {
+  const rate = currentRate(state)?.buyUsdToTjs ?? DEFAULT_USD_TO_TJS;
+  const hasUsd = currencies.includes("USD");
+  const hasTjs = currencies.includes("TJS");
+  const base: Currency = hasUsd && hasTjs ? "USD" : hasTjs ? "TJS" : "USD";
+  const amount = (value: number, currency: Currency) =>
+    currency === base ? round2(value) : base === "USD" ? round2(value / rate) : mul2(value, rate);
+  return { base, amount };
+}
+
 export function projectSummary(state: DemoState): ProjectSummaryRow[] {
-  const rate = currentRate(state)?.buyUsdToTjs ?? 10.85;
+  const rate = currentRate(state)?.buyUsdToTjs ?? DEFAULT_USD_TO_TJS;
   return state.blocks.map((block) => {
     const project = projectById(state, block.projectId);
     const units = state.units.filter((unit) => unit.blockId === block.id);
@@ -254,8 +271,9 @@ export function projectSummary(state: DemoState): ProjectSummaryRow[] {
     const free = units.filter((unit) => unit.status === "available" || unit.status === "reserved");
     const contracts = state.contracts.filter((contract) => contract.status !== "terminated" && unitById(state, contract.unitId)?.blockId === block.id);
     const contractSumUsd = sum2(contracts.map((contract) => toUsd(contract.totalAmount, contract.currency, rate)));
-    const paidUsd = sum2(contracts.map((contract) => toUsd(contractFacts(state, contract).paid, contract.currency, rate)));
-    const debtUsd = sum2(contracts.map((contract) => toUsd(contractFacts(state, contract).remaining, contract.currency, rate)));
+    // state.today, not the demo TODAY constant: a live tenant's debts are due against the real calendar.
+    const paidUsd = sum2(contracts.map((contract) => toUsd(contractFacts(state, contract, state.today).paid, contract.currency, rate)));
+    const debtUsd = sum2(contracts.map((contract) => toUsd(contractFacts(state, contract, state.today).remaining, contract.currency, rate)));
     return {
       id: block.id,
       label: `${project?.name ?? ""} · ${block.name}`,
@@ -293,7 +311,7 @@ export function cashflow(state: DemoState) {
 }
 
 export function moneyForecast(state: DemoState) {
-  const rate = currentRate(state)?.buyUsdToTjs ?? 10.85;
+  const rate = currentRate(state)?.buyUsdToTjs ?? DEFAULT_USD_TO_TJS;
   const map = new Map<string, { month: string; usd: number; tjs: number }>();
   for (const contract of state.contracts) {
     if (contract.status !== "active") continue;
@@ -395,7 +413,9 @@ export function ganttModel(state: DemoState, blockId: string): GanttModel | null
     .sort()
     .at(-1);
   if (!start || !end) return null;
-  const span = Math.max(1, daysBetween(start, end));
+  // Both bars count their last day, so the axis is one day wider than a plain difference: otherwise an actual
+  // bar always looks a day longer than the plan it is compared with.
+  const span = Math.max(1, daysBetween(start, end) + 1);
   const todayPct = Math.min(100, Math.max(0, (daysBetween(start, state.today) / span) * 100));
   const readiness = round2(tasks.reduce((acc, row) => acc + row.progressPct, 0) / tasks.length);
   const byId = new Map(tasks.map((task) => [task.id, task]));
@@ -406,7 +426,7 @@ export function ganttModel(state: DemoState, blockId: string): GanttModel | null
     todayPct,
     readiness,
     rows: tasks.map((task) => {
-      const width = Math.max(1.5, (daysBetween(task.plannedStart, task.plannedEnd) / span) * 100);
+      const width = Math.max(1.5, ((daysBetween(task.plannedStart, task.plannedEnd) + 1) / span) * 100);
       const left = (daysBetween(start, task.plannedStart) / span) * 100;
       const factEndIso = task.factEnd ?? (task.factStart ? (task.progressPct >= 100 ? task.plannedEnd : state.today) : null);
       const factStartIso = task.factStart ?? null;
@@ -487,8 +507,4 @@ export function unreadCount(state: DemoState) {
 
 export function criticalCount(state: DemoState) {
   return state.notifications.filter((item) => !item.read && item.critical).length;
-}
-
-export function accountBalance(tx: CashTransaction[]) {
-  return tx;
 }

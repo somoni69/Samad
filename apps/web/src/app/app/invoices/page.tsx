@@ -90,12 +90,14 @@ export default function InvoicesPage() {
   const liquidateTarget = state.invoices.find((row) => row.id === liquidateId) ?? null;
   const metaTarget = state.invoices.find((row) => row.id === metaId) ?? null;
   const visibleInvoices = (tab === "all" ? state.invoices : state.invoices.filter((row) => (tab === "posted") === (row.status === "posted"))).filter(inRange);
+  // A liquidated invoice unwound its stock and its payment, so its sum leaves the register totals in every tab.
+  const postedInvoices = visibleInvoices.filter((row) => row.status === "posted");
 
   usePublishHeaderStats(
     [
       { label: "Кол-во", value: formatStatInt(visibleInvoices.length) },
-      { label: "USD", value: formatStatAmount(sum2(visibleInvoices.map((row) => row.amountUsd))), tone: "success" },
-      { label: "TJS", value: formatStatAmount(sum2(visibleInvoices.map((row) => row.amountTjs))), tone: "info" },
+      { label: "USD", value: formatStatAmount(sum2(postedInvoices.map((row) => row.amountUsd))), tone: "success" },
+      { label: "TJS", value: formatStatAmount(sum2(postedInvoices.map((row) => row.amountTjs))), tone: "info" },
     ],
     "invoices",
   );
