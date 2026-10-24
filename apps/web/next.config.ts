@@ -17,6 +17,26 @@ const nextConfig: NextConfig = {
     if (staticExport) return [];
     return [{ source: "/demo", destination: "/app/today" }, { source: "/demo/:path*", destination: "/app/:path*" }];
   },
+  // The API already sends these; the pages must not stay behind (clickjacking, MIME sniffing).
+  // Next marks prerendered pages with Cache-Control: s-maxage=31536000 — a shared cache (CDN, proxy)
+  // would be told to keep the signed-in CRM and buyer cabinet for a year, so those zones force no-store.
+  async headers() {
+    if (staticExport) return [];
+    const security = [
+      { key: "X-Content-Type-Options", value: "nosniff" },
+      { key: "X-Frame-Options", value: "DENY" },
+      { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+      { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+    ];
+    const privateZone = [...security, { key: "Cache-Control", value: "private, no-store" }];
+    return [
+      { source: "/crm", headers: privateZone },
+      { source: "/crm/:path*", headers: privateZone },
+      { source: "/lk", headers: privateZone },
+      { source: "/lk/:path*", headers: privateZone },
+      { source: "/:path*", headers: security },
+    ];
+  },
 };
 
 export default nextConfig;
