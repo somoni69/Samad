@@ -92,6 +92,26 @@ export function DataTable<T>({
   const pickerButtonRef = useRef<HTMLButtonElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const pickerId = useId();
+  // Column choice is daily setup work, so it persists per table shape; read after mount to keep SSR and hydration equal.
+  const storeKey = `wedom.table.cols.${columns.map((column) => column.id).join(".")}`;
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(storeKey);
+      if (saved) setHidden(JSON.parse(saved));
+    } catch {
+      /* storage is optional */
+    }
+  }, [storeKey]);
+
+  function changeHidden(next: string[]) {
+    setHidden(next);
+    try {
+      localStorage.setItem(storeKey, JSON.stringify(next));
+    } catch {
+      /* storage is optional */
+    }
+  }
 
   const shown = useMemo(() => columns.filter((column) => !hidden.includes(column.id)), [columns, hidden]);
   const showSearch = search ?? rows.length > 8;
@@ -262,14 +282,14 @@ export function DataTable<T>({
                           className="min-h-11 rounded-[2px] px-2 hover:bg-canvas focus-within:bg-tint md:min-h-8"
                           checked={on}
                           disabled={on && shown.length === 1}
-                          onChange={() => setHidden((list) => (on ? [...list, column.id] : list.filter((id) => id !== column.id)))}
+                          onChange={() => changeHidden(on ? [...hidden, column.id] : hidden.filter((id) => id !== column.id))}
                           label={<span className="truncate">{column.header || column.id}</span>}
                         />
                       );
                     })}
                     {hidden.length ? (
                       <div className="mt-1 border-t border-line pt-1">
-                        <button type="button" className="h-11 w-full rounded-[2px] text-[12px] font-medium text-navy hover:bg-tint md:h-8" onClick={() => setHidden([])}>
+                        <button type="button" className="h-11 w-full rounded-[2px] text-[12px] font-medium text-navy hover:bg-tint md:h-8" onClick={() => changeHidden([])}>
                           Показать все
                         </button>
                       </div>

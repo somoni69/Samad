@@ -2,9 +2,10 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { formatDateTime, type AppNotification } from "@wedom/shared";
+import { formatDateTime, moduleByKey, type AppNotification } from "@wedom/shared";
 import { Badge, Button, DataTable, KpiGrid, PageHeader, Tabs, type DataColumn } from "@wedom/ui";
 import { run } from "@/lib/action-feedback";
+import { useAppHref } from "@/lib/data-mode";
 import { useCan } from "@/lib/permissions";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
 
@@ -28,6 +29,7 @@ export default function NotificationsPage() {
   const state = useDemo();
   const actions = useDemoActions();
   const can = useCan("notifications");
+  const appHref = useAppHref();
   const [filter, setFilter] = useState<FilterId>("all");
 
   const rows = useMemo(
@@ -76,11 +78,15 @@ export default function NotificationsPage() {
         header: "Ссылка",
         width: "168px",
         sortValue: (row) => row.href,
-        cell: (row) => (
-          <Link href={row.href} className="whitespace-nowrap text-navy">
-            {row.href}
-          </Link>
-        ),
+        cell: (row) => {
+          // Stored hrefs are /app/…; in the CRM they must open the same section of the live product, not the demo.
+          const module = moduleByKey(row.href.split("/")[2] ?? "");
+          return (
+            <Link href={appHref(row.href)} className="whitespace-nowrap text-navy">
+              {module ? `Открыть: ${module.title}` : "Открыть"}
+            </Link>
+          );
+        },
       },
       {
         id: "read",
@@ -106,7 +112,7 @@ export default function NotificationsPage() {
           ),
       },
     ],
-    [actions, can.edit],
+    [actions, appHref, can.edit],
   );
 
   const unread = state.notifications.filter((row) => !row.read).length;
