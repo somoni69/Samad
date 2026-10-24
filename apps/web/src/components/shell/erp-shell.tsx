@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { BookOpen, ChevronRight, Pin, PinOff, RefreshCw, Sigma, X } from "lucide-react";
+import { BookOpen, ChevronRight, Pin, PinOff, RefreshCw, Search, Sigma, X } from "lucide-react";
 import {
   DEMO_PASSWORD,
   MIN_PASSWORD,
@@ -33,6 +33,9 @@ import { useDataMode } from "@/lib/data-mode";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
 
 const ROLES = Object.keys(ROLE_LABEL) as Role[];
+
+/** Rarely used groups start collapsed so the menu fits one screen; the active group and the user's own choice always win. */
+const DEFAULT_CLOSED_GROUPS = ["construction", "directories", "system"];
 
 const STAT_TONE_CLASS: Record<HeaderStatTone, string> = {
   default: "text-ink",
@@ -66,6 +69,7 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
   const perms = usePermissions();
   const [project, setProject] = useState("");
   const [closedGroups, setClosedGroups] = useState<string[]>([]);
+  const [query, setQuery] = useState("");
   const [pinned, setPinned] = useState(false);
   const [peek, setPeek] = useState(false);
   const edgeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -82,6 +86,11 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const closeMenuRef = useRef<HTMLButtonElement>(null);
   const activeModule = MODULES.find((item) => path === item.href.replace("/app", base));
+  // Menu search: a non-empty query unhides every matching item, ignoring collapsed groups.
+  const needle = query.trim().toLowerCase();
+  const searchMatches = needle
+    ? MODULES.filter((item) => item.title.toLowerCase().includes(needle) && perms.canView(state.role, item.key) && (item.toggleable ? state.modules[item.key] !== false : true))
+    : [];
   // Re-renders whenever the API slice changes: the status line and the role switcher depend on it.
   useSyncExternalStore(subscribeSlice, sliceVersion, sliceVersion);
   const actionError = useActionMessage();
@@ -119,11 +128,15 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
       /* storage is optional */
     }
     try {
-      setClosedGroups(JSON.parse(localStorage.getItem("wedom.nav.closed") ?? "[]"));
+      const saved = localStorage.getItem("wedom.nav.closed");
+      // No saved choice yet: collapse the rare groups, but keep the section the user is in open.
+      setClosedGroups(saved ? JSON.parse(saved) : DEFAULT_CLOSED_GROUPS.filter((id) => id !== activeModule?.group));
       setPinned(localStorage.getItem("wedom.nav.pinned") === "1");
     } catch {
       /* storage is optional */
     }
+    // activeModule only matters on first paint; later navigations keep the user's own toggles.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   function toggleGroup(id: string) {
@@ -197,6 +210,10 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
     setMenuOpen(false);
     setProfileOpen(false);
     setPeek(false);
+    // A section reached from outside its group (home tiles, assistant links) must stay visible in the menu.
+    const group = activeModule?.group;
+    if (group && closedGroups.includes(group)) toggleGroup(group);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pathname]);
 
   useEffect(() => {
@@ -364,42 +381,57 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
               ))}
             </Select>
           </label>
-          <dl className="sidebar-detail mt-3 divide-y divide-line border-y border-line text-[12px] leading-4 text-secondary">
-            <div className="flex items-center justify-between gap-2 px-0.5 py-2">
-              <dt>USD / TJS</dt>
-              <dd className="num text-[12px] font-medium text-ink">{rate ? formatRate(rate.buyUsdToTjs) : "—"}</dd>
-            </div>
-            <div className="flex items-center justify-between gap-2 px-0.5 py-2">
-              <dt>Лицензия · {license.activeUnits} кв.</dt>
-              <dd className="num text-[12px] font-medium text-ink">{license.annual.toLocaleString("ru-RU")} с.</dd>
-            </div>
-          </dl>
+          <div className="sidebar-detail mt-3 flex items-center justify-between gap-2 border-y border-line px-0.5 py-2 text-[12px] leading-4 text-secondary">
+            <span>USD / TJS</span>
+            <span className="num text-[12px] font-medium text-ink">{rate ? formatRate(rate.buyUsdToTjs) : "—"}</span>
+          </div>
+          <div className="sidebar-detail relative mt-3">
+            <Search size={13} className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-muted" aria-hidden />
+            <input
+              type="search"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Escape") {
+                  setQuery("");
+                  event.currentTarget.blur();
+                }
+              }}
+              placeholder="Найти раздел…"
+              aria-label="Поиск раздела"
+              className="h-8 w-full border border-line bg-surface pl-7 pr-2 text-[13px] text-ink placeholder:text-muted focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-navy"
+              style={{ borderRadius: 2 }}
+            />
+          </div>
         </div>
         <nav aria-label="Разделы" className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 py-3">
-          <Link href={base} prefetch={false} aria-current={path === base ? "page" : undefined} title="Главная" className="erp-nav-link mb-3">
-            <span className="flex min-w-0 items-center gap-2.5">
-              <NavIcon name="home" size={17} />
-              <span className="sidebar-detail">Главная</span>
-            </span>
-          </Link>
+          {needle ? null : (
+            <Link href={base} prefetch={false} aria-current={path === base ? "page" : undefined} title="Главная" className="erp-nav-link mb-3">
+              <span className="flex min-w-0 items-center gap-2.5">
+                <NavIcon name="home" size={17} />
+                <span className="sidebar-detail">Главная</span>
+              </span>
+            </Link>
+          )}
           {NAV_GROUPS.map((group) => {
             const items = MODULES.filter((item) => item.group === group.id && perms.canView(state.role, item.key) && (item.toggleable ? state.modules[item.key] !== false : true)).flatMap((item) =>
               // Clickable facade prototype rides on the chessboard rights; the /crm router does not serve it yet.
               item.key === "chess" && !isCrm ? [item, { ...item, key: "twin", title: "Цифровой фасад", href: "/app/twin" }] : [item],
-            );
+            ).filter((item) => !needle || item.title.toLowerCase().includes(needle));
             if (!items.length) return null;
+            const collapsed = closedGroups.includes(group.id) && !needle;
             return (
               <div key={group.id} className="mb-3">
                 <button
                   type="button"
                   onClick={() => toggleGroup(group.id)}
-                  aria-expanded={!closedGroups.includes(group.id)}
+                  aria-expanded={!collapsed}
                   className="sidebar-detail group/head flex h-9 w-full items-center justify-between rounded-[2px] px-2.5 text-[13px] font-semibold text-muted transition-colors duration-100 hover:text-ink"
                 >
                   <span>{group.title}</span>
-                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" aria-hidden className={`transition-transform duration-200 ease-out ${closedGroups.includes(group.id) ? "-rotate-90" : ""}`}><path d="M6 9l6 6 6-6" /></svg>
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" aria-hidden className={`transition-transform duration-200 ease-out ${collapsed ? "-rotate-90" : ""}`}><path d="M6 9l6 6 6-6" /></svg>
                 </button>
-                {closedGroups.includes(group.id) ? null : (
+                {collapsed ? null : (
                   <div className="erp-group-items">
                     {items.map((item) => {
                       const href = item.href.replace("/app", base);
@@ -431,9 +463,16 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
               </div>
             );
           })}
+          {needle && searchMatches.length === 0 ? (
+            <p className="sidebar-detail px-2.5 py-2 text-[12px] text-muted">Раздел не найден. Попробуйте другое слово.</p>
+          ) : null}
         </nav>
         <div ref={profileRef} className="relative border-t border-line p-2">
             <div id="profile-menu" inert={!profileOpen} data-open={profileOpen} className="erp-profile-pop absolute bottom-full left-2 mb-2 w-[232px] rounded-[2px] border border-line bg-surface p-2" style={{ boxShadow: "var(--shadow-popover)" }}>
+              <div className="flex items-center justify-between gap-2 border-b border-line px-1 pb-2 text-[11px] leading-4 text-secondary">
+                <span>Лицензия · {license.activeUnits} кв.</span>
+                <span className="num font-medium text-ink">{license.annual.toLocaleString("ru-RU")} с.</span>
+              </div>
               {apiBacked || live ? null : (
                 <label className="flex flex-col gap-1 px-1 text-[11px] text-secondary">
                   Роль демо
