@@ -5,7 +5,13 @@ import { ASSISTANT_STEPS } from "@wedom/shared";
 import { PageHeader, Panel } from "@wedom/ui";
 import { useAppHref } from "@/lib/data-mode";
 
-const STEP_HREFS = ["/app/projects", "/app/cashbox", "/app/chess", "/app/rules", "/app/client-portal"] as const;
+const STEP_LINKS: { href: string; label: string }[] = [
+  { href: "/app/projects", label: "Проекты" },
+  { href: "/app/cashbox", label: "Касса" },
+  { href: "/app/chess", label: "Шахматка и фасад" },
+  { href: "/app/rules", label: "Правила" },
+  { href: "/app/client-portal", label: "Кабинет клиента" },
+];
 
 export default function AssistantPage() {
   const appHref = useAppHref();
@@ -14,7 +20,7 @@ export default function AssistantPage() {
       <PageHeader title="Помощник" description="Запуск учёта: объект, касса, договор, правила, кабинет." />
       <ol className="grid gap-2">
         {ASSISTANT_STEPS.map((step, index) => {
-          const href = STEP_HREFS[index];
+          const link = STEP_LINKS[index];
           return (
             <li key={step.title}>
               <Panel className="flex gap-3 p-3">
@@ -27,10 +33,9 @@ export default function AssistantPage() {
                 <div className="min-w-0">
                   <div className="text-[13px] font-medium text-ink">{step.title}</div>
                   <p className="mt-1 text-[13px] leading-5 text-secondary">{step.text}</p>
-                  {href ? (
-                    <Link href={appHref(href)} className="mt-2 inline-flex items-center gap-2 text-[13px] font-medium text-navy">
-                      Открыть раздел
-                      <span className="num font-normal text-muted">{appHref(href)}</span>
+                  {link ? (
+                    <Link href={appHref(link.href)} className="mt-2 inline-flex items-center gap-2 text-[13px] font-medium text-navy">
+                      Открыть раздел «{link.label}»
                     </Link>
                   ) : null}
                 </div>

@@ -2,16 +2,10 @@
 
 import { useState, type DragEvent } from "react";
 import { Building2, CalendarDays, MessageCircle, Phone } from "lucide-react";
-import {
-  formatDate,
-  projectById,
-  telHref,
-  whatsappHref,
-  type TaskBucket,
-  type TaskCategory,
-} from "@wedom/shared";
-import { Button, FilterBar, KpiGrid, Modal, PageHeader, Panel, SelectField, Tabs, TextField } from "@wedom/ui";
+import { formatDate, projectById, telHref, whatsappHref, type TaskBucket } from "@wedom/shared";
+import { Button, FilterBar, KpiGrid, PageHeader, Panel, Tabs } from "@wedom/ui";
 import { TaskExtras, useTaskMeta } from "@/features/tasks/task-extras";
+import { TASK_BUCKET_LABEL, TASK_CATEGORY_LABEL, TaskModal } from "@/features/tasks/task-modal";
 import { run } from "@/lib/action-feedback";
 import { useCan } from "@/lib/permissions";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
@@ -30,22 +24,6 @@ const BUCKET_MARK: Record<TaskBucket, string> = {
 
 /** Колонки, которые можно свернуть в полоску, — по умолчанию они свёрнуты, как дальние этапы у лидов. */
 const COLLAPSIBLE_BUCKETS: TaskBucket[] = ["next_week", "later"];
-
-const CATEGORY_LABEL: Record<TaskCategory, string> = {
-  schedule: "График стройки",
-  reminder: "Напоминание",
-  housing: "Заявка жильца",
-  installment_call: "Звонок по рассрочке",
-};
-
-const BUCKET_LABEL: Record<TaskBucket, string> = {
-  overdue: "Просрочено",
-  today: "Сегодня",
-  tomorrow: "Завтра",
-  week: "На этой неделе",
-  next_week: "На следующей неделе",
-  later: "Позже",
-};
 
 const BUCKETS: TaskBucket[] = ["overdue", "today", "tomorrow", "week", "next_week", "later"];
 
@@ -146,14 +124,14 @@ export default function TodayPage() {
                     event.preventDefault();
                   }}
                   onDrop={(event) => dropTask(event, bucket)}
-                  aria-label={`Развернуть колонку ${BUCKET_LABEL[bucket]}`}
+                  aria-label={`Развернуть колонку ${TASK_BUCKET_LABEL[bucket]}`}
                   title="Развернуть"
                   className="flex min-h-40 flex-col items-center gap-2 border border-line bg-surface py-2 text-[13px] text-ink hover:bg-canvas"
                   style={{ borderRadius: 2, borderTop: `2px solid ${BUCKET_MARK[bucket]}` }}
                 >
                   <span className="num text-secondary">{items.length}</span>
                   <span className="font-medium" style={{ writingMode: "vertical-rl" }}>
-                    {BUCKET_LABEL[bucket]}
+                    {TASK_BUCKET_LABEL[bucket]}
                   </span>
                 </button>
               );
@@ -172,12 +150,12 @@ export default function TodayPage() {
                 <Panel className={`min-w-[216px] p-2 transition-colors duration-[120ms] ${overBucket === bucket && dragId ? "!border-navy !bg-tint" : ""}`}>
                   <div className="mb-2 h-0.5" style={{ background: BUCKET_MARK[bucket] }} />
                   <div className="mb-2 flex items-center justify-between gap-2">
-                    <h2 className="min-w-0 flex-1 truncate text-[13px] font-medium text-ink">{BUCKET_LABEL[bucket]}</h2>
+                    <h2 className="min-w-0 flex-1 truncate text-[13px] font-medium text-ink">{TASK_BUCKET_LABEL[bucket]}</h2>
                     <span className="num text-[12px] text-secondary">{items.length}</span>
                     {can.create ? (
                       <button
                         type="button"
-                        aria-label={`Добавить задачу в колонку ${BUCKET_LABEL[bucket]}`}
+                        aria-label={`Добавить задачу в колонку ${TASK_BUCKET_LABEL[bucket]}`}
                         title="Добавить задачу"
                         className="grid h-11 w-11 place-items-center border border-line text-[15px] md:h-7 md:w-7 leading-none text-navy hover:bg-canvas"
                         style={{ borderRadius: 2 }}
@@ -192,7 +170,7 @@ export default function TodayPage() {
                     {COLLAPSIBLE_BUCKETS.includes(bucket) ? (
                       <button
                         type="button"
-                        aria-label={`Свернуть колонку ${BUCKET_LABEL[bucket]}`}
+                        aria-label={`Свернуть колонку ${TASK_BUCKET_LABEL[bucket]}`}
                         title="Свернуть"
                         className="grid h-11 w-11 place-items-center border border-line text-[13px] md:h-7 md:w-7 leading-none text-secondary hover:bg-canvas"
                         style={{ borderRadius: 2 }}
@@ -227,7 +205,7 @@ export default function TodayPage() {
                         >
                           <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
                             <span className="task-chip" data-tone={task.category}>
-                              {CATEGORY_LABEL[task.category]}
+                              {TASK_CATEGORY_LABEL[task.category]}
                             </span>
                             <span className="task-chip num ml-auto shrink-0" data-tone={overdue ? "overdue" : "date"}>
                               <CalendarDays size={11} aria-hidden />
@@ -265,7 +243,7 @@ export default function TodayPage() {
                               </a>
                             </div>
                           ) : null}
-                          <TaskExtras task={task} meta={taskMeta.byTask.get(task.id)?.data} save={taskMeta.save} canEdit={can.edit} />
+                          <TaskExtras task={task} meta={taskMeta.byTask.get(task.id)?.data} save={taskMeta.save} reload={taskMeta.reload} canEdit={can.edit} />
                         </div>
                       );
                     })}
@@ -281,95 +259,3 @@ export default function TodayPage() {
   );
 }
 
-function TaskModal({ presetBucket, onClose }: { presetBucket: TaskBucket; onClose: () => void }) {
-  const state = useDemo();
-  const actions = useDemoActions();
-  const [title, setTitle] = useState("");
-  const [category, setCategory] = useState<TaskCategory>("reminder");
-  const [bucket, setBucket] = useState<TaskBucket>(presetBucket);
-  const [projectId, setProjectId] = useState("");
-  const [phone, setPhone] = useState("");
-  const [assigneeId, setAssigneeId] = useState(
-    state.users.find((user) => user.id === state.sessionUserId)?.employeeId ?? state.employees.find((employee) => employee.status === "active")?.id ?? "",
-  );
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
-
-  async function submit() {
-    if (saving) return;
-    if (!title.trim()) {
-      setError("Укажите название задачи.");
-      return;
-    }
-    setSaving(true);
-    const result = await actions.addTask({
-      title: title.trim(),
-      category,
-      bucket,
-      projectId: projectId || undefined,
-      phone: phone.trim() || undefined,
-      assigneeId: assigneeId || undefined,
-    });
-    setSaving(false);
-    if (!result.ok) {
-      setError(result.reason);
-      return;
-    }
-    onClose();
-  }
-
-  return (
-    <Modal
-      open
-      title="Новая задача"
-      onClose={onClose}
-      footer={
-        <>
-          <Button onClick={onClose}>Отмена</Button>
-          <Button variant="primary" disabled={saving} onClick={submit}>
-            {saving ? "Сохраняю…" : "Сохранить"}
-          </Button>
-        </>
-      }
-    >
-      <div className="grid gap-3">
-        <TextField label="Название" value={title} onChange={(event) => setTitle(event.target.value)} autoFocus />
-        <div className="grid gap-3 sm:grid-cols-2">
-          <SelectField label="Категория" value={category} onChange={(event) => setCategory(event.target.value as TaskCategory)}>
-            {(Object.keys(CATEGORY_LABEL) as TaskCategory[]).map((id) => (
-              <option key={id} value={id}>
-                {CATEGORY_LABEL[id]}
-              </option>
-            ))}
-          </SelectField>
-          <SelectField label="Срок" value={bucket} onChange={(event) => setBucket(event.target.value as TaskBucket)}>
-            {BUCKETS.map((id) => (
-              <option key={id} value={id}>
-                {BUCKET_LABEL[id]}
-              </option>
-            ))}
-          </SelectField>
-        </div>
-        <SelectField label="Объект" value={projectId} onChange={(event) => setProjectId(event.target.value)}>
-          <option value="">Без объекта</option>
-          {state.projects.map((project) => (
-            <option key={project.id} value={project.id}>
-              {project.name}
-            </option>
-          ))}
-        </SelectField>
-        <SelectField label="Исполнитель" value={assigneeId} onChange={(event) => setAssigneeId(event.target.value)}>
-          {state.employees
-            .filter((employee) => employee.status === "active")
-            .map((employee) => (
-              <option key={employee.id} value={employee.id}>
-                {employee.fullName}
-              </option>
-            ))}
-        </SelectField>
-        <TextField label="Телефон" className="num" value={phone} onChange={(event) => setPhone(event.target.value)} placeholder="+992" />
-        {error ? <p className="text-[12px] text-bad-ink" role="alert">{error}</p> : null}
-      </div>
-    </Modal>
-  );
-}

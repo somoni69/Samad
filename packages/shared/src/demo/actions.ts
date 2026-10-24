@@ -31,6 +31,8 @@ export interface DemoStore {
   toggleTask: (id: string) => Promise<ActionResult>;
   addTask: (input: { title: string; category: DemoState["tasks"][number]["category"]; bucket: DemoState["tasks"][number]["bucket"]; projectId?: string; phone?: string; assigneeId?: string }) => Promise<ActionResult>;
   assignTask: (id: string, assigneeId: string) => Promise<ActionResult>;
+  editTask: (id: string, input: Partial<{ title: string; category: DemoState["tasks"][number]["category"]; bucket: DemoState["tasks"][number]["bucket"]; projectId: string; phone: string; assigneeId: string }>) => Promise<ActionResult>;
+  removeTask: (id: string) => Promise<ActionResult>;
   moveLead: (id: string, stage: LeadStage) => Promise<ActionResult>;
   moveTask: (id: string, bucket: DemoState["tasks"][number]["bucket"]) => Promise<ActionResult>;
   addLead: (input: { clientName: string; phone: string; source: DemoState["leads"][number]["source"]; projectId: string; roomsLabel: string; budget: number; managerId: string }) => Promise<ActionResult>;
@@ -333,6 +335,38 @@ export const demoStore: DemoStore = {
       found = true;
       task.bucket = bucket;
       task.dueDate = bucketDueDate(draft.today, bucket);
+    });
+    return found ? ok : fail("Задача не найдена");
+  },
+  editTask: async (id, input) => {
+    let found = false;
+    patch((draft) => {
+      const task = draft.tasks.find((row) => row.id === id);
+      if (!task) return;
+      found = true;
+      if (input.title !== undefined && input.title.trim()) task.title = input.title.trim();
+      if (input.category !== undefined) task.category = input.category;
+      if (input.bucket !== undefined) {
+        task.bucket = input.bucket;
+        if (!task.done) task.dueDate = bucketDueDate(draft.today, input.bucket);
+      }
+      if (input.projectId !== undefined) task.projectId = input.projectId || null;
+      if (input.phone !== undefined) task.phone = input.phone || null;
+      if (input.assigneeId !== undefined && input.assigneeId) {
+        if (!draft.employees.some((row) => row.id === input.assigneeId)) return;
+        task.assigneeId = input.assigneeId;
+        task.mine = input.assigneeId === sessionEmployeeId(draft);
+      }
+    });
+    return found ? ok : fail("Задача не найдена");
+  },
+  removeTask: async (id) => {
+    let found = false;
+    patch((draft) => {
+      const index = draft.tasks.findIndex((row) => row.id === id);
+      if (index < 0) return;
+      found = true;
+      draft.tasks.splice(index, 1);
     });
     return found ? ok : fail("Задача не найдена");
   },

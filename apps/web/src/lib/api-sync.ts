@@ -586,6 +586,10 @@ function wrap(store: DemoStore): DemoStore {
   out.addTask = (input: Parameters<DemoStore["addTask"]>[0]) => write("addTask", ["tasks"], () => apiPost("/tasks", input), () => store.addTask(input));
   out.assignTask = (id: string, assigneeId: string) =>
     write(`assignTask:${id}:${assigneeId}`, ["tasks"], () => apiPost(`/tasks/${encodeURIComponent(id)}/assignee`, { assigneeId }), () => store.assignTask(id, assigneeId));
+  out.editTask = (id: string, input: Parameters<DemoStore["editTask"]>[1]) =>
+    write(`editTask:${id}`, ["tasks"], () => apiPatch(`/tasks/${encodeURIComponent(id)}`, input), () => store.editTask(id, input));
+  out.removeTask = (id: string) =>
+    write(`removeTask:${id}`, ["tasks"], () => apiDelete(`/tasks/${encodeURIComponent(id)}`), () => store.removeTask(id));
 
   out.addLead = (input: Parameters<DemoStore["addLead"]>[0]) => write("addLead", ["leads"], () => apiPost("/leads", input), () => store.addLead(input));
   out.updateLead = (id: string, input: Parameters<DemoStore["updateLead"]>[1]) =>

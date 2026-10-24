@@ -8,6 +8,7 @@ import { notify, userOfEmployee } from "../common/notify";
 import { toPlain } from "../common/plain";
 import { ownedEmployee, ownedProject, ownedTask, type Db } from "../common/tenant-scope";
 import type { CreateTaskDto } from "./create-task.dto";
+import type { UpdateTaskDto } from "./update-task.dto";
 
 /** The employee behind a signed-in user: a task assigned to them is «моя». */
 async function employeeIdOf(db: Db, userId: string): Promise<string | null> {
@@ -104,6 +105,49 @@ export class TasksService {
         await notify(tx, tenantId, { author: actor.name, title: "Назначена задача", body: row.title, href: "/app/today", audience });
       }
       return toPlain(row);
+    });
+  }
+
+  /** demoStore.editTask: fixes a typo or moves the task to another column; the due date follows the bucket. */
+  async update(tenantId: string, id: string, body: UpdateTaskDto, actor: AuthUser): Promise<unknown> {
+    return prisma.$transaction(async (tx) => {
+      const current = await ownedTask(tx, tenantId, id);
+      const data: Record<string, unknown> = {};
+      if (body.title !== undefined) data.title = body.title;
+      if (body.category !== undefined) data.category = body.category;
+      if (body.bucket !== undefined) {
+        data.bucket = body.bucket;
+        if (!current.done) data.dueDate = bucketDueDate(todayIso(), body.bucket as TaskBucket);
+      }
+      if (body.projectId !== undefined) {
+        if (body.projectId) await ownedProject(tx, tenantId, body.projectId);
+        data.projectId = body.projectId || null;
+      }
+      if (body.phone !== undefined) data.phone = body.phone || null;
+      if (body.assigneeId !== undefined && body.assigneeId !== "") {
+        const employee = await ownedEmployee(tx, tenantId, body.assigneeId);
+        data.assigneeId = body.assigneeId;
+        data.mine = body.assigneeId === (await employeeIdOf(tx, actor.id));
+        const audience = (await userOfEmployee(tx, body.assigneeId)).filter((entry) => entry !== `user:${actor.id}`);
+        const title = (data.title as string) ?? current.title;
+        if (audience.length > 0) {
+          await notify(tx, tenantId, { author: actor.name, title: "Назначена задача", body: title, href: "/app/today", audience });
+        }
+      }
+      const row = await tx.workTask.update({ where: { id }, data });
+      await writeAudit(tx, tenantId, actor.name, "edit_task", "task", id, String(data.title ?? current.title));
+      return toPlain(row);
+    });
+  }
+
+  /** demoStore.removeTask: deletes the task together with its extras record so no orphan files metadata stays. */
+  async remove(tenantId: string, id: string, actor: string): Promise<unknown> {
+    return prisma.$transaction(async (tx) => {
+      const task = await ownedTask(tx, tenantId, id);
+      await tx.appRecord.deleteMany({ where: { tenantId, kind: "task_meta", key: id } });
+      await tx.workTask.delete({ where: { id } });
+      await writeAudit(tx, tenantId, actor, "delete_task", "task", id, task.title);
+      return { ok: true };
     });
   }
 }

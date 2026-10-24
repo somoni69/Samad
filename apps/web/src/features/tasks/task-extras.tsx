@@ -1,8 +1,10 @@
 "use client";
 
 import { useState } from "react";
+import { Pencil, Trash2 } from "lucide-react";
 import type { DemoState, TaskBucket } from "@wedom/shared";
 import { Button, FileField, Select, SelectField } from "@wedom/ui";
+import { TaskModal } from "@/features/tasks/task-modal";
 import { run } from "@/lib/action-feedback";
 import { scanObjectUrl, uploadScan, useRecords, type RecordRow } from "@/lib/records";
 import { useCan } from "@/lib/permissions";
@@ -26,7 +28,7 @@ export function useTaskMeta() {
   const records = useRecords<TaskMeta>("task_meta");
   const byTask = new Map<string, RecordRow<TaskMeta>>();
   for (const row of records.items) byTask.set(row.data.taskId, row);
-  return { byTask, save: records.save };
+  return { byTask, save: records.save, reload: records.reload };
 }
 
 /** Start / progress / 100% / repeat / attachments for one task card. Extras live in task_meta records, the task itself stays in the task store. */
@@ -34,11 +36,13 @@ export function TaskExtras({
   task,
   meta,
   save,
+  reload,
   canEdit = true,
 }: {
   task: Task;
   meta?: TaskMeta;
   save: (data: TaskMeta, key?: string) => Promise<void>;
+  reload?: () => Promise<void>;
   canEdit?: boolean;
 }) {
   const state = useDemo();
@@ -46,6 +50,8 @@ export function TaskExtras({
   const canTask = useCan("today");
   const mayEdit = canEdit && canTask.edit;
   const [open, setOpen] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [error, setError] = useState("");
   const current: TaskMeta = { taskId: task.id, ...EMPTY, ...meta };
   const employees = state.employees.filter((employee) => employee.status === "active");
@@ -114,6 +120,50 @@ export function TaskExtras({
       </div>
       {open ? (
         <div className="mt-1.5 grid gap-1.5 text-[12px]">
+          {mayEdit ? (
+            confirmDelete ? (
+              <span className="flex items-center gap-1.5">
+                <span className="min-w-0 flex-1">Удалить задачу?</span>
+                <button
+                  type="button"
+                  className="h-7 border border-bad bg-bad-bg px-1.5 text-[11px] font-medium text-bad-ink"
+                  style={{ borderRadius: 2 }}
+                  onClick={async () => {
+                    const result = await run(actions.removeTask(task.id));
+                    if (result.ok) await reload?.();
+                  }}
+                >
+                  Удалить
+                </button>
+                <button
+                  type="button"
+                  className="h-7 border border-line px-1.5 text-[11px] text-secondary hover:bg-canvas"
+                  style={{ borderRadius: 2 }}
+                  onClick={() => setConfirmDelete(false)}
+                >
+                  Нет
+                </button>
+              </span>
+            ) : (
+              <span className="flex items-center gap-1.5">
+                <button type="button" className={small} onClick={() => setEditing(true)}>
+                  <span className="inline-flex items-center gap-1.5">
+                    <Pencil size={11} aria-hidden />
+                    Изменить
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  aria-label={`Удалить задачу: ${task.title}`}
+                  title="Удалить"
+                  className={`${small} hover:!border-bad hover:!bg-bad-bg hover:!text-bad-ink`}
+                  onClick={() => setConfirmDelete(true)}
+                >
+                  <Trash2 size={11} aria-hidden />
+                </button>
+              </span>
+            )
+          ) : null}
           <SelectField
             label="Исполнитель"
             value={task.assigneeId}
@@ -172,6 +222,7 @@ export function TaskExtras({
           {error ? <span className="text-bad-ink" role="alert">{error}</span> : null}
         </div>
       ) : null}
+      {editing ? <TaskModal task={task} onClose={() => setEditing(false)} /> : null}
     </div>
   );
 }
