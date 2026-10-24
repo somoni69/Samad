@@ -1,19 +1,21 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentRef } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentRef, type CSSProperties } from "react";
 import { Canvas, useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
-import { CameraControls, Environment, Html, Lightformer } from "@react-three/drei";
+import { Billboard, CameraControls, Environment, Lightformer } from "@react-three/drei";
 import { Bloom, EffectComposer, N8AO, SMAA, Vignette } from "@react-three/postprocessing";
 import * as THREE from "three";
 import { PARADISE_PROJECT_ID, formatArea, type Unit, type UnitStatus } from "@wedom/shared";
-import { Button, Modal, STATUS_LABEL } from "@wedom/ui";
+import { STATUS_LABEL } from "@wedom/ui";
 import { UnitDialog } from "@/features/sales/unit-dialog";
 import { useDemo } from "@/lib/use-demo";
 import { getScope, setScope, subscribeScope } from "@/lib/project-scope";
 
 /**
- * Procedural 3D district map of Paradise Hall (prototype). Original stylized model: block sizes, layout and
- * surroundings are approximations from public renders, not drawings. Unit statuses come from the example data.
+ * Procedural 3D district map of Paradise Hall (prototype). The facade follows the developer's photos and renders
+ * (amar.tj): ivory stucco, red-brick piers, round-arched end bays, white frames. Block sizes, layout and
+ * surroundings stay approximations. Clicking a floor opens a floating plate with a schematic apartment plan;
+ * unit statuses come from the project data.
  */
 
 const TINT: Record<UnitStatus, string> = { available: "#0F766E", reserved: "#CA8A04", installment: "#0369A1", sold: "#15803D" };
@@ -30,7 +32,7 @@ type Preset = { top: string; horizon: string; bottom: string; fog: string; sun: 
 
 const SKY: Record<TimeOfDay, Preset> = {
   day: { top: "#7fa7d4", horizon: "#dfe9f2", bottom: "#e9edf0", fog: "#dde6ee", sun: "#fff1dc", sunI: 2.5, hemiSky: "#d4e2f2", hemiGround: "#a89c86", hemiI: 0.55, sunPos: [170, 240, 130], env: 0.45, windows: 0, lamps: 0, stars: 0, exposure: 1 },
-  evening: { top: "#4f5f8f", horizon: "#f2a66f", bottom: "#e8b48d", fog: "#d9a988", sun: "#ff9a5a", sunI: 2.1, hemiSky: "#f1c7a6", hemiGround: "#5e4f47", hemiI: 0.5, sunPos: [-280, 45, 110], env: 0.3, windows: 0.9, lamps: 1.4, stars: 0.15, exposure: 1 },
+  evening: { top: "#47598c", horizon: "#f5a065", bottom: "#e8b48d", fog: "#d9a184", sun: "#ff8a4a", sunI: 2.2, hemiSky: "#f1c7a6", hemiGround: "#5e4f47", hemiI: 0.5, sunPos: [-310, 32, 125], env: 0.3, windows: 0.9, lamps: 1.4, stars: 0.15, exposure: 1.02 },
   night: { top: "#050a16", horizon: "#1b2a44", bottom: "#121a28", fog: "#141f31", sun: "#9db2e6", sunI: 0.3, hemiSky: "#2b3c5e", hemiGround: "#0c1016", hemiI: 0.2, sunPos: [-140, 210, -170], env: 0.1, windows: 2.4, lamps: 3.2, stars: 1, exposure: 1.05 },
 };
 
@@ -39,14 +41,35 @@ const LIGHT = { windows: 0, lamps: 0 };
 
 type Quality = "high" | "medium" | "low";
 
-/** Block id -> place on the podium ring. Front row А Б В faces the main street, back row Г Д Е the canal. */
+/** Block id -> place on the podium ring. Order follows the developer's masterplan photo: viewed from the street
+ *  the front row reads В, Б, А (left to right) and the back row Е, Д, Г faces the canal. */
 const PLACES: Record<string, { x: number; z: number; letter: string }> = {
-  "blk-ph-a": { x: -45, z: 38, letter: "А" },
+  "blk-ph-v": { x: -45, z: 38, letter: "В" },
   "blk-ph-b": { x: 0, z: 38, letter: "Б" },
-  "blk-ph-v": { x: 45, z: 38, letter: "В" },
-  "blk-ph-g": { x: -45, z: -38, letter: "Г" },
+  "blk-ph-a": { x: 45, z: 38, letter: "А" },
+  "blk-ph-e": { x: -45, z: -38, letter: "Е" },
   "blk-ph-d": { x: 0, z: -38, letter: "Д" },
-  "blk-ph-e": { x: 45, z: -38, letter: "Е" },
+  "blk-ph-g": { x: 45, z: -38, letter: "Г" },
+};
+
+/** Чертежи застройщика с amar.tj (twin-private/plans, вне git). Ключ - площадь квартиры. */
+const PLAN_IMG: Record<number, string> = {
+  48.73: "plan-48.73-a.png",
+  51.18: "plan-51.18.png",
+  56.34: "plan-56.34.png",
+  56.4: "plan-56.4.png",
+  56.95: "plan-56.95.png",
+  57.89: "plan-57.89.png",
+  60.86: "plan-60.86-a.png",
+  70.71: "plan-70.71-a.png",
+  73.8: "plan-73.8-a.png",
+  88.85: "plan-88.85.png",
+  94.59: "plan-94.59.png",
+  96.81: "plan-96.81-a.png",
+  115.64: "plan-115.64-a.png",
+  117.91: "plan-117.91.png",
+  130.91: "plan-130.91.png",
+  142.54: "plan-142.54.png",
 };
 
 function rng(seed: number) {
@@ -95,49 +118,89 @@ function noiseTexture(base: string, spread: number, seed: number, repeat: number
   return texture;
 }
 
-/** Tile = 4 bays (12 m) x 1 floor. Draws colour, and a matching roughness/metalness map so glass reflects. */
+/** Tile = 4 bays (12 m) x 1 floor. Follows the developer's photos: ivory stucco, red-brick piers on bay edges,
+ *  round-arched windows in the end bays, white frames, balcony band. Also draws a roughness/metalness map. */
 function drawFacade(g: CanvasRenderingContext2D, mode: "color" | "pbr") {
   const W = 512;
   const H = 128;
   const c = mode === "color";
-  g.fillStyle = c ? "#efe9df" : "rgb(0,235,0)";
+  const ivory = c ? "#f1ecdf" : "rgb(0,235,0)";
+  const white = c ? "#f8f5ee" : "rgb(0,128,76)";
+  const brick = c ? "#8a4535" : "rgb(0,224,0)";
+  const pier = (x: number) => {
+    g.fillStyle = brick;
+    g.fillRect(x, 0, 14, H);
+    if (!c) return;
+    g.fillStyle = "rgba(52,22,15,0.30)";
+    for (let y = 5; y < H; y += 9) g.fillRect(x, y, 14, 1);
+    g.fillStyle = "rgba(255,226,208,0.12)";
+    for (let y = 9; y < H; y += 18) g.fillRect(x + 6, y, 1.5, 7);
+  };
+  g.fillStyle = ivory;
   g.fillRect(0, 0, W, H);
   if (c) {
     const random = rng(3);
-    for (let i = 0; i < 900; i += 1) {
-      g.fillStyle = random() < 0.5 ? "rgba(90,70,50,0.05)" : "rgba(255,255,255,0.06)";
+    for (let i = 0; i < 1100; i += 1) {
+      g.fillStyle = random() < 0.5 ? "rgba(122,96,60,0.05)" : "rgba(255,255,255,0.06)";
       g.fillRect(random() * W, random() * H, 2, 2);
     }
   }
+  // brick piers sit on bay edges; the halves at 0 and W join across repeating tiles
+  for (let bay = 1; bay < 4; bay += 1) pier(bay * 128 - 7);
+  pier(W - 7);
   for (let bay = 0; bay < 4; bay += 1) {
     const x = bay * 128;
-    // frame
-    g.fillStyle = c ? "#4a4f55" : "rgb(0,120,140)";
-    g.fillRect(x + 16, 18, 96, 84);
-    // glass panes
-    const pane = (px: number, pw: number) => {
+    const arch = bay === 0 || bay === 3;
+    g.fillStyle = white;
+    if (arch) {
+      g.fillRect(x + 38, 50, 52, 52);
+      g.beginPath();
+      g.arc(x + 64, 50, 26, Math.PI, 0);
+      g.fill();
+    } else {
+      g.fillRect(x + 30, 40, 68, 62);
+    }
+    const glass = (px: number, py: number, pw: number, ph: number) => {
       if (c) {
-        const grad = g.createLinearGradient(0, 22, 0, 98);
-        grad.addColorStop(0, "#9fb4c6");
-        grad.addColorStop(0.45, "#5d7488");
-        grad.addColorStop(1, "#3e5163");
+        const grad = g.createLinearGradient(0, py - 20, 0, py + ph);
+        grad.addColorStop(0, "#93a9bd");
+        grad.addColorStop(0.5, "#5b7186");
+        grad.addColorStop(1, "#3d5063");
         g.fillStyle = grad;
-      } else g.fillStyle = "rgb(0,25,200)";
-      g.fillRect(px, 22, pw, 76);
+      } else g.fillStyle = "rgb(0,20,204)";
+      g.fillRect(px, py, pw, ph);
+      if (arch) {
+        g.beginPath();
+        g.arc(x + 64, py, 20, Math.PI, 0);
+        g.fill();
+      }
     };
-    pane(x + 20, 42);
-    pane(x + 66, 42);
-    // balcony slab and railing line
-    g.fillStyle = c ? "#d9d2c6" : "rgb(0,220,0)";
-    g.fillRect(x + 8, 102, 112, 10);
-    g.fillStyle = c ? "rgba(60,66,72,0.55)" : "rgb(0,110,160)";
-    g.fillRect(x + 8, 80, 112, 3);
-    for (let r = 0; r < 12; r += 1) g.fillRect(x + 10 + r * 9.5, 80, 1.5, 22);
+    if (arch) glass(x + 44, 56, 40, 46);
+    else glass(x + 36, 46, 56, 50);
+    if (c && !arch) {
+      // mullion between the paired panes
+      g.fillStyle = white;
+      g.fillRect(x + 63, 46, 2, 50);
+    }
+    if (c && arch) {
+      // brick keystone over the arch
+      g.fillStyle = "#8a4535";
+      g.fillRect(x + 58, 20, 12, 9);
+      g.fillStyle = "rgba(52,22,15,0.3)";
+      g.fillRect(x + 58, 28, 12, 1);
+    }
+    // spandrel panel and white balcony band under the window
+    g.fillStyle = c ? "#e5decc" : "rgb(0,235,0)";
+    g.fillRect(x + 16, 102, 96, 7);
+    g.fillStyle = c ? "#f0ece2" : "rgb(0,228,0)";
+    g.fillRect(x + 2, 109, 124, 11);
+    if (c) {
+      g.fillStyle = "rgba(90,70,50,0.18)";
+      g.fillRect(x + 2, 108, 124, 1);
+    }
   }
-  // bronze vertical accent and floor line
-  g.fillStyle = c ? "#8b6a4c" : "rgb(0,90,180)";
-  g.fillRect(252, 0, 8, H);
-  g.fillStyle = c ? "#e2dbcf" : "rgb(0,230,0)";
+  // floor cornice line
+  g.fillStyle = c ? "#e7e0d0" : "rgb(0,235,0)";
   g.fillRect(0, 120, W, 8);
 }
 
@@ -156,7 +219,7 @@ function facadeTextures() {
   return { map: make("color"), pbr: make("pbr") };
 }
 
-/** 8 bays x 8 floors of randomly lit windows for evening and night (matches the 2-pane window layout). */
+/** 8 bays x 8 floors of randomly lit windows for evening and night (matches the facade tile layout). */
 function windowGlowTexture() {
   const canvas = document.createElement("canvas");
   canvas.width = 1024;
@@ -172,7 +235,8 @@ function windowGlowTexture() {
       g.fillStyle = warm < 0.7 ? "#ffcf8a" : warm < 0.9 ? "#ffe6bd" : "#c9dcff";
       const dim = 0.55 + random() * 0.45;
       g.globalAlpha = dim;
-      g.fillRect(bay * 128 + 20, row * 128 + 22, 88, 76);
+      const outer = bay % 4 === 0 || bay % 4 === 3;
+      g.fillRect(bay * 128 + (outer ? 44 : 36), row * 128 + (outer ? 36 : 46), outer ? 40 : 56, outer ? 66 : 50);
     }
   }
   g.globalAlpha = 1;
@@ -183,7 +247,7 @@ function windowGlowTexture() {
   return texture;
 }
 
-/** Tileable normal map of gentle ripples for the canal. */
+/** Тайловая нормал-карта лёгкой рябь для канала. */
 function waterNormalTexture() {
   const size = 256;
   const canvas = document.createElement("canvas");
@@ -217,6 +281,42 @@ function waterNormalTexture() {
   const texture = new THREE.CanvasTexture(canvas);
   texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
   texture.repeat.set(40, 2);
+  return texture;
+}
+
+/** Мягкое пятно тени (радиальный градиент) под парящей плитой этажа. */
+function softShadowTexture() {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 128;
+  const g = canvas.getContext("2d")!;
+  const grad = g.createRadialGradient(64, 64, 8, 64, 64, 62);
+  grad.addColorStop(0, "rgba(16,20,28,0.5)");
+  grad.addColorStop(0.7, "rgba(16,20,28,0.16)");
+  grad.addColorStop(1, "rgba(16,20,28,0)");
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 128, 128);
+  return new THREE.CanvasTexture(canvas);
+}
+
+/** Пушистое облако из размытых пятен для далёких billboard-плоскостей. */
+function cloudTexture() {
+  const canvas = document.createElement("canvas");
+  canvas.width = 256;
+  canvas.height = 128;
+  const g = canvas.getContext("2d")!;
+  const random = rng(61);
+  for (let i = 0; i < 14; i += 1) {
+    const x = 30 + random() * 196;
+    const y = 42 + random() * 44;
+    const r = 18 + random() * 30;
+    const grad = g.createRadialGradient(x, y, 0, x, y, r);
+    grad.addColorStop(0, "rgba(255,255,255,0.85)");
+    grad.addColorStop(1, "rgba(255,255,255,0)");
+    g.fillStyle = grad;
+    g.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
   return texture;
 }
 
@@ -326,7 +426,7 @@ function District({ quality }: { quality: Quality }) {
       }
     }
     for (let i = 0; i < 12; i += 1) car(-280 + i * 48 + random() * 10, i % 2 ? 64.5 : 71.5, 0);
-    for (let i = 0; i < 6; i += 1) car(i % 2 ? -102.5 : -97.5, -60 + i * 55 + random() * 10, Math.PI / 2);
+    // боковая улица оставлена движению (см. Traffic)
     // Vegetation: round deciduous and conical trees, bushes; colour varies per instance.
     const trunks: THREE.Matrix4[] = [];
     const crowns: THREE.Matrix4[] = [];
@@ -677,6 +777,7 @@ function Details({ blocks, quality }: { blocks: BlockInfo[]; quality: Quality })
     const rails: THREE.Matrix4[] = [];
     const fins: THREE.Matrix4[] = [];
     const parapets: THREE.Matrix4[] = [];
+    const cornices: THREE.Matrix4[] = [];
     const plant: THREE.Matrix4[] = [];
     const random = rng(5);
     for (const block of blocks) {
@@ -702,22 +803,29 @@ function Details({ blocks, quality }: { blocks: BlockInfo[]; quality: Quality })
       parapets.push(m4(block.x, top + 0.55, block.z - TOWER_D / 2 + 0.15, TOWER_W, 1.1, 0.3));
       parapets.push(m4(block.x + TOWER_W / 2 - 0.15, top + 0.55, block.z, 0.3, 1.1, TOWER_D));
       parapets.push(m4(block.x - TOWER_W / 2 + 0.15, top + 0.55, block.z, 0.3, 1.1, TOWER_D));
+      // white cornice band under the parapet, as on the renders
+      cornices.push(m4(block.x, top + 0.06, block.z, TOWER_W + 0.7, 0.4, TOWER_D + 0.7));
       for (let i = 0; i < 4; i += 1) plant.push(m4(block.x - 8 + random() * 16, top + 3.6, block.z - 5 + random() * 10, 1.6 + random(), 1.2, 1.6 + random()));
     }
-    // Podium: roof parapet line and entrance canopies on the street and courtyard sides.
+    // Podium: у каждого блока два настоящих подъезда - со стороны улицы и двора; у блока Б - парадный вход.
     const canopies: THREE.Matrix4[] = [];
-    for (const x of [-60, -30, 0, 30, 60]) canopies.push(m4(x, 4.7, 50.8, x === 0 ? 14 : 6, 0.3, 2.6));
-    for (const x of [-30, 30]) canopies.push(m4(x, 4.7, -50.8, 6, 0.3, 2.6));
-    canopies.push(m4(0, 7.2, 50.6, 16, 0.4, 3));
-    const posts: THREE.Matrix4[] = [m4(-7.5, 3.6, 51.9, 0.3, 7.2, 0.3), m4(7.5, 3.6, 51.9, 0.3, 7.2, 0.3)];
-    return { slabs, rails, fins, parapets, plant, canopies, posts, unit: new THREE.BoxGeometry(1, 1, 1) };
+    const doors: THREE.Matrix4[] = [];
+    for (const block of blocks) {
+      for (const side of [1, -1]) {
+        canopies.push(m4(block.x, 4.7, side * 50.8, block.x === 0 && side === 1 ? 9 : 5, 0.3, 2.6));
+        doors.push(m4(block.x, 2.2, side * 49.85, 3.2, 4.4, 0.55));
+      }
+    }
+    canopies.push(m4(0, 7.1, 50.5, 12, 0.4, 3));
+    const posts: THREE.Matrix4[] = [m4(-5.4, 3.6, 51.8, 0.3, 7.2, 0.3), m4(5.4, 3.6, 51.8, 0.3, 7.2, 0.3)];
+    return { slabs, rails, fins, parapets, cornices, plant, canopies, doors, posts, unit: new THREE.BoxGeometry(1, 1, 1) };
   }, [blocks, quality]);
   const mats = useMemo(
     () => ({
-      slab: new THREE.MeshStandardMaterial({ color: "#e7e1d6", roughness: 0.85 }),
+      slab: new THREE.MeshStandardMaterial({ color: "#f0ece2", roughness: 0.85 }),
       rail: new THREE.MeshPhysicalMaterial({ color: "#9fb6c6", roughness: 0.05, metalness: 0.1, transparent: true, opacity: 0.45, depthWrite: false }),
-      fin: new THREE.MeshStandardMaterial({ color: "#8b6a4c", roughness: 0.45, metalness: 0.55 }),
-      parapet: new THREE.MeshStandardMaterial({ color: "#d9d3c8", roughness: 0.9 }),
+      fin: new THREE.MeshStandardMaterial({ color: "#8a4535", roughness: 0.9 }),
+      parapet: new THREE.MeshStandardMaterial({ color: "#f4efe4", roughness: 0.9 }),
       plant: new THREE.MeshStandardMaterial({ color: "#9aa2aa", roughness: 0.6, metalness: 0.4 }),
       canopy: new THREE.MeshStandardMaterial({ color: "#3b4148", roughness: 0.4, metalness: 0.6 }),
     }),
@@ -729,8 +837,10 @@ function Details({ blocks, quality }: { blocks: BlockInfo[]; quality: Quality })
       <Instanced geometry={data.unit} material={mats.rail} matrices={data.rails} cast={false} />
       <Instanced geometry={data.unit} material={mats.fin} matrices={data.fins} receive />
       <Instanced geometry={data.unit} material={mats.parapet} matrices={data.parapets} receive />
+      <Instanced geometry={data.unit} material={mats.parapet} matrices={data.cornices} receive />
       <Instanced geometry={data.unit} material={mats.plant} matrices={data.plant} receive />
       <Instanced geometry={data.unit} material={mats.canopy} matrices={data.canopies} receive />
+      <Instanced geometry={data.unit} material={mats.canopy} matrices={data.doors} receive />
       <Instanced geometry={data.unit} material={mats.canopy} matrices={data.posts} />
     </group>
   );
@@ -747,6 +857,10 @@ function Complex({
   onSelect,
   onFloor,
   labels,
+  shopHovered,
+  onShop,
+  onShopHover,
+  shopFree,
 }: {
   blocks: BlockInfo[];
   hovered: string | null;
@@ -757,6 +871,10 @@ function Complex({
   onSelect: (id: string) => void;
   onFloor: (blockId: string, floor: number) => void;
   labels: boolean;
+  shopHovered: string | null;
+  onShop: (blockId: string) => void;
+  onShopHover: (id: string | null) => void;
+  shopFree: (blockId: string) => number;
 }) {
   const [hoverFloor, setHoverFloor] = useState<string | null>(null);
   const shared = useMemo(() => {
@@ -766,7 +884,7 @@ function Complex({
     return { wall, roof, materials: [wall, wall, roof, roof, wall, wall] };
   }, []);
   const glass = useMemo(() => new THREE.MeshPhysicalMaterial({ color: "#3d5568", roughness: 0.06, metalness: 0.35, envMapIntensity: 1.5, clearcoat: 0.6, emissive: new THREE.Color("#ffcf8f"), emissiveIntensity: 0 }), []);
-  const stone = useMemo(() => new THREE.MeshStandardMaterial({ map: noiseTexture("#ece6dc", 12, 33, 6, 800), roughness: 0.9 }), []);
+  const stone = useMemo(() => new THREE.MeshStandardMaterial({ map: noiseTexture("#efe8d9", 12, 33, 6, 800), roughness: 0.9 }), []);
 
   useFrame(() => {
     shared.wall.emissiveIntensity = LIGHT.windows;
@@ -884,20 +1002,698 @@ function Complex({
                 })
               : null}
             {labels ? (
-              <Html position={[0, height + 6, 0]} center zIndexRange={[20, 0]}>
-                <button
-                  type="button"
-                  onClick={() => onSelect(block.id)}
-                  className={`whitespace-nowrap border px-2 py-1 text-[12px] font-medium shadow-sm ${isSelected ? "border-navy bg-navy text-white" : "border-line bg-surface text-ink"}`}
-                  style={{ borderRadius: 6 }}
-                >
-                  Блок {block.letter}
-                </button>
-              </Html>
+              <TwinHtml
+                kind="button"
+                position={[0, height + 6, 0]}
+                z={20}
+                text={`Блок ${block.letter}`}
+                onClick={() => onSelect(block.id)}
+                className={`whitespace-nowrap border px-2 py-1 text-[12px] font-medium shadow-sm ${isSelected ? "border-navy bg-navy text-white" : "border-line bg-surface text-ink"}`}
+                style={{ borderRadius: 6 }}
+              />
             ) : null}
           </group>
         );
       })}
+      {/* Торговые витрины подиума: прозрачные зоны-ловушки над уличной/дворовой гранью каждого блока */}
+      {blocks.map((block) => {
+        const faceZ = block.z > 0 ? 50.6 : -50.6;
+        const isShopHover = shopHovered === block.id;
+        return (
+          <group key={`shop-${block.id}`}>
+            <mesh
+              position={[block.x, 2.2, faceZ]}
+              onPointerOver={(event: ThreeEvent<PointerEvent>) => {
+                event.stopPropagation();
+                onShopHover(block.id);
+              }}
+              onPointerOut={() => onShopHover(null)}
+              onClick={(event: ThreeEvent<MouseEvent>) => {
+                event.stopPropagation();
+                if (event.delta > 6) return;
+                onShop(block.id);
+              }}
+            >
+              <boxGeometry args={[36, 4.4, 1.8]} />
+              <meshBasicMaterial color="#2b5ed3" transparent opacity={isShopHover ? 0.18 : 0} depthWrite={false} />
+            </mesh>
+            {isShopHover ? (
+              <TwinHtml
+                kind="span"
+                position={[block.x, 6.6, faceZ]}
+                z={25}
+                interactive={false}
+                text={`Коммерция · свободно ${shopFree(block.id)}`}
+                className="pointer-events-none whitespace-nowrap border border-line bg-surface/95 px-1.5 py-0.5 text-[11px] text-secondary shadow-sm backdrop-blur-sm"
+                style={{ borderRadius: 4 }}
+              />
+            ) : null}
+          </group>
+        );
+      })}
+    </group>
+  );
+}
+
+/* ---------- floor interior: a floating plate with a schematic apartment plan ---------- */
+
+const CORE_W = 6.6;
+
+type FlatCell = { unit: Unit; x0: number; x1: number; z0: number; z1: number; east?: boolean };
+
+/** Schematic plan of one floor: entrance 1 on the west half, entrance 2 on the east half, core between them.
+ *  Cell width follows the flat area, so the plate reads like a plan although it is not an architectural drawing. */
+function floorCells(units: Unit[]): FlatCell[] {
+  const cells: FlatCell[] = [];
+  for (let entrance = 1; entrance <= 2; entrance += 1) {
+    const list = units.filter((unit) => unit.entrance === entrance).sort((a, b) => b.areaSqm - a.areaSqm);
+    if (!list.length) continue;
+    const x0 = entrance === 1 ? -TOWER_W / 2 + 0.25 : CORE_W / 2 + 0.25;
+    const x1 = entrance === 1 ? -CORE_W / 2 - 0.25 : TOWER_W / 2 - 0.25;
+    const span = x1 - x0;
+    const row = (flats: Unit[], z0: number, z1: number) => {
+      const total = flats.reduce((sum, unit) => sum + unit.areaSqm, 0) || 1;
+      let cursor = x0;
+      const strip: FlatCell[] = flats.map((unit) => {
+        const width = (unit.areaSqm / total) * span;
+        const cell = { unit, x0: cursor, x1: cursor + width, z0, z1 };
+        cursor += width;
+        return cell;
+      });
+      if (strip.length) strip[strip.length - 1].east = true;
+      cells.push(...strip);
+    };
+    const half = Math.ceil(list.length / 2);
+    row(list.slice(0, half), 0.25, TOWER_D / 2 - 0.25); // the bigger flats face the street
+    if (list.length > half) row(list.slice(half), -TOWER_D / 2 + 0.25, -0.25);
+  }
+  return cells;
+}
+
+/** Схема торгового помещения в чертёжном стиле. Чертежей коммерции на amar.tj нет, поэтому пропорции
+ *  считаем сами: глубина витрины 6,8 м, ширина = площадь / глубина, с/у и подсобка у входной стены. */
+function ShopPlan({ unit }: { unit: Unit }) {
+  const depth = 6.8;
+  const width = Math.max(unit.areaSqm / depth, 5);
+  const scale = 260 / Math.max(width, 12);
+  const W = Math.round(width * scale);
+  const D = Math.round(depth * scale);
+  const wcW = Math.round(1.9 * scale);
+  const wcH = Math.round(2.4 * scale);
+  const stW = Math.round(2.5 * scale);
+  const door = Math.round(1.3 * scale);
+  const label = Math.min(9, Math.max(6.5, scale));
+  return (
+    <svg viewBox={`-3 -12 ${W + 6} ${D + 20}`} className="w-full bg-white" style={{ borderRadius: 4 }} role="img" aria-label={`Схема ${unit.unitNumber}`}>
+      <rect x={0} y={0} width={W} height={D} fill="#ffffff" stroke="#2c3138" strokeWidth={2.4} />
+      <rect x={0} y={0} width={wcW} height={wcH} fill="#eef1f4" stroke="#5b6470" strokeWidth={1.2} />
+      <rect x={wcW} y={0} width={stW} height={wcH} fill="#f4f1ea" stroke="#5b6470" strokeWidth={1.2} />
+      <text x={wcW / 2} y={wcH / 2 + 2} fontSize={label} textAnchor="middle" fill="#5b6470">с/у</text>
+      <text x={wcW + stW / 2} y={wcH / 2 + 2} fontSize={label} textAnchor="middle" fill="#5b6470">подсоб.</text>
+      {/* витрина вдоль улицы (нижняя грань) с разрывом под вход */}
+      <rect x={wcW + stW + 4} y={D - 5} width={Math.max(W - wcW - stW - 4 - door - 6, 6)} height={5} fill="#8fa5b8" opacity={0.85} />
+      <line x1={0} y1={D} x2={W} y2={D} stroke="#2b5ed3" strokeWidth={2} />
+      <line x1={W - door} y1={D} x2={W} y2={D} stroke="#ffffff" strokeWidth={3.6} />
+      <path d={`M ${W - door} ${D} A ${door} ${door} 0 0 1 ${W - door} ${D - door}`} fill="none" stroke="#9aa2ad" strokeWidth={0.9} strokeDasharray="3 2" />
+      <text x={W / 2} y={D / 2} fontSize={Math.max(9, label + 1)} textAnchor="middle" fill="#2c3138">
+        торговый зал ≈ {formatArea(Math.max(unit.areaSqm - 10.5, 5))}
+      </text>
+      <text x={W / 2} y={D + 12} fontSize={9} textAnchor="middle" fill="#5b6470">
+        ≈ {width.toFixed(1).replace(".", ",")} × 6,8 м · витрина на улицу
+      </text>
+      <text x={W / 2} y={-4} fontSize={10} textAnchor="middle" fill="#2c3138" fontWeight="600">
+        {unit.unitNumber} · {formatArea(unit.areaSqm)}
+      </text>
+    </svg>
+  );
+}
+
+function ShopPlanPreview({ unit }: { unit: Unit | null }) {
+  if (!unit) {
+    return (
+      <div className="mt-2 border border-line bg-canvas px-1 py-4 text-center text-[11px] text-muted" style={{ borderRadius: 6 }}>
+        Наведите на помещение - покажем его схему
+      </div>
+    );
+  }
+  return (
+    <div className="mt-2 border border-line bg-canvas p-1.5" style={{ borderRadius: 6 }}>
+      <ShopPlan unit={unit} />
+      <div className="mt-1 text-[11px] text-secondary">Схема {unit.unitNumber} · витрина · 1 этаж · пропорции по площади (чертежей коммерции на amar.tj нет)</div>
+    </div>
+  );
+}
+
+/** Показывает чертёж выбранной квартиры (наведение на плите или в списке). Файлы лежат в twin-private/plans. */
+function PlanPreview({ unit }: { unit: Unit | null }) {
+  const [failed, setFailed] = useState<Record<string, boolean>>({});
+  const file = unit ? PLAN_IMG[unit.areaSqm] : undefined;
+  const src = file ? `/twin-private/plans/${file}` : null;
+  if (!unit || !src || failed[src]) {
+    return (
+      <div className="mt-2 border border-line bg-canvas px-1 py-4 text-center text-[11px] text-muted" style={{ borderRadius: 6 }}>
+        Наведите на квартиру - покажем её чертёж с amar.tj
+      </div>
+    );
+  }
+  return (
+    <div className="mt-2 border border-line bg-canvas p-1.5" style={{ borderRadius: 6 }}>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={src} alt={`Чертёж кв. ${unit.unitNumber}`} className="w-full bg-white object-contain" style={{ borderRadius: 4 }} onError={() => setFailed((list) => ({ ...list, [src]: true }))} />
+      <div className="mt-1 text-[11px] text-secondary">
+        Чертёж застройщика · кв. {unit.unitNumber} · {formatArea(unit.areaSqm)}
+      </div>
+    </div>
+  );
+}
+
+function parquetTexture() {
+  const canvas = document.createElement("canvas");
+  canvas.width = 128;
+  canvas.height = 128;
+  const g = canvas.getContext("2d")!;
+  const random = rng(17);
+  for (let row = 0; row < 8; row += 1) {
+    const offset = (row % 2) * 22;
+    for (let x = -44; x < 128; x += 44) {
+      g.fillStyle = ["#c9a06a", "#bd9260", "#d2a874"][Math.floor(random() * 3)];
+      g.fillRect(x + offset, row * 16, 42, 15);
+    }
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+  texture.repeat.set(7, 5);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 4;
+  return texture;
+}
+
+/** Керамическая плитка для прихожих, мокрых зон и лоджий. */
+function tileTexture(base: string, seed: number) {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 128;
+  const g = canvas.getContext("2d")!;
+  g.fillStyle = base;
+  g.fillRect(0, 0, 128, 128);
+  g.strokeStyle = "rgba(120,115,105,0.35)";
+  g.lineWidth = 2;
+  for (let i = 0; i <= 128; i += 32) {
+    g.beginPath();
+    g.moveTo(i, 0);
+    g.lineTo(i, 128);
+    g.stroke();
+    g.beginPath();
+    g.moveTo(0, i);
+    g.lineTo(128, i);
+    g.stroke();
+  }
+  const random = rng(seed);
+  for (let i = 0; i < 240; i += 1) {
+    g.fillStyle = random() < 0.5 ? "rgba(255,255,255,0.05)" : "rgba(105,100,92,0.05)";
+    g.fillRect(random() * 128, random() * 128, 3, 3);
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 4;
+  return texture;
+}
+
+type RoomKind = "hall" | "bath" | "wc" | "store" | "living" | "bed" | "loggia";
+type FlatRoom = { kind: RoomKind; x0: number; x1: number; z0: number; z1: number };
+
+/** Зонирование квартиры по чертежам застройщика (amar.tj): прихожая у входа, рядом мокрая группа
+ *  (ванная, с/у, кладовая/постирочная), дальше кухня-гостиная-столовая, у фасада спальни
+ *  (по числу комнат), за фасадной стеной лоджия. Ориентация: v=0 у подъездного коридора, v=1 у фасада. */
+function flatLayout(cell: FlatCell) {
+  const front = cell.z0 >= 0;
+  const w = cell.x1 - cell.x0;
+  const corridorZ = front ? cell.z0 : cell.z1;
+  const facadeZ = front ? cell.z1 - 0.68 : cell.z0 + 0.68;
+  const at = (share: number) => corridorZ + (facadeZ - corridorZ) * share;
+  const side = cell.x0 < 0 ? 1 : -1; // мокрая группа со стороны ядра
+  const wetW = Math.min(w * 0.44, 2.35);
+  const wetX0 = side > 0 ? cell.x0 : cell.x1 - wetW;
+  const wetX1 = side > 0 ? cell.x0 + wetW : cell.x1;
+  const rooms: FlatRoom[] = [];
+  const rect = (kind: RoomKind, xa: number, xb: number, za: number, zb: number) =>
+    rooms.push({ kind, x0: Math.min(xa, xb), x1: Math.max(xa, xb), z0: Math.min(za, zb), z1: Math.max(za, zb) });
+  rect("hall", cell.x0, cell.x1, at(0), at(0.13));
+  rect("hall", wetX1, side > 0 ? cell.x1 : cell.x0, at(0.13), at(0.46)); // коридор к гостиной
+  const wetMidX = wetX0 + (wetX1 - wetX0) * 0.55;
+  rect("bath", wetX0, wetMidX, at(0.13), at(0.46));
+  rect("wc", wetMidX, wetX1, at(0.13), at(0.28));
+  rect("store", wetMidX, wetX1, at(0.28), at(0.46));
+  rect("living", cell.x0, cell.x1, at(0.46), at(0.67));
+  const beds: { x0: number; x1: number }[] = [];
+  for (let i = 0; i < cell.unit.rooms; i += 1) {
+    const bx0 = cell.x0 + (w * i) / cell.unit.rooms;
+    const bx1 = cell.x0 + (w * (i + 1)) / cell.unit.rooms;
+    beds.push({ x0: bx0, x1: bx1 });
+    rect(i === 0 ? "bed" : "bed", bx0, bx1, at(0.67), at(1));
+  }
+  rect("loggia", cell.x0 + 0.08, cell.x1 - 0.08, facadeZ, front ? cell.z1 : cell.z0);
+  return { rooms, front, facadeZ, corridorZ, at, side, wetX0, wetX1, beds, hallX: (wetX0 + cell.x1) / 2 };
+}
+
+/** Стена вдоль оси X с дверными проёмами (gaps - координаты [от, до] по X). */
+function WallX({ z, a, b, h, t, mat, gaps = [] }: { z: number; a: number; b: number; h: number; t: number; mat: THREE.Material; gaps?: [number, number][] }) {
+  const start0 = Math.min(a, b);
+  const end = Math.max(a, b);
+  const segs: [number, number][] = [];
+  let cursor = start0;
+  for (const [gs, ge] of [...gaps].sort((g1, g2) => g1[0] - g2[0])) {
+    if (gs > cursor) segs.push([cursor, Math.min(gs, end)]);
+    cursor = Math.max(cursor, ge);
+  }
+  if (cursor < end) segs.push([cursor, end]);
+  return (
+    <>
+      {segs.map(([s, e], index) => (
+        <mesh key={index} position={[(s + e) / 2, 0.015 + h / 2, z]} material={mat} castShadow receiveShadow>
+          <boxGeometry args={[e - s, h, t]} />
+        </mesh>
+      ))}
+    </>
+  );
+}
+
+/** Стена вдоль оси Z с проёмами (gaps - координаты [от, до] по Z). */
+function WallZ({ x, a, b, h, t, mat, gaps = [] }: { x: number; a: number; b: number; h: number; t: number; mat: THREE.Material; gaps?: [number, number][] }) {
+  const start0 = Math.min(a, b);
+  const end = Math.max(a, b);
+  const segs: [number, number][] = [];
+  let cursor = start0;
+  for (const [gs, ge] of [...gaps].sort((g1, g2) => g1[0] - g2[0])) {
+    if (gs > cursor) segs.push([cursor, Math.min(gs, end)]);
+    cursor = Math.max(cursor, ge);
+  }
+  if (cursor < end) segs.push([cursor, end]);
+  return (
+    <>
+      {segs.map(([s, e], index) => (
+        <mesh key={index} position={[x, 0.015 + h / 2, (s + e) / 2]} material={mat} castShadow receiveShadow>
+          <boxGeometry args={[t, h, e - s]} />
+        </mesh>
+      ))}
+    </>
+  );
+}
+
+/** Низкий бокс мебели на полу квартиры (пол - уровень 0.04). */
+function Box({ x, z, w, h, d, mat, ry = 0 }: { x: number; z: number; w: number; h: number; d: number; mat: THREE.Material; ry?: number }) {
+  return (
+    <mesh position={[x, 0.04 + h / 2, z]} rotation-y={ry} material={mat} castShadow>
+      <boxGeometry args={[w, h, d]} />
+    </mesh>
+  );
+}
+
+const ROOM_NAME: Record<RoomKind, string> = { hall: "прихожая", bath: "ванная", wc: "с/у", store: "кладовая", living: "кухня-гостиная", bed: "спальня", loggia: "лоджия" };
+
+/** Квартира целиком: стены по контуру и внутри, полы по зонам, мебель и сантехника по чертежам. */
+function FlatPlan({
+  cell,
+  east,
+  wallMat,
+  mats,
+  detailed,
+  hovered,
+  onHover,
+  onUnit,
+}: {
+  cell: FlatCell;
+  east: boolean;
+  wallMat: THREE.Material;
+  mats: FloorMats;
+  detailed: boolean;
+  hovered: boolean;
+  onHover: (id: string | null) => void;
+  onUnit: (id: string) => void;
+}) {
+  const layout = useMemo(() => flatLayout(cell), [cell]);
+  const { rooms, front, facadeZ, corridorZ, at, side, wetX0, wetX1, beds, hallX } = layout;
+  const unit = cell.unit;
+  const w = cell.x1 - cell.x0;
+  const t = 0.14;
+  const hWall = 1.05;
+  const hPart = 0.55;
+  const centerZ = (cell.z0 + cell.z1) / 2;
+  // Пульсация подсветки при наведении - живой отклик, как на премиум-витринах.
+  const pulse = useRef<THREE.MeshBasicMaterial>(null);
+  useFrame((state) => {
+    if (pulse.current && hovered) pulse.current.opacity = 0.13 + Math.sin(state.clock.elapsedTime * 3) * 0.07;
+  });
+  const roomMat: Record<RoomKind, THREE.Material> = { hall: mats.tile, bath: mats.tileWet, wc: mats.tileWet, store: mats.tile, living: mats.parquet, bed: mats.parquet, loggia: mats.tile };
+  const cellArea = (cell.x1 - cell.x0) * (cell.z1 - cell.z0) || 1;
+  const bedGaps: [number, number][] = beds.map((bed) => [bed.x0 + (bed.x1 - bed.x0) * 0.3, bed.x0 + (bed.x1 - bed.x0) * 0.8]);
+  return (
+    <group>
+      {/* полы по зонам */}
+      {rooms.map((room, index) => (
+        <mesh key={`f${index}`} position={[(room.x0 + room.x1) / 2, 0.031, (room.z0 + room.z1) / 2]} rotation-x={-Math.PI / 2} receiveShadow material={roomMat[room.kind]}>
+          <planeGeometry args={[room.x1 - room.x0 - 0.06, room.z1 - room.z0 - 0.06]} />
+        </mesh>
+      ))}
+      {/* контур: статусные стены; со стороны коридора - проём входной двери */}
+      <WallZ x={cell.x0 + t / 2} a={cell.z0} b={cell.z1} h={hWall} t={t} mat={wallMat} />
+      {east ? <WallZ x={cell.x1 - t / 2} a={cell.z0} b={cell.z1} h={hWall} t={t} mat={wallMat} /> : null}
+      <WallX z={corridorZ + (front ? t / 2 : -t / 2)} a={cell.x0} b={cell.x1} h={hWall} t={t} mat={wallMat} gaps={[[hallX - 0.5, hallX + 0.5]]} />
+      <WallX z={facadeZ} a={cell.x0} b={cell.x1} h={hWall} t={t} mat={wallMat} gaps={bedGaps} />
+      {/* французские остеклённые двери в лоджию */}
+      {beds.map((bed, index) => {
+        const cx = (bed.x0 + bed.x1) / 2;
+        return (
+          <mesh key={`g${index}`} position={[cx, 0.6, facadeZ]} material={mats.glass}>
+            <boxGeometry args={[Math.min(bed.x1 - bed.x0 - 0.5, 1.35), 0.9, 0.05]} />
+          </mesh>
+        );
+      })}
+      {/* межкомнатные: коридор/гостиная, мокрая колонна, спальни */}
+      <WallX z={at(0.46)} a={cell.x0} b={cell.x1} h={hPart} t={0.09} mat={mats.partition} gaps={[[side > 0 ? wetX1 : cell.x0, (side > 0 ? wetX1 : cell.x0) + 0.9]]} />
+      <WallZ x={side > 0 ? wetX1 : wetX0} a={at(0.13)} b={at(0.46)} h={hPart} t={0.09} mat={mats.partition} gaps={[[at(0.16), at(0.16) + 0.75]]} />
+      <WallZ x={wetX0 + (wetX1 - wetX0) * 0.55} a={at(0.13)} b={at(0.46)} h={hPart} t={0.09} mat={mats.partition} />
+      <WallX z={at(0.28)} a={wetX0 + (wetX1 - wetX0) * 0.55} b={wetX1} h={hPart} t={0.09} mat={mats.partition} />
+      <WallX z={at(0.67)} a={cell.x0} b={cell.x1} h={hPart} t={0.09} mat={mats.partition} gaps={bedGaps.map(([a, b]) => [a + 0.1, b - 0.1])} />
+      {beds.slice(1).map((bed, index) => (
+        <WallZ key={`bw${index}`} x={bed.x0} a={at(0.67)} b={at(1)} h={hPart} t={0.09} mat={mats.partition} />
+      ))}
+      {/* входная дверь (бронзовая створка) */}
+      <mesh position={[side > 0 ? hallX - 0.45 : hallX + 0.45, 0.42, corridorZ + (front ? 0.06 : -0.06)]} rotation-y={front ? -0.7 : 0.7} material={mats.door} castShadow>
+        <boxGeometry args={[0.05, 0.8, 0.9]} />
+      </mesh>
+      {detailed
+        ? rooms.map((room, index) => {
+            const rw = room.x1 - room.x0;
+            const rd = room.z1 - room.z0;
+            const cx = (room.x0 + room.x1) / 2;
+            const cz = (room.z0 + room.z1) / 2;
+            const facadeEdge = front ? room.z1 : room.z0;
+            const corridorEdge = front ? room.z0 : room.z1;
+            const dirSign = front ? 1 : -1;
+            if (room.kind === "bed") {
+              const bw = Math.min(rw - 0.7, 1.65);
+              return (
+                <group key={`u${index}`}>
+                  <Box x={cx} z={facadeEdge - dirSign * 1.15} w={bw} h={0.42} d={2.0} mat={mats.wood} />
+                  <Box x={cx - bw * 0.22} z={facadeEdge - dirSign * 0.22} w={bw * 0.36} h={0.14} d={0.34} mat={mats.sheet} />
+                  <Box x={cx + bw * 0.22} z={facadeEdge - dirSign * 0.22} w={bw * 0.36} h={0.14} d={0.34} mat={mats.sheet} />
+                  <Box x={side > 0 ? room.x1 - 0.32 : room.x0 + 0.32} z={corridorEdge + dirSign * 0.85} w={0.58} h={0.95} d={Math.min(rw - 0.4, 1.7)} mat={mats.wood} />
+                  {unit.rooms === 1 ? <Box x={cx} z={corridorEdge + dirSign * 1.6} w={1.5} h={0.4} d={0.75} mat={mats.fabric} /> : null}
+                </group>
+              );
+            }
+            if (room.kind === "living") {
+              const counterLen = Math.min(rd - 1.4, 2.6);
+              return (
+                <group key={`u${index}`}>
+                  <Box x={side > 0 ? room.x0 + 0.33 : room.x1 - 0.33} z={corridorEdge + dirSign * (0.7 + counterLen / 2)} w={0.62} h={0.92} d={counterLen} mat={mats.wood} />
+                  <Box x={side > 0 ? room.x0 + 0.33 : room.x1 - 0.33} z={corridorEdge + dirSign * 0.95} w={0.4} h={0.05} d={0.5} mat={mats.dark} />
+                  <Box x={side > 0 ? room.x0 + 0.33 : room.x1 - 0.33} z={corridorEdge + dirSign * 1.6} w={0.4} h={0.05} d={0.5} mat={mats.dark} />
+                  <Box x={side > 0 ? room.x0 + 0.36 : room.x1 - 0.36} z={corridorEdge + dirSign * (0.7 + counterLen - 0.35)} w={0.68} h={1.3} d={0.7} mat={mats.metal} />
+                  <Box x={cx} z={cz + dirSign * 0.3} w={Math.min(rw - 0.8, 1.15)} h={0.74} d={0.75} mat={mats.wood} />
+                  {[-0.75, 0.75].map((off) => (
+                    <Box key={off} x={cx + off} z={cz + dirSign * 0.3 + dirSign * 0.62} w={0.42} h={0.46} d={0.42} mat={mats.fabric} />
+                  ))}
+                  <Box x={cx + (side > 0 ? -0.9 : 0.9)} z={facadeEdge - dirSign * 0.65} w={Math.min(rw - 1.2, 1.9)} h={0.45} d={0.85} mat={mats.fabric} />
+                  <Box x={cx + (side > 0 ? -0.9 : 0.9)} z={facadeEdge - dirSign * 0.65} w={Math.min(rw - 1.2, 1.9)} h={0.5} d={0.22} mat={mats.fabric} />
+                  <mesh position={[cx, 0.045, facadeEdge - dirSign * 1.35]} rotation-x={-Math.PI / 2} material={mats.rug}>
+                    <planeGeometry args={[Math.min(rw - 0.6, 2.2), 1.1]} />
+                  </mesh>
+                </group>
+              );
+            }
+            if (room.kind === "bath") {
+              return (
+                <group key={`u${index}`}>
+                  <Box x={cx} z={corridorEdge + dirSign * (rd / 2)} w={0.78} h={0.55} d={Math.min(rd - 0.5, 1.7)} mat={mats.white} />
+                  <Box x={side > 0 ? room.x1 - 0.35 : room.x0 + 0.35} z={facadeEdge - dirSign * 0.35} w={0.55} h={0.82} d={0.42} mat={mats.white} />
+                  {unit.rooms >= 2 ? <Box x={side > 0 ? room.x1 - 0.36 : room.x0 + 0.36} z={facadeEdge - dirSign * 1.05} w={0.6} h={0.62} d={0.6} mat={mats.metal} /> : null}
+                </group>
+              );
+            }
+            if (room.kind === "wc") {
+              return (
+                <group key={`u${index}`}>
+                  <Box x={cx} z={corridorEdge + dirSign * 0.45} w={0.4} h={0.42} d={0.62} mat={mats.white} />
+                  <Box x={cx} z={corridorEdge + dirSign * 0.18} w={0.42} h={0.5} d={0.2} mat={mats.white} />
+                  <Box x={side > 0 ? room.x1 - 0.3 : room.x0 + 0.3} z={facadeEdge - dirSign * 0.32} w={0.45} h={0.78} d={0.38} mat={mats.white} />
+                </group>
+              );
+            }
+            if (room.kind === "store") {
+              return (
+                <group key={`u${index}`}>
+                  <Box x={cx} z={corridorEdge + dirSign * 0.4} w={rw - 0.35} h={0.5} d={0.55} mat={mats.wood} />
+                  <Box x={cx} z={facadeEdge - dirSign * 0.4} w={rw - 0.35} h={1.1} d={0.55} mat={mats.wood} />
+                </group>
+              );
+            }
+            if (room.kind === "hall" && rd > 0.5) {
+              return (
+                <group key={`u${index}`}>
+                  <Box x={side > 0 ? room.x1 - 0.32 : room.x0 + 0.32} z={cz} w={0.58} h={1.0} d={Math.min(rd - 0.5, 1.6)} mat={mats.wood} />
+                </group>
+              );
+            }
+            if (room.kind === "loggia") {
+              return (
+                <group key={`u${index}`}>
+                  <Box x={room.x0 + 0.45} z={cz} w={0.45} h={0.45} d={0.45} mat={mats.plant} />
+                  <Box x={room.x1 - 0.45} z={cz} w={0.45} h={0.45} d={0.45} mat={mats.plant} />
+                  {unit.rooms >= 2 ? <Box x={cx} z={cz} w={1.2} h={0.4} d={0.55} mat={mats.fabric} /> : null}
+                </group>
+              );
+            }
+            return null;
+          })
+        : null}
+      {hovered
+        ? rooms.map((room, index) => {
+            if (room.kind === "hall" && index > 0) return null; // одна подпись прихожей
+            const area = ((room.x1 - room.x0) * (room.z1 - room.z0) * unit.areaSqm) / cellArea;
+            return (
+              <TwinHtml
+                key={`l${index}`}
+                kind="span"
+                position={[(room.x0 + room.x1) / 2, 0.9, (room.z0 + room.z1) / 2]}
+                z={38}
+                interactive={false}
+                text={`${ROOM_NAME[room.kind]} · ${formatArea(area)}`}
+                className="pointer-events-none whitespace-nowrap border border-line bg-surface/95 px-1 py-0.5 text-[10px] text-secondary shadow-sm backdrop-blur-sm"
+                style={{ borderRadius: 4 }}
+              />
+            );
+          })
+        : null}
+      {/* подсветка квартиры и невидимая плоскость-ловушка наведения */}
+      {hovered ? (
+        <mesh position={[(cell.x0 + cell.x1) / 2, 0.62, centerZ]}>
+          <boxGeometry args={[w + 0.12, 1.25, cell.z1 - cell.z0 + 0.12]} />
+          <meshBasicMaterial ref={pulse} color={TINT[unit.status]} transparent opacity={0.2} depthWrite={false} />
+        </mesh>
+      ) : null}
+      <mesh
+        position={[(cell.x0 + cell.x1) / 2, 1.35, centerZ]}
+        onPointerOver={(event: ThreeEvent<PointerEvent>) => {
+          event.stopPropagation();
+          onHover(unit.id);
+        }}
+        onPointerOut={() => onHover(null)}
+        onClick={(event: ThreeEvent<MouseEvent>) => {
+          event.stopPropagation();
+          if (event.delta > 6) return;
+          onUnit(unit.id);
+        }}
+      >
+        <boxGeometry args={[w - 0.3, 0.04, cell.z1 - cell.z0 - 0.3]} />
+        <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+      </mesh>
+      <TwinHtml
+        kind="button"
+        position={[(cell.x0 + cell.x1) / 2, 1.78, centerZ]}
+        z={35}
+        text={`кв. ${unit.unitNumber} · ${unit.rooms} комн. · ${formatArea(unit.areaSqm)}`}
+        onClick={() => onUnit(unit.id)}
+        onEnter={() => onHover(unit.id)}
+        onLeave={() => onHover(null)}
+        className="whitespace-nowrap border px-1.5 py-0.5 text-[11px] font-medium shadow-sm"
+        style={{ borderRadius: 6, borderColor: TINT[unit.status], background: hovered ? TINT[unit.status] : "rgba(255,255,255,0.94)", color: hovered ? "#ffffff" : "#1f2937", backdropFilter: "blur(6px)" }}
+      />
+    </group>
+  );
+}
+
+type FloorMats = {
+  wall: Record<UnitStatus, THREE.MeshStandardMaterial>;
+  partition: THREE.MeshStandardMaterial;
+  parquet: THREE.MeshStandardMaterial;
+  tile: THREE.MeshStandardMaterial;
+  tileWet: THREE.MeshStandardMaterial;
+  glass: THREE.MeshPhysicalMaterial;
+  rail: THREE.MeshPhysicalMaterial;
+  core: THREE.MeshStandardMaterial;
+  door: THREE.MeshStandardMaterial;
+  plate: THREE.MeshStandardMaterial;
+  plateTop: THREE.MeshStandardMaterial;
+  ao: THREE.MeshBasicMaterial;
+  wood: THREE.MeshStandardMaterial;
+  white: THREE.MeshStandardMaterial;
+  fabric: THREE.MeshStandardMaterial;
+  metal: THREE.MeshStandardMaterial;
+  dark: THREE.MeshStandardMaterial;
+  plant: THREE.MeshStandardMaterial;
+  sheet: THREE.MeshStandardMaterial;
+  rug: THREE.MeshStandardMaterial;
+};
+
+function floorMats(): FloorMats {
+  const wall = {} as Record<UnitStatus, THREE.MeshStandardMaterial>;
+  for (const status of RANK) wall[status] = new THREE.MeshStandardMaterial({ color: TINT[status], roughness: 0.7, transparent: true, opacity: 0.92, emissive: TINT[status], emissiveIntensity: 0.06 });
+  return {
+    wall,
+    partition: new THREE.MeshStandardMaterial({ color: "#efe9db", roughness: 0.95 }),
+    parquet: new THREE.MeshStandardMaterial({ map: parquetTexture(), roughness: 0.85 }),
+    tile: new THREE.MeshStandardMaterial({ map: tileTexture("#dcd8cf", 23), roughness: 0.6 }),
+    tileWet: new THREE.MeshStandardMaterial({ map: tileTexture("#cfd8dd", 29), roughness: 0.45 }),
+    glass: new THREE.MeshPhysicalMaterial({ color: "#8fa5b8", roughness: 0.08, metalness: 0.3, transparent: true, opacity: 0.55 }),
+    rail: new THREE.MeshPhysicalMaterial({ color: "#eef2f5", roughness: 0.15, transparent: true, opacity: 0.45, depthWrite: false }),
+    core: new THREE.MeshStandardMaterial({ color: "#e7e0d1", roughness: 0.95 }),
+    door: new THREE.MeshStandardMaterial({ color: "#6b4a35", roughness: 0.5, metalness: 0.35 }),
+    plate: new THREE.MeshStandardMaterial({ color: "#d9d2c3", roughness: 0.9 }),
+    plateTop: new THREE.MeshStandardMaterial({ color: "#e8e2d6", roughness: 0.85 }),
+    ao: new THREE.MeshBasicMaterial({ map: softShadowTexture(), transparent: true, depthWrite: false, opacity: 0.55 }),
+    wood: new THREE.MeshStandardMaterial({ color: "#9a7556", roughness: 0.7 }),
+    white: new THREE.MeshStandardMaterial({ color: "#f4f2ee", roughness: 0.3 }),
+    fabric: new THREE.MeshStandardMaterial({ color: "#8a8578", roughness: 0.95 }),
+    metal: new THREE.MeshStandardMaterial({ color: "#b8bcc2", roughness: 0.3, metalness: 0.7 }),
+    dark: new THREE.MeshStandardMaterial({ color: "#3a3f46", roughness: 0.4 }),
+    plant: new THREE.MeshStandardMaterial({ color: "#5e8a4f", roughness: 0.9 }),
+    sheet: new THREE.MeshStandardMaterial({ color: "#e8e4da", roughness: 0.9 }),
+    rug: new THREE.MeshStandardMaterial({ color: "#b9a58c", roughness: 1 }),
+  };
+}
+
+/** The plate floats above its tower so the tower stays visible; a slim guide post marks the real floor position.
+ *  Внутри - детализированный план этажа: зоны квартир по чертежам застройщика, мебель и сантехника,
+ *  лестничные марши и лифт в ядре (на низком качестве мебель и марши упрощаются). */
+function FloorExplorer({
+  block,
+  floor,
+  units,
+  hoverUnit,
+  onHoverUnit,
+  onUnit,
+  detailed,
+  reduced,
+}: {
+  block: BlockInfo;
+  floor: number;
+  units: Unit[];
+  hoverUnit: string | null;
+  onHoverUnit: (id: string | null) => void;
+  onUnit: (id: string) => void;
+  detailed: boolean;
+  reduced: boolean;
+}) {
+  const cells = useMemo(() => floorCells(units), [units]);
+  const mats = useMemo(() => floorMats(), []);
+  const liftY = PODIUM_H + (block.floors - 2) * FLOOR_H + 8;
+  const wallH = 1.05;
+  const floorYLocal = (floor - 3) * FLOOR_H + FLOOR_H / 2 - liftY; // real floor position relative to the plate
+  // Плавное появление плиты: спуск сверху + масштаб (easeOutCubic), повторяется при смене этажа/блока.
+  const groupRef = useRef<THREE.Group>(null);
+  const liftRef = useRef(liftY);
+  liftRef.current = liftY;
+  const appear = useRef(reduced ? 1 : 0);
+  useEffect(() => {
+    appear.current = reduced ? 1 : 0;
+  }, [floor, block.id, reduced]);
+  useFrame(() => {
+    const group = groupRef.current;
+    if (!group) return;
+    if (appear.current < 1) appear.current = Math.min(1, appear.current + 0.035);
+    const ease = 1 - Math.pow(1 - appear.current, 3);
+    group.position.y = liftRef.current + (1 - ease) * 5;
+    group.scale.setScalar(0.88 + 0.12 * ease);
+  });
+  return (
+    <group ref={groupRef} position={[block.x, liftY, block.z]}>
+      {/* мягкая тень-подложка под плитой */}
+      <mesh rotation-x={-Math.PI / 2} position={[0, -0.55, 0]} raycast={() => null} material={mats.ao}>
+        <planeGeometry args={[TOWER_W + 8, TOWER_D + 8]} />
+      </mesh>
+      {/* plate base */}
+      <mesh position={[0, -0.19, 0]} castShadow receiveShadow material={mats.plate}>
+        <boxGeometry args={[TOWER_W + 0.4, 0.36, TOWER_D + 0.4]} />
+      </mesh>
+      <mesh position={[0, 0.005, 0]} receiveShadow material={mats.plateTop}>
+        <boxGeometry args={[TOWER_W, 0.02, TOWER_D]} />
+      </mesh>
+      {/* коридор этажа (плитка) по обе стороны от ядра */}
+      {[-1, 1].map((dir) => (
+        <mesh key={`cor${dir}`} position={[dir * (CORE_W / 2 + (TOWER_W / 2 - 0.25 - CORE_W / 2) / 2), 0.031, 0]} rotation-x={-Math.PI / 2} receiveShadow material={mats.tile}>
+          <planeGeometry args={[TOWER_W / 2 - 0.25 - CORE_W / 2 - 0.02, 0.46]} />
+        </mesh>
+      ))}
+      {/* guide post down to the real floor of the tower */}
+      <mesh position={[-TOWER_W / 2 - 1.5, floorYLocal / 2 - 0.1, -TOWER_D / 2 - 1.5]}>
+        <boxGeometry args={[0.22, -0.2 - floorYLocal, 0.22]} />
+        <meshBasicMaterial color="#2b5ed3" transparent opacity={0.4} depthWrite={false} />
+      </mesh>
+      {/* ядро: лестничные марши с площадкой, лифт, стояк */}
+      {[-1, 1].map((side) => (
+        <group key={side}>
+          {detailed ? (
+            <>
+              {Array.from({ length: 9 }, (_, step) => (
+                <mesh key={step} position={[side * 2.45, 0.05 + step * 0.082, -3.9 + step * 0.42]} material={mats.core} castShadow>
+                  <boxGeometry args={[1.0, 0.07, 0.4]} />
+                </mesh>
+              ))}
+              <mesh position={[side * 1.9, 0.86, 0.25]} material={mats.core} castShadow receiveShadow>
+                <boxGeometry args={[2.1, 0.12, 1.0]} />
+              </mesh>
+              {Array.from({ length: 7 }, (_, step) => (
+                <mesh key={`b${step}`} position={[side * 1.35, 0.93 + step * 0.075, -0.1 + step * 0.4]} material={mats.core} castShadow>
+                  <boxGeometry args={[1.0, 0.07, 0.38]} />
+                </mesh>
+              ))}
+              <mesh position={[side * 1.9, 0.5, -3.6]} material={mats.core} castShadow receiveShadow>
+                <boxGeometry args={[2.2, 1.0, 0.9]} />
+              </mesh>
+            </>
+          ) : (
+            <mesh position={[side * 1.9, wallH / 2, 0]} material={mats.core} castShadow receiveShadow>
+              <boxGeometry args={[2.2, wallH, 8.6]} />
+            </mesh>
+          )}
+          <TwinHtml kind="span" position={[side * 4.7, 1.5, 0]} z={30} interactive={false} text={`Подъезд ${side === -1 ? 1 : 2}`} className="pointer-events-none whitespace-nowrap border border-line bg-surface/95 px-1.5 py-0.5 text-[11px] text-secondary backdrop-blur-sm" style={{ borderRadius: 4 }} />
+        </group>
+      ))}
+      {/* лифт с дверным проёмом */}
+      <mesh position={[0, 0.72, 0]} material={mats.metal} castShadow>
+        <boxGeometry args={[1.7, 1.35, 1.6]} />
+      </mesh>
+      <mesh position={[0, 0.72, 0.83]} material={mats.dark}>
+        <boxGeometry args={[1.3, 1.0, 0.04]} />
+      </mesh>
+      {cells.length === 0 ? (
+        <TwinHtml kind="span" position={[0, 2.2, 0]} z={30} interactive={false} text="Квартиры этого этажа не загружены" className="pointer-events-none whitespace-nowrap border border-line bg-surface/95 px-2 py-1 text-[12px] text-secondary" style={{ borderRadius: 6 }} />
+      ) : null}
+      {cells.map((cell) => (
+        <FlatPlan
+          key={cell.unit.id}
+          cell={cell}
+          east={Boolean(cell.east)}
+          wallMat={mats.wall[cell.unit.status]}
+          mats={mats}
+          detailed={detailed}
+          hovered={hoverUnit === cell.unit.id}
+          onHover={onHoverUnit}
+          onUnit={onUnit}
+        />
+      ))}
     </group>
   );
 }
@@ -935,6 +1731,253 @@ function Particles({ kind, count, reduced }: { kind: "rain" | "snow"; count: num
     <points ref={ref} geometry={geometry} frustumCulled={false}>
       <pointsMaterial color={kind === "rain" ? "#b8c9db" : "#ffffff"} size={kind === "rain" ? 0.35 : 0.9} transparent opacity={kind === "rain" ? 0.55 : 0.9} depthWrite={false} />
     </points>
+  );
+}
+
+/** Далёкие дрейфующие облака-билборды: оживляют небо, как на презентационных витринах. */
+function Clouds({ opacity }: { opacity: number }) {
+  const ref = useRef<THREE.Group>(null);
+  const texture = useMemo(() => cloudTexture(), []);
+  const puffs = useMemo(() => {
+    const random = rng(71);
+    return Array.from({ length: 8 }, (_, index) => ({
+      x: -520 + random() * 1040,
+      y: 190 + random() * 170,
+      z: -520 + random() * 1040,
+      scale: 95 + random() * 140,
+      speed: 2.5 + random() * 3,
+      seed: index,
+    }));
+  }, []);
+  useFrame((_, delta) => {
+    const group = ref.current;
+    if (!group) return;
+    group.children.forEach((child, index) => {
+      child.position.x += puffs[index].speed * Math.min(delta, 0.05);
+      if (child.position.x > 660) child.position.x = -660;
+    });
+  });
+  return (
+    <group ref={ref}>
+      {puffs.map((puff) => (
+        <Billboard key={puff.seed} position={[puff.x, puff.y, puff.z]}>
+          <mesh raycast={() => null}>
+            <planeGeometry args={[puff.scale, puff.scale * 0.5]} />
+            <meshBasicMaterial map={texture} transparent opacity={opacity} depthWrite={false} fog={false} />
+          </mesh>
+        </Billboard>
+      ))}
+    </group>
+  );
+}
+
+/* ---------- живой район: трафик, прохожие, птицы ---------- */
+
+const CAR_COLORS = ["#f4f4f2", "#1f2933", "#9aa5b1", "#2b5ed3", "#7a1f1f", "#c8ccd0", "#3f5946", "#d9c9a8", "#0f172a"];
+
+function carShape(kind: number) {
+  return kind < 0.55 ? { len: 4.4, h: 0.9, w: 1.85, cab: 2.3, cabH: 0.65 } : kind < 0.85 ? { len: 4.7, h: 1.2, w: 1.95, cab: 2.8, cabH: 0.75 } : { len: 5.2, h: 1.5, w: 2.0, cab: 3.6, cabH: 0.9 };
+}
+
+/** Машины ездят по главной и боковой улицам (между припаркованными у бордюра); фары включаются к вечеру. */
+function Traffic() {
+  const cars = useMemo(() => {
+    const random = rng(151);
+    const list: { axis: "x" | "z"; lane: number; dir: 1 | -1; pos: number; speed: number; kind: number; color: string }[] = [];
+    const spawn = (axis: "x" | "z", lane: number, dir: 1 | -1, count: number) => {
+      for (let i = 0; i < count; i += 1) {
+        list.push({ axis, lane, dir, pos: -310 + ((i + random() * 0.5) * 620) / count, speed: 10 + random() * 7, kind: random(), color: CAR_COLORS[Math.floor(random() * CAR_COLORS.length)] });
+      }
+    };
+    spawn("x", 66.3, 1, 3);
+    spawn("x", 69.7, -1, 3);
+    spawn("z", -98.8, 1, 2);
+    spawn("z", -101.2, -1, 2);
+    return list;
+  }, []);
+  const groups = useRef<(THREE.Group | null)[]>([]);
+  const head = useMemo(() => new THREE.MeshStandardMaterial({ color: "#fff6d8", emissive: "#ffdf9e", emissiveIntensity: 0 }), []);
+  const tail = useMemo(() => new THREE.MeshStandardMaterial({ color: "#5b1d1d", emissive: "#e0392e", emissiveIntensity: 0 }), []);
+  const cabin = useMemo(() => new THREE.MeshStandardMaterial({ color: "#1d2733", roughness: 0.08, metalness: 0.6 }), []);
+  useFrame((_, delta) => {
+    const step = Math.min(delta, 0.05);
+    for (let index = 0; index < cars.length; index += 1) {
+      const car = cars[index];
+      const group = groups.current[index];
+      if (!group) continue;
+      car.pos += car.speed * step * car.dir;
+      if (car.pos > 320) car.pos = -320;
+      if (car.pos < -320) car.pos = 320;
+      if (car.axis === "x") {
+        group.position.set(car.pos, 0, car.lane);
+        group.rotation.y = car.dir > 0 ? 0 : Math.PI;
+      } else {
+        group.position.set(car.lane, 0, car.pos);
+        group.rotation.y = car.dir > 0 ? -Math.PI / 2 : Math.PI / 2;
+      }
+    }
+    head.emissiveIntensity = LIGHT.lamps * 2.4;
+    tail.emissiveIntensity = LIGHT.lamps * 1.4;
+  });
+  return (
+    <group>
+      {cars.map((car, index) => {
+        const shape = carShape(car.kind);
+        return (
+          <group
+            key={index}
+            ref={(element) => {
+              groups.current[index] = element;
+            }}
+          >
+            <mesh position={[0, 0.35 + shape.h / 2, 0]} raycast={() => null}>
+              <boxGeometry args={[shape.len, shape.h, shape.w]} />
+              <meshPhysicalMaterial color={car.color} roughness={0.35} metalness={0.5} clearcoat={0.8} clearcoatRoughness={0.2} />
+            </mesh>
+            <mesh position={[-shape.len * 0.14, 0.35 + shape.h + shape.cabH / 2, 0]} material={cabin} raycast={() => null}>
+              <boxGeometry args={[shape.cab, shape.cabH, shape.w - 0.15]} />
+            </mesh>
+            {[-1, 1].map((side) => (
+              <mesh key={side} position={[shape.len / 2 + 0.03, 0.35 + shape.h * 0.62, side * (shape.w / 2 - 0.32)]} material={head} raycast={() => null}>
+                <boxGeometry args={[0.07, 0.16, 0.3]} />
+              </mesh>
+            ))}
+            {[-1, 1].map((side) => (
+              <mesh key={`t${side}`} position={[-shape.len / 2 - 0.03, 0.35 + shape.h * 0.7, side * (shape.w / 2 - 0.32)]} material={tail} raycast={() => null}>
+                <boxGeometry args={[0.07, 0.12, 0.26]} />
+              </mesh>
+            ))}
+          </group>
+        );
+      })}
+    </group>
+  );
+}
+
+type Walker = { axis: "x" | "z"; fixed: number; from: number; to: number; pos: number; speed: number; scale: number; color: string; circle?: [number, number, number]; angle: number };
+
+/** Прохожие гуляют по тротуарам, набережной и дворовым дорожкам. */
+function Walkers() {
+  const walkers = useMemo<Walker[]>(() => {
+    const random = rng(191);
+    const palette = ["#2b3a55", "#8a3b3b", "#e2d6c3", "#3f5946", "#5b6470", "#c48a3a", "#7d6650", "#46586e"];
+    const pick = () => palette[Math.floor(random() * palette.length)];
+    const line = (axis: "x" | "z", fixed: number, from: number, to: number): Walker => ({ axis, fixed, from, to, pos: from + random() * (to - from), speed: 1.1 + random() * 0.9, scale: 0.85 + random() * 0.25, color: pick(), angle: random() * Math.PI * 2 });
+    return [
+      line("x", 57.2, -250, 250),
+      line("x", 78.8, 250, -250),
+      line("x", -107.2, -240, 240),
+      line("z", -93.8, 260, -70),
+      line("x", 2.35, -44, 44),
+      line("z", -2.35, -20, 20),
+      line("x", 82.4, 40, -40),
+      { ...line("x", 0, -6.8, 6.8), circle: [0, 0, 6.8] },
+    ];
+  }, []);
+  const groups = useRef<(THREE.Group | null)[]>([]);
+  useFrame((state, delta) => {
+    const step = Math.min(delta, 0.05);
+    walkers.forEach((walker, index) => {
+      const group = groups.current[index];
+      if (!group) return;
+      if (walker.circle) {
+        walker.angle += (walker.speed / walker.circle[2]) * step;
+        group.position.set(walker.circle[0] + Math.cos(walker.angle) * walker.circle[2], 0, walker.circle[1] + Math.sin(walker.angle) * walker.circle[2]);
+      } else {
+        const sign = walker.to > walker.from ? 1 : -1;
+        walker.pos += walker.speed * step * sign;
+        if ((sign > 0 && walker.pos > walker.to) || (sign < 0 && walker.pos < walker.to)) {
+          const swap = walker.from;
+          walker.from = walker.to;
+          walker.to = swap;
+        }
+        if (walker.axis === "x") group.position.set(walker.pos, 0, walker.fixed);
+        else group.position.set(walker.fixed, 0, walker.pos);
+      }
+      group.position.y = Math.abs(Math.sin(state.clock.elapsedTime * 7 + index * 1.7)) * 0.05;
+    });
+  });
+  return (
+    <group>
+      {walkers.map((walker, index) => (
+        <group
+          key={index}
+          ref={(element) => {
+            groups.current[index] = element;
+          }}
+        >
+          <mesh castShadow raycast={() => null} scale={walker.scale}>
+            <capsuleGeometry args={[0.24, 1.05, 3, 8]} />
+            <meshStandardMaterial color={walker.color} roughness={0.9} />
+          </mesh>
+        </group>
+      ))}
+    </group>
+  );
+}
+
+function birdTexture() {
+  const canvas = document.createElement("canvas");
+  canvas.width = 128;
+  canvas.height = 64;
+  const g = canvas.getContext("2d")!;
+  g.strokeStyle = "#2c3138";
+  g.lineWidth = 9;
+  g.lineCap = "round";
+  g.beginPath();
+  g.moveTo(12, 46);
+  g.quadraticCurveTo(38, 8, 64, 40);
+  g.quadraticCurveTo(90, 8, 116, 46);
+  g.stroke();
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
+}
+
+/** Стайка птиц кружит над каналом и двором. */
+function Birds() {
+  const texture = useMemo(() => birdTexture(), []);
+  const flocks = useMemo(() => {
+    const random = rng(211);
+    return Array.from({ length: 6 }, (_, index) => ({
+      cx: -90 + random() * 180,
+      cz: -125 + random() * 60,
+      r: 25 + random() * 45,
+      y: 42 + random() * 30,
+      speed: (0.5 + random() * 0.5) * (random() < 0.5 ? -1 : 1),
+      phase: random() * Math.PI * 2,
+      size: 2.4 + random() * 1.6,
+      seed: index,
+    }));
+  }, []);
+  const meshes = useRef<(THREE.Mesh | null)[]>([]);
+  useFrame((state, delta) => {
+    const step = Math.min(delta, 0.05);
+    flocks.forEach((bird, index) => {
+      const mesh = meshes.current[index];
+      if (!mesh) return;
+      bird.phase += bird.speed * step;
+      mesh.position.set(bird.cx + Math.cos(bird.phase) * bird.r, bird.y + Math.sin(bird.phase * 1.7) * 2, bird.cz + Math.sin(bird.phase) * bird.r * 0.5);
+      const flap = 1 + Math.sin(state.clock.elapsedTime * 9 + index) * 0.22;
+      mesh.scale.set(bird.size, bird.size * flap, 1);
+    });
+  });
+  return (
+    <group>
+      {flocks.map((bird, index) => (
+        <Billboard key={bird.seed}>
+          <mesh
+            ref={(element) => {
+              meshes.current[index] = element;
+            }}
+            raycast={() => null}
+          >
+            <planeGeometry args={[1, 0.5]} />
+            <meshBasicMaterial map={texture} transparent opacity={0.75} depthWrite={false} fog={false} color="#454b54" />
+          </mesh>
+        </Billboard>
+      ))}
+    </group>
   );
 }
 
@@ -1096,6 +2139,15 @@ function Atmosphere({ time, weather, quality, reduced }: { time: TimeOfDay; weat
   );
 }
 
+/** Медленный облёт камеры, пока включён режим тура. */
+function OrbitTour({ active, controlsRef }: { active: boolean; controlsRef: React.RefObject<ComponentRef<typeof CameraControls> | null> }) {
+  useFrame((_, delta) => {
+    if (!active) return;
+    controlsRef.current?.rotate(Math.min(delta, 0.05) * 0.12, 0, false);
+  });
+  return null;
+}
+
 /** Measures frame rate for the status line and for automated checks (window.__twinFps). */
 function FpsMeter({ onFps }: { onFps: (fps: number) => void }) {
   const frames = useRef(0);
@@ -1154,6 +2206,110 @@ function Post({ ao, bloom }: { ao: boolean; bloom: number }) {
 
 /* ---------- page ---------- */
 
+/* ---------- HTML-оверлей подписей 3D-сцены без вложенных react-root (вместо drei/Html:
+   подписи регистрируются как данные из r3f-дерева, а рендерит их обычный React снаружи Canvas) ---------- */
+
+type LabelSpec = {
+  id: string;
+  position: THREE.Vector3;
+  z: number;
+  interactive: boolean;
+  kind: "button" | "span";
+  text: string;
+  className: string;
+  style?: CSSProperties;
+  onClick?: () => void;
+  onEnter?: () => void;
+  onLeave?: () => void;
+};
+
+const labelStore = {
+  specs: new Map<string, LabelSpec>(),
+  nodes: new Map<string, HTMLDivElement>(),
+  version: 0,
+  listeners: new Set<() => void>(),
+  emit() {
+    labelStore.version += 1;
+    labelStore.listeners.forEach((listener) => listener());
+  },
+  subscribe(listener: () => void) {
+    labelStore.listeners.add(listener);
+    return () => {
+      labelStore.listeners.delete(listener);
+    };
+  },
+  snapshot: () => labelStore.version,
+};
+
+/** Подпись/чип в 3D-сцене: невидимая группа в иерархии сцены; каждый кадр кладёт свою МИРОВУЮ
+ *  позицию в стор (позиции задаются в локальных координатах родителя, как у обычных мешей). */
+function TwinHtml({ position, z = 5, interactive = true, kind, text, className, style, onClick, onEnter, onLeave }: Omit<LabelSpec, "id" | "interactive" | "position"> & { interactive?: boolean; position: readonly number[] }) {
+  const id = useId();
+  const anchor = useRef<THREE.Group>(null);
+  useEffect(() => {
+    labelStore.specs.set(id, { id, position: new THREE.Vector3(position[0], position[1], position[2]), z, interactive, kind, text, className, style, onClick, onEnter, onLeave });
+    labelStore.emit();
+    return () => {
+      labelStore.specs.delete(id);
+      labelStore.nodes.delete(id);
+      labelStore.emit();
+    };
+  });
+  useFrame(() => {
+    const spec = labelStore.specs.get(id);
+    if (spec && anchor.current) anchor.current.getWorldPosition(spec.position);
+  });
+  return <group ref={anchor} position={[position[0], position[1], position[2]]} />;
+}
+
+/** Рисует все подписи сцены обычным React-деревом (подписка на стор). */
+function OverlayView() {
+  useSyncExternalStore(labelStore.subscribe, labelStore.snapshot, labelStore.snapshot);
+  const specs = [...labelStore.specs.values()].sort((a, b) => a.z - b.z);
+  return (
+    <>
+      {specs.map((spec) => (
+        <div
+          key={spec.id}
+          ref={(element) => {
+            if (element) labelStore.nodes.set(spec.id, element);
+            else labelStore.nodes.delete(spec.id);
+          }}
+          className="absolute left-0 top-0 will-change-transform"
+          style={{ zIndex: spec.z, pointerEvents: spec.interactive ? "auto" : "none" }}
+        >
+          {spec.kind === "button" ? (
+            <button type="button" className={spec.className} style={spec.style} onClick={spec.onClick} onPointerEnter={spec.onEnter} onPointerLeave={spec.onLeave}>
+              {spec.text}
+            </button>
+          ) : (
+            <span className={spec.className} style={spec.style} onPointerEnter={spec.onEnter} onPointerLeave={spec.onLeave}>
+              {spec.text}
+            </span>
+          )}
+        </div>
+      ))}
+    </>
+  );
+}
+
+/** Проецирует все подписи оверлея на экран (внутри Canvas). */
+function OverlayProjector() {
+  const camera = useThree((state) => state.camera);
+  const size = useThree((state) => state.size);
+  const vector = useMemo(() => new THREE.Vector3(), []);
+  useFrame(() => {
+    for (const spec of labelStore.specs.values()) {
+      const node = labelStore.nodes.get(spec.id);
+      if (!node) continue;
+      vector.copy(spec.position).project(camera);
+      node.style.display = vector.z < 1 ? "" : "none";
+      node.style.transform = `translate(-50%,-50%) translate(${((vector.x * 0.5 + 0.5) * size.width).toFixed(1)}px,${((-vector.y * 0.5 + 0.5) * size.height).toFixed(1)}px)`;
+    }
+  });
+  return null;
+}
+
 const HOME = { position: [210, 150, 250] as const, target: [0, 22, 0] as const };
 
 export default function Twin3D() {
@@ -1164,7 +2320,12 @@ export default function Twin3D() {
   const [labels, setLabels] = useState(true);
   const [hovered, setHovered] = useState<string | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
-  const [pick, setPick] = useState<{ blockId: string; floor: number } | null>(null);
+  const [floorView, setFloorView] = useState<{ blockId: string; floor: number } | null>(null);
+  const [hoverUnit, setHoverUnit] = useState<string | null>(null);
+  const [shopView, setShopView] = useState<string | null>(null);
+  const [shopHovered, setShopHovered] = useState<string | null>(null);
+  const [hoverShop, setHoverShop] = useState<string | null>(null);
+  const [tour, setTour] = useState(false);
   const [unitId, setUnitId] = useState<string | null>(null);
   const [visible, setVisible] = useState(true);
   const [fps, setFps] = useState(0);
@@ -1184,6 +2345,22 @@ export default function Twin3D() {
     return () => document.removeEventListener("visibilitychange", onVisibility);
   }, []);
 
+  // Кинематографичный подлёт камеры к дому при загрузке страницы.
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      void controls.current?.setLookAt(HOME.position[0], HOME.position[1], HOME.position[2], HOME.target[0], HOME.target[1], HOME.target[2], !reduced);
+    }, 150);
+    return () => window.clearTimeout(timer);
+  }, [reduced]);
+
+  // Режим «Облёт»: камера медленно кружит над комплексом (OrbitTour внутри Canvas).
+  function toggleTour() {
+    setTour((current) => {
+      if (!current) fly(HOME.position, HOME.target);
+      return !current;
+    });
+  }
+
   function setQuality(value: Quality) {
     manualQuality.current = true;
     setQualityState(value);
@@ -1201,11 +2378,11 @@ export default function Twin3D() {
   }
 
   useEffect(() => {
-    document.body.style.cursor = hovered ? "pointer" : "";
+    document.body.style.cursor = hovered || hoverUnit || shopHovered ? "pointer" : "";
     return () => {
       document.body.style.cursor = "";
     };
-  }, [hovered]);
+  }, [hovered, hoverUnit, shopHovered]);
 
   const scope = useSyncExternalStore(subscribeScope, getScope, () => "");
   // The scene never depends on data being present: without Paradise Hall rows it shows the standard massing
@@ -1224,6 +2401,8 @@ export default function Twin3D() {
   );
   const otherScope = Boolean(scope) && scope !== PARADISE_PROJECT_ID;
   const units = useMemo(() => state.units.filter((unit) => unit.projectId === PARADISE_PROJECT_ID), [state.units]);
+  const apartments = useMemo(() => units.filter((unit) => unit.category !== "commercial"), [units]);
+  const shops = useMemo(() => units.filter((unit) => unit.category === "commercial"), [units]);
   const byFloor = useMemo(() => {
     const map = new Map<string, Unit[]>();
     for (const unit of units) {
@@ -1237,7 +2416,8 @@ export default function Twin3D() {
   }, [units]);
   const floorStatus = (blockId: string, floor: number) => topStatus(byFloor.get(`${blockId}:${floor}`) ?? []);
   const selectedBlock = blocks.find((block) => block.id === selected) ?? null;
-  const freeIn = (blockId: string) => units.filter((unit) => unit.blockId === blockId && unit.status === "available").length;
+  const freeIn = (blockId: string) => apartments.filter((unit) => unit.blockId === blockId && unit.status === "available").length;
+  const shopFree = (blockId: string) => shops.filter((unit) => unit.blockId === blockId && unit.status === "available").length;
 
   function fly(position: readonly [number, number, number], target: readonly [number, number, number]) {
     void controls.current?.setLookAt(position[0], position[1], position[2], target[0], target[1], target[2], !reduced);
@@ -1247,17 +2427,51 @@ export default function Twin3D() {
     const block = blocks.find((item) => item.id === id);
     if (!block) return;
     setSelected(id);
+    setFloorView(null);
+    setShopView(null);
+    setTour(false);
     const height = PODIUM_H + (block.floors - 2) * FLOOR_H;
     const side = block.z > 0 ? 1 : -1;
     fly([block.x + 55, height * 0.75, block.z + side * 95], [block.x, height * 0.55, block.z]);
   }
 
+  /** Opens the floating floor plate above the tower and points the camera at it. */
+  function openFloor(blockId: string, floor: number) {
+    const block = blocks.find((item) => item.id === blockId);
+    if (!block) return;
+    setSelected(blockId);
+    setHoverUnit(null);
+    setFloorView({ blockId, floor });
+    setTour(false);
+    const liftY = PODIUM_H + (block.floors - 2) * FLOOR_H + 8;
+    fly([block.x + 16, liftY + 27, block.z + 30], [block.x, liftY + 0.5, block.z]);
+  }
+
+  /** Открывает панель торговых витрин блока; камера подлетает к грани подиума. */
+  function openShop(blockId: string) {
+    const block = blocks.find((item) => item.id === blockId);
+    if (!block) return;
+    setSelected(blockId);
+    setFloorView(null);
+    setShopView(blockId);
+    setTour(false);
+    const dir = block.z > 0 ? 1 : -1;
+    fly([block.x + 24, 8, dir * 98], [block.x, 3.5, dir * 44]);
+  }
+
   function reset() {
     setSelected(null);
+    setFloorView(null);
+    setShopView(null);
     fly(HOME.position, HOME.target);
   }
 
-  const pickUnits = pick ? (byFloor.get(`${pick.blockId}:${pick.floor}`) ?? []) : [];
+  const floorBlock = floorView ? (blocks.find((block) => block.id === floorView.blockId) ?? null) : null;
+  const floorUnits = floorView ? (byFloor.get(`${floorView.blockId}:${floorView.floor}`) ?? []) : [];
+  const floorCounts = RANK.map((status) => ({ status, count: floorUnits.filter((unit) => unit.status === status).length }));
+  const shopBlock = shopView ? (blocks.find((block) => block.id === shopView) ?? null) : null;
+  const shopUnits = shopView ? shops.filter((unit) => unit.blockId === shopView) : [];
+  const shopCounts = RANK.map((status) => ({ status, count: shopUnits.filter((unit) => unit.status === status).length }));
   const segment = (active: boolean) => `h-11 border px-3 text-[13px] md:h-8 ${active ? "border-navy bg-navy text-white" : "border-line bg-surface text-ink hover:bg-canvas"}`;
   const hoveredBlock = blocks.find((block) => block.id === hovered);
 
@@ -1265,7 +2479,7 @@ export default function Twin3D() {
     <div>
       <div className="relative overflow-hidden border border-line bg-canvas" style={{ borderRadius: 6, height: "min(76vh, 760px)", minHeight: 420 }}>
         {!hasData ? (
-          <div className="absolute bottom-12 right-2 z-30 max-w-[min(340px,calc(100%-16px))] border border-line bg-surface p-2 text-[12px] text-secondary shadow-sm" style={{ borderRadius: 6 }} role="status">
+          <div className="absolute bottom-12 right-2 z-30 max-w-[min(340px,calc(100%-16px))] border border-line/70 bg-surface/85 p-2 text-[12px] text-secondary shadow-[0_10px_32px_rgba(11,14,19,0.16)] backdrop-blur-md" style={{ borderRadius: 10 }} role="status">
             {otherScope ? (
               <>
                 <div className="text-ink">В меню выбран другой ЖК - показана модель без статусов квартир.</div>
@@ -1278,15 +2492,23 @@ export default function Twin3D() {
             )}
           </div>
         ) : null}
+        {/* оверлей подписей 3D-сцены (без вложенных react-root) */}
+        <div className="pointer-events-none absolute inset-0 z-[15]">
+          <OverlayView />
+        </div>
         {(
           <Canvas
             shadows="soft"
             dpr={[1, quality === "high" ? 1.75 : quality === "medium" ? 1.5 : 1]}
-            frameloop={visible && !pick && !unitId ? "always" : "never"}
-            camera={{ position: [...HOME.position], fov: 40, near: 1, far: 4000 }}
+            frameloop={visible && !unitId ? "always" : "never"}
+            camera={{ position: [300, 205, 365], fov: 40, near: 1, far: 4000 }}
             gl={{ antialias: quality === "low", powerPreference: "high-performance", toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 0.95, outputColorSpace: THREE.SRGBColorSpace }}
           >
             <Atmosphere time={time} weather={weather} quality={quality} reduced={reduced} />
+            {time !== "night" && quality !== "low" ? <Clouds opacity={time === "day" ? 0.8 : 0.5} /> : null}
+            {quality !== "low" ? <Traffic /> : null}
+            {quality === "high" ? <Walkers /> : null}
+            {time !== "night" && quality !== "low" ? <Birds /> : null}
             <District quality={quality} />
             <Courtyard quality={quality} />
             <Details blocks={blocks} quality={quality} />
@@ -1298,9 +2520,16 @@ export default function Twin3D() {
               floorStatus={floorStatus}
               onHover={setHovered}
               onSelect={selectBlock}
-              onFloor={(blockId, floor) => setPick({ blockId, floor })}
+              onFloor={openFloor}
               labels={labels}
+              shopHovered={shopHovered}
+              onShop={openShop}
+              onShopHover={setShopHovered}
+              shopFree={shopFree}
             />
+            {floorBlock && floorView ? (
+              <FloorExplorer block={floorBlock} floor={floorView.floor} units={floorUnits} hoverUnit={hoverUnit} onHoverUnit={setHoverUnit} onUnit={(id) => setUnitId(id)} detailed={quality !== "low"} reduced={reduced} />
+            ) : null}
             {weather !== "clear" ? <Particles kind={weather} count={quality === "high" ? (weather === "rain" ? 5000 : 3000) : quality === "medium" ? 2500 : 1200} reduced={reduced} /> : null}
             {labels ? (
               <>
@@ -1311,22 +2540,20 @@ export default function Twin3D() {
                   { at: [0, 9, 52] as const, text: "Главный вход" },
                   { at: [0, 4, -132] as const, text: "Канал" },
                 ].map((poi) => (
-                  <Html key={poi.text} position={[...poi.at]} center zIndexRange={[10, 0]}>
-                    <span className="pointer-events-none whitespace-nowrap border border-line bg-surface/95 px-1.5 py-0.5 text-[11px] text-secondary" style={{ borderRadius: 4 }}>
-                      {poi.text}
-                    </span>
-                  </Html>
+                  <TwinHtml key={poi.text} kind="span" position={poi.at} z={10} interactive={false} text={poi.text} className="pointer-events-none whitespace-nowrap border border-line bg-surface/95 px-1.5 py-0.5 text-[11px] text-secondary backdrop-blur-sm" style={{ borderRadius: 4 }} />
                 ))}
               </>
             ) : null}
             <CameraControls ref={controls} minDistance={30} maxDistance={560} maxPolarAngle={Math.PI * 0.47} dollyToCursor smoothTime={reduced ? 0 : 0.35} />
+            <OrbitTour active={tour} controlsRef={controls} />
+            <OverlayProjector />
             <FpsMeter onFps={onFps} />
             {quality !== "low" ? <Post ao={quality === "high"} bloom={time === "day" ? 0 : time === "night" ? 0.55 : 0.3} /> : null}
           </Canvas>
         )}
 
         {/* controls panel */}
-        <div className="absolute left-2 top-2 z-30 grid max-w-[calc(100%-16px)] gap-2 border border-line bg-surface p-2 text-[12px] shadow-sm" style={{ borderRadius: 6 }} aria-label="Управление сценой">
+        <div className="absolute left-2 top-2 z-30 grid max-w-[calc(100%-16px)] gap-2 border border-line/70 bg-surface/85 p-2 text-[12px] shadow-[0_10px_32px_rgba(11,14,19,0.16)] backdrop-blur-md" style={{ borderRadius: 10 }} aria-label="Управление сценой">
           <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Время суток">
             {(["day", "evening", "night"] as const).map((item) => (
               <button key={item} type="button" className={segment(time === item)} style={{ borderRadius: 4 }} aria-pressed={time === item} onClick={() => setTime(item)}>
@@ -1350,6 +2577,9 @@ export default function Twin3D() {
               <input type="checkbox" className="h-4 w-4 accent-[#2B5ED3]" checked={labels} onChange={(event) => setLabels(event.target.checked)} />
               Подписи
             </label>
+            <button type="button" className={segment(tour)} style={{ borderRadius: 4 }} aria-pressed={tour} onClick={toggleTour}>
+              Облёт
+            </button>
             <button type="button" className={segment(false)} style={{ borderRadius: 4 }} onClick={reset}>
               Сбросить камеру
             </button>
@@ -1364,22 +2594,154 @@ export default function Twin3D() {
           </div>
         </div>
 
-        {/* solid dim over the scene while a floor or unit dialog is open */}
-        {pick || unitId ? <div className="absolute inset-0 z-40 bg-[#0b0e13]/80" aria-hidden /> : null}
+        {/* solid dim over the scene while a unit dialog is open */}
+        {unitId ? <div className="absolute inset-0 z-40 bg-[#0b0e13]/80" aria-hidden /> : null}
 
-        {/* legend + status */}
-        <div className="absolute bottom-2 left-2 z-30 flex max-w-[calc(100%-16px)] flex-wrap items-center gap-x-3 gap-y-1 border border-line bg-surface px-2 py-1.5 text-[11px] text-secondary" style={{ borderRadius: 6 }} aria-label="Легенда">
+        {/* legend + availability summary + status */}
+        <div className="absolute bottom-2 left-2 z-30 flex max-w-[calc(100%-16px)] flex-wrap items-center gap-x-3 gap-y-1 border border-line/70 bg-surface/85 px-2 py-1.5 text-[11px] text-secondary shadow-[0_10px_32px_rgba(11,14,19,0.16)] backdrop-blur-md" style={{ borderRadius: 10 }} aria-label="Легенда">
           {RANK.map((item) => (
             <span key={item} className="inline-flex items-center gap-1">
               <span className="inline-block h-2.5 w-2.5" style={{ background: TINT[item], borderRadius: 2 }} aria-hidden />
               {STATUS_LABEL[item]}
             </span>
           ))}
+          {hasData ? (
+            <>
+              <span className="inline-flex items-center gap-1.5" title="Доля квартир по статусам во всём комплексе">
+                <span className="inline-flex h-2.5 w-28 overflow-hidden border border-line/60" style={{ borderRadius: 2 }} aria-hidden>
+                  {RANK.map((item) => (
+                    <span key={item} style={{ width: `${(apartments.filter((unit) => unit.status === item).length / Math.max(apartments.length, 1)) * 100}%`, background: TINT[item] }} />
+                  ))}
+                </span>
+                <span className="num text-muted">
+                  свободно {apartments.filter((unit) => unit.status === "available").length} из {apartments.length}
+                </span>
+              </span>
+              {shops.length ? (
+                <span className="num text-muted" title="Торговые помещения подиума">
+                  коммерция свободно {shops.filter((unit) => unit.status === "available").length}
+                </span>
+              ) : null}
+            </>
+          ) : null}
           <span className="num text-muted">{fps ? `${fps} fps` : ""}</span>
         </div>
 
-        {selectedBlock || hoveredBlock ? (
-          <div className="absolute right-2 top-2 z-30 max-w-[260px] border border-line bg-surface p-2 text-[12px] shadow-sm" style={{ borderRadius: 6 }} role="status">
+        {shopView && shopBlock ? (
+          <div className="absolute right-2 top-2 z-30 flex max-h-[calc(100%-16px)] w-[min(300px,calc(100%-16px))] flex-col overflow-y-auto border border-line/70 bg-surface/85 p-2 text-[12px] shadow-[0_10px_32px_rgba(11,14,19,0.16)] backdrop-blur-md" style={{ borderRadius: 10 }} role="status">
+            <div className="text-[13px] font-semibold text-ink">{shopBlock.name} · коммерция</div>
+            <div className="mt-1.5 flex flex-wrap gap-1">
+              <span className="num border border-line px-1.5 py-0.5 text-secondary" style={{ borderRadius: 4 }}>
+                всего {shopUnits.length}
+              </span>
+              {shopCounts.map(({ status, count }) => (
+                <span key={status} className="num border px-1.5 py-0.5" style={{ borderRadius: 4, borderColor: TINT[status], color: TINT[status] }}>
+                  {STATUS_LABEL[status]} {count}
+                </span>
+              ))}
+            </div>
+            <ShopPlanPreview unit={shopUnits.find((unit) => unit.id === hoverShop) ?? null} />
+            <div className="mt-2 grid grid-cols-2 gap-1">
+              {shopUnits.map((unit) => (
+                <button
+                  key={unit.id}
+                  type="button"
+                  onClick={() => setUnitId(unit.id)}
+                  onPointerEnter={() => setHoverShop(unit.id)}
+                  onPointerLeave={() => setHoverShop(null)}
+                  className="min-h-11 border px-2 py-1 text-left hover:bg-canvas"
+                  style={{ borderRadius: 4, borderColor: TINT[unit.status], boxShadow: `inset 3px 0 0 ${TINT[unit.status]}` }}
+                >
+                  <div className="num text-[13px] font-medium text-ink">{unit.unitNumber}</div>
+                  <div className="text-[11px] text-secondary">{formatArea(unit.areaSqm)} · витрина · 1 эт.</div>
+                  <div className="text-[11px]" style={{ color: TINT[unit.status] }}>
+                    {STATUS_LABEL[unit.status]}
+                  </div>
+                </button>
+              ))}
+            </div>
+            <p className="mt-2 border-t border-line pt-1.5 text-[11px] text-muted">Торговые помещения - витрины подиума на первом этаже: две с улицы и одна со двора на блок. Площади и статусы - пример.</p>
+            <button
+              type="button"
+              className={`${segment(false)} mt-1.5`}
+              style={{ borderRadius: 4 }}
+              onClick={() => {
+                setShopView(null);
+                selectBlock(shopView);
+              }}
+            >
+              К блоку
+            </button>
+          </div>
+        ) : floorView && floorBlock ? (
+          <div className="absolute right-2 top-2 z-30 flex max-h-[calc(100%-16px)] w-[min(300px,calc(100%-16px))] flex-col overflow-y-auto border border-line/70 bg-surface/85 p-2 text-[12px] shadow-[0_10px_32px_rgba(11,14,19,0.16)] backdrop-blur-md" style={{ borderRadius: 10 }} role="status">
+            <div className="flex items-center justify-between gap-1">
+              <div className="text-[13px] font-semibold text-ink">
+                {floorBlock.name} · этаж <span className="num">{floorView.floor}</span>
+              </div>
+              <div className="flex gap-1">
+                <button type="button" className={segment(false)} style={{ borderRadius: 4 }} disabled={floorView.floor >= floorBlock.floors} onClick={() => openFloor(floorView.blockId, floorView.floor + 1)} aria-label="Этаж выше">
+                  ↑
+                </button>
+                <button type="button" className={segment(false)} style={{ borderRadius: 4 }} disabled={floorView.floor <= 3} onClick={() => openFloor(floorView.blockId, floorView.floor - 1)} aria-label="Этаж ниже">
+                  ↓
+                </button>
+              </div>
+            </div>
+            <div className="mt-1.5 flex flex-wrap gap-1">
+              <span className="num border border-line px-1.5 py-0.5 text-secondary" style={{ borderRadius: 4 }}>
+                всего {floorUnits.length}
+              </span>
+              {floorCounts.map(({ status, count }) => (
+                <span key={status} className="num border px-1.5 py-0.5" style={{ borderRadius: 4, borderColor: TINT[status], color: TINT[status] }}>
+                  {STATUS_LABEL[status]} {count}
+                </span>
+              ))}
+            </div>
+            <PlanPreview unit={floorUnits.find((unit) => unit.id === hoverUnit) ?? null} />
+            {[1, 2].map((entrance) => {
+              const list = floorUnits.filter((unit) => unit.entrance === entrance).sort((a, b) => a.unitNumber.localeCompare(b.unitNumber, "ru", { numeric: true }));
+              if (!list.length) return null;
+              return (
+                <div key={entrance} className="mt-2">
+                  <div className="text-[11px] font-medium uppercase tracking-wide text-muted">Подъезд {entrance}</div>
+                  <div className="mt-1 grid grid-cols-2 gap-1">
+                    {list.map((unit) => (
+                      <button
+                        key={unit.id}
+                        type="button"
+                        onClick={() => setUnitId(unit.id)}
+                        onPointerEnter={() => setHoverUnit(unit.id)}
+                        onPointerLeave={() => setHoverUnit(null)}
+                        className="min-h-11 border px-2 py-1 text-left hover:bg-canvas"
+                        style={{ borderRadius: 4, borderColor: TINT[unit.status], boxShadow: `inset 3px 0 0 ${TINT[unit.status]}` }}
+                      >
+                        <div className="num text-[13px] font-medium text-ink">кв. {unit.unitNumber}</div>
+                        <div className="text-[11px] text-secondary">
+                          {unit.rooms} комн. · {formatArea(unit.areaSqm)}
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              );
+            })}
+            {floorUnits.length === 0 ? <p className="mt-2 text-secondary">Квартиры этого этажа не загружены.</p> : null}
+            <p className="mt-2 border-t border-line pt-1.5 text-[11px] text-muted">Квартиры этажа - реальные типы с amar.tj; зоны, мебель и подъезды - по чертежам застройщика (схематично). Наведите на квартиру - увидите комнаты и чертёж. Нажмите - карточка.</p>
+            <button
+              type="button"
+              className={`${segment(false)} mt-1.5`}
+              style={{ borderRadius: 4 }}
+              onClick={() => {
+                setFloorView(null);
+                selectBlock(floorView.blockId);
+              }}
+            >
+              К блоку
+            </button>
+          </div>
+        ) : selectedBlock || hoveredBlock ? (
+          <div className="absolute right-2 top-2 z-30 max-w-[260px] border border-line/70 bg-surface/85 p-2 text-[12px] shadow-[0_10px_32px_rgba(11,14,19,0.16)] backdrop-blur-md" style={{ borderRadius: 10 }} role="status">
             {selectedBlock ? (
               <>
                 <div className="text-[13px] font-semibold text-ink">{selectedBlock.name}</div>
@@ -1402,34 +2764,9 @@ export default function Twin3D() {
         ) : null}
       </div>
       <p className="mt-2 text-[12px] text-muted">
-        Процедурная модель: размеры, расстановка блоков и окружение примерные, не по чертежам. Статусы квартир - пример. Мышь: вращение, правая кнопка - сдвиг, колесо - масштаб; на телефоне - пальцами.
+        Экстерьер собран по фото и рендерам ЖК (amar.tj): кремовая штукатурка, кирпичные лопатки, арочные окна. Порядок блоков - по генплану застройщика (со стороны улицы: В-Б-А, за ними Е-Д-Г). Планировки квартир - реальные типы с amar.tj, раскладка по этажам модельная. Статусы - пример. Мышь: вращение, правая кнопка - сдвиг, колесо - масштаб; на телефоне - пальцами.
       </p>
 
-      <Modal open={Boolean(pick)} title={pick ? `${blocks.find((block) => block.id === pick.blockId)?.name ?? ""} · этаж ${pick.floor}` : ""} onClose={() => setPick(null)} footer={<Button onClick={() => setPick(null)}>Закрыть</Button>}>
-        <p className="mb-2 text-[12px] text-muted">{pickUnits.length ? "Статусы и номера - пример для прототипа. Цена договорная." : "Квартиры этого этажа не загружены."}</p>
-        <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
-          {pickUnits.map((unit) => (
-            <button
-              key={unit.id}
-              type="button"
-              onClick={() => {
-                setPick(null);
-                setUnitId(unit.id);
-              }}
-              className="min-h-11 border px-2 py-1.5 text-left hover:bg-canvas"
-              style={{ borderRadius: 4, borderColor: TINT[unit.status], boxShadow: `inset 3px 0 0 ${TINT[unit.status]}` }}
-            >
-              <div className="num text-[13px] font-medium text-ink">кв. {unit.unitNumber}</div>
-              <div className="text-[11px] text-secondary">
-                {unit.rooms} комн. · {formatArea(unit.areaSqm)}
-              </div>
-              <div className="text-[11px]" style={{ color: TINT[unit.status] }}>
-                {STATUS_LABEL[unit.status]}
-              </div>
-            </button>
-          ))}
-        </div>
-      </Modal>
       <UnitDialog unitId={unitId} present={false} onClose={() => setUnitId(null)} />
     </div>
   );

@@ -9,7 +9,7 @@ import { FacadeTwin } from "@/features/twin/facade-twin";
 const Twin3D = dynamic(() => import("@/features/twin/twin-3d"), {
   ssr: false,
   loading: () => (
-    <div className="grid place-items-center border border-line bg-canvas text-[13px] text-secondary" style={{ borderRadius: 6, height: "min(76vh, 760px)", minHeight: 420 }}>
+    <div className="grid place-items-center border border-line bg-canvas text-[13px] text-secondary animate-pulse" style={{ borderRadius: 6, height: "min(76vh, 760px)", minHeight: 420 }}>
       Загружаем 3D-сцену…
     </div>
   ),
@@ -20,7 +20,7 @@ export default function TwinPage() {
   return (
     <div>
       {tab === "map" ? (
-        <PageHeader title="3D-карта · Paradise Hall" description="Прототип: двор, блоки, парковка и окружение. Нажмите на блок, затем на этаж. Статусы квартир - пример." />
+        <PageHeader title="3D-карта · Paradise Hall" description="Модель по фото ЖК: нажмите на блок, затем на этаж — откроется план этажа с квартирами и статусами. Статусы - пример." />
       ) : null}
       <Tabs
         tabs={[
