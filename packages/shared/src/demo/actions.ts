@@ -28,6 +28,7 @@ export interface DemoStore {
   setRole: (role: Role) => void;
   markNotificationRead: (id: string) => Promise<ActionResult>;
   markAllRead: () => Promise<ActionResult>;
+  clearReadNotifications: () => Promise<ActionResult>;
   toggleTask: (id: string) => Promise<ActionResult>;
   addTask: (input: { title: string; category: DemoState["tasks"][number]["category"]; bucket: DemoState["tasks"][number]["bucket"]; projectId?: string; phone?: string; assigneeId?: string }) => Promise<ActionResult>;
   assignTask: (id: string, assigneeId: string) => Promise<ActionResult>;
@@ -271,6 +272,12 @@ export const demoStore: DemoStore = {
   markAllRead: async () => {
     patch((draft) => {
       for (const item of draft.notifications) item.read = true;
+    });
+    return ok;
+  },
+  clearReadNotifications: async () => {
+    patch((draft) => {
+      draft.notifications = draft.notifications.filter((item) => !item.read);
     });
     return ok;
   },

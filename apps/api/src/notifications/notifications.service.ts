@@ -6,10 +6,11 @@ import { ruleActive } from "../common/ledger";
 import { forRoles, notify, userOfEmployee } from "../common/notify";
 import { toPlain } from "../common/plain";
 
-/** A notification is visible inside its own tenant and only to the audience it was addressed to. */
+/** A notification is visible inside its own tenant, only to the audience it was addressed to, and unless this user hid it. */
 const visibleTo = (user: AuthUser) => ({
   tenantId: user.tenantId,
   audience: { hasSome: ["all", `role:${user.role}`, `user:${user.id}`] },
+  reads: { none: { userId: user.id, hidden: true } },
 });
 
 @Injectable()
@@ -47,6 +48,22 @@ export class NotificationsService {
       skipDuplicates: true,
     });
     return { ok: true, updated: result.count };
+  }
+
+  /** Hides everything this user has already read — a personal mark, other audience members keep their copies. */
+  async clearRead(user: AuthUser): Promise<unknown> {
+    const rows = await prisma.notification.findMany({
+      where: { ...visibleTo(user), OR: [{ read: true }, { reads: { some: { userId: user.id } } }] },
+      select: { id: true },
+    });
+    const ids = rows.map((row) => row.id);
+    if (ids.length > 0) {
+      await prisma.$transaction([
+        prisma.notificationRead.updateMany({ where: { userId: user.id, notificationId: { in: ids } }, data: { hidden: true } }),
+        prisma.notificationRead.createMany({ data: ids.map((id) => ({ notificationId: id, userId: user.id, hidden: true })), skipDuplicates: true }),
+      ]);
+    }
+    return { ok: true, hidden: ids.length };
   }
 
   /**

@@ -578,6 +578,8 @@ function wrap(store: DemoStore): DemoStore {
   out.markNotificationRead = (id: string) =>
     write(`markNotificationRead:${id}`, ["notifications"], () => apiPost(`/notifications/${encodeURIComponent(id)}/read`, {}), () => store.markNotificationRead(id));
   out.markAllRead = () => write("markAllRead", ["notifications"], () => apiPost("/notifications/read-all", {}), () => store.markAllRead());
+  out.clearReadNotifications = () =>
+    write("clearReadNotifications", ["notifications"], () => apiPost("/notifications/clear-read", {}), () => store.clearReadNotifications());
 
   out.toggleTask = (id: string) =>
     write(`toggleTask:${id}`, ["tasks"], () => apiPost(`/tasks/${encodeURIComponent(id)}/toggle`, {}), () => store.toggleTask(id));

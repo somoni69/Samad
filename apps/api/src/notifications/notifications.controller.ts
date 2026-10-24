@@ -26,6 +26,13 @@ export class NotificationsController {
     return this.notifications.markAllRead(user);
   }
 
+  @Post("clear-read")
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission("notifications", "view")
+  clearRead(@CurrentUser() user: AuthUser) {
+    return this.notifications.clearRead(user);
+  }
+
   /** Runs the overdue scan for this tenant now (the scheduler walks every tenant on its own). */
   @Post("scan-overdue")
   @HttpCode(HttpStatus.OK)

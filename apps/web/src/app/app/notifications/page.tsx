@@ -118,6 +118,7 @@ export default function NotificationsPage() {
   const unread = state.notifications.filter((row) => !row.read).length;
   const critical = state.notifications.filter((row) => row.critical).length;
   const tasks = state.notifications.filter((row) => row.rule === false && row.critical === false).length;
+  const readCount = state.notifications.length - unread;
 
   return (
     <>
@@ -126,15 +127,27 @@ export default function NotificationsPage() {
         description="События правил, задачи и операционные сообщения."
         actions={
           can.edit ? (
-            <Button
-              variant="primary"
-              disabled={unread === 0}
-              onClick={async () => {
-                await run(actions.markAllRead());
-              }}
-            >
-              Прочитать все
-            </Button>
+            <>
+              <Button
+                variant="secondary"
+                disabled={readCount === 0}
+                title="Убрать прочитанные из списка; у коллег они остаются"
+                onClick={async () => {
+                  await run(actions.clearReadNotifications());
+                }}
+              >
+                Скрыть прочитанные
+              </Button>
+              <Button
+                variant="primary"
+                disabled={unread === 0}
+                onClick={async () => {
+                  await run(actions.markAllRead());
+                }}
+              >
+                Прочитать все
+              </Button>
+            </>
           ) : null
         }
       />
