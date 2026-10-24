@@ -1,9 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { ASSISTANT_STEPS } from "@wedom/shared";
+import { Check } from "lucide-react";
+import { ASSISTANT_STEPS, currentRate } from "@wedom/shared";
 import { PageHeader, Panel } from "@wedom/ui";
 import { useAppHref } from "@/lib/data-mode";
+import { useDemo } from "@/lib/use-demo";
 
 const STEP_LINKS: { href: string; label: string }[] = [
   { href: "/app/projects", label: "Проекты" },
@@ -14,10 +16,20 @@ const STEP_LINKS: { href: string; label: string }[] = [
 ];
 
 export default function AssistantPage() {
+  const state = useDemo();
   const appHref = useAppHref();
+  // The checklist reflects the tenant's own data, so a step completes itself as soon as the work exists.
+  const done = [
+    state.projects.length > 0,
+    state.accounts.length > 0 && currentRate(state) !== null,
+    state.contracts.length > 0,
+    state.rules.some((rule) => rule.active && rule.notifyInApp),
+    state.clients.some((client) => client.portalActive),
+  ];
+  const ready = done.filter(Boolean).length;
   return (
     <>
-      <PageHeader title="Помощник" description="Запуск учёта: объект, касса, договор, правила, кабинет." />
+      <PageHeader title="Помощник" description={`Запуск учёта: объект, касса, договор, правила, кабинет. Готово: ${ready} из 5.`} />
       <ol className="grid gap-2">
         {ASSISTANT_STEPS.map((step, index) => {
           const link = STEP_LINKS[index];
@@ -25,13 +37,17 @@ export default function AssistantPage() {
             <li key={step.title}>
               <Panel className="flex gap-3 p-3">
                 <div
-                  className="num flex h-7 w-7 shrink-0 items-center justify-center border border-line bg-subtle text-[13px] font-medium text-ink"
+                  aria-label={done[index] ? `Шаг пройден: ${step.title}` : `Шаг ${index + 1}: ${step.title}`}
+                  className={`num flex h-7 w-7 shrink-0 items-center justify-center border text-[13px] font-medium ${done[index] ? "border-line bg-ok-bg text-ok-ink" : "border-line bg-subtle text-ink"}`}
                   style={{ borderRadius: 2 }}
                 >
-                  {index + 1}
+                  {done[index] ? <Check size={14} aria-hidden /> : index + 1}
                 </div>
                 <div className="min-w-0">
-                  <div className="text-[13px] font-medium text-ink">{step.title}</div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-[13px] font-medium text-ink">{step.title}</span>
+                    {done[index] ? <span className="text-[11px] font-medium text-ok-ink">сделано</span> : null}
+                  </div>
                   <p className="mt-1 text-[13px] leading-5 text-secondary">{step.text}</p>
                   {link ? (
                     <Link href={appHref(link.href)} className="mt-2 inline-flex items-center gap-2 text-[13px] font-medium text-navy">
