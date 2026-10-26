@@ -85,7 +85,8 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
   const profileButtonRef = useRef<HTMLButtonElement>(null);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const closeMenuRef = useRef<HTMLButtonElement>(null);
-  const activeModule = MODULES.find((item) => path === item.href.replace("/app", base));
+  const activeModule = MODULES.find((item) => path === item.href.replace("/app", base)) ?? (path === `${base}/twin` ? { key: "twin", title: "3D-карта", href: "/app/twin", group: "sales" as const, toggleable: false } : undefined);
+  const hasParadise = state.projects.some((item) => item.id === "proj-3");
   // Menu search: a non-empty query unhides every matching item, ignoring collapsed groups.
   const needle = query.trim().toLowerCase();
   const searchMatches = needle
@@ -416,7 +417,7 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
           {NAV_GROUPS.map((group) => {
             const items = MODULES.filter((item) => item.group === group.id && perms.canView(state.role, item.key) && (item.toggleable ? state.modules[item.key] !== false : true)).flatMap((item) =>
               // Clickable facade prototype rides on the chessboard rights; the /crm router does not serve it yet.
-              item.key === "chess" && !isCrm ? [item, { ...item, key: "twin", title: "Цифровой фасад", href: "/app/twin" }] : [item],
+              item.key === "chess" && (!isCrm || hasParadise) ? [item, { ...item, key: "twin", title: "3D-карта", href: "/app/twin" }] : [item],
             ).filter((item) => !needle || item.title.toLowerCase().includes(needle));
             if (!items.length) return null;
             const collapsed = closedGroups.includes(group.id) && !needle;

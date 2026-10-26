@@ -1,36 +1,29 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useState } from "react";
-import { PageHeader, Tabs } from "@wedom/ui";
-import { FacadeTwin } from "@/features/twin/facade-twin";
+import { PageHeader } from "@wedom/ui";
 
 // three.js is heavy: the scene loads only on this page and only in the browser.
 const Twin3D = dynamic(() => import("@/features/twin/twin-3d"), {
   ssr: false,
   loading: () => (
-    <div className="grid place-items-center border border-line bg-canvas text-[13px] text-secondary animate-pulse" style={{ borderRadius: 6, height: "min(76vh, 760px)", minHeight: 420 }}>
-      Загружаем 3D-сцену…
+    <div
+      className="grid place-items-center border border-line bg-surface text-[13px] text-secondary animate-pulse"
+      style={{ borderRadius: 2, height: "min(78vh, 800px)", minHeight: 480 }}
+    >
+      Загружаем 3D-макет Paradise Hall…
     </div>
   ),
 });
 
 export default function TwinPage() {
-  const [tab, setTab] = useState("map");
   return (
     <div>
-      {tab === "map" ? (
-        <PageHeader title="3D-карта · Paradise Hall" description="Модель по фото ЖК: нажмите на блок, затем на этаж — откроется план этажа с квартирами и статусами. Статусы - пример." />
-      ) : null}
-      <Tabs
-        tabs={[
-          { id: "map", label: "3D карта" },
-          { id: "facade", label: "Фасад по фото" },
-        ]}
-        value={tab}
-        onChange={setTab}
+      <PageHeader
+        title="3D-карта · Paradise Hall"
+        description="Цифровой макет жилого комплекса (г. Душанбе, ул. Каххорова, 133): выберите блок, этаж или торговую витрину подиума, чтобы открыть планировки и статусы помещений."
       />
-      {tab === "map" ? <Twin3D /> : <FacadeTwin />}
+      <Twin3D />
     </div>
   );
 }

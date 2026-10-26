@@ -198,6 +198,8 @@ export default function ContractsPage() {
       id: "status",
       header: "Статус",
       sortValue: (row) => row.contract.status,
+      exportValue: (row) =>
+        [statusLabel(row), row.contract.number, row.facts.daysOverdue > 0 ? `просрочка ${row.facts.daysOverdue} дн.` : ""].filter(Boolean).join(" · "),
       cell: (row) => (
         <div className="flex flex-col items-start gap-1">
           <Badge tone={statusTone(row)}>{statusLabel(row)}</Badge>
@@ -210,6 +212,8 @@ export default function ContractsPage() {
       id: "premise",
       header: "Помещение",
       sortValue: (row) => row.unitNumber,
+      exportValue: (row) =>
+        [row.unitNumber ? `№ ${row.unitNumber}` : "", row.category, [row.projectName, row.blockName].filter(Boolean).join(" · ")].filter(Boolean).join(" · "),
       cell: (row) => (
         <div className="flex flex-col gap-0.5">
           <span>
@@ -227,6 +231,7 @@ export default function ContractsPage() {
       header: "Выплачено",
       numeric: true,
       sortValue: (row) => row.facts.paid,
+      exportValue: (row) => `${formatMoney(row.facts.paid, row.contract.currency)} · ${row.facts.paidPercent.toLocaleString("ru-RU", { maximumFractionDigits: 1 })}%`,
       cell: (row) => (
         <div className="flex flex-col items-end gap-0.5">
           <Money value={row.facts.paid} currency={row.contract.currency} />
@@ -376,6 +381,7 @@ function moneyColumn(id: string, header: string, read: (row: ContractRow) => num
     header,
     numeric: true,
     sortValue: (row) => read(row),
+    exportValue: (row) => formatMoney(read(row), row.contract.currency),
     cell: (row) => <Money value={read(row)} currency={row.contract.currency} />,
     footer: (items) => moneyFooter(items, read),
   };

@@ -313,25 +313,37 @@ export function cashflow(state: DemoState) {
 export function moneyForecast(state: DemoState) {
   const rate = currentRate(state)?.buyUsdToTjs ?? DEFAULT_USD_TO_TJS;
   const map = new Map<string, { month: string; usd: number; tjs: number }>();
+  const overdue = { usd: 0, tjs: 0 };
+  // Unpaid installments whose due date already passed stay collectible cash, so they are reported separately instead of vanishing.
+  const add = (row: { usd: number; tjs: number }, gap: number, currency: Currency) => {
+    if (currency === "USD") {
+      row.usd = add2(row.usd, gap);
+      row.tjs = add2(row.tjs, mul2(gap, rate));
+    } else {
+      row.tjs = add2(row.tjs, gap);
+      row.usd = add2(row.usd, round2(gap / rate));
+    }
+  };
   for (const contract of state.contracts) {
     if (contract.status !== "active") continue;
     for (const item of state.scheduleItems) {
-      if (item.contractId !== contract.id || item.dueDate < state.today) continue;
+      if (item.contractId !== contract.id) continue;
       const gap = round2(sub2(item.plannedAmount, item.paidAmount));
       if (gap <= 0) continue;
+      if (item.dueDate < state.today) {
+        add(overdue, gap, contract.currency);
+        continue;
+      }
       const month = monthKey(item.dueDate);
       const row = map.get(month) ?? { month, usd: 0, tjs: 0 };
-      if (contract.currency === "USD") {
-        row.usd = add2(row.usd, gap);
-        row.tjs = add2(row.tjs, mul2(gap, rate));
-      } else {
-        row.tjs = add2(row.tjs, gap);
-        row.usd = add2(row.usd, round2(gap / rate));
-      }
+      add(row, gap, contract.currency);
       map.set(month, row);
     }
   }
-  return [...map.values()].sort((a, b) => a.month.localeCompare(b.month)).slice(0, 12);
+  return {
+    rows: [...map.values()].sort((a, b) => a.month.localeCompare(b.month)).slice(0, 12),
+    overdue,
+  };
 }
 
 export type WorkStatus = "done" | "run" | "late" | "ahead";

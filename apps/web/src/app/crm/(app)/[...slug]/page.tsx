@@ -30,6 +30,7 @@ import RulesPage from "@/app/app/rules/page";
 import SchedulePage from "@/app/app/schedule/page";
 import SmsPage from "@/app/app/sms/page";
 import TodayPage from "@/app/app/today/page";
+import TwinPage from "@/app/app/twin/page";
 import UsersPage from "@/app/app/users/page";
 import WarehousePage from "@/app/app/warehouse/page";
 
@@ -65,6 +66,7 @@ const SCREENS = {
   schedule: SchedulePage,
   sms: SmsPage,
   today: TodayPage,
+  twin: TwinPage,
   users: UsersPage,
   warehouse: WarehousePage,
 } as const;
@@ -79,7 +81,7 @@ export default async function CrmScreen({ params }: { params: Promise<{ slug: st
   const Screen = SCREENS[slug[0] as keyof typeof SCREENS];
   if (!Screen) notFound();
   return (
-    <CrmScreenGuard moduleKey={slug[0]}>
+    <CrmScreenGuard moduleKey={slug[0] === "twin" ? "chess" : slug[0]}>
       <Screen />
     </CrmScreenGuard>
   );

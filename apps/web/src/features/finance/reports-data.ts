@@ -405,18 +405,23 @@ export function factCsv(model: FactModel) {
 }
 
 export function forecastModel(state: DemoState, view: Currency) {
-  const rows = moneyForecast(state).map((row) => ({
-    id: row.month,
-    month: row.month,
-    amount: view === "USD" ? row.usd : row.tjs,
-  }));
+  const forecast = moneyForecast(state);
+  const overdue = view === "USD" ? forecast.overdue.usd : forecast.overdue.tjs;
+  const rows = [
+    ...(overdue > 0 ? [{ id: "overdue", label: "Просрочено", amount: overdue }] : []),
+    ...forecast.rows.map((row) => ({
+      id: row.month,
+      label: periodLabel(row.month),
+      amount: view === "USD" ? row.usd : row.tjs,
+    })),
+  ];
   return { rows, total: sum2(rows.map((row) => row.amount)) };
 }
 
 export function forecastCsv(model: ReturnType<typeof forecastModel>, view: Currency) {
   return [
     ["Месяц", `Ожидаемые поступления, ${view}`],
-    ...model.rows.map((row) => [periodLabel(row.month), formatMoney(row.amount, view)]),
+    ...model.rows.map((row) => [row.label, formatMoney(row.amount, view)]),
     ["Итого", formatMoney(model.total, view)],
   ];
 }

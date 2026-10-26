@@ -10,6 +10,7 @@ import { HealthController } from "./health.controller";
 import { HousingModule } from "./housing/housing.module";
 import { InvoicesModule } from "./invoices/invoices.module";
 import { LeadsModule } from "./leads/leads.module";
+import { LinksModule } from "./links/links.module";
 import { NotificationsModule } from "./notifications/notifications.module";
 import { PayrollModule } from "./payroll/payroll.module";
 import { PaymentsModule } from "./payments/payments.module";
@@ -46,6 +47,7 @@ import { WarehouseModule } from "./warehouse/warehouse.module";
     InvoicesModule,
     ClientsModule,
     LeadsModule,
+    LinksModule,
     NotificationsModule,
     PayrollModule,
     ScheduleItemsModule,

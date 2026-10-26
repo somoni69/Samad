@@ -45,7 +45,7 @@ const NOTES: Record<ReportTab, string> = {
   settlements: "Дебиторка — остатки по договорам дольщиков, кредиторка — непогашенный остаток накладных «в долг». Проведённые оплаты поставщику уменьшают его старшие накладные в той же валюте. Строки переводятся по текущему курсу покупки.",
   stock: "Склад показан по учётной цене остатка в выбранной валюте. Имущество хранится в сомони; в доллары балансовая стоимость делится на текущий курс.",
   fact: "План — сумма бюджетов блоков ЖК в сомони, факт — сумма проведённых расходных ордеров этого ЖК в сомони. Отклонение равно факту минус план, строки складываются в итог.",
-  forecast: "Ожидаемые поступления по непогашенным взносам активных договоров. Обе валюты уже посчитаны по текущему курсу.",
+  forecast: "Ожидаемые поступления по непогашенным взносам активных договоров. Просроченные взносы показаны отдельной строкой и входят в итог. Обе валюты уже посчитаны по текущему курсу.",
 };
 
 export function ReportsScreen() {
@@ -257,14 +257,24 @@ function FactReport() {
 function ForecastReport({ view }: { view: Currency }) {
   const model = forecastModel(useDemo(), view);
   const columns: DataColumn<(typeof model.rows)[number]>[] = [
-    { id: "month", header: "Месяц", sortValue: (row) => row.month, footer: () => "Итого", cell: (row) => periodLabel(row.month) },
+    {
+      id: "month",
+      header: "Месяц",
+      sortValue: (row) => (row.id === "overdue" ? "" : row.label),
+      footer: () => "Итого",
+      cell: (row) => (row.id === "overdue" ? <span className="text-bad-ink">{row.label}</span> : row.label),
+    },
     {
       id: "amount",
       header: `Ожидаемые поступления, ${view}`,
       numeric: true,
       sortValue: (row) => row.amount,
       footer: () => <Money value={model.total} currency={view} />,
-      cell: (row) => <Money value={row.amount} currency={view} />,
+      cell: (row) => (
+        <span className={row.id === "overdue" ? "text-bad-ink" : undefined}>
+          <Money value={row.amount} currency={view} />
+        </span>
+      ),
     },
   ];
   return <DataTable rows={model.rows} columns={columns} getRowId={(row) => row.id} empty="Нет ожидаемых поступлений" />;
