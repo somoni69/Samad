@@ -20,6 +20,7 @@ import {
 } from "@wedom/shared";
 import { Wordmark } from "@/components/brand/wordmark";
 import { NavIcon } from "@/components/shell/nav-icons";
+import { SectionPalette } from "@/components/shell/section-palette";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { getScope, loadScope, setScope, subscribeScope } from "@/lib/project-scope";
 import { usePermissions } from "@/lib/permissions";
@@ -69,6 +70,7 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
   const [signingIn, setSigningIn] = useState(false);
   const [apiUp, setApiUp] = useState<boolean | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
   const perms = usePermissions();
   const [project, setProject] = useState("");
   const [demoClosedGroups, setDemoClosedGroups] = useState<string[]>([]);
@@ -99,18 +101,30 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
         .map((key) => MODULES.find((item) => item.key === key))
         .filter((item): item is ModuleDef => Boolean(item && moduleVisible(item)))
     : [];
-  const navGroups = NAV_GROUPS
+  const allGroups = NAV_GROUPS.map((group) => ({
+    ...group,
+    items: MODULES.filter((item) => item.group === group.id && moduleVisible(item))
+      // 3D-карта наследует права шахматки; в /crm она есть, только когда в данных есть Paradise Hall.
+      .flatMap((item) => (item.key === "chess" && (!isCrm || hasParadise) ? [item, TWIN_ITEM] : [item])),
+  })).filter((group) => group.items.length > 0);
+  const navGroups = allGroups
     // В /crm ежедневные пункты стоят наверху без заголовка группы; поиск возвращает «Общее» на место.
     .filter((group) => !(isCrm && !needle && group.id === "general"))
     .map((group) => ({
       ...group,
-      items: MODULES.filter((item) => item.group === group.id && moduleVisible(item))
-        // 3D-карта наследует права шахматки; в /crm она есть, только когда в данных есть Paradise Hall.
-        .flatMap((item) => (item.key === "chess" && (!isCrm || hasParadise) ? [item, TWIN_ITEM] : [item]))
-        .filter((item) => !needle || item.title.toLowerCase().includes(needle) || (isCrm && group.title.toLowerCase().includes(needle))),
+      items: group.items.filter((item) => !needle || item.title.toLowerCase().includes(needle) || (isCrm && group.title.toLowerCase().includes(needle))),
     }))
     .filter((group) => group.items.length > 0);
   const totalMatches = navGroups.reduce((sum, group) => sum + group.items.length, 0);
+  const homeItem: ModuleDef = { key: "home", title: "Главная", href: base, group: "general", toggleable: false };
+  const generalGroup = allGroups.find((group) => group.id === "general");
+  const toBase = (item: ModuleDef): ModuleDef => ({ ...item, href: item.href.replace("/app", base) });
+  const paletteGroups = isCrm
+    ? [
+        { id: "general", title: generalGroup?.title ?? "Общее", items: [homeItem, ...(generalGroup?.items ?? []).map(toBase)] },
+        ...allGroups.filter((group) => group.id !== "general").map((group) => ({ ...group, items: group.items.map(toBase) })),
+      ]
+    : [];
   // Re-renders whenever the API slice changes: the status line and the role switcher depend on it.
   useSyncExternalStore(subscribeSlice, sliceVersion, sliceVersion);
   const actionError = useActionMessage();
@@ -136,6 +150,24 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     void apiHealthy().then(setApiUp);
   }, []);
+
+  // Ctrl+K / ⌘K opens the section palette; it is the quickest way in when the sidebar is closed.
+  useEffect(() => {
+    if (!isCrm || !state.sessionUserId) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.isComposing || event.altKey) return;
+      if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== "k") return;
+      event.preventDefault();
+      if (paletteOpen) {
+        setPaletteOpen(false);
+        return;
+      }
+      if (document.querySelector('[aria-modal="true"]')) return;
+      setPaletteOpen(true);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [isCrm, paletteOpen, state.sessionUserId]);
 
   // Keep the sidebar selector in sync when a page switches the complex (3D map "Показать Paradise Hall").
   useEffect(() => subscribeScope(() => setProject(getScope())), []);
@@ -642,6 +674,21 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
             <ChevronRight size={12} className="hidden shrink-0 text-strong md:block" aria-hidden />
             <span className="truncate font-medium text-ink">{activeModule?.title ?? "Главная"}</span>
           </div>
+          {isCrm ? (
+            <button
+              type="button"
+              onClick={() => setPaletteOpen(true)}
+              aria-label="Найти раздел"
+              aria-haspopup="dialog"
+              aria-expanded={paletteOpen}
+              aria-keyshortcuts="Control+K Meta+K"
+              title="Найти раздел (Ctrl+K)"
+              className="hidden h-8 shrink-0 items-center justify-center gap-1.5 rounded-[8px] border border-line bg-surface px-2.5 text-[13px] font-medium text-ink transition-colors hover:bg-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy md:inline-flex"
+            >
+              <Search size={15} aria-hidden />
+              <span className="hidden xl:inline">Найти</span>
+            </button>
+          ) : null}
           {hasStats && statsVisible ? (
             <div
               role="region"
@@ -719,6 +766,14 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
         <main id="workspace" tabIndex={-1} className="px-4 py-6 outline-none md:px-8 md:py-8">{children}</main>
       </div>
       {passwordOpen ? <PasswordModal onClose={() => setPasswordOpen(false)} /> : null}
+      {isCrm ? (
+        <SectionPalette
+          open={paletteOpen}
+          onClose={() => setPaletteOpen(false)}
+          groups={paletteGroups}
+          currentPath={path}
+        />
+      ) : null}
     </div>
   );
 }
