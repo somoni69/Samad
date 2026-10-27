@@ -15,6 +15,7 @@ import {
   formatRate,
   licenseOf,
   unreadCount,
+  type ModuleDef,
   type Role,
 } from "@wedom/shared";
 import { Wordmark } from "@/components/brand/wordmark";
@@ -34,8 +35,10 @@ import { useDemo, useDemoActions } from "@/lib/use-demo";
 
 const ROLES = Object.keys(ROLE_LABEL) as Role[];
 
-/** Rarely used groups start collapsed so the menu fits one screen; the active group and the user's own choice always win. */
+/** Demo sidebar: rarely used groups start collapsed; /crm uses a single-open accordion instead. */
 const DEFAULT_CLOSED_GROUPS = ["construction", "directories", "system"];
+const TWIN_ITEM: ModuleDef = { key: "twin", title: "3D-карта", href: "/app/twin", group: "sales", toggleable: false };
+const NAV_GROUP_KEY = "wedom.nav.group";
 
 const STAT_TONE_CLASS: Record<HeaderStatTone, string> = {
   default: "text-ink",
@@ -68,7 +71,8 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const perms = usePermissions();
   const [project, setProject] = useState("");
-  const [closedGroups, setClosedGroups] = useState<string[]>([]);
+  const [demoClosedGroups, setDemoClosedGroups] = useState<string[]>([]);
+  const [openGroup, setOpenGroup] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [pinned, setPinned] = useState(false);
   const [peek, setPeek] = useState(false);
@@ -85,13 +89,28 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
   const profileButtonRef = useRef<HTMLButtonElement>(null);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const closeMenuRef = useRef<HTMLButtonElement>(null);
-  const activeModule = MODULES.find((item) => path === item.href.replace("/app", base)) ?? (path === `${base}/twin` ? { key: "twin", title: "3D-карта", href: "/app/twin", group: "sales" as const, toggleable: false } : undefined);
+  const activeModule = MODULES.find((item) => path === item.href.replace("/app", base)) ?? (path === `${base}/twin` ? TWIN_ITEM : undefined);
   const hasParadise = state.projects.some((item) => item.id === "proj-3");
   // Menu search: a non-empty query unhides every matching item, ignoring collapsed groups.
   const needle = query.trim().toLowerCase();
-  const searchMatches = needle
-    ? MODULES.filter((item) => item.title.toLowerCase().includes(needle) && perms.canView(state.role, item.key) && (item.toggleable ? state.modules[item.key] !== false : true))
+  const moduleVisible = (item: ModuleDef) => perms.canView(state.role, item.key) && (item.toggleable ? state.modules[item.key] !== false : true);
+  const quickItems = isCrm
+    ? ["today", "notifications"]
+        .map((key) => MODULES.find((item) => item.key === key))
+        .filter((item): item is ModuleDef => Boolean(item && moduleVisible(item)))
     : [];
+  const navGroups = NAV_GROUPS
+    // В /crm ежедневные пункты стоят наверху без заголовка группы; поиск возвращает «Общее» на место.
+    .filter((group) => !(isCrm && !needle && group.id === "general"))
+    .map((group) => ({
+      ...group,
+      items: MODULES.filter((item) => item.group === group.id && moduleVisible(item))
+        // 3D-карта наследует права шахматки; в /crm она есть, только когда в данных есть Paradise Hall.
+        .flatMap((item) => (item.key === "chess" && (!isCrm || hasParadise) ? [item, TWIN_ITEM] : [item]))
+        .filter((item) => !needle || item.title.toLowerCase().includes(needle) || (isCrm && group.title.toLowerCase().includes(needle))),
+    }))
+    .filter((group) => group.items.length > 0);
+  const totalMatches = navGroups.reduce((sum, group) => sum + group.items.length, 0);
   // Re-renders whenever the API slice changes: the status line and the role switcher depend on it.
   useSyncExternalStore(subscribeSlice, sliceVersion, sliceVersion);
   const actionError = useActionMessage();
@@ -131,7 +150,9 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
     try {
       const saved = localStorage.getItem("wedom.nav.closed");
       // No saved choice yet: collapse the rare groups, but keep the section the user is in open.
-      setClosedGroups(saved ? JSON.parse(saved) : DEFAULT_CLOSED_GROUPS.filter((id) => id !== activeModule?.group));
+      setDemoClosedGroups(saved ? JSON.parse(saved) : DEFAULT_CLOSED_GROUPS.filter((id) => id !== activeModule?.group));
+      const savedGroup = localStorage.getItem(NAV_GROUP_KEY);
+      setOpenGroup(isCrm && savedGroup && NAV_GROUPS.some((group) => group.id === savedGroup) ? savedGroup : null);
       setPinned(localStorage.getItem("wedom.nav.pinned") === "1");
     } catch {
       /* storage is optional */
@@ -141,7 +162,19 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
   }, []);
 
   function toggleGroup(id: string) {
-    setClosedGroups((list) => {
+    if (isCrm) {
+      // В живом CRM раскрыта только одна группа: меньше кнопок в поле зрения.
+      const next = openGroup === id ? null : id;
+      setOpenGroup(next);
+      try {
+        if (next) localStorage.setItem(NAV_GROUP_KEY, next);
+        else localStorage.removeItem(NAV_GROUP_KEY);
+      } catch {
+        /* storage is optional */
+      }
+      return;
+    }
+    setDemoClosedGroups((list) => {
       const next = list.includes(id) ? list.filter((item) => item !== id) : [...list, id];
       try {
         localStorage.setItem("wedom.nav.closed", JSON.stringify(next));
@@ -198,6 +231,33 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
     }
   }
 
+  function renderNavItem(item: ModuleDef) {
+    const href = item.href.replace("/app", base);
+    const active = path === href || path.startsWith(`${href}/`);
+    const unreadSuffix = item.key === "notifications" && unread > 0 ? `, непрочитанных: ${critical || unread}` : "";
+    return (
+      <Link
+        key={item.key}
+        href={href}
+        prefetch={false}
+        onMouseEnter={() => router.prefetch(href)}
+        onFocus={() => router.prefetch(href)}
+        className="erp-nav-link mb-0.5"
+        aria-current={active ? "page" : undefined}
+        aria-label={`${item.title}${unreadSuffix}`}
+        title={item.title}
+      >
+        <span className="flex min-w-0 items-center gap-2.5">
+          <NavIcon name={item.key} size={17} />
+          <span className="sidebar-detail truncate">{item.title}</span>
+        </span>
+        {item.key === "notifications" && unread > 0 ? (
+          <span className="sidebar-detail num rounded-[2px] bg-bad-bg px-1.5 text-[11px] font-medium leading-5 text-bad-ink">{critical || unread}</span>
+        ) : null}
+      </Link>
+    );
+  }
+
   async function refresh() {
     setRefreshing(true);
     try {
@@ -213,7 +273,22 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
     setPeek(false);
     // A section reached from outside its group (home tiles, assistant links) must stay visible in the menu.
     const group = activeModule?.group;
-    if (group && closedGroups.includes(group)) toggleGroup(group);
+    if (isCrm) {
+      if (group && group !== "general") {
+        setOpenGroup(group);
+        try {
+          localStorage.setItem(NAV_GROUP_KEY, group);
+        } catch {
+          /* storage is optional */
+        }
+      } else {
+        // «Главная», «Дела» и «Уведомления» живут над аккордеоном — после перехода показываем их снова.
+        const nav = sidebarRef.current?.querySelector("nav");
+        if (nav) nav.scrollTop = 0;
+      }
+      return;
+    }
+    if (group && demoClosedGroups.includes(group)) toggleGroup(group);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pathname]);
 
@@ -235,6 +310,29 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
     },
     [],
   );
+
+  // Keep the opened group in view: the list scrolls, so a bottom group would otherwise open below the fold.
+  useEffect(() => {
+    if (!isCrm) return;
+    const nav = sidebarRef.current?.querySelector("nav");
+    if (!nav) return;
+    if (!openGroup) {
+      if (nav.scrollTop > 0) nav.scrollTop = 0;
+      return;
+    }
+    const frame = requestAnimationFrame(() => {
+      const panel = document.getElementById(`nav-group-${openGroup}`);
+      const header = panel?.previousElementSibling as HTMLElement | null;
+      if (!panel || !header) return;
+      const navRect = nav.getBoundingClientRect();
+      const headerRect = header.getBoundingClientRect();
+      const panelRect = panel.getBoundingClientRect();
+      if (headerRect.top < navRect.top || panelRect.bottom > navRect.bottom) {
+        nav.scrollTop += headerRect.top - navRect.top - 8;
+      }
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [openGroup, isCrm]);
 
   useEffect(() => {
     if (!profileOpen) return;
@@ -328,6 +426,25 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
     );
   }
 
+  const projectSelect = (
+    <Select
+      id="workspace-project"
+      className={isCrm ? "mt-1.5" : undefined}
+      value={project}
+      onChange={(event) => {
+        setProject(event.target.value);
+        setScope(event.target.value);
+      }}
+    >
+      <option value="">Все комплексы</option>
+      {state.projects.map((item) => (
+        <option key={item.id} value={item.id}>
+          {item.name}
+        </option>
+      ))}
+    </Select>
+  );
+
   return (
     <div className="erp-shell flex min-h-screen bg-canvas">
       <RouteWarmup hrefs={hrefs} />
@@ -365,27 +482,28 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
             </button>
             <button ref={closeMenuRef} type="button" onClick={() => setMenuOpen(false)} aria-label="Закрыть меню" className="shell-icon-button md:hidden"><X size={18} aria-hidden /></button>
           </div>
-          <label className="sidebar-detail mt-4 flex flex-col gap-1.5 text-[11px] font-medium text-secondary">
-            Жилой комплекс
-            <Select
-              value={project}
-              onChange={(event) => {
-                setProject(event.target.value);
-                setScope(event.target.value);
-              }}
-            >
-              <option value="">Все комплексы</option>
-              {state.projects.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.name}
-                </option>
-              ))}
-            </Select>
-          </label>
-          <div className="sidebar-detail mt-3 flex items-center justify-between gap-2 border-y border-line px-0.5 py-2 text-[12px] leading-4 text-secondary">
-            <span>USD / TJS</span>
-            <span className="num text-[12px] font-medium text-ink">{rate ? formatRate(rate.buyUsdToTjs) : "—"}</span>
-          </div>
+          {isCrm ? (
+            <div className="sidebar-detail mt-4">
+              <div className="flex items-center justify-between gap-2 text-[11px] font-medium leading-4 text-secondary">
+                <label htmlFor="workspace-project">Жилой комплекс</label>
+                <span className="num text-[11px] font-normal text-ink" title="Курс USD / TJS">
+                  {rate ? `USD/TJS ${formatRate(rate.buyUsdToTjs)}` : "USD/TJS —"}
+                </span>
+              </div>
+              {projectSelect}
+            </div>
+          ) : (
+            <>
+              <label className="sidebar-detail mt-4 flex flex-col gap-1.5 text-[11px] font-medium text-secondary">
+                Жилой комплекс
+                {projectSelect}
+              </label>
+              <div className="sidebar-detail mt-3 flex items-center justify-between gap-2 border-y border-line px-0.5 py-2 text-[12px] leading-4 text-secondary">
+                <span>USD / TJS</span>
+                <span className="num text-[12px] font-medium text-ink">{rate ? formatRate(rate.buyUsdToTjs) : "—"}</span>
+              </div>
+            </>
+          )}
           <div className="sidebar-detail relative mt-3">
             <Search size={13} className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-muted" aria-hidden />
             <input
@@ -405,66 +523,60 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
             />
           </div>
         </div>
-        <nav aria-label="Разделы" className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 py-3">
-          {needle ? null : (
+        <nav aria-label="Разделы" className={`min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 ${isCrm ? "py-2" : "py-3"}`}>
+          {isCrm && !needle ? (
+            <div className="mb-1">
+              <Link href={base} prefetch={false} aria-current={path === base ? "page" : undefined} aria-label="Главная" title="Главная" className="erp-nav-link mb-0.5">
+                <span className="flex min-w-0 items-center gap-2.5">
+                  <NavIcon name="home" size={17} />
+                  <span className="sidebar-detail">Главная</span>
+                </span>
+              </Link>
+              {quickItems.map(renderNavItem)}
+              <div className="mb-2 mt-2 border-t border-line" aria-hidden />
+            </div>
+          ) : null}
+          {!isCrm && !needle ? (
             <Link href={base} prefetch={false} aria-current={path === base ? "page" : undefined} title="Главная" className="erp-nav-link mb-3">
               <span className="flex min-w-0 items-center gap-2.5">
                 <NavIcon name="home" size={17} />
                 <span className="sidebar-detail">Главная</span>
               </span>
             </Link>
-          )}
-          {NAV_GROUPS.map((group) => {
-            const items = MODULES.filter((item) => item.group === group.id && perms.canView(state.role, item.key) && (item.toggleable ? state.modules[item.key] !== false : true)).flatMap((item) =>
-              // Clickable facade prototype rides on the chessboard rights; the /crm router does not serve it yet.
-              item.key === "chess" && (!isCrm || hasParadise) ? [item, { ...item, key: "twin", title: "3D-карта", href: "/app/twin" }] : [item],
-            ).filter((item) => !needle || item.title.toLowerCase().includes(needle));
-            if (!items.length) return null;
-            const collapsed = closedGroups.includes(group.id) && !needle;
+          ) : null}
+          {navGroups.map((group) => {
+            const collapsed = !needle && (isCrm ? openGroup !== group.id : demoClosedGroups.includes(group.id));
+            const activeGroup = group.items.some((item) => {
+              const href = item.href.replace("/app", base);
+              return path === href || path.startsWith(`${href}/`);
+            });
             return (
-              <div key={group.id} className="mb-3">
+              <div key={group.id} className={isCrm ? "mb-2" : "mb-3"}>
                 <button
                   type="button"
                   onClick={() => toggleGroup(group.id)}
                   aria-expanded={!collapsed}
-                  className="sidebar-detail group/head flex h-9 w-full items-center justify-between rounded-[2px] px-2.5 text-[13px] font-semibold text-muted transition-colors duration-100 hover:text-ink"
+                  aria-controls={`nav-group-${group.id}`}
+                  className={`sidebar-detail group/head flex ${isCrm ? "h-8" : "h-9"} w-full items-center justify-between rounded-[2px] px-2.5 text-[13px] font-semibold transition-colors duration-100 hover:text-ink ${isCrm && !needle && (!collapsed || activeGroup) ? "text-ink" : "text-muted"}`}
                 >
-                  <span>{group.title}</span>
-                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" aria-hidden className={`transition-transform duration-200 ease-out ${collapsed ? "-rotate-90" : ""}`}><path d="M6 9l6 6 6-6" /></svg>
+                  <span className="flex min-w-0 items-center gap-2">
+                    <span className="truncate">{group.title}</span>
+                    {isCrm && collapsed && activeGroup ? <span className="h-1 w-1 shrink-0 bg-accent" aria-hidden /> : null}
+                  </span>
+                  <span className="flex shrink-0 items-center gap-2">
+                    {isCrm && !needle ? <span className="num text-[11px] font-normal text-muted" aria-hidden>{group.items.length}</span> : null}
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" aria-hidden className={`transition-transform duration-200 ease-out ${collapsed ? "-rotate-90" : ""}`}><path d="M6 9l6 6 6-6" /></svg>
+                  </span>
                 </button>
                 {collapsed ? null : (
-                  <div className="erp-group-items">
-                    {items.map((item) => {
-                      const href = item.href.replace("/app", base);
-                      const active = path === href || path.startsWith(`${href}/`);
-                      return (
-                        <Link
-                          key={item.key}
-                          href={href}
-                          prefetch={false}
-                          onMouseEnter={() => router.prefetch(href)}
-                          onFocus={() => router.prefetch(href)}
-                          className="erp-nav-link mb-0.5"
-                          aria-current={active ? "page" : undefined}
-                          aria-label={item.title}
-                          title={item.title}
-                        >
-                          <span className="flex min-w-0 items-center gap-2.5">
-                            <NavIcon name={item.key} size={17} />
-                            <span className="sidebar-detail truncate">{item.title}</span>
-                          </span>
-                          {item.key === "notifications" && unread > 0 ? (
-                            <span className="sidebar-detail num rounded-[2px] bg-bad-bg px-1.5 text-[11px] font-medium leading-5 text-bad-ink">{critical || unread}</span>
-                          ) : null}
-                        </Link>
-                      );
-                    })}
+                  <div id={`nav-group-${group.id}`} className="erp-group-items">
+                    {group.items.map(renderNavItem)}
                   </div>
                 )}
               </div>
             );
           })}
-          {needle && searchMatches.length === 0 ? (
+          {needle && totalMatches === 0 ? (
             <p className="sidebar-detail px-2.5 py-2 text-[12px] text-muted">Раздел не найден. Попробуйте другое слово.</p>
           ) : null}
         </nav>
