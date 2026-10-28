@@ -7,29 +7,35 @@ import { Building2, CalendarDays, MessageCircle, Pencil, Phone, Trash2, User } f
 import {
   employeeById,
   formatDate,
+  formatDateTime,
   formatMoney,
   projectById,
+  shiftDays,
   telHref,
   whatsappHref,
   type Lead,
   type LeadSource,
   type LeadStage,
 } from "@wedom/shared";
-import { Button, DataTable, FilterBar, KpiGrid, Modal, NumberField, PageHeader, Panel, Select, SelectField, Tabs, TextField, type DataColumn } from "@wedom/ui";
+import { Button, DataTable, FilterBar, KpiGrid, Modal, NumberField, PageHeader, Panel, Select, SelectField, Switch, Tabs, TextArea, TextField, type DataColumn } from "@wedom/ui";
 import { run } from "@/lib/action-feedback";
+import { addLeadContactNote } from "@/lib/api-sync";
+import { useDataMode } from "@/lib/data-mode";
 import { useCan } from "@/lib/permissions";
 import { formatStatInt, usePublishHeaderStats } from "@/lib/header-stats";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
 import { useStickyList } from "@/lib/use-sticky-list";
 import { LEAD_STAGES, SOURCE_LABEL, SOURCE_TONE, STAGE_LABEL, STAGE_MARK } from "@/features/sales/labels";
 import { CampaignsPanel, LinksPanel } from "@/features/sales/lead-tools";
+import { LeadSummary } from "@/features/sales/lead-summary";
 import { PhoneActions } from "@/features/sales/phone-actions";
 
-type LeadFilter = "all" | "waiting" | "mine" | "today";
+type LeadFilter = "all" | "waiting" | "overdue" | "mine" | "today";
 
 export default function LeadsPage() {
   const state = useDemo();
   const actions = useDemoActions();
+  const live = useDataMode() === "live";
   const can = useCan("leads");
   const pathname = usePathname();
   const base = pathname.startsWith("/crm") ? "/crm" : pathname.startsWith("/demo") ? "/demo" : "/app";
@@ -64,6 +70,7 @@ export default function LeadsPage() {
   }, [state.leads, actions]);
   const countOf = (value: LeadFilter) => state.leads.filter((lead) => matchLead(lead, value, state.today, mineId)).length;
   const mineName = employeeById(state, mineId)?.fullName;
+  const editingLead = editing ? state.leads.find((row) => row.id === editing.id) ?? editing : null;
 
   const visibleNew = visible.filter((lead) => lead.stage === "new").length;
   const visibleWaiting = visible.filter((lead) => lead.waiting).length;
@@ -78,6 +85,15 @@ export default function LeadsPage() {
     ],
     "leads",
   );
+
+  const tabs = [
+    ...(live ? [{ id: "summary", label: "Сводка" }] : []),
+    { id: "funnel", label: "Воронка" },
+    { id: "clients", label: "Клиенты" },
+    { id: "reminders", label: "Напоминания" },
+    { id: "campaigns", label: "Рассылки" },
+    { id: "links", label: "Ссылки" },
+  ];
 
   return (
     <div>
@@ -98,25 +114,26 @@ export default function LeadsPage() {
           ) : null
         }
       />
-      <KpiGrid
-        items={[
-          { label: "Лиды", value: String(state.leads.length) },
-          { label: "Ждут ответа", value: String(waiting) },
-          { label: "Напоминания", value: String(reminders) },
-        ]}
-      />
-      <Tabs
-        tabs={[
-          { id: "funnel", label: "Воронка" },
-          { id: "clients", label: "Клиенты" },
-          { id: "reminders", label: "Напоминания" },
-          { id: "campaigns", label: "Рассылки" },
-          { id: "links", label: "Ссылки" },
-        ]}
-        value={tab}
-        onChange={setTab}
-      />
-      {tab === "campaigns" ? (
+      {tab === "summary" ? null : (
+        <KpiGrid
+          items={[
+            { label: "Лиды", value: String(state.leads.length) },
+            { label: "Ждут ответа", value: String(waiting) },
+            ...(live ? [{ label: "Просрочено", value: String(state.leads.filter((lead) => isOverdue(lead, state.today)).length) }] : []),
+            { label: "Напоминания", value: String(reminders) },
+          ]}
+        />
+      )}
+      <Tabs tabs={tabs} value={tab} onChange={setTab} />
+      {tab === "summary" ? (
+        <LeadSummary
+          onShowOverdue={() => {
+            setFilter("overdue");
+            setTab("funnel");
+          }}
+          onOpenLead={(lead) => setEditing(lead)}
+        />
+      ) : tab === "campaigns" ? (
         <CampaignsPanel />
       ) : tab === "links" ? (
         <LinksPanel />
@@ -143,6 +160,11 @@ export default function LeadsPage() {
             <FilterButton active={filter === "waiting"} onClick={() => setFilter("waiting")}>
               Ждут ответа {countOf("waiting")}
             </FilterButton>
+            {live ? (
+              <FilterButton active={filter === "overdue"} onClick={() => setFilter("overdue")}>
+                Просрочено {countOf("overdue")}
+              </FilterButton>
+            ) : null}
             <FilterButton active={filter === "mine"} onClick={() => setFilter("mine")} title={mineName}>
               Мои {countOf("mine")}
             </FilterButton>
@@ -277,7 +299,7 @@ export default function LeadsPage() {
       <LeadModal
         key={editing?.id ?? "new"}
         open={open || Boolean(editing)}
-        lead={editing}
+        lead={editingLead}
         stage={presetStage}
         onClose={() => {
           setOpen(false);
@@ -291,7 +313,16 @@ export default function LeadsPage() {
   );
 }
 
+function isClosedLead(lead: Lead) {
+  return lead.stage === "contract" || lead.stage === "lost";
+}
+
+function isOverdue(lead: Lead, today: string) {
+  return !isClosedLead(lead) && Boolean(lead.nextFollowupAt && lead.nextFollowupAt.slice(0, 10) < today);
+}
+
 function matchLead(lead: Lead, filter: LeadFilter, today: string, mineId: string) {
+  if (filter === "overdue") return isOverdue(lead, today);
   if (filter === "today") return Boolean(lead.nextFollowupAt && lead.nextFollowupAt.slice(0, 10) <= today);
   if (filter === "waiting") return lead.waiting;
   if (filter === "mine") return Boolean(mineId) && lead.managerId === mineId;
@@ -553,6 +584,7 @@ function LeadModal({
 }) {
   const state = useDemo();
   const actions = useDemoActions();
+  const live = useDataMode() === "live";
   const [name, setName] = useState(lead?.clientName ?? "");
   const [phone, setPhone] = useState(lead?.phone ?? "");
   const [source, setSource] = useState<LeadSource>(lead?.source ?? "instagram");
@@ -567,6 +599,11 @@ function LeadModal({
   );
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [nextFollowup, setNextFollowup] = useState(lead?.nextFollowupAt?.slice(0, 10) ?? "");
+  const [waiting, setWaiting] = useState(lead?.waiting ?? true);
+  const [noteText, setNoteText] = useState("");
+  const [noteBusy, setNoteBusy] = useState(false);
+  const [noteError, setNoteError] = useState("");
 
   function close() {
     setError("");
@@ -606,6 +643,31 @@ function LeadModal({
     setError("");
     onClose();
   }
+
+  async function logContact() {
+    if (!lead || noteBusy) return;
+    const text = noteText.trim();
+    if (!text) {
+      setNoteError("Напишите, что обсудили");
+      return;
+    }
+    setNoteBusy(true);
+    setNoteError("");
+    const result = await addLeadContactNote(lead.id, { text, nextFollowupAt: nextFollowup || null, waiting });
+    setNoteBusy(false);
+    if (!result.ok) {
+      setNoteError(result.reason);
+      return;
+    }
+    setNoteText("");
+  }
+
+  const followupChoices = [
+    { label: "Сегодня", value: state.today },
+    { label: "Завтра", value: shiftDays(state.today, 1) },
+    { label: "+3 дня", value: shiftDays(state.today, 3) },
+    { label: "+7 дней", value: shiftDays(state.today, 7) },
+  ];
 
   return (
     <Modal
@@ -661,6 +723,81 @@ function LeadModal({
           </p>
         ) : null}
       </form>
+      {live && lead ? (
+        <section className="mt-5 border-t border-line pt-4">
+          <div className="flex items-baseline justify-between gap-2">
+            <h3 className="text-[13px] font-semibold text-ink">История контактов</h3>
+            <span className="num text-[11px] text-muted">{lead.notes.length}</span>
+          </div>
+          <p className="mt-1 text-[12px] leading-4 text-secondary">
+            Следующий контакт: {lead.nextFollowupAt ? formatDate(lead.nextFollowupAt) : "не назначен"}
+            {lead.waiting ? " · ждёт ответа" : ""}
+          </p>
+          <div className="mt-2 max-h-48 overflow-y-auto overscroll-contain border-y border-line">
+            {lead.notes.length === 0 ? (
+              <p className="px-1 py-3 text-[12px] text-muted">Пока нет записей.</p>
+            ) : (
+              lead.notes.map((note, index) => (
+                <div key={`${note.at}-${index}`} className="border-b border-line px-1 py-2 last:border-b-0">
+                  <div className="flex items-center justify-between gap-2 text-[11px] leading-4 text-muted">
+                    <span className="truncate">{note.author}</span>
+                    <span className="num shrink-0">{formatDateTime(note.at)}</span>
+                  </div>
+                  <p className="mt-1 whitespace-pre-wrap text-[12px] leading-5 text-ink">{note.text}</p>
+                </div>
+              ))
+            )}
+          </div>
+          <div className="mt-3 grid gap-2">
+            <TextArea
+              label="Что обсудили"
+              value={noteText}
+              onChange={(event) => setNoteText(event.target.value)}
+              placeholder="Звонок, показ, вопросы по рассрочке…"
+              maxLength={2000}
+              rows={3}
+            />
+            <div className="flex flex-wrap items-end gap-2">
+              <TextField className="w-44" type="date" label="Следующий контакт" value={nextFollowup} onChange={(event) => setNextFollowup(event.target.value)} />
+              <div className="flex flex-wrap gap-1.5 pb-1.5">
+                {followupChoices.map((choice) => (
+                  <button
+                    key={choice.label}
+                    type="button"
+                    onClick={() => setNextFollowup(choice.value)}
+                    className={`h-7 border px-2 text-[11px] ${nextFollowup === choice.value ? "border-navy bg-tint text-ink" : "border-line text-secondary hover:bg-canvas"}`}
+                    style={{ borderRadius: 2 }}
+                  >
+                    {choice.label}
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  onClick={() => setNextFollowup("")}
+                  className={`h-7 border px-2 text-[11px] ${!nextFollowup ? "border-navy bg-tint text-ink" : "border-line text-secondary hover:bg-canvas"}`}
+                  style={{ borderRadius: 2 }}
+                >
+                  Без даты
+                </button>
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="flex items-center gap-2 text-[12px] text-secondary">
+                <Switch checked={waiting} onChange={setWaiting} aria-label="Ждёт ответа клиента" />
+                Ждёт ответа клиента
+              </span>
+              <Button variant="secondary" type="button" disabled={noteBusy || !noteText.trim()} onClick={() => void logContact()}>
+                {noteBusy ? "Записываю…" : "Записать контакт"}
+              </Button>
+            </div>
+            {noteError ? (
+              <p className="border border-bad bg-bad-bg px-2 py-1.5 text-[12px] text-bad-ink" style={{ borderRadius: 2 }} role="alert">
+                {noteError}
+              </p>
+            ) : null}
+          </div>
+        </section>
+      ) : null}
     </Modal>
   );
 }

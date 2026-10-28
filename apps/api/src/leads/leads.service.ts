@@ -1,11 +1,11 @@
 import { Injectable } from "@nestjs/common";
 import { prisma } from "@wedom/db";
-import { todayIso } from "../common/clock";
+import { nowStamp, todayIso } from "../common/clock";
 import { newId } from "../common/ids";
 import { writeAudit } from "../common/ledger";
 import { toPlain } from "../common/plain";
 import { ownedEmployee, ownedLead, ownedProject } from "../common/tenant-scope";
-import type { CreateLeadDto, UpdateLeadDto } from "./lead.dto";
+import type { CreateLeadDto, CreateLeadNoteDto, UpdateLeadDto } from "./lead.dto";
 
 @Injectable()
 export class LeadsService {
@@ -64,11 +64,33 @@ export class LeadsService {
         ...(body.roomsLabel !== undefined ? { roomsLabel: body.roomsLabel } : {}),
         ...(body.budget !== undefined ? { budget: body.budget } : {}),
         ...(body.managerId !== undefined ? { managerId: body.managerId } : {}),
+        ...(body.nextFollowupAt !== undefined ? { nextFollowupAt: body.nextFollowupAt } : {}),
+        ...(body.waiting !== undefined ? { waiting: body.waiting } : {}),
       },
       include: { notes: true },
     });
     await writeAudit(prisma, tenantId, actor, "update_lead", "lead", id, null);
     return toPlain(lead);
+  }
+
+  /** A contact note and the next step are written together: history plus follow-up cannot drift apart. */
+  async addNote(tenantId: string, id: string, body: CreateLeadNoteDto, actor: string): Promise<unknown> {
+    await ownedLead(prisma, tenantId, id);
+    return prisma.$transaction(async (tx) => {
+      await tx.leadNote.create({
+        data: { id: newId("ln"), leadId: id, at: nowStamp(), author: actor, text: body.text },
+      });
+      const lead = await tx.lead.update({
+        where: { id },
+        data: {
+          waiting: body.waiting ?? false,
+          ...(body.nextFollowupAt !== undefined ? { nextFollowupAt: body.nextFollowupAt } : {}),
+        },
+        include: { notes: { orderBy: { at: "desc" } } },
+      });
+      await writeAudit(tx, tenantId, actor, "add_lead_note", "lead", id, body.text.slice(0, 200));
+      return toPlain(lead);
+    });
   }
 
   async remove(tenantId: string, id: string, actor: string): Promise<unknown> {

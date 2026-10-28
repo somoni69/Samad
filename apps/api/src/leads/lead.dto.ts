@@ -1,5 +1,5 @@
 import { Transform, Type } from "class-transformer";
-import { IsIn, IsNotEmpty, IsNumber, IsOptional, IsString, Min } from "class-validator";
+import { IsBoolean, IsIn, IsNotEmpty, IsNumber, IsOptional, IsString, Matches, MaxLength, Min } from "class-validator";
 import type { LeadSource, LeadStage } from "@wedom/shared";
 
 const STAGES: LeadStage[] = ["new", "progress", "showing", "reserve", "contract", "lost"];
@@ -75,6 +75,30 @@ export class UpdateLeadDto {
   @IsString()
   @IsNotEmpty()
   managerId?: string;
+
+  @IsOptional()
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  nextFollowupAt?: string | null;
+
+  @IsOptional()
+  @IsBoolean()
+  waiting?: boolean;
+}
+
+export class CreateLeadNoteDto {
+  @Transform(trim)
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(2000)
+  text!: string;
+
+  @IsOptional()
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  nextFollowupAt?: string | null;
+
+  @IsOptional()
+  @IsBoolean()
+  waiting?: boolean;
 }
 
 export class MoveLeadDto {

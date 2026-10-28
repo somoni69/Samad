@@ -823,6 +823,19 @@ function wrap(store: DemoStore): DemoStore {
 
 export const syncedStore: DemoStore = wrap(demoStore);
 
+/** Live-only: one call writes the contact note and its next step, then refreshes the lead slice. */
+export function addLeadContactNote(
+  leadId: string,
+  input: { text: string; nextFollowupAt?: string | null; waiting?: boolean },
+): Promise<ActionResult> {
+  return write(
+    `addLeadNote:${leadId}`,
+    ["leads"],
+    () => apiPost(`/leads/${encodeURIComponent(leadId)}/notes`, input),
+    () => fail("История контактов доступна только в CRM"),
+  );
+}
+
 // The session cookie survives reloads but the in-memory slice does not. The CRM restores its own
 // session before mounting screens, so only the demo area probes the cookie here.
 if (typeof window !== "undefined" && !window.location.pathname.startsWith("/crm")) {

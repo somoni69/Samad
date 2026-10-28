@@ -1,7 +1,7 @@
 import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Patch, Post } from "@nestjs/common";
 import { CurrentUser, type AuthUser } from "../auth/auth-user";
 import { RequirePermission } from "../auth/require-permission.decorator";
-import { CreateLeadDto, MoveLeadDto, UpdateLeadDto } from "./lead.dto";
+import { CreateLeadDto, CreateLeadNoteDto, MoveLeadDto, UpdateLeadDto } from "./lead.dto";
 import { LeadsService } from "./leads.service";
 
 @Controller("leads")
@@ -25,6 +25,13 @@ export class LeadsController {
   @RequirePermission("leads", "edit")
   move(@Param("id") id: string, @Body() body: MoveLeadDto, @CurrentUser() user: AuthUser) {
     return this.leads.move(user.tenantId, id, body.stage);
+  }
+
+  @Post(":id/notes")
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission("leads", "edit")
+  note(@Param("id") id: string, @Body() body: CreateLeadNoteDto, @CurrentUser() user: AuthUser) {
+    return this.leads.addNote(user.tenantId, id, body, user.name);
   }
 
   @Patch(":id")
