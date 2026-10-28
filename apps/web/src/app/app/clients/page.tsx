@@ -4,6 +4,7 @@ import { useMemo, useState, type FormEvent } from "react";
 import { formatDate, type Client } from "@wedom/shared";
 import { Button, DataTable, FileField, FilterBar, Modal, PageHeader, TextArea, TextField, type DataColumn } from "@wedom/ui";
 import { scanObjectUrl, uploadScan, useRecords } from "@/lib/records";
+import { useDataMode } from "@/lib/data-mode";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
 import { useCan } from "@/lib/permissions";
 import { PhoneActions } from "@/features/sales/phone-actions";
@@ -31,7 +32,10 @@ export default function ClientsPage() {
   }, [state.clients, needle]);
 
   const scans = useRecords<ScanDoc>("client_scan");
-  const scansOf = (phone: string) => scans.items.find((row) => row.data.phoneKey === phoneKey(phone))?.data.files ?? [];
+  const scansOf = (phone: string) => {
+    const key = phoneKey(phone);
+    return scans.items.find((row) => row.key === key || row.data.phoneKey === key)?.data.files ?? [];
+  };
   const columns: DataColumn<ClientRow>[] = [
     { id: "n", header: "№", numeric: true, width: "56px", sortValue: (row) => row.n, cell: (row) => row.n },
     { id: "name", header: "ФИО", sortValue: (row) => row.fullName, cell: (row) => row.fullName },
@@ -150,6 +154,7 @@ function parseDocumentText(text: string) {
 function ClientModal({ open, client, onClose }: { open: boolean; client: Client | null; onClose: () => void }) {
   const actions = useDemoActions();
   const can = useCan("clients");
+  const live = useDataMode() === "live";
   const editing = client !== null;
   const [fullName, setFullName] = useState(client?.fullName ?? "");
   const [phone, setPhone] = useState(client?.phone ?? "");
@@ -168,6 +173,16 @@ function ClientModal({ open, client, onClose }: { open: boolean; client: Client 
   const [pasted, setPasted] = useState("");
   const [parseNote, setParseNote] = useState("");
   const scans = useRecords<ScanDoc>("client_scan");
+  const originalKey = client ? phoneKey(client.phone) : "";
+  const existingScanFiles = client
+    ? scans.items.find((row) => row.key === originalKey || row.data.phoneKey === originalKey)?.data.files ?? []
+    : [];
+  const roomForFiles = Math.max(0, 4 - existingScanFiles.length);
+
+  async function openScan(name: string) {
+    const url = await scanObjectUrl(name);
+    if (url) window.open(url, "_blank", "noopener");
+  }
 
   function assist() {
     const found = parseDocumentText(pasted);
@@ -232,6 +247,35 @@ function ClientModal({ open, client, onClose }: { open: boolean; client: Client 
       return;
     }
     if (client) {
+      if (!live) {
+        onClose();
+        return;
+      }
+      const nextKey = phoneKey(phone);
+      const stored = [...existingScanFiles];
+      const problems: string[] = [];
+      const toUpload = files.slice(0, roomForFiles);
+      if (files.length > roomForFiles) problems.push("можно хранить не больше 4 сканов");
+      for (const file of toUpload) {
+        const uploaded = await uploadScan(file);
+        if ("name" in uploaded) stored.push({ name: uploaded.name, original: file.name });
+        else problems.push(`«${file.name}»: ${uploaded.error}`);
+      }
+      const scanChanged = toUpload.length > 0 || nextKey !== originalKey || fullName.trim() !== client.fullName;
+      if (stored.length && scanChanged) {
+        try {
+          await scans.save({ phoneKey: nextKey, fullName: fullName.trim(), files: stored }, nextKey);
+        } catch (scanError) {
+          problems.push(`сканы не сохранены — ${scanError instanceof Error ? scanError.message : "ошибка"}`);
+        }
+      }
+      setFiles([]);
+      setPasted("");
+      setParseNote("");
+      if (problems.length) {
+        setError(`Клиент сохранён, но со сканами есть проблемы — ${problems.join("; ")}`);
+        return;
+      }
       onClose();
       return;
     }
@@ -265,6 +309,70 @@ function ClientModal({ open, client, onClose }: { open: boolean; client: Client 
     setError("");
     onClose();
   }
+
+  const scanSection = (
+    <div className="col-span-2 border border-line bg-canvas p-2" style={{ borderRadius: 2 }}>
+      <p className="text-[12px] font-medium text-ink">{editing ? "Сканы паспорта" : "Сканы паспорта (необязательно, до 4 файлов)"}</p>
+      {editing ? (
+        existingScanFiles.length > 0 ? (
+          <div className="mt-1.5 flex flex-wrap gap-1">
+            {existingScanFiles.map((file, index) => (
+              <button
+                key={file.name}
+                type="button"
+                className="h-8 border border-line px-2 text-[12px] text-navy hover:bg-surface"
+                style={{ borderRadius: 2 }}
+                onClick={() => void openScan(file.name)}
+              >
+                Скан {index + 1}
+              </button>
+            ))}
+          </div>
+        ) : (
+          <p className="mt-1 text-[12px] text-muted">Сканов пока нет.</p>
+        )
+      ) : null}
+      {(!editing || can.create) && (!editing || roomForFiles > 0) ? (
+        <FileField
+          className="mt-1.5"
+          multiple
+          accept="image/png,image/jpeg,image/webp,application/pdf"
+          aria-label="Сканы паспорта"
+          text={editing ? "Добавить файлы" : "Выбрать файлы"}
+          names={files.map((file) => file.name)}
+          onChange={(event) => setFiles(Array.from(event.target.files ?? []).slice(0, editing ? roomForFiles : 4))}
+        />
+      ) : null}
+      <p className="mt-0.5 text-[12px] text-muted">
+        {editing
+          ? roomForFiles > 0
+            ? `Можно добавить ещё ${roomForFiles} из 4. Новые файлы сохранятся с карточкой.`
+            : "Достигнут лимит: 4 скана."
+          : "PNG, JPEG, WebP или PDF до 1,4 МБ. Файлы хранятся на сервере и открываются только после входа."}
+      </p>
+      {editing && !can.create ? <p className="mt-1 text-[12px] text-muted">Добавлять сканы может роль с правом создания клиентов.</p> : null}
+    </div>
+  );
+
+  const parseSection = (
+    <div className="col-span-2 border border-line bg-canvas p-2" style={{ borderRadius: 2 }}>
+      <p className="text-[12px] font-medium text-ink">Разбор текста документа</p>
+      <p className="mt-0.5 text-[12px] text-muted">Распознавания по фотографии нет. Вставьте текст из документа или сообщения, поля заполнятся по шаблону, проверьте их.</p>
+      <TextArea
+        className="mt-1.5"
+        rows={2}
+        value={pasted}
+        onChange={(event) => setPasted(event.target.value)}
+        aria-label="Текст документа"
+      />
+      <div className="mt-1.5 flex items-center gap-2">
+        <Button disabled={!pasted.trim()} onClick={assist}>
+          Разобрать текст
+        </Button>
+        {parseNote ? <span className="text-[12px] text-secondary">{parseNote}</span> : null}
+      </div>
+    </div>
+  );
 
   return (
     <Modal
@@ -310,40 +418,13 @@ function ClientModal({ open, client, onClose }: { open: boolean; client: Client 
         <TextField className="col-span-2" label="Адрес" value={address} onChange={(event) => setAddress(event.target.value)} />
         {editing ? (
           <TextArea className="col-span-2" rows={2} label="Примечание" value={note} onChange={(event) => setNote(event.target.value)} />
-        ) : (
+        ) : null}
+        {!editing || live ? (
           <>
-            <div className="col-span-2 border border-line bg-canvas p-2" style={{ borderRadius: 2 }}>
-              <p className="text-[12px] font-medium text-ink">Сканы паспорта (необязательно, до 4 файлов)</p>
-              <p className="mt-0.5 text-[12px] text-muted">PNG, JPEG, WebP или PDF до 1,4 МБ. Файлы хранятся на сервере и открываются только после входа.</p>
-              <FileField
-                className="mt-1.5"
-                multiple
-                accept="image/png,image/jpeg,image/webp,application/pdf"
-                aria-label="Сканы паспорта"
-                text="Выбрать файлы"
-                names={files.map((file) => file.name)}
-                onChange={(event) => setFiles(Array.from(event.target.files ?? []).slice(0, 4))}
-              />
-            </div>
-            <div className="col-span-2 border border-line bg-canvas p-2" style={{ borderRadius: 2 }}>
-              <p className="text-[12px] font-medium text-ink">Разбор текста документа</p>
-              <p className="mt-0.5 text-[12px] text-muted">Распознавания по фотографии нет. Вставьте текст из документа или сообщения, поля заполнятся по шаблону, проверьте их.</p>
-              <TextArea
-                className="mt-1.5"
-                rows={2}
-                value={pasted}
-                onChange={(event) => setPasted(event.target.value)}
-                aria-label="Текст документа"
-              />
-              <div className="mt-1.5 flex items-center gap-2">
-                <Button disabled={!pasted.trim()} onClick={assist}>
-                  Разобрать текст
-                </Button>
-                {parseNote ? <span className="text-[12px] text-secondary">{parseNote}</span> : null}
-              </div>
-            </div>
+            {scanSection}
+            {parseSection}
           </>
-        )}
+        ) : null}
         {error ? (
           <p className="col-span-2 border border-bad bg-bad-bg px-2 py-1.5 text-[13px] text-bad-ink" style={{ borderRadius: 2 }} role="alert">
             {error}
