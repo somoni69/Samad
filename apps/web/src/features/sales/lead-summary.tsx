@@ -1,7 +1,7 @@
 "use client";
 
 import { employeeById, formatDate, type Lead, type LeadSource, type LeadStage } from "@wedom/shared";
-import { Button, KpiGrid, Panel } from "@wedom/ui";
+import { Button, Panel } from "@wedom/ui";
 import { useDemo } from "@/lib/use-demo";
 import { LEAD_STAGES, SOURCE_LABEL, SOURCE_TONE, STAGE_LABEL, STAGE_MARK } from "./labels";
 
@@ -51,15 +51,21 @@ export function LeadSummary({ onShowOverdue, onOpenLead }: { onShowOverdue: () =
 
   return (
     <>
-      <KpiGrid
-        items={[
-          { label: "Лиды", value: String(total) },
-          { label: "В работе", value: String(active.length), hint: `${dueToday} на связи сегодня` },
-          { label: "Просрочено", value: String(overdue.length), hint: overdue.length ? "следующий контакт в прошлом" : "все контакты в срок" },
-          { label: "Без даты", value: String(noDate), hint: "в работе без следующего контакта" },
-          { label: "Договор", value: String(contracted), hint: `${pct(contracted, total)}% от всех лидов` },
-        ]}
-      />
+      <div className="mb-3 flex flex-wrap items-center gap-x-6 gap-y-1 border-y border-line px-1 py-2 text-[12px] text-secondary">
+        <span>
+          В работе <span className="num font-medium text-ink">{active.length}</span>
+        </span>
+        <span>
+          Сегодня <span className="num font-medium text-ink">{dueToday}</span>
+        </span>
+        <span>
+          Без даты <span className="num font-medium text-ink">{noDate}</span>
+        </span>
+        <span>
+          Договор <span className="num font-medium text-ink">{contracted}</span>
+          <span className="ml-1 text-muted">· {pct(contracted, total)}%</span>
+        </span>
+      </div>
       <div className="grid gap-3 lg:grid-cols-2">
         <Panel className="p-4 lg:col-span-2">
           <div className="flex flex-wrap items-baseline justify-between gap-2">

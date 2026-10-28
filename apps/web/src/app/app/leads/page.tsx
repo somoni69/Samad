@@ -114,16 +114,14 @@ export default function LeadsPage() {
           ) : null
         }
       />
-      {tab === "summary" ? null : (
-        <KpiGrid
-          items={[
-            { label: "Лиды", value: String(state.leads.length) },
-            { label: "Ждут ответа", value: String(waiting) },
-            ...(live ? [{ label: "Просрочено", value: String(state.leads.filter((lead) => isOverdue(lead, state.today)).length) }] : []),
-            { label: "Напоминания", value: String(reminders) },
-          ]}
-        />
-      )}
+      <KpiGrid
+        items={[
+          { label: "Лиды", value: String(state.leads.length) },
+          { label: "Ждут ответа", value: String(waiting) },
+          ...(live ? [{ label: "Просрочено", value: String(state.leads.filter((lead) => isOverdue(lead, state.today)).length) }] : []),
+          { label: "Напоминания", value: String(reminders) },
+        ]}
+      />
       <Tabs tabs={tabs} value={tab} onChange={setTab} />
       {tab === "summary" ? (
         <LeadSummary
