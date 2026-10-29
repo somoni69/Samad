@@ -29,6 +29,7 @@ import { PortalModule } from "./portal/portal.module";
 import { UnitsModule } from "./units/units.module";
 import { UsersModule } from "./users/users.module";
 import { WarehouseModule } from "./warehouse/warehouse.module";
+import { TenantsModule } from "./tenants/tenants.module";
 
 @Module({
   imports: [
@@ -61,6 +62,7 @@ import { WarehouseModule } from "./warehouse/warehouse.module";
     FilesModule,
     RecordsModule,
     DocumentsModule,
+    TenantsModule,
   ],
   controllers: [HealthController],
 })

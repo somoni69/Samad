@@ -44,7 +44,8 @@ export function LiveSession({ children }: { children: ReactNode }) {
     } catch (error) {
       if (isSessionError(error)) {
         setStatus("unauthorized");
-        router.replace(`/crm/login?next=${encodeURIComponent(pathname)}`);
+        // pathRef.current, not the render-time pathname: the closure would keep the first section.
+        router.replace(`/crm/login?next=${encodeURIComponent(pathRef.current)}`);
         return;
       }
       setStatus("error");

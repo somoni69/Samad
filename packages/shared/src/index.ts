@@ -4,6 +4,7 @@ export * from "./money";
 export * from "./dates";
 export * from "./schedule";
 export * from "./modules";
+export * from "./nav-target";
 export * from "./permissions";
 export * from "./billing";
 export * from "./selectors";

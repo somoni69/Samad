@@ -6,7 +6,7 @@ const SEND_TIMEOUT_MS = 10_000;
 const DEFAULT_FROM = "Samad <no-reply@samad.tj>";
 const MAIL_ERROR = "Не удалось отправить письмо. Попробуйте позже.";
 
-export type MailPurpose = "register" | "login";
+export type MailPurpose = "register" | "login" | "invite";
 export type MailMode = "resend" | "smtp" | "console" | "unconfigured";
 
 function env(name: string): string | undefined {
@@ -62,6 +62,12 @@ function message(purpose: MailPurpose, code: string): { subject: string; text: s
     return {
       subject: "Подтверждение регистрации в Samad",
       text: `Код подтверждения: ${code}\n\nКод действует 15 минут. Если вы не регистрировались, проигнорируйте это письмо.`,
+    };
+  }
+  if (purpose === "invite") {
+    return {
+      subject: "Приглашение в Samad",
+      text: `Код для настройки пароля: ${code}\n\nОткройте /crm/invite, введите этот код и придумайте пароль. Код действует 15 минут. Если вас не приглашали, просто проигнорируйте это письмо.`,
     };
   }
   return {

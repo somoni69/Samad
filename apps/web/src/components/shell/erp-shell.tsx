@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { BookOpen, ChevronRight, Pin, PinOff, RefreshCw, Search, Sigma, X } from "lucide-react";
 import {
+  CRM_MODULES,
   DEMO_PASSWORD,
   MIN_PASSWORD,
   MODULES,
@@ -26,7 +27,7 @@ import { getScope, loadScope, setScope, subscribeScope } from "@/lib/project-sco
 import { usePermissions } from "@/lib/permissions";
 import { RouteWarmup } from "@/components/shell/route-warmup";
 import { Button, Modal, Select, TextField } from "@wedom/ui";
-import { apiHealthy } from "@/lib/api-client";
+import { apiHealthy, apiRevokeOtherSessions } from "@/lib/api-client";
 import { clearActionMessage, useActionMessage } from "@/lib/action-feedback";
 import { demoOnlyDomains, hydrate, isApiBacked, sliceVersion, subscribeSlice } from "@/lib/api-sync";
 import { MODULE_HINTS } from "@/lib/module-hints";
@@ -59,7 +60,9 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
   const live = useDataMode() === "live";
   const base = path.startsWith("/crm") ? "/crm" : path.startsWith("/demo") ? "/demo" : "/app";
   const isCrm = base === "/crm";
-  const hrefs = useMemo(() => MODULES.map((item) => item.href.replace("/app", base)), [base]);
+  // Живая CRM знает ещё три служебных раздела; демо-зона /app их не видит.
+  const navModules = useMemo(() => (isCrm ? [...MODULES, ...CRM_MODULES] : MODULES), [isCrm]);
+  const hrefs = useMemo(() => navModules.map((item) => item.href.replace("/app", base)), [navModules, base]);
   const rate = currentRate(state);
   const license = licenseOf(state);
   const unread = unreadCount(state);
@@ -84,6 +87,7 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
   const profileOpenRef = useRef(false);
   profileOpenRef.current = profileOpen;
   const [passwordOpen, setPasswordOpen] = useState(false);
+  const [sessionsNote, setSessionsNote] = useState("");
   const [hintOpen, setHintOpen] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const sidebarRef = useRef<HTMLElement>(null);
@@ -91,19 +95,20 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
   const profileButtonRef = useRef<HTMLButtonElement>(null);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const closeMenuRef = useRef<HTMLButtonElement>(null);
-  const activeModule = MODULES.find((item) => path === item.href.replace("/app", base)) ?? (path === `${base}/twin` ? TWIN_ITEM : undefined);
+  const activeModule = navModules.find((item) => path === item.href.replace("/app", base)) ?? (path === `${base}/twin` ? TWIN_ITEM : undefined);
   const hasParadise = state.projects.some((item) => item.id === "proj-3");
   // Menu search: a non-empty query unhides every matching item, ignoring collapsed groups.
   const needle = query.trim().toLowerCase();
-  const moduleVisible = (item: ModuleDef) => perms.canView(state.role, item.key) && (item.toggleable ? state.modules[item.key] !== false : true);
+  // Служебные пункты CRM живут под чужим ключом прав: «Журнал действий» — это reports, «Компания» и «Активные сессии» — users.
+  const moduleVisible = (item: ModuleDef) => perms.canView(state.role, item.permissionKey ?? item.key) && (item.toggleable ? state.modules[item.key] !== false : true);
   const quickItems = isCrm
     ? ["today", "notifications"]
-        .map((key) => MODULES.find((item) => item.key === key))
+        .map((key) => navModules.find((item) => item.key === key))
         .filter((item): item is ModuleDef => Boolean(item && moduleVisible(item)))
     : [];
   const allGroups = NAV_GROUPS.map((group) => ({
     ...group,
-    items: MODULES.filter((item) => item.group === group.id && moduleVisible(item))
+    items: navModules.filter((item) => item.group === group.id && moduleVisible(item))
       // 3D-карта наследует права шахматки; в /crm она есть, только когда в данных есть Paradise Hall.
       .flatMap((item) => (item.key === "chess" && (!isCrm || hasParadise) ? [item, TWIN_ITEM] : [item])),
   })).filter((group) => group.items.length > 0);
@@ -132,6 +137,9 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
   const demoOnly = demoOnlyDomains();
   const moduleKey = path.split("/")[2] ?? "";
   const hint = MODULE_HINTS[moduleKey];
+  // Права раздела берём по его permissionKey: иначе служебные экраны CRM выглядели бы закрытыми для всех.
+  const moduleDef = navModules.find((item) => item.key === moduleKey);
+  const permissionKey = moduleDef?.permissionKey ?? moduleKey;
   const [statsVisible, toggleStats] = useStatsVisible();
   const customStats = useCustomHeaderStats(moduleKey);
   const canUnits = perms.can(state.role, "chess", "view") || perms.can(state.role, "projects", "view");
@@ -144,7 +152,7 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
     [customStats, moduleKey, state, isCrm, canUnits, canCash],
   );
   // A denied section shows the access panel; its tallies must not leak above it.
-  const moduleAllowed = !isCrm || moduleKey === "" || perms.can(state.role, moduleKey, "view");
+  const moduleAllowed = !isCrm || moduleKey === "" || perms.can(state.role, permissionKey, "view");
   const hasStats = stats.length > 0 && moduleAllowed;
 
   useEffect(() => {
@@ -633,6 +641,27 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
               <button type="button" onClick={() => setPasswordOpen(true)} className="mt-2 h-11 w-full border border-line text-[13px] text-ink transition-colors duration-100 hover:bg-canvas md:h-8" style={{ borderRadius: 2 }}>
                 Сменить пароль
               </button>
+              {apiBacked || live ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void apiRevokeOtherSessions()
+                        .then((result) => {
+                          setSessionsNote(result.revoked > 0 ? `Закрыто входов: ${result.revoked}` : "Других входов не было");
+                        })
+                        .catch(() => {
+                          setSessionsNote("Не удалось закрыть другие входы");
+                        });
+                    }}
+                    className="mt-2 h-11 w-full border border-line text-[13px] text-ink transition-colors duration-100 hover:bg-canvas md:h-8"
+                    style={{ borderRadius: 2 }}
+                  >
+                    Завершить другие входы
+                  </button>
+                  {sessionsNote ? <p className="mt-1 px-1 text-[11px] text-secondary">{sessionsNote}</p> : null}
+                </>
+              ) : null}
               {apiBacked || live ? null : (
                 <button type="button" onClick={() => actions.reset()} className="mt-2 h-11 w-full border border-line text-[13px] text-ink transition-colors duration-100 hover:bg-canvas md:h-8" style={{ borderRadius: 2 }}>
                   Сбросить демо

@@ -36,6 +36,9 @@ const PATHS: Record<string, string[]> = {
   modules: ["M3 3h7v7H3z", "M14 3h7v7h-7z", "M3 14h7v7H3z", "M17.5 14v7", "M14 17.5h7"],
   rules: ["M4 21v-7", "M4 10V3", "M12 21v-9", "M12 8V3", "M20 21v-5", "M20 12V3", "M1 14h6", "M9 8h6", "M17 16h6"],
   assistant: ["M12 3l1.9 5.8L20 10l-6.1 1.9L12 18l-1.9-6.1L4 10l6.1-1.2z"],
+  audit: ["M3 12a9 9 0 1 0 3-6.7L3 8", "M3 3v5h5", "M12 7v5l3 2"],
+  company: ["M3 21h18", "M5 21V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v16", "M15 9h2a2 2 0 0 1 2 2v10", "M9 7h2", "M9 11h2", "M9 15h2"],
+  sessions: ["M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4", "M10 17l5-5-5-5", "M15 12H3"],
 };
 
 export function NavIcon({ name, size = 16 }: { name: string; size?: number }) {

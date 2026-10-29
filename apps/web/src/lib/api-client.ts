@@ -171,6 +171,76 @@ export function apiGoogleStatus(): Promise<{ enabled: boolean }> {
   return request("/auth/google/status", {}, 4_000);
 }
 
+/** One live staff session: where it runs, when it was last seen and whether it is this browser. */
+export interface ApiSession {
+  id: string;
+  createdAt: string;
+  lastSeenAt: string;
+  expiresAt: string;
+  ip: string;
+  userAgent: string;
+  current: boolean;
+  /** Present in the company-wide list: who owns the session. */
+  userId?: string;
+  userName?: string;
+  userEmail?: string;
+  userRole?: string;
+}
+
+/** The company card: the fields a director may correct after registration. */
+export interface TenantPatch {
+  name?: string;
+  inn?: string;
+  city?: string;
+  tariffPerUnit?: number;
+  minAnnualFee?: number;
+}
+
+export function apiUpdateTenant(patch: TenantPatch): Promise<{ ok: boolean; tenant: ApiTenant }> {
+  return request("/tenants/me", { method: "PATCH", body: JSON.stringify(patch) });
+}
+
+export function apiSessions(): Promise<{ sessions: ApiSession[] }> {
+  return request("/auth/sessions");
+}
+
+/** The live sessions of the whole company; only a director may ask for this. */
+export function apiCompanySessions(): Promise<{ sessions: ApiSession[] }> {
+  return request("/auth/company/sessions");
+}
+
+/** Ends every other session of the signed-in person and keeps this browser. */
+export function apiRevokeOtherSessions(): Promise<{ ok: boolean; revoked: number }> {
+  return request("/auth/sessions/revoke-others", { method: "POST", body: "{}" });
+}
+
+/** Ends one session of the signed-in person. The current browser ends through /auth/logout. */
+export function apiRevokeSession(id: string): Promise<{ ok: boolean }> {
+  return request(`/auth/sessions/${encodeURIComponent(id)}`, { method: "DELETE" });
+}
+
+/** A new code for a registration that is already waiting for confirmation. */
+export function apiRegisterResend(email: string): Promise<AuthCodeResult> {
+  return request("/auth/register/resend", { method: "POST", body: JSON.stringify({ email }) });
+}
+
+/** Asks the API to send a one-time setup code to a member of staff. */
+export function apiInviteUser(id: string): Promise<AuthCodeResult> {
+  return request(`/users/${encodeURIComponent(id)}/invite`, { method: "POST", body: "{}" });
+}
+
+/** The invited person sets their own password with the code from the letter. */
+export function apiInviteVerify(email: string, code: string, password: string): Promise<AuthResult> {
+  const result = request<AuthResult>("/auth/invite/verify", {
+    method: "POST",
+    body: JSON.stringify({ email, code, password }),
+  });
+  return result.then((value) => {
+    markSession(true);
+    return value;
+  });
+}
+
 /** A full-page navigation: the callback must set the httpOnly session cookie on the API origin. */
 export function googleStartUrl(next: string): string {
   const params = new URLSearchParams({ next, origin: window.location.origin });

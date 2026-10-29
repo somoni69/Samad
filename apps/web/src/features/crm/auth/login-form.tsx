@@ -3,7 +3,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Button, TextField } from "@wedom/ui";
-import { apiGoogleStatus, apiLogin, apiOtpRequest, apiOtpVerify, googleStartUrl, reasonOf } from "@/lib/api-client";
+import { apiLogin, apiOtpRequest, apiOtpVerify, googleStartUrl, reasonOf } from "@/lib/api-client";
 import {
   AUTH_ERROR_ID,
   AuthCard,
@@ -13,7 +13,7 @@ import {
   DevCodeHint,
   FormError,
 } from "./auth-shell";
-import { useCrmTarget, useRedirectIfSignedIn, useResendCountdown } from "./hooks";
+import { useCrmTarget, useGoogleStatus, useRedirectIfSignedIn, useResendCountdown } from "./hooks";
 import { clearPendingEmail, isEmail, readPendingEmail, rememberPendingEmail } from "./session";
 
 type Mode = "password" | "code";
@@ -44,7 +44,7 @@ export function LoginScreen() {
   const [error, setError] = useState("");
   const [errorField, setErrorField] = useState<Field | null>(null);
   const [busy, setBusy] = useState<Busy>(null);
-  const [googleReady, setGoogleReady] = useState(false);
+  const googleReady = useGoogleStatus();
   const [googleNotice, setGoogleNotice] = useState(GOOGLE_MESSAGES[params.get("google") ?? ""] ?? "");
   const countdown = useResendCountdown();
 
@@ -55,20 +55,6 @@ export function LoginScreen() {
     setEmail(pendingEmail);
     setMode("code");
     setStep("code");
-  }, []);
-
-  useEffect(() => {
-    let active = true;
-    void apiGoogleStatus()
-      .then((status) => {
-        if (active) setGoogleReady(status.enabled);
-      })
-      .catch(() => {
-        // The password and e-mail code paths work even when the provider check fails.
-      });
-    return () => {
-      active = false;
-    };
   }, []);
 
   const pending = busy !== null;

@@ -28,5 +28,10 @@ apps/api/storage/
 
 .dev-mkt
 
+# Local scratch of the tooling and the build output of the static export - never commit
+.zcode/
+.zwork/
+apps/web/.next-preview
+
 # Developer renders (copyrighted, prototype only) - never commit
 apps/web/public/twin-private/

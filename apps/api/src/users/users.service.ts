@@ -1,7 +1,9 @@
 import { BadRequestException, ConflictException, Injectable } from "@nestjs/common";
 import { prisma, Prisma } from "@wedom/db";
 import { MIN_PASSWORD, type Role } from "@wedom/shared";
+import { CODE_TTL_MS, devCodeFor, generateAuthCode, hashAuthCode } from "../auth/codes";
 import { newId } from "../common/ids";
+import { sendAuthCode } from "../common/mailer";
 import { hashPassword } from "../common/password";
 import { toPlain } from "../common/plain";
 import { writeAudit } from "../common/ledger";
@@ -116,6 +118,38 @@ export class UsersService {
       }
       throw error;
     }
+  }
+
+  /** A one-time setup code for a member of staff: the person sets their own password with it. */
+  async invite(tenantId: string, id: string, actor: string, ip: string): Promise<{ ok: true; devCode?: string }> {
+    const user = await ownedUser(prisma, tenantId, id);
+    if (!user.active) throw new BadRequestException("Учётная запись отключена — сначала включите её");
+    const email = user.email.trim().toLowerCase();
+    const code = generateAuthCode();
+    const now = new Date();
+    await prisma.$transaction([
+      // Only the newest code of this address stays usable; the previous one dies with it.
+      prisma.loginCode.updateMany({
+        where: { email, purpose: "invite", consumedAt: null },
+        data: { consumedAt: now },
+      }),
+      prisma.loginCode.create({
+        data: {
+          id: newId("lc"),
+          email,
+          purpose: "invite",
+          codeHash: hashAuthCode("invite", email, code),
+          expiresAt: new Date(now.getTime() + CODE_TTL_MS),
+          ip: ip.slice(0, 255),
+        },
+      }),
+    ]);
+
+    // The password of the employee stays untouched: the invitation only proves that the address is his.
+    await sendAuthCode(email, code, "invite");
+    await writeAudit(prisma, tenantId, actor, "invite_user", "user", id, email);
+    const devCode = devCodeFor(code);
+    return devCode ? { ok: true as const, devCode } : { ok: true as const };
   }
 
   /** A director-issued reset: the hash changes and every live session of that person is revoked. */

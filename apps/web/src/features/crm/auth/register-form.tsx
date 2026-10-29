@@ -4,7 +4,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { MIN_PASSWORD } from "@wedom/shared";
 import { Button, TextField } from "@wedom/ui";
-import { apiRegisterStart, apiRegisterVerify, reasonOf } from "@/lib/api-client";
+import { apiRegisterResend, apiRegisterStart, apiRegisterVerify, reasonOf } from "@/lib/api-client";
 import {
   AUTH_ERROR_ID,
   AuthCard,
@@ -103,26 +103,16 @@ export function RegisterScreen() {
 
   async function resendCode() {
     if (pending || countdown.remaining > 0) return;
+    const value = email.trim().toLowerCase();
 
-    // A reload keeps the code step but never the password, so a fresh code needs the form again.
-    if (!password) {
+    // The address is the only thing a new code needs: the server reissues it for the pending request.
+    if (!value || !isEmail(value)) {
       setStep("form");
       setCode("");
       setDevCode("");
       countdown.reset();
       clearPendingEmail();
-      showError("Данные компании не сохраняются. Заполните форму заново, чтобы получить новый код.");
-      return;
-    }
-
-    const problem = validate();
-    if (problem) {
-      setStep("form");
-      setCode("");
-      setDevCode("");
-      countdown.reset();
-      clearPendingEmail();
-      showError(problem.message, problem.field);
+      showError(value ? "Проверьте адрес почты." : "Укажите почту.", "email");
       return;
     }
 
@@ -130,18 +120,13 @@ export function RegisterScreen() {
     setError("");
     setErrorField(null);
     try {
-      const result = await apiRegisterStart({
-        name: name.trim(),
-        company: company.trim(),
-        email: email.trim().toLowerCase(),
-        password,
-      });
-      const pendingEmail = (result.email ?? email).trim().toLowerCase();
-      setEmail(pendingEmail);
+      const result = await apiRegisterResend(value);
+      setEmail(value);
       setCode("");
       setDevCode(result.devCode ?? "");
-      rememberPendingEmail("register-code", pendingEmail);
+      setStep("code");
       countdown.start();
+      rememberPendingEmail("register-code", value);
     } catch (failure) {
       showError(reasonOf(failure));
     } finally {

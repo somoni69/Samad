@@ -4,6 +4,7 @@ import {
   HttpException,
   HttpStatus,
   Injectable,
+  NotFoundException,
   UnauthorizedException,
 } from "@nestjs/common";
 import { prisma, Prisma } from "@wedom/db";
@@ -11,22 +12,24 @@ import { DEFAULT_USD_TO_TJS, MIN_PASSWORD, MODULES, round4, type Role } from "@w
 import { recordFailure, clearAttempts, tooMany } from "../common/auth-throttle";
 import { newId } from "../common/ids";
 import { writeAudit } from "../common/ledger";
-import { isConsoleMail, sendAuthCode } from "../common/mailer";
+import { sendAuthCode } from "../common/mailer";
 import { hashPassword, verifyPassword } from "../common/password";
-import { allowedActions } from "../common/permissions";
-import { createStaffSession, hashSessionToken, type SessionMeta } from "../common/session";
+import { allowedActions, may } from "../common/permissions";
+import { createStaffSession, hashSessionToken, listLiveStaffSessions, listTenantStaffSessions, type SessionMeta } from "../common/session";
 import type { AuthUser } from "./auth-user";
-import { authCodeMatches, generateAuthCode, hashAuthCode } from "./codes";
+import { authCodeMatches, CODE_TTL_MS, devCodeFor, generateAuthCode, hashAuthCode } from "./codes";
 
 const WINDOW_MS = 15 * 60 * 1000;
-const CODE_TTL_MS = 15 * 60 * 1000;
 const RESEND_COOLDOWN_MS = 60 * 1000;
 const MAX_CODE_ATTEMPTS = 5;
 const REGISTER_EMAIL_LIMIT = 5;
-const REGISTER_IP_LIMIT = 20;
+/** Registrations per IP per window: an office shares one address behind NAT, so the limit is generous. */
+const REGISTER_IP_LIMIT = envLimit("REGISTER_IP_LIMIT", 60);
 const LOGIN_LIMIT = 10;
 const OTP_EMAIL_LIMIT = 5;
 const OTP_IP_LIMIT = 20;
+/** Attempts to accept an invitation for one (ip, email) pair per window. */
+const INVITE_LIMIT = 10;
 
 const THROTTLE_MESSAGE = "Слишком много попыток. Повторите позже.";
 const GENERIC_CODE_MESSAGE = "Код неверный или истёк. Запросите новый.";
@@ -41,6 +44,12 @@ function normalizeEmail(value: string): string {
   return value.trim().toLowerCase();
 }
 
+/** A limit from the environment, with the built-in default when the value is missing or unusable. */
+function envLimit(name: string, fallback: number): number {
+  const parsed = Number(process.env[name]);
+  return Number.isFinite(parsed) && parsed > 0 ? Math.floor(parsed) : fallback;
+}
+
 function throttleError(message = THROTTLE_MESSAGE): HttpException {
   return new HttpException(message, HttpStatus.TOO_MANY_REQUESTS);
 }
@@ -53,7 +62,8 @@ function withDevCode(email: string, code: string, includeEmail: boolean) {
   const body: { ok: true; email?: string; devCode?: string } = { ok: true };
   if (includeEmail) body.email = email;
   // A local stand with console mail has no inbox to read, so the code is echoed in development only.
-  if (process.env.NODE_ENV !== "production" && isConsoleMail()) body.devCode = code;
+  const devCode = devCodeFor(code);
+  if (devCode) body.devCode = devCode;
   return body;
 }
 
@@ -69,7 +79,8 @@ interface TenantLike {
   status: string;
 }
 
-function tenantProfile(tenant: TenantLike) {
+/** The company card as every endpoint returns it; the tenants module reads the same shape from here. */
+export function tenantProfile(tenant: TenantLike) {
   return {
     id: tenant.id,
     name: tenant.name,
@@ -155,6 +166,38 @@ export class AuthService {
 
     await sendAuthCode(email, code, "register");
     return withDevCode(email, code, true);
+  }
+
+  /**
+   * A new code for a registration that is already waiting for confirmation. The old code dies with it,
+   * because the hash of the row is replaced. An address that waits for nothing gets the same answer,
+   * so the endpoint can not be used to find out who is registering.
+   */
+  async resendRegistrationCode(emailRaw: string, ip: string) {
+    const email = normalizeEmail(emailRaw);
+    await this.countAttempts([
+      { key: `register:email:${email}`, limit: REGISTER_EMAIL_LIMIT },
+      { key: `register:ip:${ip}`, limit: REGISTER_IP_LIMIT },
+    ]);
+
+    const pending = await prisma.pendingRegistration.findUnique({ where: { email } });
+    if (!pending || pending.expiresAt.getTime() <= Date.now()) return { ok: true as const };
+
+    const code = generateAuthCode();
+    const now = new Date();
+    await prisma.pendingRegistration.update({
+      where: { email },
+      data: {
+        codeHash: hashAuthCode("register", email, code),
+        attempts: 0,
+        expiresAt: new Date(now.getTime() + CODE_TTL_MS),
+        createdAt: now,
+        ip: ip.slice(0, 255),
+      },
+    });
+
+    await sendAuthCode(email, code, "register");
+    return withDevCode(email, code, false);
   }
 
   async verifyRegistration(emailRaw: string, codeRaw: string, meta: SessionMeta): Promise<SessionResult> {
@@ -330,10 +373,14 @@ export class AuthService {
 
   async requestLoginCode(emailRaw: string, ip: string) {
     const email = normalizeEmail(emailRaw);
-    await this.countAttempts([
-      { key: `otp:email:${email}`, limit: OTP_EMAIL_LIMIT },
-      { key: `otp:ip:${ip}`, limit: OTP_IP_LIMIT },
-    ]);
+    const emailKey = `otp:email:${email}`;
+    const ipKey = `otp:ip:${ip}`;
+    // Both limits are checked before the account lookup, so an unknown address and a real account
+    // answer identically.
+    if (await tooMany(emailKey, OTP_EMAIL_LIMIT)) throw throttleError();
+    if (await tooMany(ipKey, OTP_IP_LIMIT)) throw throttleError();
+    // Every request counts against the IP, as before.
+    await recordFailure(ipKey, WINDOW_MS);
 
     // The resend cooldown is applied before the account lookup, so an unknown address and a real
     // account answer identically (including the second-request 429).
@@ -368,6 +415,9 @@ export class AuthService {
     ]);
 
     await sendAuthCode(email, code, "login");
+    // Only a code that really went out to a real staff member counts against the per-mail limit:
+    // an anonymous request for an unknown address must not lock a colleague out of the code sign-in.
+    await recordFailure(emailKey, WINDOW_MS);
     return withDevCode(email, code, false);
   }
 
@@ -422,6 +472,169 @@ export class AuthService {
         tenant: tenantProfile(user.tenant),
       },
     };
+  }
+
+  /** The invited person sets their own password with the one-time code from the letter. */
+  async verifyInviteCode(
+    emailRaw: string,
+    codeRaw: string,
+    password: string,
+    meta: SessionMeta,
+  ): Promise<SessionResult> {
+    const email = normalizeEmail(emailRaw);
+    const code = codeRaw.trim();
+    if (password.length < MIN_PASSWORD) {
+      throw new BadRequestException(`Пароль должен быть не короче ${MIN_PASSWORD} символов`);
+    }
+
+    const throttleKey = `invite:${meta.ip ?? ""}:${email}`;
+    if (await tooMany(throttleKey, INVITE_LIMIT)) throw throttleError();
+
+    const row = await prisma.loginCode.findFirst({
+      where: { email, purpose: "invite", consumedAt: null },
+      orderBy: { createdAt: "desc" },
+    });
+    if (!row || row.expiresAt.getTime() <= Date.now() || row.attempts >= MAX_CODE_ATTEMPTS) {
+      await recordFailure(throttleKey, WINDOW_MS);
+      throw genericCodeError();
+    }
+
+    if (!authCodeMatches("invite", email, code, row.codeHash)) {
+      const incremented = await prisma.loginCode.updateMany({
+        where: { id: row.id, consumedAt: null, attempts: { lt: MAX_CODE_ATTEMPTS } },
+        data: { attempts: { increment: 1 } },
+      });
+      if (incremented.count > 0) {
+        const after = await prisma.loginCode.findUnique({ where: { id: row.id }, select: { attempts: true } });
+        if (after && after.attempts >= MAX_CODE_ATTEMPTS) {
+          await prisma.loginCode.updateMany({
+            where: { id: row.id, consumedAt: null },
+            data: { consumedAt: new Date() },
+          });
+        }
+      }
+      await recordFailure(throttleKey, WINDOW_MS);
+      throw genericCodeError();
+    }
+
+    // updateMany with consumedAt null makes the code single-use even under a double submit.
+    const claimed = await prisma.loginCode.updateMany({
+      where: { id: row.id, consumedAt: null, attempts: { lt: MAX_CODE_ATTEMPTS } },
+      data: { consumedAt: new Date() },
+    });
+    if (claimed.count !== 1) {
+      await recordFailure(throttleKey, WINDOW_MS);
+      throw genericCodeError();
+    }
+
+    const user = await prisma.user.findUnique({
+      where: { email },
+      include: { employee: true, tenant: true },
+    });
+    if (!user || !user.active) {
+      await recordFailure(throttleKey, WINDOW_MS);
+      throw genericCodeError();
+    }
+
+    await prisma.user.update({
+      where: { id: user.id },
+      data: { passwordHash: hashPassword(password), emailVerified: true },
+    });
+    // The invitation starts a clean access: every earlier session of this person dies with it.
+    await prisma.staffSession.updateMany({ where: { userId: user.id, revokedAt: null }, data: { revokedAt: new Date() } });
+
+    await clearAttempts(throttleKey);
+    // The password never reaches the ledger: only the fact that the invitation was accepted.
+    await writeAudit(prisma, user.tenantId, user.employee.fullName, "invite_accept", "user", user.id, null);
+    const token = await createStaffSession(user.id, meta);
+    return {
+      token,
+      body: {
+        ok: true,
+        user: { id: user.id, name: user.employee.fullName, email: user.email, role: user.role as Role },
+        tenant: tenantProfile(user.tenant),
+      },
+    };
+  }
+
+  /** The live sessions of the signed-in person. The token hash stays on the server. */
+  async listSessions(user: AuthUser) {
+    const rows = await listLiveStaffSessions(user.id);
+    return {
+      sessions: rows.map((row) => ({
+        id: row.id,
+        createdAt: row.createdAt,
+        lastSeenAt: row.lastSeenAt,
+        expiresAt: row.expiresAt,
+        ip: row.ip,
+        userAgent: row.userAgent,
+        current: row.id === user.sessionId,
+      })),
+    };
+  }
+
+  /** Ends one session of the signed-in person. The current one is closed through «Выйти». */
+  async revokeSession(user: AuthUser, id: string): Promise<{ ok: true }> {
+    if (id === user.sessionId) {
+      throw new BadRequestException("Это текущая сессия — выйдите через «Выйти»");
+    }
+    // A director may close a session of anybody in the company; everybody else only their own.
+    const companyWide = await may(user.tenantId, user.role, "users", "view");
+    const session = await prisma.staffSession.findFirst({
+      where: companyWide ? { id, user: { tenantId: user.tenantId } } : { id, userId: user.id },
+      select: { id: true, revokedAt: true, userId: true },
+    });
+    // Somebody else's session is answered as a missing one: the API never confirms that it exists.
+    if (!session) throw new NotFoundException("Сессия не найдена");
+    if (session.revokedAt) return { ok: true };
+
+    const revoked = await prisma.staffSession.updateMany({
+      where: { id, revokedAt: null },
+      data: { revokedAt: new Date() },
+    });
+    if (revoked.count === 1) {
+      // The owner of the closed session is in the ledger, not the person who closed it.
+      await writeAudit(prisma, user.tenantId, user.name, "sign_out_session", "user", session.userId, id);
+    }
+    return { ok: true };
+  }
+
+  /**
+   * The live sessions of the whole company. Only a caller who may see the staff list gets this:
+   * everybody else keeps the list of their own sessions.
+   */
+  async listCompanySessions(user: AuthUser) {
+    const rows = await listTenantStaffSessions(user.tenantId);
+    return {
+      sessions: rows.map((row) => ({
+        id: row.id,
+        createdAt: row.createdAt,
+        lastSeenAt: row.lastSeenAt,
+        expiresAt: row.expiresAt,
+        ip: row.ip,
+        userAgent: row.userAgent,
+        current: row.id === user.sessionId,
+        userId: row.userId,
+        userName: row.userName,
+        userEmail: row.userEmail,
+        userRole: row.userRole,
+      })),
+    };
+  }
+
+  /**
+   * Closes every other session of the signed-in person. This is the «завершить все входы» of a
+   * lost phone: the browser in front of the user stays alive.
+   */
+  async revokeOtherSessions(user: AuthUser): Promise<{ ok: true; revoked: number }> {
+    const revoked = await prisma.staffSession.updateMany({
+      where: { userId: user.id, id: { not: user.sessionId }, revokedAt: null },
+      data: { revokedAt: new Date() },
+    });
+    if (revoked.count > 0) {
+      await writeAudit(prisma, user.tenantId, user.name, "sign_out_other_sessions", "user", user.id, String(revoked.count));
+    }
+    return { ok: true, revoked: revoked.count };
   }
 
   async logout(token: string | undefined): Promise<void> {

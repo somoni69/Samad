@@ -90,6 +90,78 @@ export async function resolveStaffSession(token: string): Promise<StaffSessionWi
   return session;
 }
 
+export interface StaffSessionSummary {
+  id: string;
+  createdAt: Date;
+  lastSeenAt: Date;
+  expiresAt: Date;
+  ip: string;
+  userAgent: string;
+}
+
+/**
+ * Live sessions of one person: not revoked, not expired and not idle, the freshest activity first.
+ * The token hash is never selected, so it can not leak through a response.
+ */
+export async function listLiveStaffSessions(userId: string): Promise<StaffSessionSummary[]> {
+  const now = Date.now();
+  return prisma.staffSession.findMany({
+    where: {
+      userId,
+      revokedAt: null,
+      expiresAt: { gt: new Date(now) },
+      lastSeenAt: { gt: new Date(now - SESSION_IDLE_MS) },
+    },
+    orderBy: { lastSeenAt: "desc" },
+    select: { id: true, createdAt: true, lastSeenAt: true, expiresAt: true, ip: true, userAgent: true },
+  });
+}
+
+export interface TenantStaffSession extends StaffSessionSummary {
+  userId: string;
+  userName: string;
+  userEmail: string;
+  userRole: string;
+}
+
+/**
+ * Live sessions of the whole company with the owner of each one. The token hash is never selected.
+ * Only a caller with the right to see the staff list may ask for this.
+ */
+export async function listTenantStaffSessions(tenantId: string): Promise<TenantStaffSession[]> {
+  const now = Date.now();
+  const rows = await prisma.staffSession.findMany({
+    where: {
+      revokedAt: null,
+      expiresAt: { gt: new Date(now) },
+      lastSeenAt: { gt: new Date(now - SESSION_IDLE_MS) },
+      user: { tenantId },
+    },
+    orderBy: { lastSeenAt: "desc" },
+    select: {
+      id: true,
+      createdAt: true,
+      lastSeenAt: true,
+      expiresAt: true,
+      ip: true,
+      userAgent: true,
+      user: { select: { id: true, email: true, role: true, employee: { select: { fullName: true } } } },
+    },
+  });
+  return rows.map((row) => ({
+    id: row.id,
+    createdAt: row.createdAt,
+    lastSeenAt: row.lastSeenAt,
+    expiresAt: row.expiresAt,
+    ip: row.ip,
+    userAgent: row.userAgent,
+    userId: row.user.id,
+    userName: row.user.employee?.fullName ?? row.user.email,
+    userEmail: row.user.email,
+    userRole: row.user.role,
+  }));
+}
+
 export function sessionCookieOptions() {
   return {
     httpOnly: true,

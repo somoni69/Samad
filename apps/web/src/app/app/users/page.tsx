@@ -4,7 +4,7 @@ import { useState } from "react";
 import { MIN_PASSWORD, MODULES, NAV_GROUPS, employeeById, ROLE_LABEL, telHref, type Role } from "@wedom/shared";
 import { Badge, Button, Checkbox, DataTable, KpiGrid, Modal, PageHeader, Panel, SelectField, Tabs, TextField, type DataColumn } from "@wedom/ui";
 import { ACTIONS, cellOf, usePermissions, type ActionId, type PermissionMatrix } from "@/lib/permissions";
-import { apiDelete, apiPatch, apiPost, reasonOf } from "@/lib/api-client";
+import { apiDelete, apiInviteUser, apiPatch, apiPost, reasonOf } from "@/lib/api-client";
 import { refreshDomains, refreshPermissions } from "@/lib/api-sync";
 import { useDataMode } from "@/lib/data-mode";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
@@ -73,9 +73,14 @@ export default function UsersPage() {
   const live = useDataMode() === "live";
   const allowed = perms.canView(state.role, "users");
   const mayEdit = perms.can(state.role, "users", "edit");
+  // Приглашение на сервере закрыто правом «users/create» — кнопка появляется ровно у тех, кому API её разрешит.
+  const mayInvite = perms.can(state.role, "users", "create");
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState<UserRow | null>(null);
   const [tab, setTab] = useState("staff");
+  const [inviteBusy, setInviteBusy] = useState("");
+  const [inviteNote, setInviteNote] = useState("");
+  const [inviteError, setInviteError] = useState("");
   const rows: UserRow[] = state.users.map((user) => {
     const employee = employeeById(state, user.employeeId);
     return {
@@ -89,6 +94,47 @@ export default function UsersPage() {
       active: user.active,
     };
   });
+
+  // Приглашение живёт только в живой CRM: в демо-зоне /app этого блока нет.
+  async function invite(row: UserRow) {
+    if (inviteBusy) return;
+    setInviteBusy(row.id);
+    setInviteError("");
+    setInviteNote("");
+    try {
+      const result = await apiInviteUser(row.id);
+      setInviteNote(
+        result.devCode
+          ? `Код для ${row.email}: ${result.devCode}`
+          : `Приглашение отправлено на ${row.email}.`,
+      );
+    } catch (reason) {
+      setInviteError(reasonOf(reason));
+    } finally {
+      setInviteBusy("");
+    }
+  }
+
+  const columns: DataColumn<UserRow>[] =
+    live && mayInvite
+      ? [
+          ...COLUMNS,
+          {
+            id: "invite",
+            header: "Приглашение",
+            width: "210px",
+            cell: (row) => (
+              <Button
+                className="h-8 text-[12px] md:h-8"
+                disabled={Boolean(inviteBusy)}
+                onClick={() => void invite(row)}
+              >
+                {inviteBusy === row.id ? "Отправляю…" : "Пригласить сотрудника"}
+              </Button>
+            ),
+          },
+        ]
+      : COLUMNS;
 
   return (
     <>
@@ -121,14 +167,26 @@ export default function UsersPage() {
           {tab === "matrix" ? (
             <RoleMatrix editable={mayEdit} />
           ) : (
-            <DataTable
-              exportName="users"
-              rows={rows}
-              columns={COLUMNS}
-              getRowId={(row) => row.id}
-              empty="Нет пользователей"
-              onRowClick={live && mayEdit && tab === "staff" ? (row) => setEditing(row) : undefined}
-            />
+            <>
+              {inviteNote ? (
+                <p className="mb-3 border border-line bg-surface px-3 py-2 text-[13px] text-ink" role="status">
+                  {inviteNote}
+                </p>
+              ) : null}
+              {inviteError ? (
+                <p className="mb-3 border border-line bg-surface px-3 py-2 text-[13px] text-bad-ink" role="alert">
+                  {inviteError}
+                </p>
+              ) : null}
+              <DataTable
+                exportName="users"
+                rows={rows}
+                columns={columns}
+                getRowId={(row) => row.id}
+                empty="Нет пользователей"
+                onRowClick={live && mayEdit && tab === "staff" ? (row) => setEditing(row) : undefined}
+              />
+            </>
           )}
           {creating || editing ? (
             <UserModal

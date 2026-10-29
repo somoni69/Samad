@@ -6,6 +6,12 @@ export interface ModuleDef {
   href: string;
   group: "general" | "sales" | "warehouse" | "construction" | "finance" | "directories" | "system";
   toggleable: boolean;
+  /**
+   * The module key whose rights govern this screen. Defaults to `key`.
+   * A CRM-only screen may reuse the rights of an existing module: the audit log lives under
+   * "reports", the company card and the session list under "users" (director only).
+   */
+  permissionKey?: string;
 }
 
 export const MODULES: ModuleDef[] = [
@@ -41,6 +47,16 @@ export const MODULES: ModuleDef[] = [
   { key: "modules", title: "Центр модулей", href: "/app/modules", group: "system", toggleable: false },
   { key: "rules", title: "Правила", href: "/app/rules", group: "system", toggleable: false },
   { key: "assistant", title: "Помощник", href: "/app/assistant", group: "system", toggleable: false },
+];
+
+/**
+ * Screens that exist only in the live CRM. The demo area (/app) keeps its own set, so a
+ * company-only tool never appears in the demo menu.
+ */
+export const CRM_MODULES: ModuleDef[] = [
+  { key: "audit", title: "Журнал действий", href: "/crm/audit", group: "system", toggleable: false, permissionKey: "reports" },
+  { key: "company", title: "Компания", href: "/crm/company", group: "system", toggleable: false, permissionKey: "users" },
+  { key: "sessions", title: "Активные сессии", href: "/crm/sessions", group: "system", toggleable: false, permissionKey: "users" },
 ];
 
 export const NAV_GROUPS: { id: ModuleDef["group"]; title: string }[] = [

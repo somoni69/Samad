@@ -1,10 +1,11 @@
+import { safeCrmTarget } from "@wedom/shared";
+
 /** A pending e-mail code step survives a reload without ever storing a password or a code. */
 const EMAIL_KEY = "samad.pending-email";
 const MODE_KEY = "samad.pending-mode";
 
 export type PendingMode = "login-code" | "register-code";
 
-const CRM_ROOT = "/crm";
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function read(key: string): string | null {
@@ -56,17 +57,7 @@ export function clearPendingEmail(): void {
 }
 
 /**
- * Only same-origin CRM routes are valid destinations. Auth screens cannot be a target:
- * that would bounce a signed-in visitor back to the form.
+ * The one redirect rule lives in @wedom/shared, so the web forms and the API agree.
+ * Re-exported here: the auth screens keep importing it from this module.
  */
-export function safeCrmTarget(raw: string | null): string {
-  if (!raw) return CRM_ROOT;
-  if (raw.includes("\\") || /[\u0000-\u001f\u007f]/.test(raw)) return CRM_ROOT;
-  if (!(raw === CRM_ROOT || raw.startsWith(`${CRM_ROOT}/`) || raw.startsWith(`${CRM_ROOT}?`) || raw.startsWith(`${CRM_ROOT}#`))) {
-    return CRM_ROOT;
-  }
-  const path = raw.split(/[?#]/)[0];
-  if (path === "/crm/login" || path.startsWith("/crm/login/")) return CRM_ROOT;
-  if (path === "/crm/register" || path.startsWith("/crm/register/")) return CRM_ROOT;
-  return raw;
-}
+export { safeCrmTarget };

@@ -2,6 +2,7 @@ import { Controller, Get, Headers, Ip, Query, Res } from "@nestjs/common";
 import type { Response } from "express";
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { prisma } from "@wedom/db";
+import { safeCrmTarget } from "@wedom/shared";
 import { writeAudit } from "../common/ledger";
 import { createStaffSession, parseCookies, setSessionCookie } from "../common/session";
 import { Public } from "./public.decorator";
@@ -39,19 +40,6 @@ function resolveOrigin(raw: string | undefined): string {
   const origins = allowedOrigins();
   const candidate = (raw ?? "").trim().replace(/\/+$/, "");
   return origins.includes(candidate) ? candidate : (origins[0] ?? "http://localhost:3000");
-}
-
-/** Mirror of the web-side target guard: same-origin CRM routes only, never the auth screens. */
-function safeNext(raw: string | undefined): string {
-  const value = (raw ?? "").trim();
-  if (!value || value.length > 512 || value.includes("\\") || /[\u0000-\u001f\u007f]/.test(value)) return "/crm";
-  if (!(value === "/crm" || value.startsWith("/crm/") || value.startsWith("/crm?") || value.startsWith("/crm#"))) {
-    return "/crm";
-  }
-  const path = value.split(/[?#]/)[0];
-  if (path === "/crm/login" || path.startsWith("/crm/login/")) return "/crm";
-  if (path === "/crm/register" || path.startsWith("/crm/register/")) return "/crm";
-  return value;
 }
 
 function googleCredentials(): { clientId: string; clientSecret: string } | null {
@@ -100,7 +88,7 @@ function readState(header: string | undefined): GoogleState | null {
     if (typeof parsed.state !== "string" || typeof parsed.origin !== "string" || typeof parsed.next !== "string") {
       return null;
     }
-    return { state: parsed.state, origin: resolveOrigin(parsed.origin), next: safeNext(parsed.next) };
+    return { state: parsed.state, origin: resolveOrigin(parsed.origin), next: safeCrmTarget(parsed.next) };
   } catch {
     return null;
   }
@@ -167,7 +155,7 @@ export class GoogleAuthController {
   ): void {
     response.setHeader("Cache-Control", "no-store");
     const origin = resolveOrigin(originRaw);
-    const next = safeNext(nextRaw);
+    const next = safeCrmTarget(nextRaw);
     const credentials = googleCredentials();
     const redirectUri = googleRedirectUri();
     if (!credentials || !redirectUri) {
@@ -207,7 +195,7 @@ export class GoogleAuthController {
     clearStateCookie(response);
 
     const origin = resolveOrigin(stored?.origin);
-    const next = safeNext(stored?.next);
+    const next = safeCrmTarget(stored?.next);
     const credentials = googleCredentials();
     const redirectUri = googleRedirectUri();
 
