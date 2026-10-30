@@ -9,6 +9,7 @@ import { useDataMode } from "@/lib/data-mode";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
 import { useCan } from "@/lib/permissions";
 import { run } from "@/lib/action-feedback";
+import { escapeHtml, openPrint } from "@/features/print/open-print";
 import { downloadCsv } from "./csv";
 import { Money } from "./display";
 import { periodLabel } from "./labels";
@@ -251,6 +252,20 @@ export function PayrollScreen() {
           </span>
         ),
     },
+    ...(can.export
+      ? [
+          {
+            id: "print",
+            header: "Листок",
+            width: "96px",
+            cell: (row: PayrollRow) => (
+              <Button className={ROW_ACTION} onClick={() => printSlip(row)}>
+                Печать
+              </Button>
+            ),
+          } satisfies DataColumn<PayrollRow>,
+        ]
+      : []),
   ];
 
   function exportCsv() {
@@ -269,6 +284,45 @@ export function PayrollScreen() {
     ]);
   }
 
+  function slipHtml(row: PayrollRow) {
+    const rows: [string, string][] = [
+      ["Сотрудник", employeeLabel(state, row.employeeId) || "—"],
+      ["Период", periodLabel(row.period)],
+      ["Оклад", formatMoney(row.baseSalary, "TJS")],
+      ["Премия", formatMoney(row.bonus, "TJS")],
+      ["Аванс", formatMoney(row.advance, "TJS")],
+      ["Удержание", formatMoney(row.deduction, "TJS")],
+      ["К выплате", formatMoney(payrollNet(row), "TJS")],
+      ["Статус", row.paid ? "Выплачено" : "Не выплачено"],
+    ];
+    const body = rows.map(([label, value]) => `<tr><th>${escapeHtml(label)}</th><td>${escapeHtml(value)}</td></tr>`).join("");
+    return `<h1>Расчётный листок</h1><table><tbody>${body}</tbody></table>
+<p style="margin-top:18px">Сотрудник ____________________&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Бухгалтер ____________________</p>`;
+  }
+
+  function printSlip(row: PayrollRow) {
+    const name = employeeLabel(state, row.employeeId) || "Сотрудник";
+    openPrint(`Расчётный листок ${name}`, slipHtml(row), { kind: "payroll", id: row.id });
+  }
+
+  function printRegister() {
+    const body = rows
+      .map(
+        (row) =>
+          `<tr><td>${escapeHtml(employeeLabel(state, row.employeeId) || "—")}</td><td>${escapeHtml(periodLabel(row.period))}</td><td class="num right">${escapeHtml(formatMoney(row.baseSalary, "TJS"))}</td><td class="num right">${escapeHtml(formatMoney(row.bonus, "TJS"))}</td><td class="num right">${escapeHtml(formatMoney(row.advance, "TJS"))}</td><td class="num right">${escapeHtml(formatMoney(row.deduction, "TJS"))}</td><td class="num right">${escapeHtml(formatMoney(payrollNet(row), "TJS"))}</td><td>${row.paid ? "Выплачено" : "Не выплачено"}</td></tr>`,
+      )
+      .join("");
+    const total = sum2(rows.map((row) => payrollNet(row)));
+    openPrint(
+      "Ведомость на выплату",
+      `<h1>Ведомость на выплату</h1>
+<table><thead><tr><th>Сотрудник</th><th>Период</th><th class="right">Оклад</th><th class="right">Премия</th><th class="right">Аванс</th><th class="right">Удержание</th><th class="right">К выплате</th><th>Статус</th></tr></thead>
+<tbody>${body || '<tr><td colspan="8">Начислений нет</td></tr>'}</tbody>
+<tfoot><tr><td colspan="6"><b>Итого</b></td><td class="num right"><b>${escapeHtml(formatMoney(total, "TJS"))}</b></td><td></td></tr></tfoot></table>
+<p style="margin-top:18px">Бухгалтер ____________________&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Кассир ____________________</p>`,
+    );
+  }
+
   return (
     <>
       <PageHeader
@@ -276,6 +330,7 @@ export function PayrollScreen() {
         description="Начисления в сомони. Выплата доступна, пока строка не оплачена: она отмечает ведомость и проводит расход по расчётному счёту."
         actions={
           <>
+            {can.export ? <Button onClick={printRegister}>Печать</Button> : null}
             {can.export ? <Button onClick={exportCsv}>CSV</Button> : null}
             {live && can.create ? (
               <Button variant="primary" onClick={() => setAccrueOpen(true)}>

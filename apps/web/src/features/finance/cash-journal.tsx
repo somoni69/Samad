@@ -9,15 +9,38 @@ import {
   type CashTransaction,
   type CashType,
 } from "@wedom/shared";
-import { Badge, Button, DataTable, FilterBar, Modal, PageHeader, PeriodFilter, SelectField, Tabs, TextField, type DataColumn } from "@wedom/ui";
+import { Badge, Button, DataTable, FilterBar, Modal, NumberField, PageHeader, PeriodFilter, SelectField, Tabs, TextField, type DataColumn } from "@wedom/ui";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
 import { useDataMode } from "@/lib/data-mode";
 import { formatStatAmount, formatStatInt, usePublishHeaderStats } from "@/lib/header-stats";
 import { useCan } from "@/lib/permissions";
+import { escapeHtml, openPrint } from "@/features/print/open-print";
+import { cashOrderHtml, cashOrderTitle } from "./cash-order";
 import { downloadCsv } from "./csv";
+import { parseAmount } from "./convert";
 import { Money } from "./display";
 import { formatCurrencyTotals } from "./labels";
 import { accountLabel, categoryLabel, projectLabel } from "./lookup";
+
+interface OrderDraft {
+  accountId: string;
+  txDate: string;
+  amount: string;
+  purpose: string;
+  projectId: string;
+  categoryId: string;
+  counterpartyId: string;
+}
+
+const EMPTY_ORDER: OrderDraft = {
+  accountId: "",
+  txDate: "",
+  amount: "",
+  purpose: "",
+  projectId: "",
+  categoryId: "",
+  counterpartyId: "",
+};
 
 const TAB_LABEL: Record<string, string> = { posted: "активные", liquidated: "ликвидированные", all: "все" };
 
@@ -70,6 +93,74 @@ export function CashJournal({
     ],
     kind === "income" ? "receipts" : "expenses",
   );
+
+  const [creating, setCreating] = useState(false);
+  const [draft, setDraft] = useState<OrderDraft>(EMPTY_ORDER);
+  const [formError, setFormError] = useState("");
+  const [posting, setPosting] = useState(false);
+  // The order is issued through the cashbox engine, so the right to post it is the cashbox one.
+  const canIssue = can.create && cashCan.create;
+  const draftAccount = accountById(state, draft.accountId);
+
+  function openCreate() {
+    const account = state.accounts[0];
+    setDraft({ ...EMPTY_ORDER, accountId: account?.id ?? "", txDate: state.today });
+    setFormError("");
+    setCreating(true);
+  }
+
+  function closeCreate() {
+    if (posting) return;
+    setCreating(false);
+    setFormError("");
+  }
+
+  async function submitOrder() {
+    if (posting) return;
+    const amount = parseAmount(draft.amount);
+    if (!draft.txDate) return setFormError("Укажите дату");
+    if (!draft.accountId || !draftAccount) return setFormError("Выберите счёт");
+    if (!(amount > 0)) return setFormError("Укажите сумму больше нуля");
+    if (!draft.purpose.trim()) return setFormError("Укажите назначение");
+    setPosting(true);
+    const result = await actions.postCash({
+      type: kind,
+      accountId: draft.accountId,
+      projectId: draft.projectId || undefined,
+      categoryId: draft.categoryId || undefined,
+      counterpartyId: draft.counterpartyId || undefined,
+      amount,
+      currency: draftAccount.currency,
+      purpose: draft.purpose.trim(),
+      txDate: draft.txDate,
+    });
+    setPosting(false);
+    if (!result.ok) {
+      setFormError(result.reason);
+      return;
+    }
+    setCreating(false);
+    setFormError("");
+  }
+
+  function printOrder(tx: CashTransaction) {
+    openPrint(cashOrderTitle(tx), cashOrderHtml(state, tx), { kind: "cash", id: tx.id });
+  }
+
+  function printJournal() {
+    const body = exported
+      .map(
+        (tx) =>
+          `<tr><td class="num">${escapeHtml(tx.number)}</td><td class="num">${escapeHtml(formatDate(tx.txDate))}</td><td>${escapeHtml(accountLabel(state, tx.accountId) || "—")}</td><td>${escapeHtml(projectLabel(state, tx.projectId) || "—")}</td><td>${escapeHtml(categoryLabel(state, tx.categoryId) || "—")}</td><td class="num right">${escapeHtml(formatMoney(tx.amount, tx.currency))}</td><td>${escapeHtml(tx.purpose)}</td></tr>`,
+      )
+      .join("");
+    openPrint(
+      kind === "income" ? "Журнал приходных ордеров" : "Журнал расходных ордеров",
+      `<h1>${kind === "income" ? "Журнал приходных ордеров" : "Журнал расходных ордеров"}</h1>
+<table><thead><tr><th>Номер</th><th>Дата</th><th>Счёт</th><th>Объект</th><th>Статья</th><th class="right">Сумма</th><th>Назначение</th></tr></thead>
+<tbody>${body || '<tr><td colspan="7">Ордеров нет</td></tr>'}</tbody></table>`,
+    );
+  }
 
   function closeLiquidation() {
     setLiquidateId(null);
@@ -192,6 +283,20 @@ export function CashJournal({
         </span>
       ),
     },
+    ...(can.export
+      ? [
+          {
+            id: "print",
+            header: "Печать",
+            width: "96px",
+            cell: (row: CashTransaction) => (
+              <Button className="h-7 px-2" onClick={() => printOrder(row)}>
+                Печать
+              </Button>
+            ),
+          } satisfies DataColumn<CashTransaction>,
+        ]
+      : []),
     ...(live && cashCan.liquidate ? [actionColumn] : []),
   ];
 
@@ -221,7 +326,21 @@ export function CashJournal({
 
   return (
     <>
-      <PageHeader title={title} description={description} actions={can.export ? <Button onClick={exportCsv}>CSV</Button> : null} />
+      <PageHeader
+        title={title}
+        description={description}
+        actions={
+          <div className="flex items-center gap-2">
+            {can.export ? <Button onClick={printJournal}>Печать</Button> : null}
+            {can.export ? <Button onClick={exportCsv}>CSV</Button> : null}
+            {canIssue ? (
+              <Button variant="primary" onClick={openCreate}>
+                {kind === "income" ? "Новый ПКО" : "Новый РКО"}
+              </Button>
+            ) : null}
+          </div>
+        }
+      />
       <FilterBar>
         <SelectField label="Объект" className="w-56" value={projectId} onChange={(event) => setProjectId(event.currentTarget.value)}>
           <option value="">Все объекты</option>
@@ -299,6 +418,76 @@ export function CashJournal({
             ) : null}
           </div>
         ) : null}
+      </Modal>
+
+      <Modal
+        open={creating}
+        title={kind === "income" ? "Приходный кассовый ордер" : "Расходный кассовый ордер"}
+        onClose={closeCreate}
+        footer={
+          <>
+            <Button onClick={closeCreate} disabled={posting}>
+              Отмена
+            </Button>
+            <Button variant="primary" type="submit" form="order-form" disabled={!state.accounts.length || posting}>
+              {posting ? "Провожу…" : "Провести"}
+            </Button>
+          </>
+        }
+      >
+        <form
+          id="order-form"
+          className="grid grid-cols-1 gap-3 sm:grid-cols-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void submitOrder();
+          }}
+        >
+          <TextField label="Дата" type="date" value={draft.txDate} onChange={(event) => setDraft({ ...draft, txDate: event.currentTarget.value })} />
+          <SelectField label="Счёт" value={draft.accountId} onChange={(event) => setDraft({ ...draft, accountId: event.currentTarget.value })}>
+            {state.accounts.map((account) => (
+              <option key={account.id} value={account.id}>
+                {account.name} · {account.currency}
+              </option>
+            ))}
+          </SelectField>
+          <NumberField label="Сумма" value={draft.amount} onChange={(event) => setDraft({ ...draft, amount: event.currentTarget.value })} autoFocus />
+          <SelectField label="Статья" value={draft.categoryId} onChange={(event) => setDraft({ ...draft, categoryId: event.currentTarget.value })}>
+            <option value="">Без статьи</option>
+            {categories.map((category) => (
+              <option key={category.id} value={category.id}>
+                {category.name}
+              </option>
+            ))}
+          </SelectField>
+          <SelectField label="Объект" value={draft.projectId} onChange={(event) => setDraft({ ...draft, projectId: event.currentTarget.value })}>
+            <option value="">Без объекта</option>
+            {state.projects.map((project) => (
+              <option key={project.id} value={project.id}>
+                {project.name}
+              </option>
+            ))}
+          </SelectField>
+          <SelectField label="Контрагент" value={draft.counterpartyId} onChange={(event) => setDraft({ ...draft, counterpartyId: event.currentTarget.value })}>
+            <option value="">Без контрагента</option>
+            {state.counterparties.map((row) => (
+              <option key={row.id} value={row.id}>
+                {row.name}
+              </option>
+            ))}
+          </SelectField>
+          <TextField label="Назначение" value={draft.purpose} onChange={(event) => setDraft({ ...draft, purpose: event.currentTarget.value })} />
+          {draftAccount ? (
+            <p className="text-[12px] leading-4 text-secondary">
+              Ордер в {draftAccount.currency}: сумма {kind === "income" ? "зачислится на" : "спишется со"} счёт «{draftAccount.name}». Валюта следует за счётом.
+            </p>
+          ) : null}
+          {formError ? (
+            <p className="border border-bad bg-bad-bg px-2 py-1.5 text-[13px] text-bad-ink sm:col-span-2" style={{ borderRadius: 2 }} role="alert">
+              {formError}
+            </p>
+          ) : null}
+        </form>
       </Modal>
     </>
   );

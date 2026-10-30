@@ -4,6 +4,7 @@ import { useMemo, useState, type FormEvent } from "react";
 import {
   blockById,
   clientById,
+  contractFacts,
   formatDate,
   formatMoney,
   formatRate,
@@ -16,11 +17,12 @@ import {
   type DocStatus,
   type PaymentType,
 } from "@wedom/shared";
-import { Badge, Button, DataTable, FilterBar, KpiGrid, Modal, PageHeader, PeriodFilter, SelectField, Tabs, TextField, type DataColumn } from "@wedom/ui";
+import { Badge, Button, DataTable, FilterBar, KpiGrid, Modal, NumberField, PageHeader, PeriodFilter, SelectField, Tabs, TextField, type DataColumn } from "@wedom/ui";
 import { useCan } from "@/lib/permissions";
 import { formatStatAmount, formatStatInt, usePublishHeaderStats } from "@/lib/header-stats";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
 import { Money } from "@/features/finance/display";
+import { parseAmount } from "@/features/finance/convert";
 import { DOC_LABEL, PAYMENT_LABEL } from "@/features/sales/labels";
 import { OnlinePaymentsModal, useOnlineReviewCount } from "@/features/sales/online-payments";
 
@@ -57,6 +59,83 @@ export default function IncomePage() {
   const [reason, setReason] = useState("");
   const [liquidating, setLiquidating] = useState(false);
   const [liquidateError, setLiquidateError] = useState("");
+  const [payOpen, setPayOpen] = useState(false);
+  const [payContractId, setPayContractId] = useState("");
+  const [payDate, setPayDate] = useState("");
+  const [payAmount, setPayAmount] = useState("");
+  const [payPurpose, setPayPurpose] = useState("");
+  const [payType, setPayType] = useState<PaymentType>("installment");
+  const [payError, setPayError] = useState("");
+  const [paySaving, setPaySaving] = useState(false);
+
+  const openContracts = useMemo(
+    () =>
+      state.contracts
+        .filter((contract) => contract.status !== "terminated")
+        .map((contract) => ({ contract, facts: contractFacts(state, contract, state.today), client: clientById(state, contract.clientId) }))
+        .filter((entry) => entry.facts.remaining > 0.005)
+        .sort((a, b) => a.contract.number.localeCompare(b.contract.number, "ru")),
+    [state],
+  );
+  const payEntry = openContracts.find((entry) => entry.contract.id === payContractId);
+
+  function defaultsFor(contractId: string) {
+    const entry = openContracts.find((item) => item.contract.id === contractId);
+    if (!entry) return { amount: "", purpose: "Взнос по договору" };
+    const suggested = entry.facts.overdue > 0 ? entry.facts.overdue : entry.facts.nextAmount > 0 ? entry.facts.nextAmount : entry.facts.remaining;
+    return { amount: String(suggested), purpose: `Взнос по договору ${entry.contract.number}` };
+  }
+
+  function openPay() {
+    const id = openContracts[0]?.contract.id ?? "";
+    const defaults = defaultsFor(id);
+    setPayContractId(id);
+    setPayDate(state.today);
+    setPayAmount(defaults.amount);
+    setPayPurpose(defaults.purpose);
+    setPayType("installment");
+    setPayError("");
+    setPayOpen(true);
+  }
+
+  function closePay() {
+    if (paySaving) return;
+    setPayOpen(false);
+    setPayError("");
+  }
+
+  function selectContract(id: string) {
+    const defaults = defaultsFor(id);
+    setPayContractId(id);
+    setPayAmount(defaults.amount);
+    setPayPurpose(defaults.purpose);
+    setPayError("");
+  }
+
+  async function submitPay() {
+    if (!payEntry || paySaving) return;
+    const amount = parseAmount(payAmount);
+    if (!payDate) return setPayError("Укажите дату");
+    if (!(amount > 0)) return setPayError("Укажите сумму больше нуля");
+    if (amount > payEntry.facts.remaining + 0.001) {
+      return setPayError(`Сумма больше остатка по договору: ${formatMoney(payEntry.facts.remaining, payEntry.contract.currency)}`);
+    }
+    if (!payPurpose.trim()) return setPayError("Укажите назначение");
+    setPaySaving(true);
+    const result = await actions.postPayment({
+      contractId: payEntry.contract.id,
+      amount,
+      paidAt: payDate,
+      paymentType: payType,
+      purpose: payPurpose.trim(),
+    });
+    setPaySaving(false);
+    if (!result.ok) {
+      setPayError(result.reason);
+      return;
+    }
+    setPayOpen(false);
+  }
 
   const journal = useMemo(() => buildJournal(state), [state]);
   const rows = useMemo(() => {
@@ -210,6 +289,11 @@ export default function IncomePage() {
         description="Журнал оплат покупателей. Ликвидация списывает проведённую сумму и требует причину."
         actions={
           <>
+            {can.create ? (
+              <Button variant="primary" onClick={openPay} disabled={!openContracts.length}>
+                Принять оплату
+              </Button>
+            ) : null}
             <Button variant="secondary" onClick={() => setOnlineOpen(true)}>
               Онлайн-оплаты · на разборе {onlineCount}
             </Button>
@@ -278,6 +362,63 @@ export default function IncomePage() {
             ) : null}
           </form>
         ) : null}
+      </Modal>
+
+      <Modal
+        open={payOpen}
+        title="Принять оплату"
+        onClose={closePay}
+        footer={
+          <>
+            <Button onClick={closePay} disabled={paySaving}>
+              Отмена
+            </Button>
+            <Button variant="primary" type="submit" form="income-payment-form" disabled={!payEntry || paySaving}>
+              {paySaving ? "Провожу…" : "Принять оплату"}
+            </Button>
+          </>
+        }
+      >
+        <form
+          id="income-payment-form"
+          className="grid grid-cols-1 gap-3 sm:grid-cols-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void submitPay();
+          }}
+        >
+          <SelectField label="Договор" className="sm:col-span-2" value={payContractId} onChange={(event) => selectContract(event.currentTarget.value)}>
+            {openContracts.length ? null : <option value="">Нет договоров с остатком</option>}
+            {openContracts.map((entry) => (
+              <option key={entry.contract.id} value={entry.contract.id}>
+                {entry.contract.number} · {entry.client?.fullName ?? "клиент"} · остаток {formatMoney(entry.facts.remaining, entry.contract.currency)}
+              </option>
+            ))}
+          </SelectField>
+          <TextField label="Дата" type="date" value={payDate} onChange={(event) => setPayDate(event.currentTarget.value)} />
+          <NumberField label="Сумма" value={payAmount} onChange={(event) => setPayAmount(event.currentTarget.value)} autoFocus />
+          <SelectField
+            label="Тип оплаты"
+            value={payType}
+            onChange={(event) => {
+              const value = event.currentTarget.value;
+              if (PAYMENT_LABEL[value as PaymentType]) setPayType(value as PaymentType);
+            }}
+          >
+            <option value="installment">Очередной взнос</option>
+            <option value="full">Полная оплата</option>
+            <option value="reserve">Бронь</option>
+          </SelectField>
+          <TextField label="Назначение" value={payPurpose} onChange={(event) => setPayPurpose(event.currentTarget.value)} />
+          <p className="text-[12px] leading-5 text-secondary sm:col-span-2">
+            Платёж зачисляется в договор и проводится приходным кассовым ордером на счёт в валюте договора.
+          </p>
+          {payError ? (
+            <p className="border border-bad bg-bad-bg px-2 py-1.5 text-[13px] text-bad-ink sm:col-span-2" style={{ borderRadius: 2 }} role="alert">
+              {payError}
+            </p>
+          ) : null}
+        </form>
       </Modal>
     </div>
   );

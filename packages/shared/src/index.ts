@@ -1,6 +1,7 @@
 export { TODAY } from "./types";
 export type * from "./types";
 export * from "./money";
+export * from "./money-words";
 export * from "./dates";
 export * from "./schedule";
 export * from "./modules";

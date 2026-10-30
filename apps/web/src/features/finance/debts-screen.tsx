@@ -2,12 +2,20 @@
 
 import { useMemo, useState } from "react";
 import { debtRows, formatDate, formatMoney, sum2, type DebtRow } from "@wedom/shared";
-import { Badge, Button, DataTable, FilterBar, KpiGrid, PageHeader, PeriodFilter, SelectField, Tabs, type DataColumn } from "@wedom/ui";
-import { useDemo } from "@/lib/use-demo";
+import { Badge, Button, DataTable, FilterBar, KpiGrid, Modal, NumberField, PageHeader, PeriodFilter, SelectField, Tabs, TextField, type DataColumn } from "@wedom/ui";
+import { useDemo, useDemoActions } from "@/lib/use-demo";
 import { formatStatAmount, formatStatInt, usePublishHeaderStats } from "@/lib/header-stats";
+import { useCan } from "@/lib/permissions";
 import { downloadCsv } from "./csv";
+import { parseAmount } from "./convert";
 import { Count, Money, Percent, PhoneLinks } from "./display";
 import { formatCurrencyTotals, formatCount } from "./labels";
+
+const PAYMENT_TYPES = [
+  { id: "installment", label: "Очередной взнос" },
+  { id: "full", label: "Полная оплата" },
+  { id: "reserve", label: "Бронь" },
+] as const;
 
 export function DebtsScreen() {
   const state = useDemo();
@@ -50,6 +58,56 @@ export function DebtsScreen() {
       label: `Остаток, ${currency}`,
       value: formatMoney(sum2(rows.filter((row) => row.currency === currency).map((row) => row.remaining)), currency),
     }));
+  const actions = useDemoActions();
+  const canPay = useCan("income").create;
+  const [payTarget, setPayTarget] = useState<DebtRow | null>(null);
+  const [payDate, setPayDate] = useState("");
+  const [payAmount, setPayAmount] = useState("");
+  const [payType, setPayType] = useState<(typeof PAYMENT_TYPES)[number]["id"]>("installment");
+  const [payPurpose, setPayPurpose] = useState("");
+  const [payError, setPayError] = useState("");
+  const [paySaving, setPaySaving] = useState(false);
+
+  function openPay(row: DebtRow) {
+    const contract = state.contracts.find((item) => item.id === row.id);
+    setPayTarget(row);
+    setPayDate(state.today);
+    setPayAmount(String(row.dueNow > 0 ? row.dueNow : row.remaining));
+    setPayType("installment");
+    setPayPurpose(`Взнос по договору ${contract?.number ?? ""}`.trim());
+    setPayError("");
+  }
+
+  function closePay() {
+    if (paySaving) return;
+    setPayTarget(null);
+    setPayError("");
+  }
+
+  async function submitPay() {
+    if (!payTarget || paySaving) return;
+    const amount = parseAmount(payAmount);
+    if (!payDate) return setPayError("Укажите дату");
+    if (!(amount > 0)) return setPayError("Укажите сумму больше нуля");
+    if (amount > payTarget.remaining + 0.001) {
+      return setPayError(`Сумма больше остатка по договору: ${formatMoney(payTarget.remaining, payTarget.currency)}`);
+    }
+    if (!payPurpose.trim()) return setPayError("Укажите назначение");
+    setPaySaving(true);
+    const result = await actions.postPayment({
+      contractId: payTarget.id,
+      amount,
+      paidAt: payDate,
+      paymentType: payType,
+      purpose: payPurpose.trim(),
+    });
+    setPaySaving(false);
+    if (!result.ok) {
+      setPayError(result.reason);
+      return;
+    }
+    setPayTarget(null);
+  }
 
   const columns: DataColumn<DebtRow>[] = [
     {
@@ -132,6 +190,23 @@ export function DebtsScreen() {
       footer: (items) => formatCurrencyTotals(items.map((row) => ({ currency: row.currency, amount: row.remaining }))),
       cell: (row) => <Money value={row.remaining} currency={row.currency} />,
     },
+    ...(canPay
+      ? [
+          {
+            id: "pay",
+            header: "Оплата",
+            width: "110px",
+            cell: (row: DebtRow) =>
+              row.kind === "дольщик" ? (
+                <Button variant="secondary" className="h-11 px-2 md:h-7" onClick={() => openPay(row)}>
+                  Принять
+                </Button>
+              ) : (
+                "—"
+              ),
+          } satisfies DataColumn<DebtRow>,
+        ]
+      : []),
   ];
 
   function exportCsv() {
@@ -193,6 +268,64 @@ export function DebtsScreen() {
         </SelectField>
       </FilterBar>
       <DataTable rows={rows} columns={columns} getRowId={(row) => row.id} empty="Нет долгов" />
+
+      <Modal
+        open={Boolean(payTarget)}
+        title={payTarget ? `Оплата · ${payTarget.counterparty}` : "Оплата"}
+        onClose={closePay}
+        footer={
+          <>
+            <Button onClick={closePay} disabled={paySaving}>
+              Отмена
+            </Button>
+            <Button variant="primary" type="submit" form="debt-payment-form" disabled={paySaving}>
+              {paySaving ? "Провожу…" : "Принять оплату"}
+            </Button>
+          </>
+        }
+      >
+        {payTarget ? (
+          <form
+            id="debt-payment-form"
+            className="grid grid-cols-1 gap-3 sm:grid-cols-2"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void submitPay();
+            }}
+          >
+            <div className="text-[13px] leading-5 text-secondary sm:col-span-2">
+              {payTarget.projectName || "без объекта"} · остаток{" "}
+              <span className="num text-ink">{formatMoney(payTarget.remaining, payTarget.currency)}</span>
+              {payTarget.days > 0 ? ` · просрочка ${formatCount(payTarget.days)} дн.` : ""}
+            </div>
+            <TextField label="Дата" type="date" value={payDate} onChange={(event) => setPayDate(event.currentTarget.value)} />
+            <NumberField label="Сумма" value={payAmount} onChange={(event) => setPayAmount(event.currentTarget.value)} autoFocus />
+            <SelectField
+              label="Тип оплаты"
+              value={payType}
+              onChange={(event) => {
+                const value = event.currentTarget.value;
+                if (PAYMENT_TYPES.some((item) => item.id === value)) setPayType(value as typeof payType);
+              }}
+            >
+              {PAYMENT_TYPES.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.label}
+                </option>
+              ))}
+            </SelectField>
+            <TextField label="Назначение" value={payPurpose} onChange={(event) => setPayPurpose(event.currentTarget.value)} />
+            <p className="text-[12px] leading-5 text-secondary sm:col-span-2">
+              Платёж зачисляется в договор и автоматически проводится приходным кассовым ордером на счёт в валюте договора.
+            </p>
+            {payError ? (
+              <p className="border border-bad bg-bad-bg px-2 py-1.5 text-[13px] text-bad-ink sm:col-span-2" style={{ borderRadius: 2 }} role="alert">
+                {payError}
+              </p>
+            ) : null}
+          </form>
+        ) : null}
+      </Modal>
     </>
   );
 }

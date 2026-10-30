@@ -7,6 +7,7 @@ const MODULE_OF_KIND: Record<string, string> = {
   contract: "contracts",
   reconciliation: "payables",
   cash: "cashbox",
+  payroll: "payroll",
   receipt: "housing",
   requisition: "requisitions",
 };

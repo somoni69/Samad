@@ -19,7 +19,7 @@ import {
 } from "@wedom/shared";
 import { toCurrency } from "./convert";
 import { formatCount, percentText, periodLabel } from "./labels";
-import { employeeLabel, projectLabel } from "./lookup";
+import { employeeLabel, categoryLabel, projectLabel } from "./lookup";
 
 export interface ProjectLine {
   id: string;
@@ -153,12 +153,16 @@ export interface FlowLine {
   net: number;
 }
 
-export function cashflowModel(state: DemoState, view: Currency) {
-  const rows: FlowLine[] = cashflow(state).map((row) => {
-    const income = view === "USD" ? row.incomeUsd : row.incomeTjs;
-    const expense = view === "USD" ? row.expenseUsd : row.expenseTjs;
-    return { id: row.month, month: row.month, income, expense, net: sub2(income, expense) };
-  });
+export function cashflowModel(state: DemoState, view: Currency, from = "", to = "") {
+  const fromMonth = from.slice(0, 7);
+  const toMonth = to.slice(0, 7);
+  const rows: FlowLine[] = cashflow(state)
+    .filter((row) => (!fromMonth || row.month >= fromMonth) && (!toMonth || row.month <= toMonth))
+    .map((row) => {
+      const income = view === "USD" ? row.incomeUsd : row.incomeTjs;
+      const expense = view === "USD" ? row.expenseUsd : row.expenseTjs;
+      return { id: row.month, month: row.month, income, expense, net: sub2(income, expense) };
+    });
   const income = sum2(rows.map((row) => row.income));
   const expense = sum2(rows.map((row) => row.expense));
   return { rows, totals: { income, expense, net: sub2(income, expense) } };
@@ -169,6 +173,67 @@ export function cashflowCsv(model: ReturnType<typeof cashflowModel>, view: Curre
     ["Месяц", `Приход, ${view}`, `Расход, ${view}`, `Сальдо, ${view}`],
     ...model.rows.map((row) => [periodLabel(row.month), formatMoney(row.income, view), formatMoney(row.expense, view), formatMoney(row.net, view)]),
     ["Итого", formatMoney(model.totals.income, view), formatMoney(model.totals.expense, view), formatMoney(model.totals.net, view)],
+  ];
+}
+
+export interface CategoryLine {
+  id: string;
+  label: string;
+  kind: "income" | "expense" | "mixed";
+  income: number;
+  expense: number;
+  net: number;
+}
+
+/** Turnover per cash category: exchange and transfer legs move money between accounts, so they are not a flow. */
+export function categoryFlowModel(state: DemoState, view: Currency, from = "", to = "") {
+  const buckets = new Map<string, { label: string; income: number; expense: number; kinds: Set<"income" | "expense"> }>();
+  for (const tx of state.cashTx) {
+    if (tx.status !== "posted") continue;
+    if (tx.type !== "income" && tx.type !== "expense") continue;
+    const day = tx.txDate.slice(0, 10);
+    if (from && day < from) continue;
+    if (to && day > to) continue;
+    const id = tx.categoryId ?? "none";
+    const label = tx.categoryId ? categoryLabel(state, tx.categoryId) || "Удалённая статья" : "Без статьи";
+    const bucket = buckets.get(id) ?? { label, income: 0, expense: 0, kinds: new Set<"income" | "expense">() };
+    const amount = view === "USD" ? tx.amountUsd : tx.amountTjs;
+    if (tx.type === "income") {
+      bucket.income = add2(bucket.income, amount);
+      bucket.kinds.add("income");
+    } else {
+      bucket.expense = add2(bucket.expense, amount);
+      bucket.kinds.add("expense");
+    }
+    buckets.set(id, bucket);
+  }
+  const rows: CategoryLine[] = [...buckets.entries()]
+    .map(([id, bucket]) => ({
+      id,
+      label: bucket.label,
+      kind: bucket.kinds.size > 1 ? ("mixed" as const) : bucket.kinds.has("income") ? ("income" as const) : ("expense" as const),
+      income: round2(bucket.income),
+      expense: round2(bucket.expense),
+      net: sub2(bucket.income, bucket.expense),
+    }))
+    .sort((a, b) => sum2([b.income, b.expense]) - sum2([a.income, a.expense]) || a.label.localeCompare(b.label, "ru"));
+  const income = sum2(rows.map((row) => row.income));
+  const expense = sum2(rows.map((row) => row.expense));
+  return { rows, totals: { income, expense, net: sub2(income, expense) } };
+}
+
+export function categoryFlowCsv(model: ReturnType<typeof categoryFlowModel>, view: Currency) {
+  const kindLabel = (kind: CategoryLine["kind"]) => (kind === "income" ? "приход" : kind === "expense" ? "расход" : "смешанная");
+  return [
+    ["Статья", "Тип", `Приход, ${view}`, `Расход, ${view}`, `Сальдо, ${view}`],
+    ...model.rows.map((row) => [
+      row.label,
+      kindLabel(row.kind),
+      formatMoney(row.income, view),
+      formatMoney(row.expense, view),
+      formatMoney(row.net, view),
+    ]),
+    ["Итого", "", formatMoney(model.totals.income, view), formatMoney(model.totals.expense, view), formatMoney(model.totals.net, view)],
   ];
 }
 

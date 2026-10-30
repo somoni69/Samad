@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException } from "@nestjs/common";
 import { prisma } from "@wedom/db";
-import { add2, formatArea, formatDate, formatMoney, formatQty, round2, sub2, sum2, type Currency } from "@wedom/shared";
+import { add2, amountInWords, formatArea, formatDate, formatMoney, formatQty, round2, sub2, sum2, type Currency } from "@wedom/shared";
 import { todayIso } from "../common/clock";
 import { tenantUnitIds } from "../common/tenant-scope";
 import type { PrintDoc } from "./document";
@@ -26,6 +26,7 @@ export class DocumentsService {
     if (kind === "reconciliation") return this.reconciliation(id, tenantId, period);
     if (kind === "contract") return this.contract(id, tenantId);
     if (kind === "cash") return this.cash(id, tenantId);
+    if (kind === "payroll") return this.payroll(id, tenantId);
     if (kind === "receipt") return this.receipt(id, tenantId);
     if (kind === "requisition") return this.requisition(id, tenantId);
     throw new NotFoundException("Неизвестный вид документа");
@@ -109,23 +110,75 @@ export class DocumentsService {
     };
   }
 
+  /** ПКО/РКО as a cashier signs it: organization, party, basis and the amount in words. */
   private async cash(id: string, tenantId: string): Promise<PrintDoc> {
     const tx = await prisma.cashTransaction.findFirst({ where: { id, tenantId } });
     if (!tx) throw new NotFoundException("Ордер не найден");
-    const account = await prisma.account.findFirst({ where: { id: tx.accountId, tenantId }, select: { name: true } });
-    const heading = tx.type === "income" ? "ПКО" : tx.type === "expense" ? "РКО" : (CASH_TYPE[tx.type] ?? tx.type);
+    const currency = tx.currency as Currency;
+    const [account, tenant, party, project, category] = await Promise.all([
+      prisma.account.findFirst({ where: { id: tx.accountId, tenantId }, select: { name: true } }),
+      prisma.tenant.findUnique({ where: { id: tenantId }, select: { name: true, inn: true } }),
+      tx.counterpartyId
+        ? prisma.counterparty.findFirst({ where: { id: tx.counterpartyId, tenantId }, select: { name: true } })
+        : null,
+      tx.projectId ? prisma.project.findFirst({ where: { id: tx.projectId, tenantId }, select: { name: true } }) : null,
+      tx.categoryId ? prisma.cashCategory.findFirst({ where: { id: tx.categoryId, tenantId }, select: { name: true } }) : null,
+    ]);
+    const short = tx.type === "income" ? "ПКО" : tx.type === "expense" ? "РКО" : null;
+    const heading = short
+      ? short === "ПКО"
+        ? "Приходный кассовый ордер"
+        : "Расходный кассовый ордер"
+      : (CASH_TYPE[tx.type] ?? tx.type);
+    const details: [string, string][] = [
+      ["Организация", tenant?.name ?? "—"],
+      ["ИНН", tenant?.inn || "—"],
+      ["Номер", tx.number],
+      ["Дата", formatDate(tx.txDate)],
+      ["Касса / счёт", account?.name || "—"],
+    ];
+    if (party) details.push(["Контрагент", party.name]);
+    if (project) details.push(["Объект", project.name]);
+    if (category) details.push(["Статья", category.name]);
+    details.push(["Сумма", formatMoney(num(tx.amount), currency)]);
+    details.push(["Сумма прописью", amountInWords(num(tx.amount), currency)]);
+    details.push(["Основание", tx.purpose]);
+    if (tx.status === "liquidated") {
+      details.push(["Статус", `Ликвидирован: ${tx.liquidationReason ?? "причина не указана"}`]);
+    }
     return {
-      title: `${heading} ${tx.number}`,
+      title: `${short ?? heading} ${tx.number}`,
       heading,
+      rows: details,
+      lines: ["", "Главный бухгалтер ____________________          Кассир ____________________"],
+    };
+  }
+
+  /** Расчётный листок: what the employee is paid for the period and what was withheld. */
+  private async payroll(id: string, tenantId: string): Promise<PrintDoc> {
+    const item = await prisma.payrollItem.findFirst({ where: { id, tenantId } });
+    if (!item) throw new NotFoundException("Начисление не найдено");
+    const employee = await prisma.employee.findFirst({
+      where: { id: item.employeeId, tenantId },
+      select: { fullName: true, position: true, department: true },
+    });
+    const net = round2(num(item.baseSalary) + num(item.bonus) - num(item.advance) - num(item.deduction));
+    const name = employee?.fullName ?? "Сотрудник";
+    return {
+      title: `Расчётный листок ${name} ${periodLabel(item.period)}`,
+      heading: "Расчётный листок",
       rows: [
-        ["Номер", tx.number],
-        ["Дата", formatDate(tx.txDate)],
-        ["Тип", CASH_TYPE[tx.type] ?? tx.type],
-        ["Счёт", account?.name || "—"],
-        ["Сумма", formatMoney(num(tx.amount), tx.currency as Currency)],
-        ["Назначение", tx.purpose],
-        ...(tx.status === "liquidated" ? ([["Статус", "Ликвидирован"]] as [string, string][]) : []),
+        ["Сотрудник", name],
+        ["Должность", [employee?.position, employee?.department].filter(Boolean).join(" · ") || "—"],
+        ["Период", periodLabel(item.period)],
+        ["Оклад", formatMoney(num(item.baseSalary), "TJS")],
+        ["Премия", formatMoney(num(item.bonus), "TJS")],
+        ["Аванс", formatMoney(num(item.advance), "TJS")],
+        ["Удержание", formatMoney(num(item.deduction), "TJS")],
+        ["К выплате", formatMoney(net, "TJS")],
+        ["Статус", item.paid ? "Выплачено" : "Не выплачено"],
       ],
+      lines: ["", "Сотрудник ____________________          Бухгалтер ____________________"],
     };
   }
 

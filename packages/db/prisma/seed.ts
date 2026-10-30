@@ -1,7 +1,7 @@
 import { Prisma, PrismaClient } from "@prisma/client";
 import { createInitialState, DEMO_PASSWORD } from "@wedom/shared";
 // The API owns password hashing; the seed only needs the same format for the demo accounts.
-import { hashPassword } from "../../apps/api/src/common/password";
+import { hashPassword } from "../../../apps/api/src/common/password";
 
 const prisma = new PrismaClient();
 

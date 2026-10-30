@@ -16,6 +16,8 @@ import { useDataMode } from "@/lib/data-mode";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
 import { useCan } from "@/lib/permissions";
 import { escapeHtml, openPrint } from "@/features/print/open-print";
+import { cashOrderHtml, cashOrderTitle } from "./cash-order";
+import { cashStatement, cashStatementHtml } from "./cash-statement";
 import { parseAmount } from "./convert";
 import { downloadCsv } from "./csv";
 import { Money } from "./display";
@@ -81,6 +83,9 @@ export function CashboxScreen() {
   const [editCounterpartyId, setEditCounterpartyId] = useState("");
   const [editSaving, setEditSaving] = useState(false);
   const [editError, setEditError] = useState("");
+  const [statementOpen, setStatementOpen] = useState(false);
+  const [statementAccountId, setStatementAccountId] = useState("");
+  const [statementRange, setStatementRange] = useState({ from: "", to: "" });
   const can = useCan("cashbox");
   const manualOrder = (tx: CashTransaction) => !tx.paymentId && !/^cash-(inv|payr|house)-/.test(tx.id);
 
@@ -233,27 +238,8 @@ export function CashboxScreen() {
     }
   }
 
-  function orderHeading(type: CashType) {
-    if (type === "income") return "ПКО";
-    if (type === "expense") return "РКО";
-    return CASH_TYPE_LABEL[type];
-  }
-
   function printOrder(tx: CashTransaction) {
-    const heading = orderHeading(tx.type);
-    openPrint(
-      `${heading} ${tx.number}`,
-      `<h1>${escapeHtml(heading)}</h1>
-<table><tbody>
-<tr><th>Номер</th><td class="num">${escapeHtml(tx.number)}</td></tr>
-<tr><th>Дата</th><td class="num">${escapeHtml(formatDate(tx.txDate))}</td></tr>
-<tr><th>Тип</th><td>${escapeHtml(CASH_TYPE_LABEL[tx.type])}</td></tr>
-<tr><th>Счёт</th><td>${escapeHtml(cashAccountsLabel(state, tx))}</td></tr>
-<tr><th>Сумма</th><td class="num right">${escapeHtml(formatMoney(tx.amount, tx.currency))}</td></tr>
-<tr><th>Назначение</th><td>${escapeHtml(tx.purpose)}</td></tr>
-</tbody></table>`,
-      { kind: "cash", id: tx.id },
-    );
+    openPrint(cashOrderTitle(tx), cashOrderHtml(state, tx), { kind: "cash", id: tx.id });
   }
 
   function printJournal() {
@@ -280,6 +266,19 @@ export function CashboxScreen() {
       return;
     }
     if (!selected) printJournal();
+  }
+
+  function openStatement() {
+    setStatementAccountId(accountFilter || state.accounts[0]?.id || "");
+    setStatementRange(range);
+    setStatementOpen(true);
+  }
+
+  function printStatement() {
+    if (!statementAccountId) return;
+    const model = cashStatement(state, statementAccountId, statementRange.from, statementRange.to);
+    openPrint("Оборот кассы", cashStatementHtml(state, model, statementRange.from, statementRange.to));
+    setStatementOpen(false);
   }
 
   function exportCsv() {
@@ -428,6 +427,9 @@ export function CashboxScreen() {
             ) : null}
             {can.export ? (
               <>
+                <Button variant="secondary" onClick={openStatement} disabled={!state.accounts.length}>
+                  Оборот
+                </Button>
                 <Button variant="secondary" onClick={printCash} disabled={printDisabled}>
                   Печать
                 </Button>
@@ -697,6 +699,34 @@ export function CashboxScreen() {
             {liquidateError ? <p className="text-[12px] text-bad-ink" role="alert">{liquidateError}</p> : null}
           </form>
         ) : null}
+      </Modal>
+
+      <Modal
+        open={statementOpen}
+        title="Оборот кассы"
+        onClose={() => setStatementOpen(false)}
+        footer={
+          <>
+            <Button onClick={() => setStatementOpen(false)}>Отмена</Button>
+            <Button variant="primary" onClick={printStatement} disabled={!statementAccountId}>
+              Печать оборота
+            </Button>
+          </>
+        }
+      >
+        <div className="flex flex-col gap-3">
+          <SelectField label="Счёт" value={statementAccountId} onChange={(event) => setStatementAccountId(event.currentTarget.value)}>
+            {state.accounts.map((account) => (
+              <option key={account.id} value={account.id}>
+                {account.name} · {account.currency}
+              </option>
+            ))}
+          </SelectField>
+          <PeriodFilter today={state.today} from={statementRange.from} to={statementRange.to} onChange={setStatementRange} />
+          <p className="text-[12px] leading-5 text-secondary">
+            Приход и расход по счёту за период, остаток на начало и на конец. Обмен и перевод попадают в оборот с обеих сторон.
+          </p>
+        </div>
       </Modal>
     </>
   );
