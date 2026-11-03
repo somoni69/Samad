@@ -6,6 +6,7 @@ import { formatDateTime, moduleByKey, type AppNotification } from "@wedom/shared
 import { Badge, Button, DataTable, KpiGrid, PageHeader, Tabs, type DataColumn } from "@wedom/ui";
 import { run } from "@/lib/action-feedback";
 import { useAppHref } from "@/lib/data-mode";
+import { useJumpApply } from "@/lib/find-param";
 import { useCan } from "@/lib/permissions";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
 
@@ -31,6 +32,14 @@ export default function NotificationsPage() {
   const can = useCan("notifications");
   const appHref = useAppHref();
   const [filter, setFilter] = useState<FilterId>("all");
+  const [query, setQuery] = useState("");
+  // Переход из палитры: вкладка «Все» открыта по умолчанию, термин нужен только в поиске таблицы — но на
+  // случай, когда человек до перехода сидел на «Непрочитанных», возвращаем его на «Все».
+  useJumpApply((jump) => {
+    if (!jump.find) return;
+    setFilter("all");
+    setQuery(jump.find);
+  });
 
   const rows = useMemo(
     () => [...state.notifications].sort((a, b) => b.at.localeCompare(a.at)).filter((row) => matches(row, filter)),
@@ -160,7 +169,7 @@ export default function NotificationsPage() {
         ]}
       />
       <Tabs tabs={FILTERS} value={filter} onChange={(id) => setFilter(id as FilterId)} />
-      <DataTable exportName={can.export ? "notifications" : undefined} rows={rows} columns={columns} getRowId={(row) => row.id} empty="Нет уведомлений" />
+      <DataTable initialQuery={query} exportName={can.export ? "notifications" : undefined} rows={rows} columns={columns} getRowId={(row) => row.id} empty="Нет уведомлений" />
     </>
   );
 }

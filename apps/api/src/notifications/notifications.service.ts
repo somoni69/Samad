@@ -7,7 +7,7 @@ import { forRoles, notify, userOfEmployee } from "../common/notify";
 import { toPlain } from "../common/plain";
 
 /** A notification is visible inside its own tenant, only to the audience it was addressed to, and unless this user hid it. */
-const visibleTo = (user: AuthUser) => ({
+export const visibleTo = (user: AuthUser) => ({
   tenantId: user.tenantId,
   audience: { hasSome: ["all", `role:${user.role}`, `user:${user.id}`] },
   reads: { none: { userId: user.id, hidden: true } },

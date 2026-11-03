@@ -6,6 +6,7 @@ import { Button, FileField, FilterBar, KpiGrid, PageHeader, SelectField, STATUS_
 import { useDemo, useDemoActions } from "@/lib/use-demo";
 import { formatStatInt, usePublishHeaderStats } from "@/lib/header-stats";
 import { useDataMode } from "@/lib/data-mode";
+import { useJump } from "@/lib/find-param";
 import { useCan } from "@/lib/permissions";
 import { prepareFacadeImage } from "@/lib/facade-image";
 import { ChessFacade } from "@/features/sales/chess-facade";
@@ -43,6 +44,21 @@ export default function ChessPage() {
   const [fitBusy, setFitBusy] = useState(false);
   const [fitError, setFitError] = useState("");
   const fitAfterUpload = useRef<string | null>(null);
+
+  // A Ctrl+K hit on a flat names the ЖК and блок it stands in, and this board shows one pair at a time.
+  // A hit on the complex itself carries no term: then the board must drop the old filter, otherwise the
+  // person opens «Навруз-10» and sees the number of a flat they searched a minute ago.
+  const jump = useJump();
+  useEffect(() => {
+    if (!live) return;
+    if (jump.projectId) {
+      setProjectId(jump.projectId);
+      if (jump.blockId) setBlockId(jump.blockId);
+      setFloor(null);
+      if (!jump.find) setSearch("");
+    }
+    if (jump.find) setSearch(jump.find);
+  }, [live, jump]);
 
   const project = state.projects.find((item) => item.id === projectId) ?? state.projects[0];
   const blocks = state.blocks.filter((item) => item.projectId === (project?.id ?? projectId));

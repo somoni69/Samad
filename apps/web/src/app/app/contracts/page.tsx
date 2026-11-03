@@ -17,6 +17,7 @@ import {
 } from "@wedom/shared";
 import { Badge, Button, DataTable, FilterBar, Modal, PageHeader, SelectField, Tabs, TextField, type BadgeTone, type DataColumn } from "@wedom/ui";
 import { useCan } from "@/lib/permissions";
+import { useJumpApply } from "@/lib/find-param";
 import { formatStatAmount, formatStatInt, usePublishHeaderStats } from "@/lib/header-stats";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
 import { escapeHtml, openPrint } from "@/features/print/open-print";
@@ -52,6 +53,11 @@ export default function ContractsPage() {
   const [blockFilter, setBlockFilter] = useState("");
   const actions = useDemoActions();
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  // Переход из палитры приносит термин в поле поиска, а попадание в договор сразу раскрывает карточку договора.
+  useJumpApply((jump) => {
+    if (jump.find) setSearch(jump.find);
+    if (jump.cardId) setSelectedId(jump.cardId);
+  });
   const [noteFor, setNoteFor] = useState<ContractRow | null>(null);
   const [noteText, setNoteText] = useState("");
   const [noteSaving, setNoteSaving] = useState(false);

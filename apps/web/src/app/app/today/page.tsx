@@ -1,15 +1,16 @@
 "use client";
 
-import { useState, type DragEvent } from "react";
+import { useEffect, useState, type DragEvent } from "react";
 import { Building2, CalendarDays, MessageCircle, Phone } from "lucide-react";
-import { formatDate, projectById, telHref, whatsappHref, type TaskBucket } from "@wedom/shared";
-import { Button, FilterBar, KpiGrid, PageHeader, Panel, Tabs } from "@wedom/ui";
+import { formatDate, projectById, telHref, textMatches, whatsappHref, type TaskBucket } from "@wedom/shared";
+import { Button, FilterBar, KpiGrid, PageHeader, Panel, Tabs, TextField } from "@wedom/ui";
 import { TaskExtras, useTaskMeta } from "@/features/tasks/task-extras";
 import { TASK_BUCKET_LABEL, TASK_CATEGORY_LABEL, TaskModal } from "@/features/tasks/task-modal";
 import { run } from "@/lib/action-feedback";
 import { useCan } from "@/lib/permissions";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
 import { useDataMode } from "@/lib/data-mode";
+import { useFindTerm } from "@/lib/find-param";
 import { useStickyList } from "@/lib/use-sticky-list";
 
 /** Полоска сверху колонки: чем ближе срок, тем тревожнее цвет. */
@@ -34,6 +35,15 @@ export default function TodayPage() {
   const can = useCan("today");
   const [scope, setScope] = useState<"mine" | "all">("all");
   const [showDone, setShowDone] = useState(false);
+  // Поиск по доске — в живом контуре задач больше, чем видно без фильтра.
+  const [query, setQuery] = useState("");
+  const findTerm = useFindTerm();
+  useEffect(() => {
+    if (!findTerm) return;
+    setQuery(findTerm);
+    // Найденная выполненная задача иначе спрятана: доска по умолчанию показывает только открытые.
+    setShowDone(true);
+  }, [findTerm]);
   const [open, setOpen] = useState(false);
   const [presetBucket, setPresetBucket] = useState<TaskBucket>("today");
   const [collapsed, toggleBucket] = useStickyList<TaskBucket>("wedom.today.collapsed", COLLAPSIBLE_BUCKETS);
@@ -42,7 +52,13 @@ export default function TodayPage() {
   const [overBucket, setOverBucket] = useState<TaskBucket | null>(null);
 
   const scoped = state.tasks.filter((task) => scope === "all" || task.mine);
-  const visible = scoped.filter((task) => showDone || !task.done);
+  const needle = query.trim();
+  // Пока на доске фильтр, свёрнутые колонки развёрнуты: найденная палитрой карточка не должна прятаться в полоске.
+  const folded = needle ? [] : collapsed;
+  // Kpi и счётки вкладок считаются по всей выборке: фильтр касается только доски.
+  const visible = scoped
+    .filter((task) => showDone || !task.done)
+    .filter((task) => textMatches(`${task.title} ${task.phone ?? ""} ${TASK_CATEGORY_LABEL[task.category]}`, needle));
   const openTasks = scoped.filter((task) => !task.done);
   const doneCount = scoped.length - openTasks.length;
 
@@ -92,13 +108,28 @@ export default function TodayPage() {
           {showDone ? "Выполненные на доске." : "Выполненные скрыты."} Перетащите карточку в другую колонку, и срок перенесётся сам.
           Колонки «На следующей неделе» и «Позже» можно свернуть в полоску.
         </span>
+        {live ? (
+          <TextField
+            className="ml-auto w-72"
+            label="Поиск"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="Название, категория или телефон"
+            autoComplete="off"
+          />
+        ) : null}
       </FilterBar>
+      {needle && visible.length === 0 ? (
+        <p className="mb-2 text-[13px] text-secondary" role="status">
+          Ни одна карточка не подходит под «{query.trim()}». {showDone ? "" : "Выполненные могут быть скрыты."}
+        </p>
+      ) : null}
       <div className="overflow-x-auto">
         <div
           className="grid gap-2"
           style={{
-            gridTemplateColumns: BUCKETS.map((bucket) => (collapsed.includes(bucket) ? "44px" : "minmax(216px, 1fr)")).join(" "),
-            minWidth: 216 * (BUCKETS.length - collapsed.length) + 44 * collapsed.length,
+            gridTemplateColumns: BUCKETS.map((bucket) => (folded.includes(bucket) ? "44px" : "minmax(216px, 1fr)")).join(" "),
+            minWidth: 216 * (BUCKETS.length - folded.length) + 44 * folded.length,
           }}
         >
           {BUCKETS.map((bucket) => {
@@ -113,7 +144,7 @@ export default function TodayPage() {
               setOverBucket(null);
               if (task && task.bucket !== target) void run(actions.moveTask(task.id, target));
             };
-            if (collapsed.includes(bucket)) {
+            if (folded.includes(bucket)) {
               return (
                 <button
                   key={bucket}
@@ -167,7 +198,7 @@ export default function TodayPage() {
                         +
                       </button>
                     ) : null}
-                    {COLLAPSIBLE_BUCKETS.includes(bucket) ? (
+                    {COLLAPSIBLE_BUCKETS.includes(bucket) && !needle ? (
                       <button
                         type="button"
                         aria-label={`Свернуть колонку ${TASK_BUCKET_LABEL[bucket]}`}

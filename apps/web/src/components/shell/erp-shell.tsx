@@ -29,7 +29,8 @@ import { RouteWarmup } from "@/components/shell/route-warmup";
 import { Button, Modal, Select, TextField } from "@wedom/ui";
 import { apiHealthy, apiRevokeOtherSessions } from "@/lib/api-client";
 import { clearActionMessage, useActionMessage } from "@/lib/action-feedback";
-import { demoOnlyDomains, hydrate, isApiBacked, sliceVersion, subscribeSlice } from "@/lib/api-sync";
+import { demoOnlyDomains, hydrate, isApiBacked, sliceVersion, subscribeSlice, unloadedDomains } from "@/lib/api-sync";
+import { apiSearch } from "@/lib/search";
 import { MODULE_HINTS } from "@/lib/module-hints";
 import { defaultHeaderStats, useCustomHeaderStats, useStatsVisible, type HeaderStatTone } from "@/lib/header-stats";
 import { useDataMode } from "@/lib/data-mode";
@@ -135,6 +136,7 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
   const actionError = useActionMessage();
   const apiBacked = isApiBacked();
   const demoOnly = demoOnlyDomains();
+  const unloaded = unloadedDomains();
   const moduleKey = path.split("/")[2] ?? "";
   const hint = MODULE_HINTS[moduleKey];
   // Права раздела берём по его permissionKey: иначе служебные экраны CRM выглядели бы закрытыми для всех.
@@ -159,7 +161,7 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
     void apiHealthy().then(setApiUp);
   }, []);
 
-  // Ctrl+K / ⌘K opens the section palette; it is the quickest way in when the sidebar is closed.
+  // Ctrl+K / ⌘K opens the palette; in the CRM it finds records as well as sections.
   useEffect(() => {
     if (!isCrm || !state.sessionUserId) return;
     const onKey = (event: KeyboardEvent) => {
@@ -707,12 +709,12 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
             <button
               type="button"
               onClick={() => setPaletteOpen(true)}
-              aria-label="Найти раздел"
+              aria-label="Найти раздел или запись"
               aria-haspopup="dialog"
               aria-expanded={paletteOpen}
               aria-keyshortcuts="Control+K Meta+K"
-              title="Найти раздел (Ctrl+K)"
-              className="hidden h-8 shrink-0 items-center justify-center gap-1.5 rounded-[8px] border border-line bg-surface px-2.5 text-[13px] font-medium text-ink transition-colors hover:bg-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy md:inline-flex"
+              title="Найти раздел или запись (Ctrl+K)"
+              className="inline-flex h-8 w-8 shrink-0 items-center justify-center gap-1.5 rounded-[8px] border border-line bg-surface px-0 text-[13px] font-medium text-ink transition-colors hover:bg-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy md:w-auto md:px-2.5"
             >
               <Search size={15} aria-hidden />
               <span className="hidden xl:inline">Найти</span>
@@ -767,6 +769,11 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
           </Button>
           <ThemeToggle />
         </header>
+        {live && unloaded.length > 0 ? (
+          <div role="status" className="border-b border-line px-4 py-2 text-[12px] leading-4 text-muted print:hidden md:px-8">
+            {`Данные разделов «${unloaded.join(", ")}» не загрузились — список показан не полный, числа могут быть занижены. Нажмите «Обновить»; если повторится — перелогиньтесь.`}
+          </div>
+        ) : null}
         {!live && (!apiBacked || demoOnly.length > 0) ? (
           <div className="border-b border-line px-4 py-2 text-[12px] leading-4 text-muted print:hidden md:px-8">
             {!apiBacked ? "Учебные данные в этом браузере: API не подключён. Сброс — в меню профиля." : `Часть разделов осталась на учебных данных: ${demoOnly.join(", ")}.`}
@@ -801,6 +808,7 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
           onClose={() => setPaletteOpen(false)}
           groups={paletteGroups}
           currentPath={path}
+          search={apiSearch}
         />
       ) : null}
     </div>

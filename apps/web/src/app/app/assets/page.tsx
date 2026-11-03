@@ -11,6 +11,7 @@ import { apiDelete, apiPatch, reasonOf } from "@/lib/api-client";
 import { refreshDomains } from "@/lib/api-sync";
 import { useDataMode } from "@/lib/data-mode";
 import { useCan } from "@/lib/permissions";
+import { useFindTerm } from "@/lib/find-param";
 import { formatStatAmount, formatStatInt, usePublishHeaderStats } from "@/lib/header-stats";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
 
@@ -50,6 +51,7 @@ export default function AssetsPage() {
   const actions = useDemoActions();
   const can = useCan("assets");
   const live = useDataMode() === "live";
+  const findTerm = useFindTerm();
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState<Asset | null>(null);
   const [saving, setSaving] = useState(false);
@@ -210,6 +212,7 @@ export default function AssetsPage() {
         }
       />
       <DataTable
+        initialQuery={findTerm}
         rows={rows}
         columns={columns}
         getRowId={(row) => row.id}

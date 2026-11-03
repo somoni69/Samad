@@ -1,9 +1,10 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { telHref, type Counterparty } from "@wedom/shared";
+import { telHref, textMatches, type Counterparty } from "@wedom/shared";
 import { Button, DataTable, KpiGrid, Modal, PageHeader, TextField, type DataColumn } from "@wedom/ui";
 import { useCan } from "@/lib/permissions";
+import { useFindTerm } from "@/lib/find-param";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
 
 type CounterpartyRow = Counterparty & { n: number };
@@ -60,6 +61,7 @@ const COLUMNS: DataColumn<CounterpartyRow>[] = [
 export default function CounterpartiesPage() {
   const state = useDemo();
   const can = useCan("counterparties");
+  const findTerm = useFindTerm();
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState<Counterparty | null>(null);
   const rows = state.counterparties.map((row, index) => ({ ...row, n: index + 1 }));
@@ -80,6 +82,8 @@ export default function CounterpartiesPage() {
       <KpiGrid items={[{ label: "Контрагенты", value: String(rows.length) }]} />
       <DataTable
         exportName={can.export ? "counterparties" : undefined}
+        initialQuery={findTerm}
+        rowMatches={textMatches}
         rows={rows}
         columns={COLUMNS}
         getRowId={(row) => row.id}

@@ -13,6 +13,7 @@ import { Badge, Button, DataTable, FilterBar, KpiGrid, Modal, NumberField, PageH
 import { apiPatch, reasonOf } from "@/lib/api-client";
 import { refreshDomains } from "@/lib/api-sync";
 import { useDataMode } from "@/lib/data-mode";
+import { useFindTerm } from "@/lib/find-param";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
 import { useCan } from "@/lib/permissions";
 import { escapeHtml, openPrint } from "@/features/print/open-print";
@@ -87,6 +88,7 @@ export function CashboxScreen() {
   const [statementAccountId, setStatementAccountId] = useState("");
   const [statementRange, setStatementRange] = useState({ from: "", to: "" });
   const can = useCan("cashbox");
+  const findTerm = useFindTerm();
   const manualOrder = (tx: CashTransaction) => !tx.paymentId && !/^cash-(inv|payr|house)-/.test(tx.id);
 
   const rows = useMemo(() => {
@@ -306,6 +308,13 @@ export function CashboxScreen() {
 
   const allColumns: DataColumn<CashTransaction>[] = [
     {
+      id: "number",
+      header: "№ ордера",
+      width: "112px",
+      sortValue: (row) => row.number,
+      cell: (row) => <span className="num whitespace-nowrap">{row.number}</span>,
+    },
+    {
       id: "date",
       header: "Дата",
       width: "104px",
@@ -408,7 +417,11 @@ export function CashboxScreen() {
         ),
     },
   ];
-  const columns = allColumns.filter((column) => column.id !== "action" || can.liquidate || (live && can.edit));
+  // № ордера — live only: it is what the printed ПКО/РКО, the audit log and the bank statement quote, and the
+  // CSV already carries it. The demo journal keeps its original columns.
+  const columns = allColumns.filter(
+    (column) => (column.id !== "number" || live) && (column.id !== "action" || can.liquidate || (live && can.edit)),
+  );
 
   return (
     <>
@@ -483,6 +496,7 @@ export function CashboxScreen() {
         onChange={(id) => setTypeFilter(id as "" | CashType)}
       />
       <DataTable
+        initialQuery={findTerm}
         rows={rows}
         columns={columns}
         getRowId={(row) => row.id}

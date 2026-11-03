@@ -53,14 +53,34 @@ const textOrNull = (value: unknown): string | null => (typeof value === "string"
 const num = (value: unknown): number => (typeof value === "number" ? value : Number(value ?? 0));
 const list = (value: unknown): Row[] => (Array.isArray(value) ? (value as Row[]) : []);
 
-/** Two sections share one domain; the one outside the role's rights stays empty instead of failing the whole read. */
-async function getIfAllowed(path: string): Promise<Row[]> {
+/** Rights are unknown until the server resolves them: then ask, and let the server answer. */
+function mayView(modules: string | string[]): boolean {
+  if (!permissions) return true;
+  return (Array.isArray(modules) ? modules : [modules]).some((module) => permissions?.[module]?.includes("view"));
+}
+
+/**
+ * One read of one domain. A request the role demonstrably may not make is skipped instead of sent — the rule
+ * is the same `@RequirePermission` the API applies — and a refusal of a single endpoint never condemns the
+ * whole domain: it can feed several sections, and the closed one simply stays empty.
+ */
+async function readAllowed<T>(path: string, modules: string | string[]): Promise<T | null> {
+  if (!mayView(modules)) return null;
   try {
-    return await apiGet<Row[]>(path);
+    return await apiGet<T>(path);
   } catch (error) {
-    if (error instanceof ApiError && error.status === 403) return [];
+    if (error instanceof ApiError && error.status === 403) return null;
     throw error;
   }
+}
+
+/** The read a domain cannot do without: refused means the domain is not available, so writes stay refused. */
+/** Raised when a domain's essential read was refused by rights: no data, but nothing is broken either. */
+class ReadRefused extends Error {}
+
+function needed<T>(part: T | null, path: string): T {
+  if (part === null) throw new ReadRefused(`${path}: доступ запрещён`);
+  return part;
 }
 
 function adaptClient(r: Row): Of<"clients"> {
@@ -250,19 +270,23 @@ const GROUPS: Group[] = [
   {
     domain: "clients",
     load: async () => {
-      const [clients, sessions] = await Promise.all([apiGet<Row[]>("/clients"), apiGet<Row[]>("/portal/sessions")]);
+      // Кабинет покупателя — отдельное право: без него карточки клиентов всё равно должны грузиться.
+      const [clients, sessions] = await Promise.all([readAllowed<Row[]>("/clients", "clients"), readAllowed<Row[]>("/portal/sessions", "client-portal")]);
       return {
-        clients: clients.map(adaptClient),
-        portalSessions: sessions.map((x) => ({ clientId: text(x.clientId), lastSeen: text(x.lastSeen), devices: num(x.devices) })),
+        clients: needed(clients, "/clients").map(adaptClient),
+        portalSessions: (sessions ?? []).map((x) => ({ clientId: text(x.clientId), lastSeen: text(x.lastSeen), devices: num(x.devices) })),
       };
     },
   },
-  { domain: "leads", load: async () => ({ leads: (await apiGet<Row[]>("/leads")).map(adaptLead) }) },
-  { domain: "notifications", load: async () => ({ notifications: (await apiGet<Row[]>("/notifications")).map(adaptNotification) }) },
+  { domain: "leads", load: async () => ({ leads: needed(await readAllowed<Row[]>("/leads", "leads"), "/leads").map(adaptLead) }) },
+  {
+    domain: "notifications",
+    load: async () => ({ notifications: needed(await readAllowed<Row[]>("/notifications", "notifications"), "/notifications").map(adaptNotification) }),
+  },
   {
     domain: "cash",
     load: async () => {
-      const cash = await apiGet<{ accounts: Row[]; categories: Row[]; transactions: Row[]; rates: Row[] }>("/cash");
+      const cash = needed(await readAllowed<{ accounts: Row[]; categories: Row[]; transactions: Row[]; rates: Row[] }>("/cash", "cashbox"), "/cash");
       const demoAccounts = demoStore.getState().accounts;
       return {
         accounts: cash.accounts.map((a) => ({
@@ -277,10 +301,12 @@ const GROUPS: Group[] = [
       };
     },
   },
-  { domain: "payments", load: async () => ({ payments: (await apiGet<Row[]>("/payments")).map(adaptPayment) }) },
+  { domain: "payments", load: async () => ({ payments: needed(await readAllowed<Row[]>("/payments", "income"), "/payments").map(adaptPayment) }) },
   {
     domain: "structure",
     load: async () => {
+      // Один и тот же прав: и список ЖК, и шахматка живут на «Проектах» или «Шахматке».
+      if (!mayView(["projects", "chess"])) throw new ReadRefused("/projects: доступ запрещён");
       const [projects, units] = await Promise.all([apiGet<Row[]>("/projects"), apiGet<Row[]>("/units")]);
       return {
         projects: projects.map(adaptProject),
@@ -292,14 +318,19 @@ const GROUPS: Group[] = [
   {
     domain: "contracts",
     load: async () => {
-      const [contracts, schedule] = await Promise.all([getIfAllowed("/contracts"), getIfAllowed("/schedule-items")]);
-      return { contracts: contracts.map(adaptContract), scheduleItems: schedule.map(adaptSchedule) };
+      // Договоры и график платежей — соседние, но не одно и то же право: график живёт и у прораба нет, и наоборот.
+      const [contracts, schedule] = await Promise.all([
+        readAllowed<Row[]>("/contracts", "contracts"),
+        readAllowed<Row[]>("/schedule-items", ["contracts", "schedule"]),
+      ]);
+      if (contracts === null && schedule === null) throw new ReadRefused("/contracts: доступ запрещён");
+      return { contracts: (contracts ?? []).map(adaptContract), scheduleItems: (schedule ?? []).map(adaptSchedule) };
     },
   },
   {
     domain: "warehouse",
     load: async () => {
-      const rows = await apiGet<{ stocks: Row[]; invoices: Row[]; requisitions: Row[] }>("/warehouse");
+      const rows = needed(await readAllowed<{ stocks: Row[]; invoices: Row[]; requisitions: Row[] }>("/warehouse", "warehouse"), "/warehouse");
       return {
         stocks: rows.stocks.map(adaptStock),
         invoices: rows.invoices.map(adaptInvoice),
@@ -310,7 +341,7 @@ const GROUPS: Group[] = [
   {
     domain: "housing",
     load: async () => {
-      const rows = await apiGet<{ charges: Row[]; requests: Row[] }>("/housing");
+      const rows = needed(await readAllowed<{ charges: Row[]; requests: Row[] }>("/housing", "housing"), "/housing");
       return {
         housingCharges: rows.charges.map((x) => ({
           id: text(x.id), unitId: text(x.unitId), period: text(x.period), areaSqm: num(x.areaSqm), tariffPerSqm: num(x.tariffPerSqm), charged: num(x.charged), paid: num(x.paid),
@@ -321,7 +352,7 @@ const GROUPS: Group[] = [
       };
     },
   },
-  { domain: "payroll", load: async () => ({ payroll: (await apiGet<Row[]>("/payroll")).map(adaptPayroll) }) },
+  { domain: "payroll", load: async () => ({ payroll: needed(await readAllowed<Row[]>("/payroll", "payroll"), "/payroll").map(adaptPayroll) }) },
   {
     domain: "settings",
     load: async () => {
@@ -336,15 +367,20 @@ const GROUPS: Group[] = [
   {
     domain: "people",
     load: async () => {
-      const [users, employees] = await Promise.all([apiGet<Row[]>("/users"), apiGet<Row[]>("/employees")]);
-      return { users: users.map(adaptUser), employees: employees.map(adaptEmployee) };
+      // Учётные записи и штат запрашивают разные права: роль вправе видеть одно и не видеть другого.
+      const [users, employees] = await Promise.all([readAllowed<Row[]>("/users", "users"), readAllowed<Row[]>("/employees", "employees")]);
+      if (users === null && employees === null) throw new ReadRefused("/users: доступ запрещён");
+      return { users: (users ?? []).map(adaptUser), employees: (employees ?? []).map(adaptEmployee) };
     },
   },
-  { domain: "construction", load: async () => ({ construction: (await apiGet<Row[]>("/construction")).map(adaptConstruction) }) },
-  { domain: "assets", load: async () => ({ assets: (await apiGet<Row[]>("/assets")).map(adaptAsset) }) },
-  { domain: "counterparties", load: async () => ({ counterparties: (await apiGet<Row[]>("/counterparties")).map(adaptCounterparty) }) },
-  { domain: "tasks", load: async () => ({ tasks: (await apiGet<Row[]>("/tasks")).map(adaptTask) }) },
-  { domain: "audit", load: async () => ({ audit: (await apiGet<Row[]>("/audit-log")).map(adaptAudit) }) },
+  { domain: "construction", load: async () => ({ construction: needed(await readAllowed<Row[]>("/construction", "schedule"), "/construction").map(adaptConstruction) }) },
+  { domain: "assets", load: async () => ({ assets: needed(await readAllowed<Row[]>("/assets", "assets"), "/assets").map(adaptAsset) }) },
+  {
+    domain: "counterparties",
+    load: async () => ({ counterparties: needed(await readAllowed<Row[]>("/counterparties", "counterparties"), "/counterparties").map(adaptCounterparty) }),
+  },
+  { domain: "tasks", load: async () => ({ tasks: needed(await readAllowed<Row[]>("/tasks", "today"), "/tasks").map(adaptTask) }) },
+  { domain: "audit", load: async () => ({ audit: needed(await readAllowed<Row[]>("/audit-log", "reports"), "/audit-log").map(adaptAudit) }) },
 ];
 
 const GROUP_BY_DOMAIN = new Map(GROUPS.map((group) => [group.domain, group]));
@@ -358,6 +394,8 @@ function withCrmNotificationHrefs(rows: DemoState["notifications"]): DemoState["
 let slice: Partial<DemoState> | null = null;
 let apiDomains = new Set<DomainKey>();
 let missingDomains: DomainKey[] = [];
+/** Domains that failed to load for a reason other than rights: the screen is showing less than the company has. */
+let failedDomains: DomainKey[] = [];
 let permissions: PermissionMap | null = null;
 let version = 0;
 const listeners = new Set<() => void>();
@@ -411,6 +449,14 @@ export function demoOnlyDomains(): string[] {
   return missingDomains.map((domain) => DOMAIN_LABEL[domain]);
 }
 
+/**
+ * Sections whose data did not arrive for a reason other than rights. In the CRM an empty list then means
+ * "could not load", not "the company has nothing" — the difference the user must not guess.
+ */
+export function unloadedDomains(): string[] {
+  return failedDomains.map((domain) => DOMAIN_LABEL[domain]);
+}
+
 /** Rights the server resolved for this session; null in demo mode, where the local matrix decides. */
 export function serverPermissions(): PermissionMap | null {
   return permissions;
@@ -439,31 +485,7 @@ function startNotificationPoll() {
 export async function hydrate(healthChecked = false, knownProfile?: { permissions?: PermissionMap }): Promise<void> {
   if (!hasSession()) return;
   if (!healthChecked && !slice && !(await apiHealthy())) return;
-  const results = await Promise.all(
-    GROUPS.map(async (group) => {
-      try {
-        return { domain: group.domain, part: await group.load() };
-      } catch (error) {
-        if (isSessionError(error)) markSession(false);
-        return { domain: group.domain, part: null };
-      }
-    }),
-  );
-  const next: Partial<DemoState> = {};
-  const loaded = new Set<DomainKey>();
-  const missing: DomainKey[] = [];
-  for (const result of results) {
-    if (!result.part) {
-      missing.push(result.domain);
-      continue;
-    }
-    Object.assign(next, result.part);
-    loaded.add(result.domain);
-  }
-  if (next.notifications) next.notifications = withCrmNotificationHrefs(next.notifications);
-  slice = loaded.size > 0 ? next : null;
-  apiDomains = loaded;
-  missingDomains = slice ? missing : [];
+  // Rights first: they decide which reads are worth sending at all.
   if (knownProfile) {
     permissions = knownProfile.permissions ?? null;
   } else {
@@ -473,6 +495,36 @@ export async function hydrate(healthChecked = false, knownProfile?: { permission
       permissions = null;
     }
   }
+  const results = await Promise.all(
+    GROUPS.map(async (group) => {
+      try {
+        return { domain: group.domain, part: await group.load(), refused: false };
+      } catch (error) {
+        if (isSessionError(error)) markSession(false);
+        // A refusal is this role not being allowed to read; anything else is a real failure worth reporting.
+        const refused = error instanceof ReadRefused || (error instanceof ApiError && error.status === 403);
+        return { domain: group.domain, part: null, refused };
+      }
+    }),
+  );
+  const next: Partial<DemoState> = {};
+  const loaded = new Set<DomainKey>();
+  const missing: DomainKey[] = [];
+  const failed: DomainKey[] = [];
+  for (const result of results) {
+    if (!result.part) {
+      missing.push(result.domain);
+      if (!result.refused) failed.push(result.domain);
+      continue;
+    }
+    Object.assign(next, result.part);
+    loaded.add(result.domain);
+  }
+  if (next.notifications) next.notifications = withCrmNotificationHrefs(next.notifications);
+  slice = loaded.size > 0 ? next : null;
+  apiDomains = loaded;
+  missingDomains = slice ? missing : [];
+  failedDomains = slice ? failed : [];
   if (loaded.size > 0) startNotificationPoll();
   bump();
 }
@@ -799,6 +851,7 @@ function wrap(store: DemoStore): DemoStore {
       slice = null;
       apiDomains = new Set();
       missingDomains = [];
+      failedDomains = [];
       permissions = null;
       markSession(false);
       bump();

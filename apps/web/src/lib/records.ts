@@ -23,6 +23,27 @@ function readLocal<T>(kind: RecordKind): RecordRow<T>[] {
 }
 
 import { useDataMode } from "@/lib/data-mode";
+import { serverPermissions } from "@/lib/api-sync";
+
+/**
+ * Mirror of the server's kind→module table in `record-permission.guard.ts`: a document whose section this role
+ * may not view would only answer 403, so it is not asked at all. Rights that are still unknown ask as before.
+ */
+const KIND_MODULE: Record<RecordKind, string> = {
+  permissions: "users",
+  online_payment: "income",
+  campaign: "leads",
+  link: "leads",
+  task_meta: "today",
+  client_scan: "clients",
+  twin_mapping: "chess",
+};
+
+function kindReadable(kind: RecordKind): boolean {
+  const rights = serverPermissions();
+  if (!rights) return true;
+  return rights[KIND_MODULE[kind]]?.includes("view") ?? false;
+}
 
 export function useRecords<T>(kind: RecordKind) {
   const live = useDataMode() === "live";
@@ -31,7 +52,9 @@ export function useRecords<T>(kind: RecordKind) {
   const [remote, setRemote] = useState(false);
 
   const reload = useCallback(async () => {
-    if (hasSession()) {
+    // A session that may not read this kind lands in the same empty state as a 403, never in browser storage.
+    const unreadable = hasSession() && !kindReadable(kind);
+    if (!unreadable && hasSession()) {
       try {
         const rows = await apiGet<{ key: string; data: T; createdAt: string }[]>(`/records/${kind}`);
         setItems(rows.map((row) => ({ key: row.key, data: row.data, createdAt: row.createdAt })));
@@ -47,6 +70,12 @@ export function useRecords<T>(kind: RecordKind) {
           return;
         }
       }
+    }
+    if (live) {
+      setRemote(false);
+      setItems([]);
+      setReady(true);
+      return;
     }
     setRemote(false);
     setItems(readLocal<T>(kind));
@@ -84,8 +113,12 @@ export function useRecords<T>(kind: RecordKind) {
   return { items, ready, remote, save, reload };
 }
 
-/** Uploads a file (png/jpeg/webp/pdf up to 1.5 MB) to the API scan storage; null without an API session. */
-export async function uploadScan(file: File): Promise<{ name: string } | { error: string }> {
+/**
+ * Uploads a file (png/jpeg/webp/pdf up to 1.5 MB) to the API scan storage; null without an API session.
+ * `scope` decides which rights the file will need to be read back: a passport scan follows the clients
+ * section, an attachment to a task follows the tasks one.
+ */
+export async function uploadScan(file: File, scope: "client" | "task" = "client"): Promise<{ name: string } | { error: string }> {
   if (!hasSession()) return { error: "Загрузка файлов работает при подключённом API." };
   if (file.size > 1_400_000) return { error: "Файл больше 1,4 МБ." };
   const dataUrl = await new Promise<string>((resolve, reject) => {
@@ -95,7 +128,7 @@ export async function uploadScan(file: File): Promise<{ name: string } | { error
     reader.readAsDataURL(file);
   });
   try {
-    return await apiPost<{ name: string }>("/files/scans", { dataUrl });
+    return await apiPost<{ name: string }>("/files/scans", { dataUrl, scope });
   } catch (error) {
     return { error: reasonOf(error) };
   }

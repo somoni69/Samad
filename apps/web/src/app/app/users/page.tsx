@@ -300,7 +300,8 @@ function RoleMatrix({ editable }: { editable: boolean }) {
               const items = sections.filter((item) => item.group === group.id);
               if (!items.length) return null;
               return [
-                <tr key={group.id}>
+                // Group id and module key share this array, and "warehouse" is both — the prefix keeps them apart.
+                <tr key={`group-${group.id}`}>
                   <td colSpan={ACTIONS.length + 1} className="h-8 border-b border-line bg-canvas px-2 text-[11px] font-medium uppercase tracking-[0.04em] text-muted">
                     {group.title}
                   </td>

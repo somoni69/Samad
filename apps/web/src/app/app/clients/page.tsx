@@ -1,10 +1,11 @@
 "use client";
 
 import { useMemo, useState, type FormEvent } from "react";
-import { formatDate, type Client } from "@wedom/shared";
+import { formatDate, textMatches, type Client } from "@wedom/shared";
 import { Button, DataTable, FileField, FilterBar, Modal, PageHeader, TextArea, TextField, type DataColumn } from "@wedom/ui";
 import { scanObjectUrl, uploadScan, useRecords } from "@/lib/records";
 import { useDataMode } from "@/lib/data-mode";
+import { useJumpApply } from "@/lib/find-param";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
 import { useCan } from "@/lib/permissions";
 import { PhoneActions } from "@/features/sales/phone-actions";
@@ -17,15 +18,22 @@ export default function ClientsPage() {
   const [search, setSearch] = useState("");
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<Client | null>(null);
-  const needle = search.trim().toLocaleLowerCase("ru");
+  // Переход из палитры приносит термин в поле поиска, а попадание в человека сразу открывает карточку: за ней
+  // туда и шли. Карточка доступна только роли, которой можно править клиента — остальным показываем список.
+  useJumpApply((jump) => {
+    if (jump.find) setSearch(jump.find);
+    if (!jump.cardId || !can.edit) return;
+    const client = state.clients.find((item) => item.id === jump.cardId);
+    if (client) setEditing(client);
+  });
+  const needle = search.trim();
   const rows = useMemo<ClientRow[]>(() => {
     return state.clients
       .filter((client) => {
-        if (!needle) return true;
-        return [client.fullName, client.phone, client.passportSeries, client.inn, client.address, client.note, client.passportIssuedBy]
-          .join(" ")
-          .toLocaleLowerCase("ru")
-          .includes(needle);
+        return textMatches(
+          [client.fullName, client.phone, client.passportSeries, client.inn, client.address, client.note, client.passportIssuedBy].join(" "),
+          needle,
+        );
       })
       .sort((a, b) => a.fullName.localeCompare(b.fullName, "ru"))
       .map((client, index) => ({ ...client, n: index + 1 }));
@@ -156,6 +164,8 @@ function ClientModal({ open, client, onClose }: { open: boolean; client: Client 
   const can = useCan("clients");
   const live = useDataMode() === "live";
   const editing = client !== null;
+  // A scan is attached to an existing card as much as to a new one, so either right is enough — as on the server.
+  const canAttachScans = can.create || can.edit;
   const [fullName, setFullName] = useState(client?.fullName ?? "");
   const [phone, setPhone] = useState(client?.phone ?? "");
   const [passportSeries, setPassportSeries] = useState(client?.passportSeries ?? "");
@@ -332,7 +342,7 @@ function ClientModal({ open, client, onClose }: { open: boolean; client: Client 
           <p className="mt-1 text-[12px] text-muted">Сканов пока нет.</p>
         )
       ) : null}
-      {(!editing || can.create) && (!editing || roomForFiles > 0) ? (
+      {(!editing || canAttachScans) && (!editing || roomForFiles > 0) ? (
         <FileField
           className="mt-1.5"
           multiple
@@ -350,7 +360,7 @@ function ClientModal({ open, client, onClose }: { open: boolean; client: Client 
             : "Достигнут лимит: 4 скана."
           : "PNG, JPEG, WebP или PDF до 1,4 МБ. Файлы хранятся на сервере и открываются только после входа."}
       </p>
-      {editing && !can.create ? <p className="mt-1 text-[12px] text-muted">Добавлять сканы может роль с правом создания клиентов.</p> : null}
+      {editing && !canAttachScans ? <p className="mt-1 text-[12px] text-muted">Добавлять сканы может роль с правом создавать или изменять карточки.</p> : null}
     </div>
   );
 

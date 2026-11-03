@@ -6,9 +6,22 @@ import { newId, newSeqId, nextDocNumber } from "../common/ids";
 import { lockNumberSeries, writeAudit } from "../common/ledger";
 import { toPlain } from "../common/plain";
 import { ownedProject } from "../common/tenant-scope";
+import type { Db } from "../common/tenant-scope";
 import type { CreateRequisitionDto } from "./requisition.dto";
 import type { CreateStockDto, UpdateStockDto } from "./stock.dto";
 import type { UpdateRequisitionDto } from "./update-requisition.dto";
+
+/**
+ * This Postgres cluster folds only ASCII, so `mode: "insensitive"` would read «жк образец» as a ЖК other than
+ * «ЖК Образец» and silently turn a transfer into consumption. A tenant has a handful of projects, so the
+ * comparison is folded in JavaScript instead.
+ */
+async function matchDestinationProject(db: Db, tenantId: string, label: string) {
+  if (!label) return null;
+  const projects = await db.project.findMany({ where: { tenantId }, select: { id: true, name: true } });
+  const wanted = label.toLocaleLowerCase("ru");
+  return projects.find((project) => project.name.trim().toLocaleLowerCase("ru") === wanted) ?? null;
+}
 
 @Injectable()
 export class WarehouseService {
@@ -103,7 +116,7 @@ export class WarehouseService {
       if (req.type !== "purchase") {
         // A destination that names another ЖК of this tenant is a warehouse move; any other label is consumption at the work front.
         const destination = req.type === "transfer"
-          ? await tx.project.findFirst({ where: { tenantId, name: { equals: req.toLabel.trim(), mode: "insensitive" } } })
+          ? await matchDestinationProject(tx, tenantId, req.toLabel.trim())
           : null;
         for (const line of req.lines) {
           const stock = await tx.warehouseStock.findFirst({

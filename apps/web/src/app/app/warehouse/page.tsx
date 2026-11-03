@@ -1,9 +1,10 @@
 "use client";
 
-import { useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { formatMoney, formatQty, mul2, projectById, stockValue, toCsv, type DemoState } from "@wedom/shared";
 import { Button, DataTable, FilterBar, Modal, NumberField, PageHeader, SelectField, TextField, type DataColumn } from "@wedom/ui";
 import { useCan } from "@/lib/permissions";
+import { useFindTerm } from "@/lib/find-param";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
 import { formatStatAmount, formatStatInt, usePublishHeaderStats } from "@/lib/header-stats";
 
@@ -38,6 +39,11 @@ export default function WarehousePage() {
   const state = useDemo();
   const can = useCan("warehouse");
   const [query, setQuery] = useState("");
+  // A Ctrl+K jump brings its term into the screen's own search field.
+  const findTerm = useFindTerm();
+  useEffect(() => {
+    if (findTerm) setQuery(findTerm);
+  }, [findTerm]);
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState<Stock | null>(null);
 

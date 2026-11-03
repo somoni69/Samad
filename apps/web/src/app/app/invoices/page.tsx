@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import {
   counterpartyById,
   formatDate,
@@ -16,6 +16,7 @@ import {
 import { Badge, Button, DataTable, FilterBar, Modal, PeriodFilter, NumberField, PageHeader, Panel, SelectField, Tabs, TextArea, TextField, type DataColumn } from "@wedom/ui";
 import { formatStatAmount, formatStatInt, usePublishHeaderStats } from "@/lib/header-stats";
 import { useCan } from "@/lib/permissions";
+import { useFindTerm } from "@/lib/find-param";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
 
 interface InvoiceLineDraft {
@@ -68,9 +69,14 @@ export default function InvoicesPage() {
   const state = useDemo();
   const actions = useDemoActions();
   const can = useCan("invoices");
+  const findTerm = useFindTerm();
   const [creating, setCreating] = useState(false);
   const [saving, setSaving] = useState(false);
   const [tab, setTab] = useState("posted");
+  // The screen opens on «Проведённые», but a found invoice can be a черновик or a ликвидированная — show all.
+  useEffect(() => {
+    if (findTerm) setTab("all");
+  }, [findTerm]);
   const [range, setRange] = useState({ from: "", to: "" });
   const inRange = (row: { date: string }) => (!range.from || row.date >= range.from) && (!range.to || row.date <= range.to);
   const [draft, setDraft] = useState<InvoiceDraft>(() => blankInvoice(state.today, state.projects[0]?.id ?? "", state.counterparties[0]?.id ?? ""));
@@ -360,7 +366,7 @@ export default function InvoicesPage() {
       <FilterBar>
         <PeriodFilter today={state.today} from={range.from} to={range.to} onChange={setRange} />
       </FilterBar>
-      <DataTable exportName={can.export ? "invoices" : undefined} rows={(tab === "all" ? state.invoices : state.invoices.filter((row) => (tab === "posted") === (row.status === "posted"))).filter(inRange)} columns={columns} getRowId={(row) => row.id} onRowClick={(row) => setOpenedId(row.id)} empty="Нет накладных" />
+      <DataTable exportName={can.export ? "invoices" : undefined} initialQuery={findTerm} rows={(tab === "all" ? state.invoices : state.invoices.filter((row) => (tab === "posted") === (row.status === "posted"))).filter(inRange)} columns={columns} getRowId={(row) => row.id} onRowClick={(row) => setOpenedId(row.id)} empty="Нет накладных" />
       {opened ? (
         <Panel className="mt-3 px-3 py-3">
           <div className="flex flex-wrap items-center justify-between gap-2">

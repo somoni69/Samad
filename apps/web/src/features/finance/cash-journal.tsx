@@ -12,6 +12,7 @@ import {
 import { Badge, Button, DataTable, FilterBar, Modal, NumberField, PageHeader, PeriodFilter, SelectField, Tabs, TextField, type DataColumn } from "@wedom/ui";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
 import { useDataMode } from "@/lib/data-mode";
+import { useFindTerm, useJumpApply } from "@/lib/find-param";
 import { formatStatAmount, formatStatInt, usePublishHeaderStats } from "@/lib/header-stats";
 import { useCan } from "@/lib/permissions";
 import { escapeHtml, openPrint } from "@/features/print/open-print";
@@ -57,11 +58,19 @@ export function CashJournal({
   const actions = useDemoActions();
   const live = useDataMode() === "live";
   const can = useCan(kind === "income" ? "receipts" : "expenses");
+  const findTerm = useFindTerm();
   const cashCan = useCan("cashbox");
   const [projectId, setProjectId] = useState("");
   const [categoryId, setCategoryId] = useState("");
   const [tab, setTab] = useState("posted");
   const [range, setRange] = useState({ from: "", to: "" });
+  // Вкладка по умолчанию показывает проведённые ордера, а найденный палитрой ликвидированный живёт на
+  // «Ликвидированных»: без перехода на нужную вкладку человек видел пустой журнал там, где запись найдена.
+  useJumpApply((jump) => {
+    if (!jump.find) return;
+    const hit = state.cashTx.find((tx) => tx.type === kind && tx.number === jump.find);
+    if (hit) setTab(hit.status === "liquidated" ? "liquidated" : "posted");
+  });
   const [liquidateId, setLiquidateId] = useState<string | null>(null);
   const [reason, setReason] = useState("");
   const [liquidateError, setLiquidateError] = useState("");
@@ -374,11 +383,28 @@ export function CashJournal({
           {tab === "liquidated" ? "Эти ордера не входят в итог проведённых." : "В суммах сверху учтены только проведённые ордера, ликвидированные — нет."}
         </p>
       ) : null}
+      {/* Право на раздел и право на кассу — разные ячейки матрицы: «Приходы» можно открыть, не открывая «Кассу».
+          Тогда журнал пуст не потому, что ордеров нет, а потому, что их не отдали — это надо сказать вслух. */}
+      {live && !cashCan.view ? (
+        <p className="mb-2 text-[12px] text-secondary" role="status">
+          Ордера читаются из журнала кассы, а раздел «Касса» вам не открыт. Попросите директора открыть его —
+          тогда здесь появятся проведённые документы.
+        </p>
+      ) : null}
       <DataTable
+        initialQuery={findTerm}
         rows={exported}
         columns={columns}
         getRowId={(row) => row.id}
-        empty={tab === "liquidated" ? "Нет ликвидированных" : kind === "income" ? "Нет проведённых приходов" : "Нет проведённых расходов"}
+        empty={
+          live && !cashCan.view
+            ? "Журнал кассы недоступен"
+            : tab === "liquidated"
+              ? "Нет ликвидированных"
+              : kind === "income"
+                ? "Нет проведённых приходов"
+                : "Нет проведённых расходов"
+        }
       />
 
       <Modal

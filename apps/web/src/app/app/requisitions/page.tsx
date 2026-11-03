@@ -16,6 +16,7 @@ import { escapeHtml, openPrint } from "@/features/print/open-print";
 import { run } from "@/lib/action-feedback";
 import { formatStatAmount, formatStatInt, usePublishHeaderStats } from "@/lib/header-stats";
 import { useCan } from "@/lib/permissions";
+import { useFindTerm } from "@/lib/find-param";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
 
 const TYPE_LABEL: Record<RequisitionType, string> = {
@@ -47,6 +48,7 @@ export default function RequisitionsPage() {
   const state = useDemo();
   const actions = useDemoActions();
   const can = useCan("requisitions");
+  const findTerm = useFindTerm();
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<Requisition | null>(null);
   const [saving, setSaving] = useState(false);
@@ -296,7 +298,7 @@ export default function RequisitionsPage() {
         value={tab}
         onChange={setTab}
       />
-      <DataTable exportName={can.export ? "requisitions" : undefined}
+      <DataTable exportName={can.export ? "requisitions" : undefined} initialQuery={findTerm}
         rows={tab === "all" ? state.requisitions : state.requisitions.filter((row) => row.status === tab)}
         columns={columns}
         getRowId={(row) => row.id}

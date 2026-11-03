@@ -15,6 +15,7 @@ import { Badge, Button, DataTable, KpiGrid, Modal, NumberField, PageHeader, Sele
 import { apiDelete, apiPatch, reasonOf } from "@/lib/api-client";
 import { refreshDomains } from "@/lib/api-sync";
 import { useDataMode } from "@/lib/data-mode";
+import { useJumpApply } from "@/lib/find-param";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
 import { useCan } from "@/lib/permissions";
 import { formatStatAmount, formatStatInt, usePublishHeaderStats } from "@/lib/header-stats";
@@ -45,6 +46,20 @@ export function HousingScreen() {
   // House-maintenance spending is recognised by the category name, so a tenant without that article must not read 0 as "nothing was spent".
   const houseTracked = state.categories.some((category) => category.name.trim().toLocaleLowerCase("ru") === "обслуживание дома");
   const [tab, setTab] = useState<"charges" | "list" | "requests">("charges");
+  // Заявки — отдельная вкладка и своя таблица: палитра несёт термин именно туда, а не в начисления.
+  const [requestsQuery, setRequestsQuery] = useState("");
+  // Переход из палитры раскрывает заявку сразу — но только роли, которой можно её править, потому что карточка
+  // заявки и есть окно правки.
+  useJumpApply((jump) => {
+    if (!jump.find && !jump.cardId) return;
+    setTab("requests");
+    if (jump.find) setRequestsQuery(jump.find);
+    if (!jump.cardId || !can.edit) return;
+    const row = state.housingRequests.find((item) => item.id === jump.cardId);
+    // Именно openEditRequest, а не setEditRequest: форма заявки заполняется из строки, и в одиночку
+    // setEditRequest открыл бы пустое окно с потерянными телефоном и текстом.
+    if (row) openEditRequest(row);
+  });
   const [payId, setPayId] = useState<string | null>(null);
   const [payAmount, setPayAmount] = useState("");
   const [payAccountId, setPayAccountId] = useState("");
@@ -662,7 +677,7 @@ export function HousingScreen() {
       ) : tab === "list" ? (
         <DataTable rows={flatCharges} columns={chargeListColumns} getRowId={(row) => row.id} empty="Нет начислений" />
       ) : (
-        <DataTable rows={requests} columns={requestColumns} getRowId={(row) => row.id} empty="Нет заявок" />
+        <DataTable initialQuery={requestsQuery} rows={requests} columns={requestColumns} getRowId={(row) => row.id} empty="Нет заявок" />
       )}
 
       <Modal

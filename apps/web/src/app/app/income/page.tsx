@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import {
   blockById,
   clientById,
@@ -19,6 +19,7 @@ import {
 } from "@wedom/shared";
 import { Badge, Button, DataTable, FilterBar, KpiGrid, Modal, NumberField, PageHeader, PeriodFilter, SelectField, Tabs, TextField, type DataColumn } from "@wedom/ui";
 import { useCan } from "@/lib/permissions";
+import { useFindTerm } from "@/lib/find-param";
 import { formatStatAmount, formatStatInt, usePublishHeaderStats } from "@/lib/header-stats";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
 import { Money } from "@/features/finance/display";
@@ -51,6 +52,13 @@ export default function IncomePage() {
   const can = useCan("income");
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState<"" | DocStatus>("posted");
+  // A Ctrl+K jump brings its term in and opens «Все»: a found payment can be a ликвидированный.
+  const findTerm = useFindTerm();
+  useEffect(() => {
+    if (!findTerm) return;
+    setSearch(findTerm);
+    setStatus("");
+  }, [findTerm]);
   const [paymentType, setPaymentType] = useState<"" | PaymentType>("");
   const [onlineOpen, setOnlineOpen] = useState(false);
   const onlineCount = useOnlineReviewCount();

@@ -61,7 +61,7 @@ export function TaskExtras({
     if (!files?.length) return;
     const added: TaskMeta["files"] = [];
     for (const file of Array.from(files).slice(0, 3)) {
-      const result = await uploadScan(file);
+      const result = await uploadScan(file, "task");
       if ("name" in result) added.push({ name: result.name, original: file.name });
       else setError(result.error);
     }

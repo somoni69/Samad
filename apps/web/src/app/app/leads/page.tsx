@@ -12,6 +12,7 @@ import {
   projectById,
   shiftDays,
   telHref,
+  textMatches,
   whatsappHref,
   type Lead,
   type LeadSource,
@@ -21,6 +22,7 @@ import { Button, DataTable, FilterBar, KpiGrid, Modal, NumberField, PageHeader, 
 import { run } from "@/lib/action-feedback";
 import { addLeadContactNote } from "@/lib/api-sync";
 import { useDataMode } from "@/lib/data-mode";
+import { useFindTerm } from "@/lib/find-param";
 import { useCan } from "@/lib/permissions";
 import { formatStatInt, usePublishHeaderStats } from "@/lib/header-stats";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
@@ -47,17 +49,19 @@ export default function LeadsPage() {
   const [collapsed, toggleStage] = useStickyList<LeadStage>("wedom.leads.collapsed", ["contract", "lost"]);
   const pending = useRef<{ name: string; phone: string; stage: LeadStage } | null>(null);
   const [query, setQuery] = useState("");
+  // A Ctrl+K jump brings its term into the funnel filter.
+  const findTerm = useFindTerm();
+  useEffect(() => {
+    if (findTerm) setQuery(findTerm);
+  }, [findTerm]);
   const [dragId, setDragId] = useState<string | null>(null);
   const [overStage, setOverStage] = useState<LeadStage | null>(null);
   const waiting = state.leads.filter((lead) => lead.waiting).length;
   const reminders = state.leads.filter((lead) => lead.nextFollowupAt).length;
   const mineId = state.users.find((user) => user.id === state.sessionUserId)?.employeeId ?? "";
-  const needle = query.trim().toLocaleLowerCase("ru");
+  const needle = query.trim();
   const visible = useMemo(
-    () =>
-      state.leads.filter(
-        (lead) => matchLead(lead, filter, state.today, mineId) && (!needle || `${lead.clientName} ${lead.phone}`.toLocaleLowerCase("ru").includes(needle)),
-      ),
+    () => state.leads.filter((lead) => matchLead(lead, filter, state.today, mineId) && textMatches(`${lead.clientName} ${lead.phone}`, needle)),
     [state.leads, state.today, filter, needle, mineId],
   );
   useEffect(() => {

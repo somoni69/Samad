@@ -6,6 +6,11 @@ import { cn } from "./cn";
 import { Checkbox } from "./checkbox";
 import { Select } from "./select";
 
+/** Подстрока — прежнее поведение таблицы, ничего кроме неё экранам не обещается. */
+function textIn(text: string, term: string): boolean {
+  return text.includes(term.trim().toLowerCase());
+}
+
 export interface DataColumn<T> {
   id: string;
   header: string;
@@ -59,6 +64,8 @@ export function DataTable<T>({
   onRowClick,
   dense = false,
   search,
+  initialQuery,
+  rowMatches = textIn,
   columnPicker,
   exportName,
   pageSize: initialPageSize = 50,
@@ -72,6 +79,10 @@ export function DataTable<T>({
   dense?: boolean;
   /** Search box above the table: true/false, default on for more than 8 rows. */
   search?: boolean;
+  /** Term handed over by a Ctrl+K jump: fills the search box so the found row is on screen. */
+  initialQuery?: string;
+  /** How row text is compared with the term. Pass the shared `textMatches` where a phone may be typed without separators. */
+  rowMatches?: (text: string, term: string) => boolean;
   /** «Колонки» selector: default on for more than 5 columns. */
   columnPicker?: boolean;
   /** File name (without extension) turns on the Excel and Печать buttons. */
@@ -81,7 +92,7 @@ export function DataTable<T>({
   toolbar?: ReactNode;
 }) {
   const [sorting, setSorting] = useState<SortingState>([]);
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(initialQuery ?? "");
   const [hidden, setHidden] = useState<string[]>([]);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [totals, setTotals] = useState(true);
@@ -104,6 +115,11 @@ export function DataTable<T>({
     }
   }, [storeKey]);
 
+  // A Ctrl+K jump can land on a table that is already mounted: adopt the new term instead of keeping the old one.
+  useEffect(() => {
+    if (initialQuery !== undefined) setQuery(initialQuery);
+  }, [initialQuery]);
+
   function changeHidden(next: string[]) {
     setHidden(next);
     try {
@@ -114,7 +130,7 @@ export function DataTable<T>({
   }
 
   const shown = useMemo(() => columns.filter((column) => !hidden.includes(column.id)), [columns, hidden]);
-  const showSearch = search ?? rows.length > 8;
+  const showSearch = (search ?? rows.length > 8) || Boolean(initialQuery?.trim());
   const showPicker = columnPicker ?? columns.length > 5;
   const needsSearchText = showSearch || Boolean(query);
 
@@ -134,7 +150,7 @@ export function DataTable<T>({
     [rows, columns, needsSearchText],
   );
   const needle = query.trim().toLowerCase();
-  const filtered = useMemo(() => (needle && texts ? rows.filter((_, index) => texts[index]?.includes(needle)) : rows), [rows, texts, needle]);
+  const filtered = useMemo(() => (needle && texts ? rows.filter((_, index) => rowMatches(texts[index] ?? "", query)) : rows), [rows, texts, needle, query, rowMatches]);
 
   const columnDefs = useMemo<ColumnDef<T>[]>(
     () =>

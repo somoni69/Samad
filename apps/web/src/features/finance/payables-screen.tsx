@@ -5,6 +5,7 @@ import { API_URL } from "@/lib/api-client";
 import { accountById, counterpartyById, currentRate, DEFAULT_USD_TO_TJS, formatDate, formatMoney, payableRows, round2, sum2 } from "@wedom/shared";
 import { Button, DataTable, KpiGrid, Modal, NumberField, PageHeader, SelectField, TextField, type DataColumn } from "@wedom/ui";
 import { formatStatAmount, formatStatInt, usePublishHeaderStats } from "@/lib/header-stats";
+import { useDataMode } from "@/lib/data-mode";
 import { useCan } from "@/lib/permissions";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
 import { downloadCsv } from "./csv";
@@ -50,6 +51,11 @@ export function PayablesScreen() {
   const toTjs = (amount: number, currency: "USD" | "TJS") => (currency === "TJS" ? amount : round2(amount * rate));
   const actions = useDemoActions();
   const canPay = useCan("cashbox").create;
+  const live = useDataMode() === "live";
+  // Кредиторка растёт из накладных склада: без права на склад начислений просто нет, и фраза «нет долгов
+  // поставщикам» была бы неправдой — так видит главбух, которому открыли «Кредиторку», но не открыли «Склад».
+  const warehouseCan = useCan("warehouse");
+  const noInvoices = live && !warehouseCan.view;
   const [payTarget, setPayTarget] = useState<Payable | null>(null);
   const [payAccountId, setPayAccountId] = useState("");
   const [payDate, setPayDate] = useState("");
@@ -254,7 +260,18 @@ export function PayablesScreen() {
       {rows.length > 0 ? (
         <KpiGrid items={[...kpi, { label: "Накладных", value: formatCount(rows.length) }]} />
       ) : null}
-      <DataTable rows={rows} columns={columns} getRowId={(row) => row.id} empty="Нет долгов поставщикам" />
+      {noInvoices ? (
+        <p className="mb-2 text-[12px] text-secondary" role="status">
+          Долг считается по накладным склада, а раздел «Склад» вам не открыт. Начислений здесь не будет —
+          цифры показаны только по оплатам, и судить по ним о задолженности нельзя.
+        </p>
+      ) : null}
+      <DataTable
+        rows={rows}
+        columns={columns}
+        getRowId={(row) => row.id}
+        empty={noInvoices ? "Накладные не открыты" : "Нет долгов поставщикам"}
+      />
 
       <Modal
         open={Boolean(payTarget)}

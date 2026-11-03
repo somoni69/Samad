@@ -7,6 +7,7 @@ export * from "./schedule";
 export * from "./modules";
 export * from "./nav-target";
 export * from "./permissions";
+export * from "./text-search";
 export * from "./billing";
 export * from "./selectors";
 export { allocate, createInitialState, rateOn, rateOnAt, reallocate } from "./demo/generate";

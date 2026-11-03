@@ -1,12 +1,13 @@
 "use client";
 
-import { useState } from "react";
-import { formatMoney, sum2, telHref, type Employee } from "@wedom/shared";
+import { useEffect, useState } from "react";
+import { formatMoney, sum2, telHref, textMatches, type Employee } from "@wedom/shared";
 import { Badge, Button, DataTable, KpiGrid, Modal, NumberField, PageHeader, SelectField, Tabs, TextField, type DataColumn } from "@wedom/ui";
 import { parseDecimal } from "@/features/directories/parse";
 import { apiDelete, apiPatch, reasonOf } from "@/lib/api-client";
 import { refreshDomains } from "@/lib/api-sync";
 import { useDataMode } from "@/lib/data-mode";
+import { useFindTerm } from "@/lib/find-param";
 import { useCan } from "@/lib/permissions";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
 
@@ -85,9 +86,14 @@ export default function EmployeesPage() {
   const state = useDemo();
   const can = useCan("employees");
   const live = useDataMode() === "live";
+  const findTerm = useFindTerm();
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState<Employee | null>(null);
   const [tab, setTab] = useState("active");
+  // A found employee may be on the staff list rather than the active one, so the jump opens «Все».
+  useEffect(() => {
+    if (findTerm) setTab("all");
+  }, [findTerm]);
   const rows = state.employees.map((employee, index) => ({ ...employee, n: index + 1 }));
   const active = rows.filter((row) => row.status === "active").length;
   const shown = tab === "all" ? rows : rows.filter((row) => (tab === "active" ? row.status === "active" : row.status !== "active"));
@@ -124,6 +130,8 @@ export default function EmployeesPage() {
         onChange={setTab}
       />
       <DataTable
+        initialQuery={findTerm}
+        rowMatches={textMatches}
         exportName={can.export ? "employees" : undefined}
         rows={shown}
         columns={COLUMNS}
