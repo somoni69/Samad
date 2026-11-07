@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { currentRate, formatDate, formatMoney, formatRate, sum2, type Currency } from "@wedom/shared";
-import { Button, DataTable, FilterBar, KpiGrid, PageHeader, PeriodFilter, Tabs, type DataColumn } from "@wedom/ui";
+import { ActionMenu, Button, DataTable, KpiGrid, PageHeader, PeriodFilter, Tabs, type DataColumn } from "@wedom/ui";
 import { useCan } from "@/lib/permissions";
 import { useDemo } from "@/lib/use-demo";
 import { escapeHtml, openPrint } from "@/features/print/open-print";
@@ -98,17 +98,10 @@ export function ReportsScreen() {
     <>
       <PageHeader
         title="Аналитика и отчёты"
-        description="Валюта отчёта меняет представление. Если сумма уже есть в этой валюте, показывается она. Иначе сумма умножается или делится на текущий курс покупки доллара."
-        actions={
-          can.export ? (
-            <div className="flex items-center gap-2">
-              <Button onClick={printReport}>Печать</Button>
-              <Button onClick={exportCsv}>CSV</Button>
-            </div>
-          ) : null
-        }
+        actions={can.export ? <ActionMenu items={[{ label: "Печать отчёта", onSelect: printReport }, { label: "Скачать CSV", onSelect: exportCsv }]} /> : null}
       />
-      <FilterBar>
+      <Tabs variant="segmented" label="Отчёт" tabs={[...TABS]} value={tab} onChange={(id) => setTab(isTab(id) ? id : "projects")} />
+      <div className="mb-4 flex flex-wrap items-end gap-3">
         <span className="pb-1 text-[12px] text-secondary">Валюта</span>
         <Button variant={view === "USD" ? "primary" : "secondary"} onClick={() => setView("USD")}>
           USD
@@ -120,8 +113,7 @@ export function ReportsScreen() {
           Курс покупки <span className="num text-ink">{ratePoint ? formatRate(ratePoint.buyUsdToTjs) : "—"}</span>
         </span>
         {showPeriod ? <PeriodFilter today={state.today} from={range.from} to={range.to} onChange={setRange} /> : null}
-      </FilterBar>
-      <Tabs tabs={[...TABS]} value={tab} onChange={(id) => setTab(isTab(id) ? id : "projects")} />
+      </div>
       <p className="mb-3 text-[13px] leading-5 text-secondary">{NOTES[tab]}</p>
       {tab === "projects" ? <ProjectReport view={view} rate={rate} /> : null}
       {tab === "cashflow" ? <CashflowReport view={view} from={range.from} to={range.to} /> : null}

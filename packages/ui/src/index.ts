@@ -7,5 +7,6 @@ export { Checkbox, Switch } from "./checkbox";
 export { Badge, STATUS_LABEL, type BadgeTone } from "./badge";
 export { Modal } from "./modal";
 export { DataTable, type DataColumn } from "./data-table";
-export { PageHeader, KpiGrid, Tabs, FilterBar, Panel, PeriodFilter } from "./chrome";
+export { PageHeader, KpiGrid, Tabs, FilterBar, Filters, Panel, PeriodFilter } from "./chrome";
+export { ActionMenu, type MenuItem } from "./menu";
 export { cn } from "./cn";

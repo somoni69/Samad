@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { BookOpen, ChevronRight, Pin, PinOff, RefreshCw, Search, Sigma, X } from "lucide-react";
+import { Bell, CircleHelp, RefreshCw, Search, X } from "lucide-react";
 import {
   CRM_MODULES,
   DEMO_PASSWORD,
@@ -38,10 +38,39 @@ import { useDemo, useDemoActions } from "@/lib/use-demo";
 
 const ROLES = Object.keys(ROLE_LABEL) as Role[];
 
-/** Demo sidebar: rarely used groups start collapsed; /crm uses a single-open accordion instead. */
-const DEFAULT_CLOSED_GROUPS = ["construction", "directories", "system"];
 const TWIN_ITEM: ModuleDef = { key: "twin", title: "3D-карта", href: "/app/twin", group: "sales", toggleable: false };
 const NAV_GROUP_KEY = "wedom.nav.group";
+const LAST_SECTION_KEY = "wedom.nav.last";
+
+/**
+ * Тридцать с лишним разделов сведены к семи входам в левой колонке; разделы входа лежат вкладками над страницей.
+ * Короткие подписи нужны, чтобы колонка оставалась узкой.
+ */
+const HUB_LABEL: Record<string, string> = {
+  general: "Главная",
+  sales: "Продажи",
+  warehouse: "Склад",
+  construction: "Стройка",
+  finance: "Финансы",
+  directories: "Справочники",
+  system: "Система",
+};
+const HUB_ICON: Record<string, string> = {
+  general: "home",
+  sales: "clients",
+  warehouse: "warehouse",
+  construction: "schedule",
+  finance: "cashbox",
+  directories: "projects",
+  system: "rules",
+};
+
+interface Hub {
+  id: string;
+  label: string;
+  icon: string;
+  items: ModuleDef[];
+}
 
 const STAT_TONE_CLASS: Record<HeaderStatTone, string> = {
   default: "text-ink",
@@ -77,13 +106,9 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
   const [paletteOpen, setPaletteOpen] = useState(false);
   const perms = usePermissions();
   const [project, setProject] = useState("");
-  const [demoClosedGroups, setDemoClosedGroups] = useState<string[]>([]);
   const [openGroup, setOpenGroup] = useState<string | null>(null);
+  const [lastSection, setLastSection] = useState<Record<string, string>>({});
   const [query, setQuery] = useState("");
-  const [pinned, setPinned] = useState(false);
-  const [peek, setPeek] = useState(false);
-  const edgeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const hideTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const [profileOpen, setProfileOpen] = useState(false);
   const profileOpenRef = useRef(false);
   profileOpenRef.current = profileOpen;
@@ -96,41 +121,63 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
   const profileButtonRef = useRef<HTMLButtonElement>(null);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const closeMenuRef = useRef<HTMLButtonElement>(null);
-  const activeModule = navModules.find((item) => path === item.href.replace("/app", base)) ?? (path === `${base}/twin` ? TWIN_ITEM : undefined);
+  const lastKey = `${LAST_SECTION_KEY}.${isCrm ? "crm" : "app"}`;
   const hasParadise = state.projects.some((item) => item.id === "proj-3");
   // Menu search: a non-empty query unhides every matching item, ignoring collapsed groups.
   const needle = query.trim().toLowerCase();
   // Служебные пункты CRM живут под чужим ключом прав: «Журнал действий» — это reports, «Компания» и «Активные сессии» — users.
   const moduleVisible = (item: ModuleDef) => perms.canView(state.role, item.permissionKey ?? item.key) && (item.toggleable ? state.modules[item.key] !== false : true);
-  const quickItems = isCrm
-    ? ["today", "notifications"]
-        .map((key) => navModules.find((item) => item.key === key))
-        .filter((item): item is ModuleDef => Boolean(item && moduleVisible(item)))
-    : [];
+  const toBase = (item: ModuleDef): ModuleDef => ({ ...item, href: item.href.replace("/app", base) });
+  const homeItem: ModuleDef = { key: "home", title: "Главная", href: base, group: "general", toggleable: false };
+  // «Главная» совпадает только с самой собой, остальные разделы — и с вложенными адресами.
+  const isHere = (item: ModuleDef) => (item.key === "home" ? path === base : path === item.href || path.startsWith(`${item.href}/`));
+
   const allGroups = NAV_GROUPS.map((group) => ({
     ...group,
     items: navModules.filter((item) => item.group === group.id && moduleVisible(item))
       // 3D-карта наследует права шахматки; в /crm она есть, только когда в данных есть Paradise Hall.
       .flatMap((item) => (item.key === "chess" && (!isCrm || hasParadise) ? [item, TWIN_ITEM] : [item])),
   })).filter((group) => group.items.length > 0);
+  const generalGroup = allGroups.find((group) => group.id === "general");
+
+  // Во вкладках «Главной» дела идут перед уведомлениями: это то, с чего начинается рабочий день.
+  const generalItems = (generalGroup?.items ?? []).map(toBase).sort((a, b) => Number(b.key === "today") - Number(a.key === "today"));
+  const hubs: Hub[] = [
+    { id: "general", label: HUB_LABEL.general, icon: HUB_ICON.general, items: [{ ...homeItem, title: "Обзор" }, ...generalItems] },
+    ...allGroups
+      .filter((group) => group.id !== "general")
+      .map((group) => ({ id: group.id, label: HUB_LABEL[group.id] ?? group.title, icon: HUB_ICON[group.id] ?? "home", items: group.items.map(toBase) })),
+  ];
+  const twinResolved = toBase(TWIN_ITEM);
+  const activeHub = hubs.find((hub) => hub.items.some(isHere)) ?? (isHere(twinResolved) ? hubs.find((hub) => hub.id === "sales") : undefined);
+  const activeModule = navModules.map(toBase).find(isHere) ?? (isHere(twinResolved) ? TWIN_ITEM : undefined);
+  const tabs = activeHub && activeHub.items.length > 1 ? activeHub.items : [];
+  // Вход в раздел-группу ведёт туда, где человек был в прошлый раз, а не всегда на первую вкладку.
+  const hubHref = (hub: Hub) => {
+    if (hub.id === "general") return base;
+    const saved = lastSection[hub.id];
+    return saved && hub.items.some((item) => item.href === saved) ? saved : hub.items[0].href;
+  };
+  const notificationsItem = navModules.find((item) => item.key === "notifications");
+  const canNotify = Boolean(notificationsItem && moduleVisible(notificationsItem));
+
+  // Ящик для телефона: «Главная» и ежедневные пункты стоят над аккордеоном, поиск возвращает «Общее» на место.
+  const quickItems = ["today", "notifications"]
+    .map((key) => navModules.find((item) => item.key === key))
+    .filter((item): item is ModuleDef => Boolean(item && moduleVisible(item)));
   const navGroups = allGroups
-    // В /crm ежедневные пункты стоят наверху без заголовка группы; поиск возвращает «Общее» на место.
-    .filter((group) => !(isCrm && !needle && group.id === "general"))
+    .filter((group) => !(!needle && group.id === "general"))
     .map((group) => ({
       ...group,
-      items: group.items.filter((item) => !needle || item.title.toLowerCase().includes(needle) || (isCrm && group.title.toLowerCase().includes(needle))),
+      items: group.items.filter((item) => !needle || item.title.toLowerCase().includes(needle) || group.title.toLowerCase().includes(needle)),
     }))
     .filter((group) => group.items.length > 0);
   const totalMatches = navGroups.reduce((sum, group) => sum + group.items.length, 0);
-  const homeItem: ModuleDef = { key: "home", title: "Главная", href: base, group: "general", toggleable: false };
-  const generalGroup = allGroups.find((group) => group.id === "general");
-  const toBase = (item: ModuleDef): ModuleDef => ({ ...item, href: item.href.replace("/app", base) });
-  const paletteGroups = isCrm
-    ? [
-        { id: "general", title: generalGroup?.title ?? "Общее", items: [homeItem, ...(generalGroup?.items ?? []).map(toBase)] },
-        ...allGroups.filter((group) => group.id !== "general").map((group) => ({ ...group, items: group.items.map(toBase) })),
-      ]
-    : [];
+  const paletteGroups = [
+    { id: "general", title: generalGroup?.title ?? "Общее", items: [homeItem, ...(generalGroup?.items ?? []).map(toBase)] },
+    ...allGroups.filter((group) => group.id !== "general").map((group) => ({ ...group, items: group.items.map(toBase) })),
+  ];
+
   // Re-renders whenever the API slice changes: the status line and the role switcher depend on it.
   useSyncExternalStore(subscribeSlice, sliceVersion, sliceVersion);
   const actionError = useActionMessage();
@@ -155,7 +202,9 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
   );
   // A denied section shows the access panel; its tallies must not leak above it.
   const moduleAllowed = !isCrm || moduleKey === "" || perms.can(state.role, permissionKey, "view");
-  const hasStats = stats.length > 0 && moduleAllowed;
+  // На самой «Главной» итоги не нужны: те же цифры стоят крупно в её собственной сводке.
+  const hasStats = stats.length > 0 && moduleAllowed && moduleKey !== "";
+  const userEmail = state.users.find((user) => user.id === state.sessionUserId)?.email ?? "—";
 
   useEffect(() => {
     void apiHealthy().then(setApiUp);
@@ -163,7 +212,7 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
 
   // Ctrl+K / ⌘K opens the palette; in the CRM it finds records as well as sections.
   useEffect(() => {
-    if (!isCrm || !state.sessionUserId) return;
+    if (!state.sessionUserId) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.isComposing || event.altKey) return;
       if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== "k") return;
@@ -177,9 +226,9 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [isCrm, paletteOpen, state.sessionUserId]);
+  }, [paletteOpen, state.sessionUserId]);
 
-  // Keep the sidebar selector in sync when a page switches the complex (3D map "Показать Paradise Hall").
+  // Keep the header selector in sync when a page switches the complex (3D map "Показать Paradise Hall").
   useEffect(() => subscribeScope(() => setProject(getScope())), []);
 
   useEffect(() => {
@@ -190,86 +239,27 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
       /* storage is optional */
     }
     try {
-      const saved = localStorage.getItem("wedom.nav.closed");
-      // No saved choice yet: collapse the rare groups, but keep the section the user is in open.
-      setDemoClosedGroups(saved ? JSON.parse(saved) : DEFAULT_CLOSED_GROUPS.filter((id) => id !== activeModule?.group));
       const savedGroup = localStorage.getItem(NAV_GROUP_KEY);
-      setOpenGroup(isCrm && savedGroup && NAV_GROUPS.some((group) => group.id === savedGroup) ? savedGroup : null);
-      setPinned(localStorage.getItem("wedom.nav.pinned") === "1");
+      setOpenGroup(savedGroup && NAV_GROUPS.some((group) => group.id === savedGroup) ? savedGroup : null);
+      const rawLast = localStorage.getItem(lastKey);
+      const parsed: unknown = rawLast ? JSON.parse(rawLast) : null;
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) setLastSection(parsed as Record<string, string>);
     } catch {
       /* storage is optional */
     }
-    // activeModule only matters on first paint; later navigations keep the user's own toggles.
+    // The saved choices only matter on first paint; later navigations keep the user's own toggles.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // В ящике на телефоне раскрыта только одна группа: меньше кнопок в поле зрения.
   function toggleGroup(id: string) {
-    if (isCrm) {
-      // В живом CRM раскрыта только одна группа: меньше кнопок в поле зрения.
-      const next = openGroup === id ? null : id;
-      setOpenGroup(next);
-      try {
-        if (next) localStorage.setItem(NAV_GROUP_KEY, next);
-        else localStorage.removeItem(NAV_GROUP_KEY);
-      } catch {
-        /* storage is optional */
-      }
-      return;
-    }
-    setDemoClosedGroups((list) => {
-      const next = list.includes(id) ? list.filter((item) => item !== id) : [...list, id];
-      try {
-        localStorage.setItem("wedom.nav.closed", JSON.stringify(next));
-      } catch {
-        /* storage is optional */
-      }
-      return next;
-    });
-  }
-
-  function togglePinned() {
-    const value = !pinned;
-    setPinned(value);
-    setPeek(false);
+    const next = openGroup === id ? null : id;
+    setOpenGroup(next);
     try {
-      localStorage.setItem("wedom.nav.pinned", value ? "1" : "0");
+      if (next) localStorage.setItem(NAV_GROUP_KEY, next);
+      else localStorage.removeItem(NAV_GROUP_KEY);
     } catch {
       /* storage is optional */
-    }
-  }
-
-  function showSidebar() {
-    clearTimeout(hideTimer.current);
-    setPeek(true);
-  }
-
-  // Скрываем с небольшой задержкой, чтобы сайдбар не мигал при случайном выходе курсора.
-  function scheduleHide() {
-    clearTimeout(hideTimer.current);
-    hideTimer.current = setTimeout(() => {
-      const aside = sidebarRef.current;
-      const focused = document.activeElement;
-      if (!aside || aside.matches(":hover") || (focused && aside.contains(focused) && focused.matches(":focus-visible"))) return;
-      // Открытый список выбора или меню профиля живёт вне сайдбара — подождём, пока его закроют.
-      if (profileOpenRef.current || document.querySelector('.wedom-select-pop[data-state="open"]')) {
-        scheduleHide();
-        return;
-      }
-      setPeek(false);
-    }, 280);
-  }
-
-  function onEdgeEnter() {
-    clearTimeout(edgeTimer.current);
-    edgeTimer.current = setTimeout(showSidebar, 90);
-  }
-
-  function openFromButton() {
-    if (window.matchMedia("(min-width: 768px)").matches) {
-      showSidebar();
-      requestAnimationFrame(() => sidebarRef.current?.querySelector<HTMLElement>("a[href]")?.focus({ preventScroll: true }));
-    } else {
-      setMenuOpen(true);
     }
   }
 
@@ -291,10 +281,10 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
       >
         <span className="flex min-w-0 items-center gap-2.5">
           <NavIcon name={item.key} size={17} />
-          <span className="sidebar-detail truncate">{item.title}</span>
+          <span className="truncate">{item.title}</span>
         </span>
         {item.key === "notifications" && unread > 0 ? (
-          <span className="sidebar-detail num rounded-[2px] bg-bad-bg px-1.5 text-[11px] font-medium leading-5 text-bad-ink">{critical || unread}</span>
+          <span className="num rounded-[2px] bg-bad-bg px-1.5 text-[11px] font-medium leading-5 text-bad-ink">{critical || unread}</span>
         ) : null}
       </Link>
     );
@@ -312,50 +302,39 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     setMenuOpen(false);
     setProfileOpen(false);
-    setPeek(false);
-    // A section reached from outside its group (home tiles, assistant links) must stay visible in the menu.
+    // A section reached from outside its group (home tiles, assistant links) must stay visible in the drawer,
+    // and the group's rail link must return here next time.
     const group = activeModule?.group;
-    if (isCrm) {
-      if (group && group !== "general") {
-        setOpenGroup(group);
+    if (group && group !== "general") {
+      setOpenGroup(group);
+      try {
+        localStorage.setItem(NAV_GROUP_KEY, group);
+      } catch {
+        /* storage is optional */
+      }
+    } else {
+      // «Главная», «Дела» и «Уведомления» живут над аккордеоном — после перехода показываем их снова.
+      const nav = sidebarRef.current?.querySelector("nav");
+      if (nav) nav.scrollTop = 0;
+    }
+    const here = activeHub?.items.find(isHere);
+    if (activeHub && activeHub.id !== "general" && here) {
+      setLastSection((prev) => {
+        if (prev[activeHub.id] === here.href) return prev;
+        const next = { ...prev, [activeHub.id]: here.href };
         try {
-          localStorage.setItem(NAV_GROUP_KEY, group);
+          localStorage.setItem(lastKey, JSON.stringify(next));
         } catch {
           /* storage is optional */
         }
-      } else {
-        // «Главная», «Дела» и «Уведомления» живут над аккордеоном — после перехода показываем их снова.
-        const nav = sidebarRef.current?.querySelector("nav");
-        if (nav) nav.scrollTop = 0;
-      }
-      return;
+        return next;
+      });
     }
-    if (group && demoClosedGroups.includes(group)) toggleGroup(group);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pathname]);
 
-  useEffect(() => {
-    if (!peek) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key !== "Escape" || document.querySelector('[aria-modal="true"]') || profileOpenRef.current) return;
-      setPeek(false);
-      menuButtonRef.current?.focus({ preventScroll: true });
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [peek]);
-
-  useEffect(
-    () => () => {
-      clearTimeout(edgeTimer.current);
-      clearTimeout(hideTimer.current);
-    },
-    [],
-  );
-
   // Keep the opened group in view: the list scrolls, so a bottom group would otherwise open below the fold.
   useEffect(() => {
-    if (!isCrm) return;
     const nav = sidebarRef.current?.querySelector("nav");
     if (!nav) return;
     if (!openGroup) {
@@ -374,7 +353,7 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
       }
     });
     return () => cancelAnimationFrame(frame);
-  }, [openGroup, isCrm]);
+  }, [openGroup]);
 
   useEffect(() => {
     if (!profileOpen) return;
@@ -468,85 +447,54 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
     );
   }
 
-  const projectSelect = (
-    <Select
-      id="workspace-project"
-      className={isCrm ? "mt-1.5" : undefined}
-      value={project}
-      onChange={(event) => {
-        setProject(event.target.value);
-        setScope(event.target.value);
-      }}
-    >
+  const projectOptions = (
+    <>
       <option value="">Все комплексы</option>
       {state.projects.map((item) => (
         <option key={item.id} value={item.id}>
           {item.name}
         </option>
       ))}
-    </Select>
+    </>
   );
+  const onProjectChange = (event: { target: { value: string } }) => {
+    setProject(event.target.value);
+    setScope(event.target.value);
+  };
+  const rateText = rate ? `USD/TJS ${formatRate(rate.buyUsdToTjs)}` : "USD/TJS —";
+  const notifyBadge = critical || unread;
 
   return (
-    <div className="erp-shell flex min-h-screen bg-canvas">
+    <div className="erp-shell flex min-h-screen flex-col bg-canvas">
       <RouteWarmup hrefs={hrefs} />
       <a href="#workspace" className="skip-link">Перейти к содержимому</a>
       <div className="erp-backdrop fixed inset-0 z-30 bg-scrim md:hidden" data-open={menuOpen} onClick={() => setMenuOpen(false)} aria-hidden />
-      {pinned ? null : <div className="erp-edge print:hidden" onMouseEnter={onEdgeEnter} onMouseLeave={() => clearTimeout(edgeTimer.current)} aria-hidden />}
+
+      {/* Телефон: полное меню в выдвижном ящике. На широком экране его заменяют левая колонка и вкладки. */}
       <aside
         ref={sidebarRef}
         id="workspace-navigation"
         aria-label="Навигация"
         data-open={menuOpen}
-        data-pinned={pinned}
-        data-peek={peek}
-        onMouseEnter={() => clearTimeout(hideTimer.current)}
-        onMouseLeave={scheduleHide}
-        onBlurCapture={(event) => {
-          if (!event.currentTarget.contains(event.relatedTarget as Node | null)) scheduleHide();
-        }}
         className="erp-sidebar fixed inset-y-0 left-0 z-40 flex h-dvh shrink-0 flex-col border-r border-line bg-canvas print:hidden"
       >
         <div className="border-b border-line px-3 pb-3.5 pt-4">
-          <div className="sidebar-brand flex items-center justify-between gap-2">
-            <Link href="/" prefetch={false} aria-label="Samad" className="sidebar-wordmark">
+          <div className="flex items-center justify-between gap-2">
+            <Link href="/" prefetch={false} aria-label="Samad">
               <Wordmark size={24} />
             </Link>
-            <button
-              type="button"
-              onClick={togglePinned}
-              aria-pressed={pinned}
-              aria-label={pinned ? "Открепить меню" : "Закрепить меню"}
-              title={pinned ? "Открепить: меню будет скрываться само" : "Закрепить меню"}
-              className={`shell-icon-button hidden md:inline-flex ${pinned ? "!text-navy" : ""}`}
-            >
-              {pinned ? <PinOff size={15} aria-hidden /> : <Pin size={15} aria-hidden />}
-            </button>
-            <button ref={closeMenuRef} type="button" onClick={() => setMenuOpen(false)} aria-label="Закрыть меню" className="shell-icon-button md:hidden"><X size={18} aria-hidden /></button>
+            <button ref={closeMenuRef} type="button" onClick={() => setMenuOpen(false)} aria-label="Закрыть меню" className="shell-icon-button"><X size={18} aria-hidden /></button>
           </div>
-          {isCrm ? (
-            <div className="sidebar-detail mt-4">
-              <div className="flex items-center justify-between gap-2 text-[11px] font-medium leading-4 text-secondary">
-                <label htmlFor="workspace-project">Жилой комплекс</label>
-                <span className="num text-[11px] font-normal text-ink" title="Курс USD / TJS">
-                  {rate ? `USD/TJS ${formatRate(rate.buyUsdToTjs)}` : "USD/TJS —"}
-                </span>
-              </div>
-              {projectSelect}
+          <div className="mt-4">
+            <div className="flex items-center justify-between gap-2 text-[11px] font-medium leading-4 text-secondary">
+              <label htmlFor="workspace-project-mobile">Жилой комплекс</label>
+              <span className="num text-[11px] font-normal text-ink" title="Курс USD / TJS">{rateText}</span>
             </div>
-          ) : (
-            <>
-              <label className="sidebar-detail mt-4 flex flex-col gap-1.5 text-[11px] font-medium text-secondary">
-                Жилой комплекс
-                {projectSelect}
-              </label>
-              <div className="sidebar-detail mt-3 flex items-center justify-between gap-2 border-y border-line px-0.5 py-2 text-[12px] leading-4 text-secondary">
-                <span>USD / TJS</span>
-                <span className="num text-[12px] font-medium text-ink">{rate ? formatRate(rate.buyUsdToTjs) : "—"}</span>
-              </div>
-            </>
-          )}
-          <div className="sidebar-detail relative mt-3">
+            <Select id="workspace-project-mobile" className="mt-1.5" value={project} onChange={onProjectChange}>
+              {projectOptions}
+            </Select>
+          </div>
+          <div className="relative mt-3">
             <Search size={13} className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-muted" aria-hidden />
             <input
               type="search"
@@ -565,48 +513,40 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
             />
           </div>
         </div>
-        <nav aria-label="Разделы" className={`min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 ${isCrm ? "py-2" : "py-3"}`}>
-          {isCrm && !needle ? (
+        <nav aria-label="Разделы" className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 py-2">
+          {!needle ? (
             <div className="mb-1">
               <Link href={base} prefetch={false} aria-current={path === base ? "page" : undefined} aria-label="Главная" title="Главная" className="erp-nav-link mb-0.5">
                 <span className="flex min-w-0 items-center gap-2.5">
                   <NavIcon name="home" size={17} />
-                  <span className="sidebar-detail">Главная</span>
+                  <span>Главная</span>
                 </span>
               </Link>
               {quickItems.map(renderNavItem)}
               <div className="mb-2 mt-2 border-t border-line" aria-hidden />
             </div>
           ) : null}
-          {!isCrm && !needle ? (
-            <Link href={base} prefetch={false} aria-current={path === base ? "page" : undefined} title="Главная" className="erp-nav-link mb-3">
-              <span className="flex min-w-0 items-center gap-2.5">
-                <NavIcon name="home" size={17} />
-                <span className="sidebar-detail">Главная</span>
-              </span>
-            </Link>
-          ) : null}
           {navGroups.map((group) => {
-            const collapsed = !needle && (isCrm ? openGroup !== group.id : demoClosedGroups.includes(group.id));
+            const collapsed = !needle && openGroup !== group.id;
             const activeGroup = group.items.some((item) => {
               const href = item.href.replace("/app", base);
               return path === href || path.startsWith(`${href}/`);
             });
             return (
-              <div key={group.id} className={isCrm ? "mb-2" : "mb-3"}>
+              <div key={group.id} className="mb-2">
                 <button
                   type="button"
                   onClick={() => toggleGroup(group.id)}
                   aria-expanded={!collapsed}
                   aria-controls={`nav-group-${group.id}`}
-                  className={`sidebar-detail group/head flex ${isCrm ? "h-8" : "h-9"} w-full items-center justify-between rounded-[2px] px-2.5 text-[13px] font-semibold transition-colors duration-100 hover:text-ink ${isCrm && !needle && (!collapsed || activeGroup) ? "text-ink" : "text-muted"}`}
+                  className={`group/head flex h-8 w-full items-center justify-between rounded-[2px] px-2.5 text-[13px] font-semibold transition-colors duration-100 hover:text-ink ${!needle && (!collapsed || activeGroup) ? "text-ink" : "text-muted"}`}
                 >
                   <span className="flex min-w-0 items-center gap-2">
                     <span className="truncate">{group.title}</span>
-                    {isCrm && collapsed && activeGroup ? <span className="h-1 w-1 shrink-0 bg-accent" aria-hidden /> : null}
+                    {collapsed && activeGroup ? <span className="h-1 w-1 shrink-0 bg-accent" aria-hidden /> : null}
                   </span>
                   <span className="flex shrink-0 items-center gap-2">
-                    {isCrm && !needle ? <span className="num text-[11px] font-normal text-muted" aria-hidden>{group.items.length}</span> : null}
+                    {!needle ? <span className="num text-[11px] font-normal text-muted" aria-hidden>{group.items.length}</span> : null}
                     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" aria-hidden className={`transition-transform duration-200 ease-out ${collapsed ? "-rotate-90" : ""}`}><path d="M6 9l6 6 6-6" /></svg>
                   </span>
                 </button>
@@ -619,17 +559,111 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
             );
           })}
           {needle && totalMatches === 0 ? (
-            <p className="sidebar-detail px-2.5 py-2 text-[12px] text-muted">Раздел не найден. Попробуйте другое слово.</p>
+            <p className="px-2.5 py-2 text-[12px] text-muted">Раздел не найден. Попробуйте другое слово.</p>
           ) : null}
         </nav>
-        <div ref={profileRef} className="relative border-t border-line p-2">
-            <div id="profile-menu" inert={!profileOpen} data-open={profileOpen} className="erp-profile-pop absolute bottom-full left-2 mb-2 w-[232px] rounded-[2px] border border-line bg-surface p-2" style={{ boxShadow: "var(--shadow-popover)" }}>
-              <div className="flex items-center justify-between gap-2 border-b border-line px-1 pb-2 text-[11px] leading-4 text-secondary">
+      </aside>
+
+      <div className="flex min-h-screen min-w-0 flex-1 flex-col" inert={menuOpen}>
+        <header className="sticky top-0 z-20 flex h-14 shrink-0 items-center gap-2 border-b border-line bg-canvas px-3 text-[13px] text-secondary print:hidden md:gap-3 md:px-5">
+          <button
+            ref={menuButtonRef}
+            type="button"
+            onClick={() => setMenuOpen(true)}
+            aria-label="Меню"
+            aria-expanded={menuOpen}
+            aria-controls="workspace-navigation"
+            className="shell-icon-button md:hidden"
+          >
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" aria-hidden>
+              <path d="M4 7h16M4 12h16M4 17h16" />
+            </svg>
+          </button>
+          <Link href="/" prefetch={false} aria-label="Samad" className="hidden shrink-0 md:block">
+            <Wordmark size={22} />
+          </Link>
+          <span className="hidden h-5 w-px shrink-0 bg-line md:block" aria-hidden />
+          <div className="hidden w-44 shrink-0 md:block lg:w-56">
+            <Select size="sm" aria-label="Жилой комплекс" value={project} onChange={onProjectChange}>
+              {projectOptions}
+            </Select>
+          </div>
+          <span className="num hidden shrink-0 text-[12px] text-muted xl:inline" title="Курс USD / TJS">{rateText}</span>
+          <span className="min-w-0 flex-1 truncate font-medium text-ink md:hidden">{activeModule?.title ?? "Главная"}</span>
+          <span className="hidden min-w-0 flex-1 md:block" aria-hidden />
+          <button
+            type="button"
+            onClick={() => setPaletteOpen(true)}
+            aria-label="Найти раздел или запись"
+            aria-haspopup="dialog"
+            aria-expanded={paletteOpen}
+            aria-keyshortcuts="Control+K Meta+K"
+            title="Найти раздел или запись (Ctrl+K)"
+            className="erp-search"
+          >
+            <Search size={15} aria-hidden />
+            <span className="erp-search-text">{isCrm ? "Поиск разделов и записей" : "Поиск разделов"}</span>
+            <kbd className="erp-search-kbd">Ctrl K</kbd>
+          </button>
+          {canNotify ? (
+            <Link
+              href={`${base}/notifications`}
+              prefetch={false}
+              aria-label={`Уведомления${notifyBadge > 0 ? `, непрочитанных: ${notifyBadge}` : ""}`}
+              title="Уведомления"
+              className="shell-icon-button relative"
+            >
+              <Bell size={17} aria-hidden />
+              {notifyBadge > 0 ? <span className="num absolute -right-0.5 -top-0.5 min-w-4 rounded-[2px] bg-bad-bg px-1 text-center text-[10px] font-semibold leading-4 text-bad-ink">{notifyBadge > 99 ? "99+" : notifyBadge}</span> : null}
+            </Link>
+          ) : null}
+          {hint ? (
+            <button
+              type="button"
+              aria-label="Памятка"
+              title={`Памятка: как работать в разделе «${hint.title}»`}
+              onClick={() => setHintOpen(true)}
+              className="shell-icon-button hidden sm:inline-flex"
+            >
+              <CircleHelp size={17} aria-hidden />
+            </button>
+          ) : null}
+          <button
+            type="button"
+            onClick={refresh}
+            disabled={refreshing}
+            aria-label={refreshing ? "Обновляю данные" : "Обновить данные"}
+            aria-busy={refreshing}
+            title="Обновить данные"
+            className="shell-icon-button hidden sm:inline-flex"
+          >
+            <RefreshCw size={16} className={refreshing ? "animate-spin" : ""} aria-hidden />
+          </button>
+          <ThemeToggle />
+          <div ref={profileRef} className="relative shrink-0">
+            <button
+              ref={profileButtonRef}
+              type="button"
+              onClick={() => setProfileOpen((value) => !value)}
+              aria-expanded={profileOpen}
+              aria-controls="profile-menu"
+              aria-label="Меню профиля"
+              title={userEmail}
+              className="inline-flex h-8 w-8 items-center justify-center rounded-[2px] border border-strong bg-surface text-[13px] font-semibold text-ink transition-colors duration-100 hover:bg-subtle"
+            >
+              {userEmail.charAt(0).toUpperCase()}
+            </button>
+            <div id="profile-menu" inert={!profileOpen} data-open={profileOpen} className="erp-profile-pop absolute right-0 top-full z-40 mt-2 w-[248px] rounded-[2px] border border-line bg-surface p-2" style={{ boxShadow: "var(--shadow-popover)" }}>
+              <div className="border-b border-line px-1 pb-2">
+                <p className="truncate text-[13px] text-ink">{userEmail}</p>
+                <p className="truncate text-[11px] text-muted">{ROLE_LABEL[state.role]} · {state.tenant.name}</p>
+              </div>
+              <div className="flex items-center justify-between gap-2 border-b border-line px-1 py-2 text-[11px] leading-4 text-secondary">
                 <span>Лицензия · {license.activeUnits} кв.</span>
                 <span className="num font-medium text-ink">{license.annual.toLocaleString("ru-RU")} с.</span>
               </div>
               {apiBacked || live ? null : (
-                <label className="flex flex-col gap-1 px-1 text-[11px] text-secondary">
+                <label className="mt-2 flex flex-col gap-1 px-1 text-[11px] text-secondary">
                   Роль демо
                   <Select value={state.role} onChange={(event) => actions.setRole(event.target.value as Role)}>
                     {ROLES.map((role) => (
@@ -640,6 +674,14 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
                   </Select>
                 </label>
               )}
+              {hint ? (
+                <button type="button" onClick={() => { setProfileOpen(false); setHintOpen(true); }} className="mt-2 h-11 w-full border border-line text-[13px] text-ink transition-colors duration-100 hover:bg-canvas sm:hidden" style={{ borderRadius: 2 }}>
+                  Памятка по разделу
+                </button>
+              ) : null}
+              <button type="button" onClick={() => { setProfileOpen(false); void refresh(); }} className="mt-2 h-11 w-full border border-line text-[13px] text-ink transition-colors duration-100 hover:bg-canvas sm:hidden" style={{ borderRadius: 2 }}>
+                Обновить данные
+              </button>
               <button type="button" onClick={() => setPasswordOpen(true)} className="mt-2 h-11 w-full border border-line text-[13px] text-ink transition-colors duration-100 hover:bg-canvas md:h-8" style={{ borderRadius: 2 }}>
                 Сменить пароль
               </button>
@@ -673,144 +715,117 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
                 Выйти
               </button>
             </div>
-          <button ref={profileButtonRef} type="button" onClick={() => setProfileOpen((value) => !value)} aria-expanded={profileOpen} aria-controls="profile-menu" aria-label="Меню профиля" title="Меню профиля" className="flex h-12 w-full items-center gap-2.5 rounded-[2px] px-1.5 text-left transition-colors duration-100 hover:bg-subtle">
-            <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[2px] border border-strong bg-surface text-[13px] font-semibold text-ink" aria-hidden>
-              {(state.users.find((user) => user.id === state.sessionUserId)?.email ?? "?").charAt(0).toUpperCase()}
-            </span>
-            <span className="sidebar-detail min-w-0 flex-1">
-              <span className="block truncate text-[12px] text-ink">{state.users.find((user) => user.id === state.sessionUserId)?.email ?? "—"}</span>
-              <span className="block truncate text-[11px] text-muted">{ROLE_LABEL[state.role]}</span>
-            </span>
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden className={`sidebar-detail shrink-0 text-muted transition-transform duration-[180ms] ${profileOpen ? "" : "rotate-180"}`}><path d="M6 9l6 6 6-6" /></svg>
-          </button>
-        </div>
-      </aside>
-      <div className="min-w-0 flex-1" inert={menuOpen}>
-        <header className="sticky top-0 z-20 flex min-h-[60px] flex-wrap items-center gap-2 border-b border-line bg-canvas px-3 py-1.5 text-[13px] text-secondary print:hidden md:flex-nowrap md:gap-3 md:px-8">
-          <button
-            ref={menuButtonRef}
-            type="button"
-            onClick={openFromButton}
-            aria-label="Меню"
-            aria-expanded={menuOpen || peek}
-            aria-controls="workspace-navigation"
-            className={`shell-icon-button ${pinned ? "md:hidden" : ""}`}
-          >
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" aria-hidden>
-              <path d="M4 7h16M4 12h16M4 17h16" />
-            </svg>
-          </button>
-          <div className="flex min-w-0 flex-1 items-center gap-2">
-            <span className="hidden max-w-44 truncate md:inline" title={state.tenant.name}>{state.tenant.name}</span>
-            <ChevronRight size={12} className="hidden shrink-0 text-strong md:block" aria-hidden />
-            <span className="truncate font-medium text-ink">{activeModule?.title ?? "Главная"}</span>
           </div>
-          {isCrm ? (
-            <button
-              type="button"
-              onClick={() => setPaletteOpen(true)}
-              aria-label="Найти раздел или запись"
-              aria-haspopup="dialog"
-              aria-expanded={paletteOpen}
-              aria-keyshortcuts="Control+K Meta+K"
-              title="Найти раздел или запись (Ctrl+K)"
-              className="inline-flex h-8 w-8 shrink-0 items-center justify-center gap-1.5 rounded-[8px] border border-line bg-surface px-0 text-[13px] font-medium text-ink transition-colors hover:bg-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy md:w-auto md:px-2.5"
-            >
-              <Search size={15} aria-hidden />
-              <span className="hidden xl:inline">Найти</span>
-            </button>
-          ) : null}
-          {hasStats && statsVisible ? (
-            <div
-              role="region"
-              aria-label="Итоги раздела"
-              className="header-stats order-last basis-full w-full max-w-full shrink items-center gap-x-4 gap-y-1.5 overflow-x-auto rounded-[10px] border border-line bg-surface px-3.5 py-1.5 flex md:order-none md:w-auto md:basis-auto"
-            >
-              {stats.map((item, index) => (
-                <div key={`${item.label}-${index}`} className="text-center">
-                  <span className="block whitespace-nowrap text-[10px] leading-none text-muted">{item.label}</span>
-                  <p className={`num mt-1 whitespace-nowrap text-[13px] font-bold leading-none ${STAT_TONE_CLASS[item.tone ?? "default"]}`}>
-                    {item.value}
-                  </p>
-                </div>
-              ))}
-            </div>
-          ) : null}
-          {hint ? (
-            <button
-              type="button"
-              aria-label="Памятка"
-              title={`Памятка: как работать в разделе «${hint.title}»`}
-              onClick={() => setHintOpen(true)}
-              className="inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-[8px] border border-line bg-surface px-2.5 text-[13px] font-medium text-ink transition-colors hover:bg-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy"
-            >
-              <BookOpen size={15} aria-hidden />
-              <span className="hidden lg:inline">Памятка</span>
-            </button>
-          ) : null}
-          {hasStats ? (
-            <button
-              type="button"
-              aria-pressed={statsVisible}
-              aria-label={statsVisible ? "Скрыть итоги" : "Показать итоги"}
-              title={statsVisible ? "Скрыть итоги" : "Показать итоги"}
-              onClick={toggleStats}
-              className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy ${
-                statsVisible
-                  ? "bg-navy text-on-navy hover:bg-navy-hover"
-                  : "text-ink hover:bg-subtle"
-              }`}
-            >
-              <Sigma size={16} aria-hidden />
-            </button>
-          ) : null}
-          <Button variant="ghost" className="shrink-0 px-2" onClick={refresh} disabled={refreshing} aria-label={refreshing ? "Обновляю данные" : "Обновить данные"} aria-busy={refreshing} title="Обновить данные">
-            <RefreshCw size={15} className={refreshing ? "animate-spin" : ""} aria-hidden /><span className="hidden lg:inline">Обновить</span>
-          </Button>
-          <ThemeToggle />
         </header>
-        {live && unloaded.length > 0 ? (
-          <div role="status" className="border-b border-line px-4 py-2 text-[12px] leading-4 text-muted print:hidden md:px-8">
-            {`Данные разделов «${unloaded.join(", ")}» не загрузились — список показан не полный, числа могут быть занижены. Нажмите «Обновить»; если повторится — перелогиньтесь.`}
+
+        <div className="flex min-w-0 flex-1">
+          <nav aria-label="Разделы" className="erp-rail print:hidden">
+            {hubs.map((hub) => {
+              const href = hubHref(hub);
+              return (
+                <Link
+                  key={hub.id}
+                  href={href}
+                  prefetch={false}
+                  onMouseEnter={() => router.prefetch(href)}
+                  onFocus={() => router.prefetch(href)}
+                  aria-current={hub.id === activeHub?.id ? "true" : undefined}
+                  title={hub.label}
+                  className="erp-rail-link"
+                >
+                  <NavIcon name={hub.icon} size={20} />
+                  <span>{hub.label}</span>
+                </Link>
+              );
+            })}
+          </nav>
+
+          <div className="min-w-0 flex-1">
+            {tabs.length > 0 || hasStats ? (
+              <div className="erp-subbar print:hidden">
+                {tabs.length > 0 && activeHub ? (
+                  <nav aria-label={activeHub.label} className="erp-tabs">
+                    {tabs.map((item) => (
+                      <Link
+                        key={item.key}
+                        href={item.href}
+                        prefetch={false}
+                        onMouseEnter={() => router.prefetch(item.href)}
+                        onFocus={() => router.prefetch(item.href)}
+                        aria-current={isHere(item) ? "page" : undefined}
+                        aria-label={item.key === "notifications" && unread > 0 ? `${item.title}, непрочитанных: ${notifyBadge}` : undefined}
+                        className="erp-tab"
+                      >
+                        {item.title}
+                        {item.key === "notifications" && unread > 0 ? (
+                          <span className="num rounded-[2px] bg-bad-bg px-1.5 text-[11px] font-medium leading-5 text-bad-ink">{notifyBadge}</span>
+                        ) : null}
+                      </Link>
+                    ))}
+                  </nav>
+                ) : (
+                  <span className="flex-1" aria-hidden />
+                )}
+                {hasStats ? (
+                  <button type="button" onClick={toggleStats} aria-pressed={statsVisible} aria-label={statsVisible ? "Скрыть итоги" : "Показать итоги"} className="erp-stats-toggle">
+                    <span className="md:hidden" aria-hidden>Итоги</span>
+                    <span className="hidden md:inline" aria-hidden>{statsVisible ? "Скрыть итоги" : "Показать итоги"}</span>
+                  </button>
+                ) : null}
+              </div>
+            ) : null}
+            {hasStats && statsVisible ? (
+              <div role="region" aria-label="Итоги раздела" className="erp-stats header-stats print:hidden">
+                {stats.map((item, index) => (
+                  <p key={`${item.label}-${index}`} className="flex items-baseline gap-1.5 whitespace-nowrap">
+                    <span className="text-[12px] text-muted">{item.label}</span>
+                    <span className={`num text-[13px] font-semibold ${STAT_TONE_CLASS[item.tone ?? "default"]}`}>{item.value}</span>
+                  </p>
+                ))}
+              </div>
+            ) : null}
+            {live && unloaded.length > 0 ? (
+              <div role="status" className="border-b border-line px-4 py-2 text-[12px] leading-4 text-muted print:hidden md:px-8">
+                {`Данные разделов «${unloaded.join(", ")}» не загрузились — список показан не полный, числа могут быть занижены. Нажмите «Обновить»; если повторится — перелогиньтесь.`}
+              </div>
+            ) : null}
+            {!live && (!apiBacked || demoOnly.length > 0) ? (
+              <div className="border-b border-line px-4 py-2 text-[12px] leading-4 text-muted print:hidden md:px-8">
+                {!apiBacked ? "Учебные данные в этом браузере: API не подключён. Сброс — в меню профиля." : `Часть разделов осталась на учебных данных: ${demoOnly.join(", ")}.`}
+              </div>
+            ) : null}
+            {actionError ? (
+              <div role="alert" className="flex items-center gap-2 border-b border-line bg-bad-bg px-3 py-1.5 text-[13px] leading-5 text-bad-ink print:hidden md:px-5">
+                <span className="min-w-0 flex-1">Операция не выполнена, данные не изменены: {actionError}</span>
+                <button type="button" onClick={clearActionMessage} className="h-7 shrink-0 px-2 text-[12px] underline underline-offset-2 hover:no-underline">
+                  Скрыть
+                </button>
+              </div>
+            ) : null}
+            {hint ? (
+              <Modal open={hintOpen} title={`Памятка: ${hint.title}`} onClose={() => setHintOpen(false)} footer={<Button variant="primary" onClick={() => setHintOpen(false)}>Понятно</Button>}>
+                <ul className="grid gap-2 text-[13px] leading-5 text-ink">
+                  {hint.points.map((point) => (
+                    <li key={point} className="flex gap-2">
+                      <span className="mt-2 h-1 w-1 shrink-0 bg-navy" aria-hidden />
+                      <span>{point}</span>
+                    </li>
+                  ))}
+                </ul>
+              </Modal>
+            ) : null}
+            <main id="workspace" tabIndex={-1} className="px-4 py-6 outline-none md:px-8 md:py-8">{children}</main>
           </div>
-        ) : null}
-        {!live && (!apiBacked || demoOnly.length > 0) ? (
-          <div className="border-b border-line px-4 py-2 text-[12px] leading-4 text-muted print:hidden md:px-8">
-            {!apiBacked ? "Учебные данные в этом браузере: API не подключён. Сброс — в меню профиля." : `Часть разделов осталась на учебных данных: ${demoOnly.join(", ")}.`}
-          </div>
-        ) : null}
-        {actionError ? (
-          <div role="alert" className="flex items-center gap-2 border-b border-line bg-bad-bg px-3 py-1.5 text-[13px] leading-5 text-bad-ink print:hidden md:px-5">
-            <span className="min-w-0 flex-1">Операция не выполнена, данные не изменены: {actionError}</span>
-            <button type="button" onClick={clearActionMessage} className="h-7 shrink-0 px-2 text-[12px] underline underline-offset-2 hover:no-underline">
-              Скрыть
-            </button>
-          </div>
-        ) : null}
-        {hint ? (
-          <Modal open={hintOpen} title={`Памятка: ${hint.title}`} onClose={() => setHintOpen(false)} footer={<Button variant="primary" onClick={() => setHintOpen(false)}>Понятно</Button>}>
-            <ul className="grid gap-2 text-[13px] leading-5 text-ink">
-              {hint.points.map((point) => (
-                <li key={point} className="flex gap-2">
-                  <span className="mt-2 h-1 w-1 shrink-0 bg-navy" aria-hidden />
-                  <span>{point}</span>
-                </li>
-              ))}
-            </ul>
-          </Modal>
-        ) : null}
-        <main id="workspace" tabIndex={-1} className="px-4 py-6 outline-none md:px-8 md:py-8">{children}</main>
+        </div>
       </div>
       {passwordOpen ? <PasswordModal onClose={() => setPasswordOpen(false)} /> : null}
-      {isCrm ? (
-        <SectionPalette
-          open={paletteOpen}
-          onClose={() => setPaletteOpen(false)}
-          groups={paletteGroups}
-          currentPath={path}
-          search={apiSearch}
-        />
-      ) : null}
+      <SectionPalette
+        open={paletteOpen}
+        onClose={() => setPaletteOpen(false)}
+        groups={paletteGroups}
+        currentPath={path}
+        search={isCrm ? apiSearch : undefined}
+      />
     </div>
   );
 }

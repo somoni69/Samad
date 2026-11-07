@@ -342,7 +342,7 @@ body {
     transition: transform var(--motion-fast) var(--ease-out);
   }
   @media (hover: hover) {
-    .shell-icon-button:hover { background: var(--color-canvas); color: var(--color-ink); }
+    .shell-icon-button:hover { background: var(--c-paper-3); color: var(--color-ink); }
   }
   .shell-icon-button:active { transform: scale(0.94); }
   @media (min-width: 768px) {
@@ -422,8 +422,8 @@ body {
 .erp-profile-pop {
   opacity: 0;
   visibility: hidden;
-  transform: translateY(6px) scale(0.985);
-  transform-origin: bottom left;
+  transform: translateY(-6px) scale(0.985);
+  transform-origin: top right;
   transition: opacity var(--motion-fast) var(--ease-out), transform var(--motion-normal) var(--ease-out), visibility 0s var(--motion-normal);
 }
 .erp-profile-pop[data-open="true"] {
@@ -480,43 +480,195 @@ body {
 }
 .dashboard-arrow { transition: transform var(--motion-normal) var(--ease-out); }
 .group:hover .dashboard-arrow { transform: translateX(3px); }
-@media (min-width: 768px) {
-  .erp-nav-link { height: 36px; }
-  .erp-sidebar { width: 248px; }
-  /* По умолчанию — оверлей: прячется за левый край, выезжает по наведению. Только transform/visibility (композитор). */
-  .erp-sidebar[data-pinned="false"] {
-    position: fixed;
-    top: 0;
-    bottom: 0;
-    left: 0;
-    z-index: 45;
-    visibility: hidden;
-    transform: translateX(-100%);
-    transition: transform var(--motion-slow) var(--ease-drawer), visibility 0s var(--motion-slow);
-  }
-  .erp-sidebar[data-pinned="false"][data-peek="true"] {
-    visibility: visible;
-    transform: none;
-    transition-delay: 0s;
-    box-shadow: var(--shadow-popover);
-  }
-  .erp-sidebar[data-pinned="true"] { position: sticky; top: 0; z-index: 20; }
-  /* Невидимая «горячая зона» у левого края экрана. */
-  .erp-edge { position: fixed; top: 0; bottom: 0; left: 0; z-index: 44; width: 12px; }
+/* Телефон: полное меню — выдвижной ящик. Широкий экран: ящика нет, его заменяют колонка .erp-rail и вкладки. */
+.erp-sidebar {
+  visibility: hidden;
+  transform: translateX(-100%);
+  transition: transform var(--motion-slow) var(--ease-drawer), visibility 0s var(--motion-slow);
 }
-.erp-edge { display: none; }
+.erp-sidebar[data-open="true"] { visibility: visible; transform: none; transition-delay: 0s; }
+.erp-sidebar .erp-nav-link { height: 44px; }
+.erp-sidebar button[aria-expanded] { min-height: 44px; }
 @media (min-width: 768px) {
-  .erp-edge { display: block; }
+  .erp-sidebar, .erp-backdrop { display: none; }
 }
-@media (max-width: 767px) {
-  .erp-sidebar {
-    visibility: hidden;
-    transform: translateX(-100%);
-    transition: transform var(--motion-slow) var(--ease-drawer), visibility 0s var(--motion-slow);
+
+/* Левая колонка: семь входов вместо тридцати пунктов. Всегда на виду, ничего не выезжает и не прячется. */
+.erp-rail { display: none; }
+@media (min-width: 768px) {
+  .erp-rail {
+    position: sticky;
+    top: 56px;
+    z-index: 10;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    align-self: flex-start;
+    gap: 2px;
+    width: 76px;
+    height: calc(100dvh - 56px);
+    padding: 12px 6px;
+    overflow-y: auto;
+    scrollbar-width: none;
+    border-right: 1px solid var(--color-line);
+    background: var(--color-canvas);
   }
-  .erp-sidebar[data-open="true"] { visibility: visible; transform: none; transition-delay: 0s; }
-  .erp-sidebar .erp-nav-link { height: 44px; }
-  .erp-sidebar button[aria-expanded] { min-height: 44px; }
+  .erp-rail::-webkit-scrollbar { display: none; }
+}
+.erp-rail-link {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  width: 100%;
+  padding: 10px 2px 9px;
+  border-radius: 2px;
+  color: var(--color-secondary);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.15;
+  text-align: center;
+  isolation: isolate;
+}
+.erp-rail-link::before {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--c-paper-3);
+  content: "";
+  opacity: 0;
+  transition: opacity var(--motion-fast) var(--ease-out);
+}
+.erp-rail-link svg { color: var(--color-muted); transition: color var(--motion-fast) var(--ease-out); }
+@media (hover: hover) {
+  .erp-rail-link:hover { color: var(--color-ink); }
+  .erp-rail-link:hover::before { opacity: 0.7; }
+  .erp-rail-link:hover svg { color: var(--color-secondary); }
+}
+.erp-rail-link[aria-current] { color: var(--c-ink); }
+.erp-rail-link[aria-current]::before { opacity: 1; }
+.erp-rail-link[aria-current] svg { color: var(--c-accent); }
+
+/* Подразделы выбранного входа — вкладки над страницей; справа — сворачивание итогов. */
+.erp-subbar {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  padding-inline: 16px;
+  border-bottom: 1px solid var(--color-line);
+}
+@media (min-width: 768px) {
+  .erp-subbar { padding-inline: 32px; }
+}
+.erp-tabs {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  margin-left: -12px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.erp-tabs::-webkit-scrollbar { display: none; }
+.erp-tab {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 6px;
+  height: 44px;
+  padding-inline: 12px;
+  color: var(--color-secondary);
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  transition: color var(--motion-fast) var(--ease-out);
+}
+.erp-tab::after {
+  position: absolute;
+  right: 12px;
+  bottom: 0;
+  left: 12px;
+  height: 2px;
+  background: transparent;
+  content: "";
+}
+@media (hover: hover) {
+  .erp-tab:hover { color: var(--color-ink); }
+}
+.erp-tab[aria-current="page"] { color: var(--c-ink); }
+.erp-tab[aria-current="page"]::after { background: var(--c-ink); }
+.erp-stats-toggle {
+  flex-shrink: 0;
+  align-self: center;
+  height: 28px;
+  padding-inline: 8px;
+  border-radius: 2px;
+  color: var(--color-muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+@media (hover: hover) {
+  .erp-stats-toggle:hover { background: var(--c-paper-3); color: var(--color-ink); }
+}
+
+/* Итоги раздела: одна тихая строка под вкладками, а не набор плашек в шапке. */
+.erp-stats {
+  display: flex;
+  align-items: center;
+  gap: 4px 28px;
+  padding: 9px 16px;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--color-line);
+}
+@media (min-width: 768px) {
+  .erp-stats { padding-inline: 32px; }
+}
+
+/* Строка поиска в шапке: открывает палитру Ctrl+K. */
+.erp-search {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 44px;
+  height: 44px;
+  border-radius: 2px;
+  color: var(--color-secondary);
+  font-size: 13px;
+  transition: background-color var(--motion-fast) var(--ease-out);
+}
+.erp-search-text, .erp-search-kbd { display: none; }
+@media (hover: hover) {
+  .erp-search:hover { background: var(--c-paper-3); color: var(--color-ink); }
+}
+@media (min-width: 768px) {
+  .erp-search { width: 32px; height: 32px; }
+}
+@media (min-width: 1024px) {
+  .erp-search {
+    justify-content: flex-start;
+    width: 18rem;
+    height: 36px;
+    padding-inline: 12px;
+    border: 1px solid var(--c-field);
+    background: var(--c-paper-2);
+    color: var(--color-muted);
+  }
+  .erp-search:hover { border-color: var(--color-secondary); }
+  .erp-search-text { display: inline; flex: 1; text-align: left; }
+  .erp-search-kbd {
+    display: inline;
+    padding: 1px 6px;
+    border: 1px solid var(--c-rule-2);
+    border-radius: 2px;
+    color: var(--color-muted);
+    font-family: var(--font-num);
+    font-size: 11px;
+  }
 }
 
 /* Полоса итогов в шапке: показатели раздела прокручиваются вбок, скроллбар не мешает. */

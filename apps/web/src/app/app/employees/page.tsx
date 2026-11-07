@@ -102,9 +102,6 @@ export default function EmployeesPage() {
     <>
       <PageHeader
         title="Сотрудники"
-        description={
-          live && can.edit ? "Штат, должности и оклады. Клик по строке открывает карточку для правки." : "Штат, должности и оклады."
-        }
         actions={
           can.create ? (
             <Button variant="primary" onClick={() => setCreating(true)}>
@@ -113,14 +110,10 @@ export default function EmployeesPage() {
           ) : null
         }
       />
-      <KpiGrid
-        items={[
-          { label: "Всего", value: String(rows.length) },
-          { label: "Работают", value: String(active) },
-          { label: "Фонд окладов", value: formatMoney(sum2(rows.map((row) => row.salaryTjs)), "TJS") },
-        ]}
-      />
+      <KpiGrid items={[{ label: "Фонд окладов", value: formatMoney(sum2(rows.map((row) => row.salaryTjs)), "TJS") }]} />
       <Tabs
+        variant="segmented"
+        label="Статус сотрудника"
         tabs={[
           { id: "active", label: "Работают", count: active },
           { id: "fired", label: "Уволены", count: rows.length - active },
@@ -130,6 +123,7 @@ export default function EmployeesPage() {
         onChange={setTab}
       />
       <DataTable
+        compactTools
         initialQuery={findTerm}
         rowMatches={textMatches}
         exportName={can.export ? "employees" : undefined}

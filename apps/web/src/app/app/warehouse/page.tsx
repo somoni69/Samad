@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { formatMoney, formatQty, mul2, projectById, stockValue, toCsv, type DemoState } from "@wedom/shared";
-import { Button, DataTable, FilterBar, Modal, NumberField, PageHeader, SelectField, TextField, type DataColumn } from "@wedom/ui";
+import { Button, DataTable, Modal, NumberField, PageHeader, SelectField, TextField, type DataColumn } from "@wedom/ui";
 import { useCan } from "@/lib/permissions";
 import { useFindTerm } from "@/lib/find-param";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
@@ -165,24 +165,19 @@ export default function WarehousePage() {
     <>
       <PageHeader
         title="Склад"
-        description="Остатки по объектам. Сумма считается как количество на среднюю цену. Клик по строке открывает позицию для правки."
         actions={
-          <div className="flex flex-wrap gap-2">
-            <Button variant="secondary" onClick={exportCsv}>
-              CSV
+          can.create ? (
+            <Button variant="primary" onClick={() => setCreating(true)}>
+              + Позиция
             </Button>
-            {can.create ? (
-              <Button variant="primary" onClick={() => setCreating(true)}>
-                + Позиция
-              </Button>
-            ) : null}
-          </div>
+          ) : null
         }
       />
-      <FilterBar>
-        <TextField label="Поиск" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Материал или ЖК" className="w-72" autoComplete="off" />
-      </FilterBar>
+      <div className="mb-4">
+        <TextField label="Поиск" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Материал или ЖК" className="w-full md:w-80" autoComplete="off" />
+      </div>
       <DataTable
+        moreItems={[{ label: "Скачать CSV", onSelect: exportCsv }]}
         search={false}
         rows={rows}
         columns={columns}

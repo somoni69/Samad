@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import type { SmsTemplate } from "@wedom/shared";
-import { Button, DataTable, KpiGrid, Modal, PageHeader, Panel, SelectField, TextArea, TextField, type DataColumn } from "@wedom/ui";
+import { Button, DataTable, Modal, PageHeader, Panel, SelectField, TextArea, TextField, type DataColumn } from "@wedom/ui";
 import { apiDelete, apiPatch, reasonOf } from "@/lib/api-client";
 import { refreshDomains } from "@/lib/api-sync";
 import { useDataMode } from "@/lib/data-mode";
@@ -63,7 +63,6 @@ export default function SmsPage() {
     <>
       <PageHeader
         title="SMS шаблоны"
-        description={live && can.edit ? "Тексты для SMS и WhatsApp. Клик по строке открывает шаблон для правки." : "Тексты для SMS и WhatsApp."}
         actions={
           can.create ? (
             <Button variant="primary" onClick={() => setCreating(true)}>
@@ -72,7 +71,6 @@ export default function SmsPage() {
           ) : null
         }
       />
-      <KpiGrid items={[{ label: "Шаблоны", value: String(rows.length) }]} />
       <Panel className="mb-3 px-3 py-2 text-[13px] text-secondary">
         Переменные{" "}
         {VARIABLES.map((token) => (
@@ -82,6 +80,7 @@ export default function SmsPage() {
         ))}
       </Panel>
       <DataTable
+        compactTools
         exportName={can.export ? "sms" : undefined}
         rows={rows}
         columns={COLUMNS}

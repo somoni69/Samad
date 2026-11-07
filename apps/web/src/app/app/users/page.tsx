@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { MIN_PASSWORD, MODULES, NAV_GROUPS, employeeById, ROLE_LABEL, telHref, type Role } from "@wedom/shared";
-import { Badge, Button, Checkbox, DataTable, KpiGrid, Modal, PageHeader, Panel, SelectField, Tabs, TextField, type DataColumn } from "@wedom/ui";
+import { Badge, Button, Checkbox, DataTable, Modal, PageHeader, Panel, SelectField, Tabs, TextField, type DataColumn } from "@wedom/ui";
 import { ACTIONS, cellOf, usePermissions, type ActionId, type PermissionMatrix } from "@/lib/permissions";
 import { apiDelete, apiInviteUser, apiPatch, apiPost, reasonOf } from "@/lib/api-client";
 import { refreshDomains, refreshPermissions } from "@/lib/api-sync";
@@ -140,11 +140,6 @@ export default function UsersPage() {
     <>
       <PageHeader
         title="Пользователи и роли"
-        description={
-          live && mayEdit
-            ? "Сотрудники, у которых есть вход в систему, и их роли. Клик по строке открывает учётную запись."
-            : "Сотрудники, у которых есть вход в систему, и их роли."
-        }
         actions={
           perms.can(state.role, "users", "create") ? (
             <Button variant="primary" onClick={() => setCreating(true)}>
@@ -155,8 +150,9 @@ export default function UsersPage() {
       />
       {allowed ? (
         <>
-          <KpiGrid items={[{ label: "Пользователи", value: String(rows.length) }, { label: "Активные", value: String(rows.filter((row) => row.active).length) }]} />
           <Tabs
+            variant="segmented"
+            label="Раздел пользователей"
             tabs={[
               { id: "staff", label: "Сотрудники", count: rows.length },
               { id: "matrix", label: "Права ролей (меню)", count: ROLES.length },
@@ -179,6 +175,7 @@ export default function UsersPage() {
                 </p>
               ) : null}
               <DataTable
+                compactTools
                 exportName="users"
                 rows={rows}
                 columns={columns}

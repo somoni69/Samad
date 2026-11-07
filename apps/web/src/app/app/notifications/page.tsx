@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { formatDateTime, moduleByKey, type AppNotification } from "@wedom/shared";
-import { Badge, Button, DataTable, KpiGrid, PageHeader, Tabs, type DataColumn } from "@wedom/ui";
+import { Badge, Button, DataTable, PageHeader, Tabs, type DataColumn } from "@wedom/ui";
 import { run } from "@/lib/action-feedback";
 import { useAppHref } from "@/lib/data-mode";
 import { useJumpApply } from "@/lib/find-param";
@@ -133,7 +133,6 @@ export default function NotificationsPage() {
     <>
       <PageHeader
         title="Уведомления"
-        description="События правил, задачи и операционные сообщения."
         actions={
           can.edit ? (
             <>
@@ -160,16 +159,17 @@ export default function NotificationsPage() {
           ) : null
         }
       />
-      <KpiGrid
-        items={[
-          { label: "Всего", value: String(state.notifications.length) },
-          { label: "Непрочитанные", value: String(unread) },
-          { label: "Критические", value: String(critical) },
-          { label: "Задачи", value: String(tasks) },
-        ]}
+      <Tabs
+        variant="segmented"
+        label="Фильтр уведомлений"
+        tabs={FILTERS.map((item) => ({
+          ...item,
+          count: item.id === "all" ? state.notifications.length : item.id === "unread" ? unread : item.id === "critical" ? critical : tasks,
+        }))}
+        value={filter}
+        onChange={(id) => setFilter(id as FilterId)}
       />
-      <Tabs tabs={FILTERS} value={filter} onChange={(id) => setFilter(id as FilterId)} />
-      <DataTable initialQuery={query} exportName={can.export ? "notifications" : undefined} rows={rows} columns={columns} getRowId={(row) => row.id} empty="Нет уведомлений" />
+      <DataTable compactTools initialQuery={query} exportName={can.export ? "notifications" : undefined} rows={rows} columns={columns} getRowId={(row) => row.id} empty="Нет уведомлений" />
     </>
   );
 }

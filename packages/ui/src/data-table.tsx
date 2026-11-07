@@ -4,6 +4,7 @@ import { isValidElement, useEffect, useId, useMemo, useRef, useState, type React
 import { flexRender, getCoreRowModel, getSortedRowModel, useReactTable, type ColumnDef, type SortingState } from "@tanstack/react-table";
 import { cn } from "./cn";
 import { Checkbox } from "./checkbox";
+import { ActionMenu, type MenuItem } from "./menu";
 import { Select } from "./select";
 
 /** Подстрока — прежнее поведение таблицы, ничего кроме неё экранам не обещается. */
@@ -70,6 +71,8 @@ export function DataTable<T>({
   exportName,
   pageSize: initialPageSize = 50,
   toolbar,
+  compactTools = false,
+  moreItems,
 }: {
   rows: T[];
   columns: DataColumn<T>[];
@@ -90,6 +93,10 @@ export function DataTable<T>({
   pageSize?: number;
   /** Extra controls rendered on the left of the table toolbar. */
   toolbar?: ReactNode;
+  /** Панель тише: «Скрыть итоги», «Excel» и «Печать» уходят под «Ещё», на виду остаются поиск и колонки. */
+  compactTools?: boolean;
+  /** Свои пункты («Печать», «CSV») в меню «Ещё»; наличие пунктов само включает компактную панель. */
+  moreItems?: MenuItem[];
 }) {
   const [sorting, setSorting] = useState<SortingState>([]);
   const [query, setQuery] = useState(initialQuery ?? "");
@@ -231,7 +238,13 @@ export function DataTable<T>({
   }
 
   const hasFooter = shown.some((column) => column.footer);
-  const hasTools = showSearch || showPicker || exportName || toolbar || hasFooter;
+  const compact = compactTools || Boolean(moreItems?.length);
+  const moreTools: MenuItem[] = [
+    ...(hasFooter ? [{ label: totals ? "Скрыть итоги" : "Показать итоги", onSelect: () => setTotals((value) => !value) }] : []),
+    ...(exportName ? [{ label: "Скачать Excel", onSelect: exportExcel }, { label: "Печать", onSelect: () => setPrinting(true) }] : []),
+    ...(moreItems ?? []),
+  ];
+  const hasTools = showSearch || showPicker || exportName || toolbar || hasFooter || Boolean(moreItems?.length);
   const showPagination = model.length > 10 || Boolean(needle) || filtered.length !== rows.length;
 
   return (
@@ -264,7 +277,7 @@ export function DataTable<T>({
             </div>
           ) : null}
           <div className="relative ml-auto flex flex-wrap items-center gap-2">
-            {hasFooter ? (
+            {hasFooter && !compact ? (
               <button type="button" className={toolButton} aria-pressed={totals} onClick={() => setTotals((value) => !value)}>
                 {totals ? "Скрыть итоги" : "Показать итоги"}
               </button>
@@ -314,7 +327,7 @@ export function DataTable<T>({
                 ) : null}
               </div>
             ) : null}
-            {exportName ? (
+            {exportName && !compact ? (
               <>
                 <button type="button" className={toolButton} onClick={exportExcel}>
                   Excel
@@ -324,6 +337,7 @@ export function DataTable<T>({
                 </button>
               </>
             ) : null}
+            {compact ? <ActionMenu items={moreTools} className="h-11 px-3 text-[12px] text-secondary md:h-8" /> : null}
           </div>
         </div>
       ) : null}

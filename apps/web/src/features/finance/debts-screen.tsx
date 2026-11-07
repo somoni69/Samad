@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { debtRows, formatDate, formatMoney, sum2, type DebtRow } from "@wedom/shared";
-import { Badge, Button, DataTable, FilterBar, KpiGrid, Modal, NumberField, PageHeader, PeriodFilter, SelectField, Tabs, TextField, type DataColumn } from "@wedom/ui";
+import { Badge, Button, DataTable, Filters, Modal, NumberField, PageHeader, PeriodFilter, SelectField, Tabs, TextField, type DataColumn } from "@wedom/ui";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
 import { formatStatAmount, formatStatInt, usePublishHeaderStats } from "@/lib/header-stats";
 import { useCan } from "@/lib/permissions";
@@ -52,12 +52,6 @@ export function DebtsScreen() {
     ],
     "debts",
   );
-  const kpi = (["USD", "TJS"] as const)
-    .filter((currency) => rows.some((row) => row.currency === currency))
-    .map((currency) => ({
-      label: `Остаток, ${currency}`,
-      value: formatMoney(sum2(rows.filter((row) => row.currency === currency).map((row) => row.remaining)), currency),
-    }));
   const actions = useDemoActions();
   const canPay = useCan("income").create;
   const [payTarget, setPayTarget] = useState<DebtRow | null>(null);
@@ -233,13 +227,10 @@ export function DebtsScreen() {
 
   return (
     <>
-      <PageHeader
-        title="Дебиторка"
-        description="Долги дольщиков и поставщиков. Срок — ближайший просроченный или следующий взнос, у поставщиков — дата накладной. К оплате — сумма просрочки, иначе ближайший взнос или остаток."
-        actions={<Button onClick={exportCsv}>CSV</Button>}
-      />
-      {rows.length > 0 ? <KpiGrid items={[...kpi, { label: "Просрочено", value: formatCount(overdue), hint: "строк" }]} /> : null}
+      <PageHeader title="Дебиторка" />
       <Tabs
+        variant="segmented"
+        label="Статус долга"
         tabs={[
           { id: "all", label: "Все", count: allRows.length },
           { id: "overdue", label: "Просрочены", count: allRows.filter((row) => row.status === "overdue").length },
@@ -248,9 +239,16 @@ export function DebtsScreen() {
         value={status}
         onChange={(id) => setStatus(id as "all" | DebtRow["status"])}
       />
-      <FilterBar>
+      <Filters
+        activeCount={(range.from || range.to ? 1 : 0) + (kind !== "all" ? 1 : 0) + (project !== "all" ? 1 : 0)}
+        onReset={() => {
+          setRange({ from: "", to: "" });
+          setKind("all");
+          setProject("all");
+        }}
+      >
         <PeriodFilter today={state.today} from={range.from} to={range.to} onChange={setRange} />
-        <SelectField label="Тип" className="w-44" value={kind} onChange={(event) => setKind(event.currentTarget.value)}>
+        <SelectField label="Тип" className="w-full md:w-44" value={kind} onChange={(event) => setKind(event.currentTarget.value)}>
           <option value="all">Все типы</option>
           {kindOptions.map((item) => (
             <option key={item} value={item}>
@@ -258,7 +256,7 @@ export function DebtsScreen() {
             </option>
           ))}
         </SelectField>
-        <SelectField label="ЖК" className="w-52" value={project} onChange={(event) => setProject(event.currentTarget.value)}>
+        <SelectField label="ЖК" className="w-full md:w-52" value={project} onChange={(event) => setProject(event.currentTarget.value)}>
           <option value="all">Все ЖК</option>
           {projects.map((name) => (
             <option key={name} value={name}>
@@ -266,8 +264,8 @@ export function DebtsScreen() {
             </option>
           ))}
         </SelectField>
-      </FilterBar>
-      <DataTable rows={rows} columns={columns} getRowId={(row) => row.id} empty="Нет долгов" />
+      </Filters>
+      <DataTable moreItems={[{ label: "Скачать CSV", onSelect: exportCsv }]} rows={rows} columns={columns} getRowId={(row) => row.id} empty="Нет долгов" />
 
       <Modal
         open={Boolean(payTarget)}

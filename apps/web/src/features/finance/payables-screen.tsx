@@ -238,11 +238,7 @@ export function PayablesScreen() {
 
   return (
     <>
-      <PageHeader
-        title="Кредиторка"
-        description="Накладные поставщиков «в долг». Проведённые оплаты уменьшают долг от старших накладных в той же валюте."
-        actions={<Button onClick={exportCsv}>CSV</Button>}
-      />
+      <PageHeader title="Кредиторка" />
       <div className="mb-3 flex flex-wrap items-center gap-1" role="group" aria-label="Месяц">
         <Button variant="secondary" className="min-w-11" aria-label="Предыдущий месяц" onClick={() => setMonth(shiftMonth(actMonth, -1))}>
           ‹
@@ -267,6 +263,7 @@ export function PayablesScreen() {
         </p>
       ) : null}
       <DataTable
+        moreItems={[{ label: "Скачать CSV", onSelect: exportCsv }]}
         rows={rows}
         columns={columns}
         getRowId={(row) => row.id}

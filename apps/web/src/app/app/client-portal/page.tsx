@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import { clientById, duplicatePhones, formatDateTime } from "@wedom/shared";
-import { Badge, Button, DataTable, KpiGrid, Modal, PageHeader, Panel, TextField, type DataColumn } from "@wedom/ui";
+import { Badge, Button, DataTable, Modal, PageHeader, Panel, TextField, type DataColumn } from "@wedom/ui";
 import { run } from "@/lib/action-feedback";
 import { useCan } from "@/lib/permissions";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
@@ -176,17 +176,7 @@ export default function ClientPortalPage() {
 
   return (
     <div>
-      <PageHeader
-        title="Кабинет клиента"
-        description="Покупатель входит по телефону и одноразовому коду, который офис выпускает в этой таблице. Код действует до следующего выпуска или закрытия доступа."
-      />
-      <KpiGrid
-        items={[
-          { label: "Кабинеты открыты", value: String(state.clients.filter((client) => client.portalActive).length) },
-          { label: "Сессии", value: String(sessions.length) },
-          { label: "Дубли телефонов", value: String(duplicates.length) },
-        ]}
-      />
+      <PageHeader title="Кабинет клиента" />
       <div className="mb-4 grid gap-3 lg:grid-cols-[220px_minmax(0,1fr)]">
         <Panel className="flex items-center justify-center p-4">
           <QRCodeSVG value={portalUrl} size={168} marginSize={4} bgColor="#FFFFFF" fgColor="#111315" level="M" title="QR кабинета покупателя" />
@@ -204,7 +194,9 @@ export default function ClientPortalPage() {
           </div>
         </Panel>
       </div>
-      <h2 className="mb-2 text-[15px] font-semibold text-ink">Доступ покупателей</h2>
+      <h2 className="mb-2 text-[15px] font-semibold text-ink">
+        Доступ покупателей <span className="num ml-1 text-[12px] font-normal text-muted">открыт у {state.clients.filter((client) => client.portalActive).length}</span>
+      </h2>
       <div className="mb-2 max-w-xs">
         <TextField
           label="Поиск по имени или телефону"
@@ -219,9 +211,13 @@ export default function ClientPortalPage() {
         </p>
       ) : null}
       <DataTable rows={buyers} columns={buyerColumns} getRowId={(row) => row.id} empty="Покупатели не найдены" />
-      <h2 className="mb-2 mt-4 text-[15px] font-semibold text-ink">Дубли телефонов</h2>
+      <h2 className="mb-2 mt-4 text-[15px] font-semibold text-ink">
+        Дубли телефонов <span className="num ml-1 text-[12px] font-normal text-muted">{duplicates.length}</span>
+      </h2>
       <DataTable rows={duplicates} columns={duplicateColumns} getRowId={(row) => row.phone} empty="Дублей нет" />
-      <h2 className="mb-2 mt-4 text-[15px] font-semibold text-ink">Сессии кабинета</h2>
+      <h2 className="mb-2 mt-4 text-[15px] font-semibold text-ink">
+        Сессии кабинета <span className="num ml-1 text-[12px] font-normal text-muted">{sessions.length}</span>
+      </h2>
       <DataTable rows={sessions} columns={sessionColumns} getRowId={(row) => row.clientId} empty="Нет активных сессий" />
       <Modal
         open={access !== null}

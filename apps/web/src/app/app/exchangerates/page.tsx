@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { currentRate, formatDateTime, formatRate, type ExchangeRate } from "@wedom/shared";
-import { Button, DataTable, FilterBar, KpiGrid, Modal, NumberField, PageHeader, PeriodFilter, Tabs, type DataColumn } from "@wedom/ui";
+import { Button, DataTable, Filters, KpiGrid, Modal, NumberField, PageHeader, PeriodFilter, Tabs, type DataColumn } from "@wedom/ui";
 import { parseDecimal } from "@/features/directories/parse";
 import { apiDelete, apiPatch, reasonOf } from "@/lib/api-client";
 import { refreshDomains } from "@/lib/api-sync";
@@ -71,11 +71,6 @@ export default function ExchangeRatesPage() {
     <>
       <PageHeader
         title="Курс валют"
-        description={
-          live && can.edit
-            ? "Новый курс применяется только к новым операциям. Клик по строке открывает запись для правки."
-            : "Новый курс применяется только к новым операциям."
-        }
         actions={
           can.create ? (
             <Button variant="primary" onClick={() => setCreating(true)}>
@@ -88,10 +83,11 @@ export default function ExchangeRatesPage() {
         items={[
           { label: "Покупка USD→TJS", value: latest ? formatRate(latest.buyUsdToTjs) : "—" },
           { label: "Продажа TJS→USD", value: latest ? formatRate(latest.sellTjsToUsd) : "—" },
-          { label: "Записей", value: String(numbered.length) },
         ]}
       />
       <Tabs
+        variant="segmented"
+        label="Вид курсов"
         tabs={[
           { id: "all", label: "Все", count: inPeriod.length },
           { id: "current", label: "Действующий", count: inPeriod.filter((row) => row.id === latest?.id).length },
@@ -100,10 +96,11 @@ export default function ExchangeRatesPage() {
         value={tab}
         onChange={setTab}
       />
-      <FilterBar>
+      <Filters activeCount={range.from || range.to ? 1 : 0} onReset={() => setRange({ from: "", to: "" })}>
         <PeriodFilter today={state.today} from={range.from} to={range.to} onChange={setRange} />
-      </FilterBar>
+      </Filters>
       <DataTable
+        compactTools
         exportName={can.export ? "exchangerates" : undefined}
         rows={rows}
         columns={COLUMNS}

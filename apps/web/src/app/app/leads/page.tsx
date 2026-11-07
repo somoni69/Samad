@@ -1,7 +1,5 @@
 "use client";
 
-import Link from "next/link";
-import { usePathname } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Building2, CalendarDays, MessageCircle, Pencil, Phone, Trash2, User } from "lucide-react";
 import {
@@ -18,7 +16,7 @@ import {
   type LeadSource,
   type LeadStage,
 } from "@wedom/shared";
-import { Button, DataTable, FilterBar, KpiGrid, Modal, NumberField, PageHeader, Panel, Select, SelectField, Switch, Tabs, TextArea, TextField, type DataColumn } from "@wedom/ui";
+import { Button, DataTable, Modal, NumberField, PageHeader, Panel, Select, SelectField, Switch, Tabs, TextArea, TextField, type DataColumn } from "@wedom/ui";
 import { run } from "@/lib/action-feedback";
 import { addLeadContactNote } from "@/lib/api-sync";
 import { useDataMode } from "@/lib/data-mode";
@@ -39,8 +37,6 @@ export default function LeadsPage() {
   const actions = useDemoActions();
   const live = useDataMode() === "live";
   const can = useCan("leads");
-  const pathname = usePathname();
-  const base = pathname.startsWith("/crm") ? "/crm" : pathname.startsWith("/demo") ? "/demo" : "/app";
   const [tab, setTab] = useState("funnel");
   const [filter, setFilter] = useState<LeadFilter>("all");
   const [open, setOpen] = useState(false);
@@ -56,7 +52,6 @@ export default function LeadsPage() {
   }, [findTerm]);
   const [dragId, setDragId] = useState<string | null>(null);
   const [overStage, setOverStage] = useState<LeadStage | null>(null);
-  const waiting = state.leads.filter((lead) => lead.waiting).length;
   const reminders = state.leads.filter((lead) => lead.nextFollowupAt).length;
   const mineId = state.users.find((user) => user.id === state.sessionUserId)?.employeeId ?? "";
   const needle = query.trim();
@@ -90,11 +85,11 @@ export default function LeadsPage() {
     "leads",
   );
 
+  // «Клиенты» здесь не нужны: это отдельный раздел, он уже стоит вкладкой над страницей.
   const tabs = [
     ...(live ? [{ id: "summary", label: "Сводка" }] : []),
-    { id: "funnel", label: "Воронка" },
-    { id: "clients", label: "Клиенты" },
-    { id: "reminders", label: "Напоминания" },
+    { id: "funnel", label: "Воронка", count: state.leads.length },
+    { id: "reminders", label: "Напоминания", count: reminders },
     { id: "campaigns", label: "Рассылки" },
     { id: "links", label: "Ссылки" },
   ];
@@ -103,7 +98,6 @@ export default function LeadsPage() {
     <div>
       <PageHeader
         title="Лиды"
-        description="Воронка от новой заявки до договора. Напоминания — лиды с датой следующего контакта."
         actions={
           can.create ? (
             <Button
@@ -118,15 +112,7 @@ export default function LeadsPage() {
           ) : null
         }
       />
-      <KpiGrid
-        items={[
-          { label: "Лиды", value: String(state.leads.length) },
-          { label: "Ждут ответа", value: String(waiting) },
-          ...(live ? [{ label: "Просрочено", value: String(state.leads.filter((lead) => isOverdue(lead, state.today)).length) }] : []),
-          { label: "Напоминания", value: String(reminders) },
-        ]}
-      />
-      <Tabs tabs={tabs} value={tab} onChange={setTab} />
+      <Tabs variant="segmented" label="Вид" tabs={tabs} value={tab} onChange={setTab} />
       {tab === "summary" ? (
         <LeadSummary
           onShowOverdue={() => {
@@ -139,23 +125,9 @@ export default function LeadsPage() {
         <CampaignsPanel />
       ) : tab === "links" ? (
         <LinksPanel />
-      ) : tab === "clients" ? (
-        <Panel className="p-4">
-          <p className="max-w-xl text-[13px] leading-5 text-secondary">
-            Карточки покупателей с паспортом, ИНН и адресом ведутся отдельным журналом.
-          </p>
-          <Link
-            href={`${base}/clients`}
-            className="mt-3 inline-flex h-8 items-center bg-navy px-3 text-[13px] font-medium text-on-navy"
-            style={{ borderRadius: 2 }}
-          >
-            Открыть клиентов
-          </Link>
-          <p className="num mt-3 text-[13px] text-ink">{state.clients.length} карточек</p>
-        </Panel>
       ) : (
         <>
-          <FilterBar>
+          <div className="mb-4 flex flex-wrap items-center gap-2">
             <FilterButton active={filter === "all"} onClick={() => setFilter("all")}>
               Все {countOf("all")}
             </FilterButton>
@@ -173,8 +145,8 @@ export default function LeadsPage() {
             <FilterButton active={filter === "today"} onClick={() => setFilter("today")}>
               Задачи на сегодня {countOf("today")}
             </FilterButton>
-            <TextField className="ml-auto w-full sm:w-72" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Поиск по всем лидам: имя, номер" aria-label="Поиск по лидам" />
-          </FilterBar>
+            <TextField className="w-full md:ml-auto md:w-72" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Поиск: имя, номер" aria-label="Поиск по лидам" />
+          </div>
           {tab === "funnel" ? (
             <div className="overflow-x-auto">
               <div className="grid gap-2" style={{ gridTemplateColumns: LEAD_STAGES.map((stage) => (collapsed.includes(stage) ? "44px" : "minmax(216px, 1fr)")).join(" "), minWidth: 216 * (LEAD_STAGES.length - collapsed.length) + 44 * collapsed.length }}>

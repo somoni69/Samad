@@ -2,7 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import type { CashCategory } from "@wedom/shared";
-import { Button, DataTable, KpiGrid, Modal, PageHeader, SelectField, Tabs, TextField, type DataColumn } from "@wedom/ui";
+import { Button, DataTable, Modal, PageHeader, SelectField, Tabs, TextField, type DataColumn } from "@wedom/ui";
 import { apiDelete, apiPatch, reasonOf } from "@/lib/api-client";
 import { refreshDomains } from "@/lib/api-sync";
 import { useDataMode } from "@/lib/data-mode";
@@ -56,7 +56,6 @@ export default function CategoriesPage() {
     <>
       <PageHeader
         title="Категории"
-        description={live && can.edit ? "Статьи прихода и расхода. Клик по строке открывает статью для правки." : "Статьи прихода и расхода."}
         actions={
           can.create ? (
             <Button variant="primary" onClick={() => setCreating(true)}>
@@ -65,21 +64,18 @@ export default function CategoriesPage() {
           ) : null
         }
       />
-      <KpiGrid
-        items={[
-          { label: "Приход", value: String(income) },
-          { label: "Расход", value: String(expense) },
-        ]}
-      />
       <Tabs
+        variant="segmented"
+        label="Вид статей"
         tabs={[
-          { id: "income", label: "Приход" },
-          { id: "expense", label: "Расход" },
+          { id: "income", label: "Приход", count: income },
+          { id: "expense", label: "Расход", count: expense },
         ]}
         value={kind}
         onChange={(id) => setKind(id as Kind)}
       />
       <DataTable
+        compactTools
         exportName={can.export ? "categories" : undefined}
         rows={rows}
         columns={COLUMNS}

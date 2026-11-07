@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { formatDateTime, type AuditEntry } from "@wedom/shared";
-import { Button, DataTable, FilterBar, PageHeader, Panel, SelectField, TextField, type DataColumn } from "@wedom/ui";
+import { DataTable, Filters, PageHeader, Panel, SelectField, TextField, type DataColumn } from "@wedom/ui";
 import { useCan } from "@/lib/permissions";
 import { useDemo } from "@/lib/use-demo";
 
@@ -127,8 +127,12 @@ export default function AuditPage() {
         title="Журнал действий"
         description="Кто, что и когда менял в данных компании: входы, правки документов и ликвидации."
       />
-      <FilterBar>
-        <SelectField label="Кто" value={actor} onChange={(event) => setActor(event.target.value)} className="min-w-44">
+      <Filters
+        activeCount={(actor ? 1 : 0) + (action ? 1 : 0) + (period !== "week" ? 1 : 0)}
+        onReset={reset}
+        primary={<TextField className="w-full md:w-72" label="Поиск" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="объект, номер или детали" />}
+      >
+        <SelectField label="Кто" value={actor} onChange={(event) => setActor(event.target.value)} className="md:min-w-44">
           <option value="">Все</option>
           {actors.map((item) => (
             <option key={item} value={item}>
@@ -136,7 +140,7 @@ export default function AuditPage() {
             </option>
           ))}
         </SelectField>
-        <SelectField label="Действие" value={action} onChange={(event) => setAction(event.target.value)} className="min-w-44">
+        <SelectField label="Действие" value={action} onChange={(event) => setAction(event.target.value)} className="md:min-w-44">
           <option value="">Все</option>
           {actions.map((item) => (
             <option key={item} value={item}>
@@ -144,20 +148,14 @@ export default function AuditPage() {
             </option>
           ))}
         </SelectField>
-        <SelectField label="Период" value={period} onChange={(event) => setPeriod(event.target.value as Period)} className="min-w-36">
+        <SelectField label="Период" value={period} onChange={(event) => setPeriod(event.target.value as Period)} className="md:min-w-36">
           {PERIODS.map((item) => (
             <option key={item.id} value={item.id}>
               {item.label}
             </option>
           ))}
         </SelectField>
-        <TextField label="Поиск" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="объект, номер или детали" />
-        {filtered ? (
-          <Button variant="ghost" className="text-[12px] text-navy enabled:hover:bg-tint enabled:hover:text-navy-hover" onClick={reset}>
-            Сбросить фильтры
-          </Button>
-        ) : null}
-      </FilterBar>
+      </Filters>
       {rows.length === 0 ? (
         <Panel className="px-4 py-6 text-[13px] text-secondary">
           {entries.length === 0
@@ -166,6 +164,7 @@ export default function AuditPage() {
         </Panel>
       ) : (
         <DataTable
+          compactTools
           rows={rows}
           columns={COLUMNS}
           getRowId={(row) => row.id}

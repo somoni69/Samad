@@ -195,23 +195,16 @@ export default function AssetsPage() {
     <>
       <PageHeader
         title="Имущество"
-        description={
-          live && can.edit
-            ? "Карточки основных средств. Остаток — балансовая стоимость минус износ, в сомони. Клик по строке открывает карточку для правки."
-            : "Карточки основных средств. Остаток — балансовая стоимость минус износ, в сомони."
-        }
         actions={
-          <>
-            {can.create ? (
-              <Button variant="primary" onClick={() => setCreating(true)}>
-                + Имущество
-              </Button>
-            ) : null}
-            {can.export ? <Button onClick={exportCsv}>CSV</Button> : null}
-          </>
+          can.create ? (
+            <Button variant="primary" onClick={() => setCreating(true)}>
+              + Имущество
+            </Button>
+          ) : null
         }
       />
       <DataTable
+        moreItems={can.export ? [{ label: "Скачать CSV", onSelect: exportCsv }] : undefined}
         initialQuery={findTerm}
         rows={rows}
         columns={columns}

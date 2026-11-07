@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import { clientById, type UnitStatus } from "@wedom/shared";
-import { Button, FileField, FilterBar, KpiGrid, PageHeader, SelectField, STATUS_LABEL, Tabs, TextField } from "@wedom/ui";
+import { Button, FileField, KpiGrid, PageHeader, SelectField, STATUS_LABEL, Tabs, TextField } from "@wedom/ui";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
 import { formatStatInt, usePublishHeaderStats } from "@/lib/header-stats";
 import { useDataMode } from "@/lib/data-mode";
@@ -207,7 +207,6 @@ export default function ChessPage() {
     <div>
       <PageHeader
         title="Шахматка и фасад"
-        description="Сетка с этажами снизу вверх, фасад блока и показ без цен и долгов."
         actions={
           <Button variant="primary" onClick={() => setFull(true)}>
             Во весь экран
@@ -215,6 +214,8 @@ export default function ChessPage() {
         }
       />
       <Tabs
+        variant="segmented"
+        label="Вид шахматки"
         tabs={[
           { id: "grid", label: "Сетка" },
           { id: "facade", label: "Фасад" },
@@ -223,7 +224,8 @@ export default function ChessPage() {
         value={mode}
         onChange={setMode}
       />
-      <FilterBar>
+      {/* ЖК и блок определяют, что вообще показано, поэтому здесь поля всегда на виду, а не за кнопкой «Фильтры». */}
+      <div className="mb-4 flex flex-wrap items-end gap-3">
         <SelectField label="ЖК" value={project?.id ?? ""} onChange={(event) => pickProject(event.target.value)}>
           {state.projects.map((item) => (
             <option key={item.id} value={item.id}>
@@ -271,7 +273,7 @@ export default function ChessPage() {
             </Button>
           </label>
         ) : null}
-      </FilterBar>
+      </div>
 
       {mode === "plan" && block ? (
         <section className="border border-line bg-canvas p-3" style={{ borderRadius: 2 }}>

@@ -17,7 +17,7 @@ import {
   type DocStatus,
   type PaymentType,
 } from "@wedom/shared";
-import { Badge, Button, DataTable, FilterBar, KpiGrid, Modal, NumberField, PageHeader, PeriodFilter, SelectField, Tabs, TextField, type DataColumn } from "@wedom/ui";
+import { Badge, Button, DataTable, Filters, Modal, NumberField, PageHeader, PeriodFilter, SelectField, Tabs, TextField, type DataColumn } from "@wedom/ui";
 import { useCan } from "@/lib/permissions";
 import { useFindTerm } from "@/lib/find-param";
 import { formatStatAmount, formatStatInt, usePublishHeaderStats } from "@/lib/header-stats";
@@ -159,8 +159,6 @@ export default function IncomePage() {
     return filtered.map((row, index) => ({ ...row, n: index + 1 }));
   }, [journal, search, status, paymentType, range]);
 
-  const postedUsd = sum2(journal.filter((row) => row.status === "posted").map((row) => row.amountUsd));
-  const postedTjs = sum2(journal.filter((row) => row.status === "posted").map((row) => row.amountTjs));
   const liquidated = journal.filter((row) => row.status === "liquidated").length;
   // A liquidated payment moved no money, so it is never added to the register's totals, whatever tab is open.
   const filteredPosted = rows.filter((row) => row.status === "posted");
@@ -294,7 +292,6 @@ export default function IncomePage() {
     <div>
       <PageHeader
         title="Платежи"
-        description="Журнал оплат покупателей. Ликвидация списывает проведённую сумму и требует причину."
         actions={
           <>
             {can.create ? (
@@ -305,23 +302,28 @@ export default function IncomePage() {
             <Button variant="secondary" onClick={() => setOnlineOpen(true)}>
               Онлайн-оплаты · на разборе {onlineCount}
             </Button>
-            {can.export ? (
-              <Button variant="secondary" onClick={download}>
-                CSV
-              </Button>
-            ) : null}
           </>
         }
       />
-      <KpiGrid
-        items={[
-          { label: "Проведено, USD", value: formatMoney(postedUsd, "USD") },
-          { label: "Проведено, TJS", value: formatMoney(postedTjs, "TJS") },
-          { label: "Ликвидировано", value: String(liquidated) },
+      <Tabs
+        variant="segmented"
+        label="Статус платежа"
+        tabs={[
+          { id: "posted", label: "Успешные", count: journal.filter((row) => row.status === "posted").length },
+          { id: "liquidated", label: "Ликвидированные", count: liquidated },
+          { id: "", label: "Все", count: journal.length },
         ]}
+        value={status}
+        onChange={(id) => setStatus(id as "" | DocStatus)}
       />
-      <FilterBar>
-        <TextField className="w-64" label="Поиск" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="ФИО, помещение, назначение" />
+      <Filters
+        activeCount={(paymentType ? 1 : 0) + (range.from || range.to ? 1 : 0)}
+        onReset={() => {
+          setPaymentType("");
+          setRange({ from: "", to: "" });
+        }}
+        primary={<TextField className="w-full md:w-64" label="Поиск" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="ФИО, помещение, назначение" />}
+      >
         <SelectField label="Тип" value={paymentType} onChange={(event) => setPaymentType(event.target.value as "" | PaymentType)}>
           <option value="">Все</option>
           {(Object.keys(PAYMENT_LABEL) as PaymentType[]).map((item) => (
@@ -331,17 +333,8 @@ export default function IncomePage() {
           ))}
         </SelectField>
         <PeriodFilter today={state.today} from={range.from} to={range.to} onChange={setRange} />
-      </FilterBar>
-      <Tabs
-        tabs={[
-          { id: "posted", label: "Успешные", count: journal.filter((row) => row.status === "posted").length },
-          { id: "liquidated", label: "Ликвидированные", count: liquidated },
-          { id: "", label: "Все", count: journal.length },
-        ]}
-        value={status}
-        onChange={(id) => setStatus(id as "" | DocStatus)}
-      />
-      <DataTable search={false} rows={rows} columns={columns} getRowId={(row) => row.id} empty="Нет платежей" />
+      </Filters>
+      <DataTable search={false} moreItems={can.export ? [{ label: "Скачать CSV", onSelect: download }] : undefined} rows={rows} columns={columns} getRowId={(row) => row.id} empty="Нет платежей" />
       <OnlinePaymentsModal open={onlineOpen} onClose={() => setOnlineOpen(false)} />
       <Modal
         open={Boolean(target)}

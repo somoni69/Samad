@@ -15,10 +15,10 @@ import {
   type UnitCategory,
 } from "@wedom/shared";
 import {
+  ActionMenu,
   Badge,
   Button,
   DataTable,
-  FilterBar,
   KpiGrid,
   Modal,
   NumberField,
@@ -378,28 +378,19 @@ export default function ProjectsPage() {
     <>
       <PageHeader
         title="Проекты"
-        description={
-          live && can.edit
-            ? "Объект → блок с этажами → помещения. Этажность задаёт разметку фасада. Клик по помещению открывает его для правки."
-            : live
-              ? "Объект → блок с этажами → помещения. Этажность задаёт разметку фасада."
-              : "Жилые комплексы, блоки и помещения."
-        }
         actions={
           can.create ? (
             <>
-              <Button variant="secondary" onClick={() => setModal("project")}>
-                + Объект
-              </Button>
-              <Button variant="secondary" disabled={state.projects.length === 0} onClick={() => setModal("block")}>
-                + Блок
-              </Button>
-              <Button variant="secondary" disabled={state.blocks.length === 0} onClick={openImport}>
-                Импорт CSV
-              </Button>
               <Button variant="primary" disabled={state.blocks.length === 0} onClick={() => setModal("unit")}>
                 + Помещение
               </Button>
+              <ActionMenu
+                items={[
+                  { label: "Новый объект (ЖК)", onSelect: () => setModal("project") },
+                  { label: "Новый блок", onSelect: () => setModal("block"), disabled: state.projects.length === 0 },
+                  { label: "Импорт помещений из CSV", onSelect: openImport, disabled: state.blocks.length === 0 },
+                ]}
+              />
             </>
           ) : null
         }
@@ -412,10 +403,10 @@ export default function ProjectsPage() {
           { label: "Свободно", value: String(available) },
         ]}
       />
-      <FilterBar>
+      <div className="mb-4 flex flex-wrap items-end gap-3">
         <SelectField
           label="ЖК"
-          className="w-64"
+          className="w-full md:w-64"
           value={projectId}
           onChange={(event) => {
             const next = event.target.value;
@@ -434,7 +425,7 @@ export default function ProjectsPage() {
         </SelectField>
         <SelectField
           label="Блок"
-          className="w-64"
+          className="w-full md:w-64"
           value={blockId}
           onChange={(event) => {
             setBlockId(event.target.value);
@@ -449,7 +440,7 @@ export default function ProjectsPage() {
           ))}
         </SelectField>
         {importHint && !blockId ? <p className="w-full text-[12px] text-bad-ink">Выберите один блок в фильтре, затем импортируйте CSV.</p> : null}
-      </FilterBar>
+      </div>
       {visibleGroups.length === 0 ? (
         <div className="border border-line bg-surface px-3 py-8 text-center text-[13px] text-secondary" style={{ borderRadius: 2 }}>
           Нет объектов по фильтру

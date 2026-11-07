@@ -15,7 +15,7 @@ import {
   type Contract,
   type ContractFacts,
 } from "@wedom/shared";
-import { Badge, Button, DataTable, FilterBar, Modal, PageHeader, SelectField, Tabs, TextField, type BadgeTone, type DataColumn } from "@wedom/ui";
+import { Badge, Button, DataTable, Filters, Modal, PageHeader, SelectField, Tabs, TextField, type BadgeTone, type DataColumn } from "@wedom/ui";
 import { useCan } from "@/lib/permissions";
 import { useJumpApply } from "@/lib/find-param";
 import { formatStatAmount, formatStatInt, usePublishHeaderStats } from "@/lib/header-stats";
@@ -279,8 +279,10 @@ export default function ContractsPage() {
 
   return (
     <div>
-      <PageHeader title="Договоры" description="Сумма, выплаты и график. Строка открывает карточку договора." />
+      <PageHeader title="Договоры" />
       <Tabs
+        variant="segmented"
+        label="Статус договора"
         tabs={[
           { id: "all", label: "Все", count: count("all") },
           { id: "active", label: "В рассрочке", count: count("active") },
@@ -291,8 +293,16 @@ export default function ContractsPage() {
         value={tab}
         onChange={setTab}
       />
-      <FilterBar>
-        <TextField className="w-80" label="Поиск" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="ФИО, телефон, договор, помещение" />
+      <Filters
+        activeCount={(projectFilter ? 1 : 0) + (blockFilter ? 1 : 0) + (currency ? 1 : 0) + (manager ? 1 : 0)}
+        onReset={() => {
+          setProjectFilter("");
+          setBlockFilter("");
+          setCurrency("");
+          setManager("");
+        }}
+        primary={<TextField className="w-full md:w-80" label="Поиск" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="ФИО, телефон, договор, помещение" />}
+      >
         <SelectField
           label="ЖК"
           value={projectFilter}
@@ -333,8 +343,8 @@ export default function ContractsPage() {
             </option>
           ))}
         </SelectField>
-      </FilterBar>
-      <DataTable search={false} exportName={can.export ? "contracts" : undefined} rows={visibleRows} columns={columns} getRowId={(row) => row.id} empty="Нет договоров" onRowClick={(row) => setSelectedId(row.id)} />
+      </Filters>
+      <DataTable compactTools search={false} exportName={can.export ? "contracts" : undefined} rows={visibleRows} columns={columns} getRowId={(row) => row.id} empty="Нет договоров" onRowClick={(row) => setSelectedId(row.id)} />
       <Modal
         open={Boolean(noteFor)}
         title={noteFor ? `Заметка по договору ${noteFor.contract.number}` : ""}

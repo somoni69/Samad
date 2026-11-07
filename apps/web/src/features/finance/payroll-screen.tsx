@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { formatMoney, payrollNet, sum2, type PayrollRow } from "@wedom/shared";
-import { Badge, Button, DataTable, FilterBar, Modal, NumberField, PageHeader, PeriodFilter, SelectField, Tabs, TextField, type DataColumn } from "@wedom/ui";
+import { Badge, Button, DataTable, Filters, Modal, NumberField, PageHeader, PeriodFilter, SelectField, Tabs, TextField, type DataColumn } from "@wedom/ui";
 import { apiDelete, apiPatch, apiPost, reasonOf } from "@/lib/api-client";
 import { refreshDomains } from "@/lib/api-sync";
 import { useDataMode } from "@/lib/data-mode";
@@ -336,17 +336,12 @@ export function PayrollScreen() {
     <>
       <PageHeader
         title="Ведомость"
-        description="Начисления в сомони. Выплата доступна, пока строка не оплачена: она отмечает ведомость и проводит расход по расчётному счёту."
         actions={
-          <>
-            {can.export ? <Button onClick={printRegister}>Печать</Button> : null}
-            {can.export ? <Button onClick={exportCsv}>CSV</Button> : null}
-            {live && can.create ? (
-              <Button variant="primary" onClick={() => setAccrueOpen(true)}>
-                Начислить
-              </Button>
-            ) : null}
-          </>
+          live && can.create ? (
+            <Button variant="primary" onClick={() => setAccrueOpen(true)}>
+              Начислить
+            </Button>
+          ) : null
         }
       />
       {notice ? (
@@ -355,6 +350,8 @@ export function PayrollScreen() {
         </p>
       ) : null}
       <Tabs
+        variant="segmented"
+        label="Статус выплаты"
         tabs={[
           { id: "all", label: "Все", count: scoped.length },
           { id: "unpaid", label: "Не выплачены", count: scoped.filter((row) => !row.paid).length },
@@ -363,10 +360,17 @@ export function PayrollScreen() {
         value={tab}
         onChange={setTab}
       />
-      <FilterBar>
+      <Filters activeCount={range.from || range.to ? 1 : 0} onReset={() => setRange({ from: "", to: "" })}>
         <PeriodFilter today={state.today} from={range.from} to={range.to} onChange={setRange} />
-      </FilterBar>
-      <DataTable rows={rows} columns={columns} getRowId={(row) => row.id} initialQuery={findTerm} empty="Нет строк ведомости" />
+      </Filters>
+      <DataTable
+        moreItems={can.export ? [{ label: "Печать ведомости", onSelect: printRegister }, { label: "Скачать CSV", onSelect: exportCsv }] : undefined}
+        rows={rows}
+        columns={columns}
+        getRowId={(row) => row.id}
+        initialQuery={findTerm}
+        empty="Нет строк ведомости"
+      />
 
       <Modal
         open={accrueOpen}

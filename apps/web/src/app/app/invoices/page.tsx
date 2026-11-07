@@ -13,7 +13,7 @@ import {
   type Currency,
   type InvoiceSettlement,
 } from "@wedom/shared";
-import { Badge, Button, DataTable, FilterBar, Modal, PeriodFilter, NumberField, PageHeader, Panel, SelectField, Tabs, TextArea, TextField, type DataColumn } from "@wedom/ui";
+import { Badge, Button, DataTable, Filters, Modal, PeriodFilter, NumberField, PageHeader, Panel, SelectField, Tabs, TextArea, TextField, type DataColumn } from "@wedom/ui";
 import { formatStatAmount, formatStatInt, usePublishHeaderStats } from "@/lib/header-stats";
 import { useCan } from "@/lib/permissions";
 import { useFindTerm } from "@/lib/find-param";
@@ -341,7 +341,6 @@ export default function InvoicesPage() {
     <>
       <PageHeader
         title="Накладные"
-        description="Приход от поставщика. Проведение увеличивает склад; «оплачено» сразу проводит расход по выбранному счёту. Ликвидация возвращает и склад, и кассу."
         actions={
           can.create ? (
             <Button variant="primary" onClick={() => {
@@ -355,6 +354,8 @@ export default function InvoicesPage() {
         }
       />
       <Tabs
+        variant="segmented"
+        label="Статус накладной"
         tabs={[
           { id: "posted", label: "Активные", count: state.invoices.filter((row) => row.status === "posted").length },
           { id: "liquidated", label: "Ликвидированные", count: state.invoices.filter((row) => row.status !== "posted").length },
@@ -363,10 +364,10 @@ export default function InvoicesPage() {
         value={tab}
         onChange={setTab}
       />
-      <FilterBar>
+      <Filters activeCount={range.from || range.to ? 1 : 0} onReset={() => setRange({ from: "", to: "" })}>
         <PeriodFilter today={state.today} from={range.from} to={range.to} onChange={setRange} />
-      </FilterBar>
-      <DataTable exportName={can.export ? "invoices" : undefined} initialQuery={findTerm} rows={(tab === "all" ? state.invoices : state.invoices.filter((row) => (tab === "posted") === (row.status === "posted"))).filter(inRange)} columns={columns} getRowId={(row) => row.id} onRowClick={(row) => setOpenedId(row.id)} empty="Нет накладных" />
+      </Filters>
+      <DataTable compactTools exportName={can.export ? "invoices" : undefined} initialQuery={findTerm} rows={(tab === "all" ? state.invoices : state.invoices.filter((row) => (tab === "posted") === (row.status === "posted"))).filter(inRange)} columns={columns} getRowId={(row) => row.id} onRowClick={(row) => setOpenedId(row.id)} empty="Нет накладных" />
       {opened ? (
         <Panel className="mt-3 px-3 py-3">
           <div className="flex flex-wrap items-center justify-between gap-2">

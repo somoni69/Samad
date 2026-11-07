@@ -3,7 +3,7 @@
 import { useEffect, useState, type DragEvent } from "react";
 import { Building2, CalendarDays, MessageCircle, Phone } from "lucide-react";
 import { formatDate, projectById, telHref, textMatches, whatsappHref, type TaskBucket } from "@wedom/shared";
-import { Button, FilterBar, KpiGrid, PageHeader, Panel, Tabs, TextField } from "@wedom/ui";
+import { Button, PageHeader, Panel, Tabs, TextField } from "@wedom/ui";
 import { TaskExtras, useTaskMeta } from "@/features/tasks/task-extras";
 import { TASK_BUCKET_LABEL, TASK_CATEGORY_LABEL, TaskModal } from "@/features/tasks/task-modal";
 import { run } from "@/lib/action-feedback";
@@ -66,7 +66,6 @@ export default function TodayPage() {
     <>
       <PageHeader
         title="Дела на сегодня"
-        description="Задачи по срокам: от просроченных до поздних."
         actions={
           <>
             <Button variant="secondary" onClick={() => setShowDone((value) => !value)}>
@@ -86,31 +85,21 @@ export default function TodayPage() {
           </>
         }
       />
-      <KpiGrid
-        items={[
-          { label: "В работе", value: String(openTasks.length) },
-          { label: "Просрочено", value: String(openTasks.filter((task) => task.bucket === "overdue").length) },
-          { label: "На сегодня", value: String(openTasks.filter((task) => task.bucket === "today").length) },
-          { label: "Выполнено", value: String(doneCount) },
-        ]}
-      />
-      <Tabs
-        tabs={[
-          { id: "mine", label: "Мои", count: state.tasks.filter((task) => task.mine).length },
-          { id: "all", label: "Все", count: state.tasks.length },
-        ]}
-        value={scope}
-        onChange={(id) => setScope(id as "mine" | "all")}
-      />
-      <FilterBar>
-        <span className="pb-1 text-[12px] text-secondary">
-          {scope === "mine" ? "Только задачи, назначенные вам." : live ? "Все задачи компании." : "Все задачи демо-контура."}{" "}
-          {showDone ? "Выполненные на доске." : "Выполненные скрыты."} Перетащите карточку в другую колонку, и срок перенесётся сам.
-          Колонки «На следующей неделе» и «Позже» можно свернуть в полоску.
-        </span>
+      <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+        <Tabs
+          className="mb-0"
+          variant="segmented"
+          label="Чьи задачи"
+          tabs={[
+            { id: "mine", label: "Мои", count: state.tasks.filter((task) => task.mine).length },
+            { id: "all", label: "Все", count: state.tasks.length },
+          ]}
+          value={scope}
+          onChange={(id) => setScope(id as "mine" | "all")}
+        />
         {live ? (
           <TextField
-            className="ml-auto w-72"
+            className="w-full md:w-72"
             label="Поиск"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
@@ -118,7 +107,7 @@ export default function TodayPage() {
             autoComplete="off"
           />
         ) : null}
-      </FilterBar>
+      </div>
       {needle && visible.length === 0 ? (
         <p className="mb-2 text-[13px] text-secondary" role="status">
           Ни одна карточка не подходит под «{query.trim()}». {showDone ? "" : "Выполненные могут быть скрыты."}

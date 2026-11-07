@@ -2,7 +2,7 @@
 
 import { useMemo, useState, type FormEvent } from "react";
 import { formatDate, textMatches, type Client } from "@wedom/shared";
-import { Button, DataTable, FileField, FilterBar, Modal, PageHeader, TextArea, TextField, type DataColumn } from "@wedom/ui";
+import { Button, DataTable, FileField, Modal, PageHeader, TextArea, TextField, type DataColumn } from "@wedom/ui";
 import { scanObjectUrl, uploadScan, useRecords } from "@/lib/records";
 import { useDataMode } from "@/lib/data-mode";
 import { useJumpApply } from "@/lib/find-param";
@@ -113,7 +113,6 @@ export default function ClientsPage() {
     <div>
       <PageHeader
         title="Клиенты"
-        description="Карточки покупателей. Одинаковый телефон или паспорт повторно не сохраняется. Клик по строке открывает карточку для правки."
         actions={
           can.create ? (
             <Button variant="primary" onClick={() => setOpen(true)}>
@@ -122,10 +121,11 @@ export default function ClientsPage() {
           ) : null
         }
       />
-      <FilterBar>
-        <TextField className="w-72" label="Поиск" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="ФИО, телефон, паспорт, ИНН, адрес" />
-      </FilterBar>
+      <div className="mb-4">
+        <TextField className="w-full md:w-80" label="Поиск" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="ФИО, телефон, паспорт, ИНН, адрес" />
+      </div>
       <DataTable
+        compactTools
         search={false}
         exportName="clients"
         rows={rows}

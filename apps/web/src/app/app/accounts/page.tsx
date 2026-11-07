@@ -79,7 +79,6 @@ export default function AccountsPage() {
     <>
       <PageHeader
         title="Счета"
-        description={live && can.edit ? "Кассы, сейф, расчётные счета и эквайринг. Клик по строке открывает счёт для правки." : "Кассы, сейф, расчётные счета и эквайринг."}
         actions={
           can.create ? (
             <Button variant="primary" onClick={() => setCreating(true)}>
@@ -90,12 +89,12 @@ export default function AccountsPage() {
       />
       <KpiGrid
         items={[
-          { label: "Счетов", value: String(state.accounts.length) },
           { label: "Остаток USD", value: formatMoney(usd, "USD") },
           { label: "Остаток TJS", value: formatMoney(tjs, "TJS") },
         ]}
       />
       <DataTable
+        compactTools
         exportName={can.export ? "accounts" : undefined}
         rows={state.accounts}
         columns={columns}

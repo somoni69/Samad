@@ -11,7 +11,7 @@ import {
   projectById,
   type GanttRow,
 } from "@wedom/shared";
-import { Button, cn, FilterBar, KpiGrid, NumberField, PageHeader, Panel, Select, SelectField, Switch, Tabs, TextArea, TextField } from "@wedom/ui";
+import { ActionMenu, Button, cn, KpiGrid, NumberField, PageHeader, Panel, Select, SelectField, Switch, Tabs, TextArea, TextField } from "@wedom/ui";
 import { run } from "@/lib/action-feedback";
 import { useFindTerm, useJumpApply } from "@/lib/find-param";
 import { useCan } from "@/lib/permissions";
@@ -190,10 +190,7 @@ export default function SchedulePage() {
 
   return (
     <>
-      <PageHeader
-        title="График стройки"
-        description="План и факт по каждой работе. Статус считает программа, полосу плана можно потянуть прямо на диаграмме, отставание блока двигает прогноз сдачи."
-      />
+      <PageHeader title="График стройки" />
       {!block ? (
         <Panel className="px-3 py-8 text-center text-[13px] text-secondary">Блоков пока нет. Их заводят в разделе «Проекты» — там же, где ЖК и квартиры.</Panel>
       ) : (
@@ -262,7 +259,7 @@ export default function SchedulePage() {
                   { label: "ОТСТАВАНИЕ", value: delayed ? `+${block.delayDays} дней` : "идём по графику", hint: block.lastVerifiedAt ? `проверено ${formatDate(block.lastVerifiedAt)}` : "ещё не проверялся" },
                 ]}
               />
-              <FilterBar>
+              <div className="mb-4 flex flex-wrap items-center gap-3">
                 {can.edit ? (
                   <label className="mr-auto inline-flex h-11 items-center gap-2 text-[13px] text-secondary md:h-8">
                     Отвечает за график:
@@ -285,29 +282,6 @@ export default function SchedulePage() {
                   </label>
                 ) : null}
                 <div className="ml-auto flex flex-wrap items-center gap-2">
-                  {can.edit ? (
-                    <>
-                      <Button onClick={async () => await run(actions.verifyBlock(block.id))}>Проверено, без изменений</Button>
-                      <Button
-                        onClick={() => {
-                          if (!model) {
-                            void run(actions.addTypicalSchedule(block.id));
-                            return;
-                          }
-                          const anchor = stage;
-                          setStageId(null);
-                          setCreating(true);
-                          setDraft({ ...draftFromRow(null, state.today), planStart: anchor?.end ?? state.today, planEnd: anchor?.end ?? state.today, afterId: anchor?.id ?? "" });
-                          setError("");
-                        }}
-                      >
-                        {model ? "Новая работа" : "Добавить типовой график"}
-                      </Button>
-                    </>
-                  ) : null}
-                  <Button onClick={model ? () => setFull(true) : undefined} disabled={!model}>
-                    Во весь экран
-                  </Button>
                   <Switch
                     className="h-11 md:h-8"
                     checked={block.showProgressToBuyers}
@@ -317,14 +291,40 @@ export default function SchedulePage() {
                       await run(actions.setShowProgress(block.id, value));
                     }}
                   />
+                  {can.edit ? (
+                    <Button
+                      variant="primary"
+                      onClick={() => {
+                        if (!model) {
+                          void run(actions.addTypicalSchedule(block.id));
+                          return;
+                        }
+                        const anchor = stage;
+                        setStageId(null);
+                        setCreating(true);
+                        setDraft({ ...draftFromRow(null, state.today), planStart: anchor?.end ?? state.today, planEnd: anchor?.end ?? state.today, afterId: anchor?.id ?? "" });
+                        setError("");
+                      }}
+                    >
+                      {model ? "Новая работа" : "Добавить типовой график"}
+                    </Button>
+                  ) : null}
+                  <ActionMenu
+                    items={[
+                      ...(can.edit ? [{ label: "Проверено, без изменений", onSelect: () => void run(actions.verifyBlock(block.id)) }] : []),
+                      { label: "Во весь экран", onSelect: () => setFull(true), disabled: !model },
+                    ]}
+                  />
                 </div>
-              </FilterBar>
+              </div>
 
               {model ? (
                 <>
-                  <div className="mb-2 flex flex-col gap-1 border-b border-line md:flex-row md:flex-wrap md:items-center md:justify-between md:gap-x-4 md:gap-y-1">
+                  <div className="mb-3 flex flex-col gap-2 md:flex-row md:flex-wrap md:items-center md:justify-between md:gap-x-4 md:gap-y-1">
                     <Tabs
-                      className="mb-0 min-w-0 border-b-0 md:flex-1"
+                      className="mb-0"
+                      variant="segmented"
+                      label="Вид графика"
                       tabs={[
                         { id: "diagram", label: "Диаграмма" },
                         { id: "list", label: "Список" },

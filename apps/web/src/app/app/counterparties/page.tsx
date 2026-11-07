@@ -2,7 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { telHref, textMatches, type Counterparty } from "@wedom/shared";
-import { Button, DataTable, KpiGrid, Modal, PageHeader, TextField, type DataColumn } from "@wedom/ui";
+import { Button, DataTable, Modal, PageHeader, TextField, type DataColumn } from "@wedom/ui";
 import { useCan } from "@/lib/permissions";
 import { useFindTerm } from "@/lib/find-param";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
@@ -70,7 +70,6 @@ export default function CounterpartiesPage() {
     <>
       <PageHeader
         title="Контрагенты"
-        description="Поставщики и подрядчики. Клик по строке открывает карточку для правки."
         actions={
           can.create ? (
             <Button variant="primary" onClick={() => setCreating(true)}>
@@ -79,8 +78,8 @@ export default function CounterpartiesPage() {
           ) : null
         }
       />
-      <KpiGrid items={[{ label: "Контрагенты", value: String(rows.length) }]} />
       <DataTable
+        compactTools
         exportName={can.export ? "counterparties" : undefined}
         initialQuery={findTerm}
         rowMatches={textMatches}

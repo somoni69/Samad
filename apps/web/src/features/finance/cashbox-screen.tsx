@@ -13,7 +13,7 @@ import {
   type CashType,
   type Currency,
 } from "@wedom/shared";
-import { Badge, Button, DataTable, FilterBar, KpiGrid, Modal, NumberField, PageHeader, PeriodFilter, SelectField, Tabs, TextField, type DataColumn } from "@wedom/ui";
+import { ActionMenu, Badge, Button, DataTable, Filters, KpiGrid, Modal, NumberField, PageHeader, PeriodFilter, SelectField, Tabs, TextField, type DataColumn, type MenuItem } from "@wedom/ui";
 import { apiPatch, reasonOf } from "@/lib/api-client";
 import { refreshDomains } from "@/lib/api-sync";
 import { useDataMode } from "@/lib/data-mode";
@@ -480,32 +480,46 @@ export function CashboxScreen() {
     (column) => (column.id !== "number" || live) && (column.id !== "action" || can.liquidate || (live && can.edit)),
   );
 
+  // Два ежедневных действия остаются на виду, редкие и выгрузки — под «Ещё».
+  const moreActions: MenuItem[] = [
+    ...(can.create
+      ? [
+          { label: "Обмен валюты", onSelect: () => openMode("exchange") },
+          { label: "Перевод между счетами", onSelect: () => openMode("transfer") },
+        ]
+      : []),
+    ...(can.export
+      ? [
+          { label: "Оборот по счёту", onSelect: openStatement, disabled: !state.accounts.length },
+          { label: "Печать журнала", onSelect: printCash, disabled: printDisabled },
+          { label: "Скачать CSV", onSelect: exportCsv },
+        ]
+      : []),
+  ];
+  const countOfType = (type: CashType) => state.cashTx.filter((tx) => tx.type === type).length;
+  // Тип операции переключают вкладки: прежний отдельный select «Тип» делал то же самое.
+  const typeTabs = [
+    { id: "", label: "Все операции", count: state.cashTx.length },
+    { id: "income", label: "Поступления", count: countOfType("income") },
+    { id: "expense", label: "Расходы", count: countOfType("expense") },
+    ...(countOfType("exchange") > 0 || typeFilter === "exchange" ? [{ id: "exchange", label: "Обмены", count: countOfType("exchange") }] : []),
+    ...(countOfType("transfer") > 0 || typeFilter === "transfer" ? [{ id: "transfer", label: "Переводы", count: countOfType("transfer") }] : []),
+  ];
+  const activeFilters = (accountFilter ? 1 : 0) + (projectFilter ? 1 : 0) + (range.from || range.to ? 1 : 0);
+
   return (
     <>
       <PageHeader
         title="Касса"
-        description="Ордера прихода, расхода, обмена и перевода. Остатки показаны по каждому счёту. Ликвидация требует причину и оставляет ордер в журнале."
         actions={
           <>
             {can.create ? (
               <>
                 <Button variant="primary" onClick={() => openMode("income")}>+ Приход</Button>
                 <Button onClick={() => openMode("expense")}>- Расход</Button>
-                <Button onClick={() => openMode("exchange")}>Обмен</Button>
-                <Button onClick={() => openMode("transfer")}>Перевод</Button>
               </>
             ) : null}
-            {can.export ? (
-              <>
-                <Button variant="secondary" onClick={openStatement} disabled={!state.accounts.length}>
-                  Оборот
-                </Button>
-                <Button variant="secondary" onClick={printCash} disabled={printDisabled}>
-                  Печать
-                </Button>
-                <Button onClick={exportCsv}>CSV</Button>
-              </>
-            ) : null}
+            <ActionMenu items={moreActions} />
           </>
         }
       />
@@ -516,24 +530,26 @@ export function CashboxScreen() {
           hint: ACCOUNT_TYPE_LABEL[account.type],
         }))}
       />
-      <FilterBar>
-        <SelectField label="Счёт" className="w-64" value={accountFilter} onChange={(event) => setAccountFilter(event.currentTarget.value)}>
-          <option value="">Все счета</option>
-          {state.accounts.map((account) => (
-            <option key={account.id} value={account.id}>
-              {account.name}
-            </option>
-          ))}
-        </SelectField>
-        <SelectField label="Тип" className="w-40" value={typeFilter} onChange={(event) => setTypeFilter(event.currentTarget.value as "" | CashType)}>
-          <option value="">Все типы</option>
-          {(Object.keys(CASH_TYPE_LABEL) as CashType[]).map((type) => (
-            <option key={type} value={type}>
-              {CASH_TYPE_LABEL[type]}
-            </option>
-          ))}
-        </SelectField>
-        <SelectField label="Объект" className="w-52" value={projectFilter} onChange={(event) => setProjectFilter(event.currentTarget.value)}>
+      <Tabs variant="segmented" label="Тип операций" tabs={typeTabs} value={typeFilter} onChange={(id) => setTypeFilter(id as "" | CashType)} />
+      <Filters
+        activeCount={activeFilters}
+        onReset={() => {
+          setAccountFilter("");
+          setProjectFilter("");
+          setRange({ from: "", to: "" });
+        }}
+        primary={
+          <SelectField label="Счёт" className="w-full md:w-64" value={accountFilter} onChange={(event) => setAccountFilter(event.currentTarget.value)}>
+            <option value="">Все счета</option>
+            {state.accounts.map((account) => (
+              <option key={account.id} value={account.id}>
+                {account.name}
+              </option>
+            ))}
+          </SelectField>
+        }
+      >
+        <SelectField label="Объект" className="w-full md:w-52" value={projectFilter} onChange={(event) => setProjectFilter(event.currentTarget.value)}>
           <option value="">Все объекты</option>
           {state.projects.map((project) => (
             <option key={project.id} value={project.id}>
@@ -542,17 +558,9 @@ export function CashboxScreen() {
           ))}
         </SelectField>
         <PeriodFilter today={state.today} from={range.from} to={range.to} onChange={setRange} />
-      </FilterBar>
-      <Tabs
-        tabs={[
-          { id: "", label: "Все операции", count: state.cashTx.length },
-          { id: "income", label: "Поступления", count: state.cashTx.filter((tx) => tx.type === "income").length },
-          { id: "expense", label: "Расходы", count: state.cashTx.filter((tx) => tx.type === "expense").length },
-        ]}
-        value={typeFilter}
-        onChange={(id) => setTypeFilter(id as "" | CashType)}
-      />
+      </Filters>
       <DataTable
+        compactTools
         initialQuery={findTerm}
         rows={rows}
         columns={columns}

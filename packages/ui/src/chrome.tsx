@@ -1,6 +1,6 @@
 "use client";
 
-import { useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
+import { useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { Button } from "./button";
 import { cn } from "./cn";
 import { TextField } from "./fields";
@@ -69,12 +69,22 @@ export function Tabs({
   value,
   onChange,
   className,
+  variant = "underline",
+  label = "Разделы",
 }: {
   tabs: { id: string; label: string; count?: number }[];
   value: string;
   onChange: (id: string) => void;
   className?: string;
+  /**
+   * `underline` — подчёркнутые вкладки, как раньше. `segmented` — компактный переключатель в рамке для видов и
+   * статусов внутри страницы: он не путается с вкладками разделов, которые оболочка рисует над страницей.
+   */
+  variant?: "underline" | "segmented";
+  /** Подпись группы для скринридера. */
+  label?: string;
 }) {
+  const segmented = variant === "segmented";
   const scrollRef = useRef<HTMLDivElement>(null);
   const trackRef = useRef<HTMLDivElement>(null);
   const buttonRefs = useRef(new Map<string, HTMLButtonElement>());
@@ -147,8 +157,14 @@ export function Tabs({
   }
 
   return (
-    <div ref={scrollRef} role="group" aria-label="Разделы" className={cn("mb-4 max-w-full overflow-x-auto overscroll-x-contain border-b border-line", className)}>
-      <div ref={trackRef} className="relative flex w-max min-w-full gap-1">
+    <div
+      ref={scrollRef}
+      role="group"
+      aria-label={label}
+      className={cn("mb-4 max-w-full overflow-x-auto overscroll-x-contain", segmented ? "w-fit border border-line bg-surface p-0.5" : "border-b border-line", className)}
+      style={segmented ? { borderRadius: "var(--radius-panel, 2px)" } : undefined}
+    >
+      <div ref={trackRef} className={cn("relative flex w-max", segmented ? "gap-0.5" : "min-w-full gap-1")}>
         {tabs.map((tab, index) => {
           const active = tab.id === value;
           return (
@@ -163,14 +179,18 @@ export function Tabs({
               tabIndex={index === (selectedIndex < 0 ? 0 : selectedIndex) ? 0 : -1}
               onClick={() => onChange(tab.id)}
               onKeyDown={(event) => handleKeyDown(event, index)}
-              className={cn("inline-flex h-11 shrink-0 items-center justify-center gap-2 whitespace-nowrap px-3 text-[13px] font-medium outline-none transition-colors duration-[var(--motion-fast,120ms)] ease-[var(--ease-out,cubic-bezier(0.23,1,0.32,1))] focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-navy md:h-10", active ? "text-ink" : "text-secondary hover:text-ink")}
+              className={cn(
+                "inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap px-3 text-[13px] font-medium outline-none transition-colors duration-[var(--motion-fast,120ms)] ease-[var(--ease-out,cubic-bezier(0.23,1,0.32,1))] focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-navy",
+                segmented ? "h-10 rounded-[2px] md:h-8" : "h-11 md:h-10",
+                active ? (segmented ? "bg-subtle text-ink shadow-[inset_0_0_0_1px_var(--c-rule-2)]" : "text-ink") : segmented ? "text-secondary hover:bg-canvas hover:text-ink" : "text-secondary hover:text-ink",
+              )}
             >
               {tab.label}
               {tab.count !== undefined ? <span className={cn("num inline-block text-[11px] leading-5", active ? "text-ink" : "text-muted")}>{tab.count}</span> : null}
             </button>
           );
         })}
-        {indicator ? (
+        {indicator && !segmented ? (
           <span
             aria-hidden="true"
             className="pointer-events-none absolute bottom-0 left-0 h-0.5 w-px origin-left bg-ink transition-transform duration-[var(--motion-normal,180ms)] ease-[var(--ease-out,cubic-bezier(0.23,1,0.32,1))]"
@@ -184,6 +204,50 @@ export function Tabs({
 
 export function FilterBar({ children }: { children: ReactNode }) {
   return <div className="mb-4 flex flex-wrap items-end gap-3 border border-line bg-surface p-3" style={panelStyle}>{children}</div>;
+}
+
+/**
+ * Фильтры без рамки-панели. `primary` (обычно поиск) всегда на виду; остальные поля на телефоне
+ * прячутся за кнопкой «Фильтры» со счётчиком выбранных, а на широком экране стоят в одну строку.
+ */
+export function Filters({
+  primary,
+  children,
+  activeCount = 0,
+  onReset,
+}: {
+  primary?: ReactNode;
+  children: ReactNode;
+  /** Сколько фильтров выбрано: число на кнопке и показ «Сбросить». */
+  activeCount?: number;
+  onReset?: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const panelId = useId();
+  return (
+    <div className="mb-4 flex flex-wrap items-end gap-x-3 gap-y-3">
+      {primary ? <div className="min-w-0 flex-1 md:flex-none">{primary}</div> : null}
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-controls={panelId}
+        onClick={() => setOpen((value) => !value)}
+        className="inline-flex h-11 shrink-0 items-center gap-2 border border-strong bg-surface px-3 text-[13px] font-medium text-ink outline-none transition-colors duration-[var(--motion-fast,120ms)] hover:border-field hover:bg-canvas focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy md:hidden"
+        style={{ borderRadius: 2 }}
+      >
+        Фильтры
+        {activeCount > 0 ? <span className="num bg-ink px-1.5 text-[11px] font-semibold leading-5 text-canvas" style={{ borderRadius: 2 }}>{activeCount}</span> : null}
+      </button>
+      <div id={panelId} className={cn(open ? "grid w-full grid-cols-2 gap-3" : "hidden", "md:contents")}>
+        {children}
+      </div>
+      {activeCount > 0 && onReset ? (
+        <Button variant="ghost" className="text-[12px] text-navy enabled:hover:bg-tint enabled:hover:text-navy-hover" onClick={onReset}>
+          Сбросить
+        </Button>
+      ) : null}
+    </div>
+  );
 }
 
 /** Ready periods plus «с / по» dates; values are ISO yyyy-mm-dd, empty means no limit. */

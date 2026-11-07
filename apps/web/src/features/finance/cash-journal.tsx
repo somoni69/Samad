@@ -9,7 +9,7 @@ import {
   type CashTransaction,
   type CashType,
 } from "@wedom/shared";
-import { Badge, Button, DataTable, FilterBar, Modal, NumberField, PageHeader, PeriodFilter, SelectField, Tabs, TextField, type DataColumn } from "@wedom/ui";
+import { Badge, Button, DataTable, Filters, Modal, NumberField, PageHeader, PeriodFilter, SelectField, Tabs, TextField, type DataColumn } from "@wedom/ui";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
 import { useDataMode } from "@/lib/data-mode";
 import { useFindTerm, useJumpApply } from "@/lib/find-param";
@@ -48,11 +48,9 @@ const TAB_LABEL: Record<string, string> = { posted: "активные", liquidat
 export function CashJournal({
   kind,
   title,
-  description,
 }: {
   kind: Extract<CashType, "income" | "expense">;
   title: string;
-  description: string;
 }) {
   const state = useDemo();
   const actions = useDemoActions();
@@ -337,39 +335,17 @@ export function CashJournal({
     <>
       <PageHeader
         title={title}
-        description={description}
         actions={
-          <div className="flex items-center gap-2">
-            {can.export ? <Button onClick={printJournal}>Печать</Button> : null}
-            {can.export ? <Button onClick={exportCsv}>CSV</Button> : null}
-            {canIssue ? (
-              <Button variant="primary" onClick={openCreate}>
-                {kind === "income" ? "Новый ПКО" : "Новый РКО"}
-              </Button>
-            ) : null}
-          </div>
+          canIssue ? (
+            <Button variant="primary" onClick={openCreate}>
+              {kind === "income" ? "Новый ПКО" : "Новый РКО"}
+            </Button>
+          ) : null
         }
       />
-      <FilterBar>
-        <SelectField label="Объект" className="w-56" value={projectId} onChange={(event) => setProjectId(event.currentTarget.value)}>
-          <option value="">Все объекты</option>
-          {state.projects.map((project) => (
-            <option key={project.id} value={project.id}>
-              {project.name}
-            </option>
-          ))}
-        </SelectField>
-        <SelectField label="Статья" className="w-56" value={categoryId} onChange={(event) => setCategoryId(event.currentTarget.value)}>
-          <option value="">Все статьи</option>
-          {categories.map((category) => (
-            <option key={category.id} value={category.id}>
-              {category.name}
-            </option>
-          ))}
-        </SelectField>
-        <PeriodFilter today={state.today} from={range.from} to={range.to} onChange={setRange} />
-      </FilterBar>
       <Tabs
+        variant="segmented"
+        label="Статус ордера"
         tabs={[
           { id: "posted", label: "Активные", count: posted.length },
           { id: "liquidated", label: "Ликвидированные", count: liquidated.length },
@@ -378,6 +354,32 @@ export function CashJournal({
         value={tab}
         onChange={setTab}
       />
+      <Filters
+        activeCount={(projectId ? 1 : 0) + (categoryId ? 1 : 0) + (range.from || range.to ? 1 : 0)}
+        onReset={() => {
+          setProjectId("");
+          setCategoryId("");
+          setRange({ from: "", to: "" });
+        }}
+      >
+        <SelectField label="Объект" className="w-full md:w-56" value={projectId} onChange={(event) => setProjectId(event.currentTarget.value)}>
+          <option value="">Все объекты</option>
+          {state.projects.map((project) => (
+            <option key={project.id} value={project.id}>
+              {project.name}
+            </option>
+          ))}
+        </SelectField>
+        <SelectField label="Статья" className="w-full md:w-56" value={categoryId} onChange={(event) => setCategoryId(event.currentTarget.value)}>
+          <option value="">Все статьи</option>
+          {categories.map((category) => (
+            <option key={category.id} value={category.id}>
+              {category.name}
+            </option>
+          ))}
+        </SelectField>
+        <PeriodFilter today={state.today} from={range.from} to={range.to} onChange={setRange} />
+      </Filters>
       {tab !== "posted" ? (
         <p className="mb-2 text-[12px] text-secondary">
           {tab === "liquidated" ? "Эти ордера не входят в итог проведённых." : "В суммах сверху учтены только проведённые ордера, ликвидированные — нет."}
@@ -393,6 +395,7 @@ export function CashJournal({
       ) : null}
       <DataTable
         initialQuery={findTerm}
+        moreItems={can.export ? [{ label: "Печать журнала", onSelect: printJournal }, { label: "Скачать CSV", onSelect: exportCsv }] : undefined}
         rows={exported}
         columns={columns}
         getRowId={(row) => row.id}

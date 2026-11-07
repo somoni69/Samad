@@ -619,41 +619,18 @@ export function HousingScreen() {
     <>
       <PageHeader
         title="Квартплата"
-        description="Начисления по сданным квартирам. В ячейке месяца — оплаченная сумма. Если по периоду есть долг, нажмите на неё и проведите оплату."
         actions={
           tab === "charges" ? (
-            <>
-              {receipt ? (
-                <span className="max-w-[240px] truncate text-[12px] text-secondary">
-                  {unitCaption(state, receipt.unitId)} · {periodLabel(receipt.period)}
-                </span>
-              ) : null}
-              {can.export ? (
-                <>
-                  <Button variant="secondary" disabled={!receipt} onClick={() => receipt && printReceipt(receipt)}>
-                    Печать
-                  </Button>
-                  <Button onClick={exportCharges}>CSV</Button>
-                </>
-              ) : null}
-              {can.create ? (
-                <Button variant="primary" onClick={openAccrue}>
-                  Начислить
-                </Button>
-              ) : null}
-            </>
-          ) : tab === "list" ? (
-            <>{can.export ? <Button onClick={exportChargeList}>CSV</Button> : null}</>
-          ) : (
-            <>
-              {can.export ? <Button onClick={exportRequests}>CSV</Button> : null}
-              {can.create ? (
-                <Button variant="primary" onClick={openRequest}>
-                  Новая заявка
-                </Button>
-              ) : null}
-            </>
-          )
+            can.create ? (
+              <Button variant="primary" onClick={openAccrue}>
+                Начислить
+              </Button>
+            ) : null
+          ) : tab === "requests" && can.create ? (
+            <Button variant="primary" onClick={openRequest}>
+              Новая заявка
+            </Button>
+          ) : null
         }
       />
       <KpiGrid
@@ -664,6 +641,8 @@ export function HousingScreen() {
         ]}
       />
       <Tabs
+        variant="segmented"
+        label="Вид квартплаты"
         tabs={[
           { id: "charges", label: "Квартиры и оплаты" },
           ...(live ? [{ id: "list", label: "Начисления", count: flatCharges.length }] : []),
@@ -673,11 +652,24 @@ export function HousingScreen() {
         onChange={(id) => setTab(id === "requests" ? "requests" : id === "list" ? "list" : "charges")}
       />
       {tab === "charges" ? (
-        <DataTable rows={rows} columns={chargeColumns} getRowId={(row) => row.id} empty="Нет начислений по сданным квартирам" />
+        <DataTable
+          moreItems={
+            can.export
+              ? [
+                  { label: receipt ? `Печать квитанции · ${unitCaption(state, receipt.unitId)}, ${periodLabel(receipt.period)}` : "Печать квитанции (выберите ячейку)", onSelect: () => receipt && printReceipt(receipt), disabled: !receipt },
+                  { label: "Скачать CSV", onSelect: exportCharges },
+                ]
+              : undefined
+          }
+          rows={rows}
+          columns={chargeColumns}
+          getRowId={(row) => row.id}
+          empty="Нет начислений по сданным квартирам"
+        />
       ) : tab === "list" ? (
-        <DataTable rows={flatCharges} columns={chargeListColumns} getRowId={(row) => row.id} empty="Нет начислений" />
+        <DataTable moreItems={can.export ? [{ label: "Скачать CSV", onSelect: exportChargeList }] : undefined} rows={flatCharges} columns={chargeListColumns} getRowId={(row) => row.id} empty="Нет начислений" />
       ) : (
-        <DataTable initialQuery={requestsQuery} rows={requests} columns={requestColumns} getRowId={(row) => row.id} empty="Нет заявок" />
+        <DataTable moreItems={can.export ? [{ label: "Скачать CSV", onSelect: exportRequests }] : undefined} initialQuery={requestsQuery} rows={requests} columns={requestColumns} getRowId={(row) => row.id} empty="Нет заявок" />
       )}
 
       <Modal

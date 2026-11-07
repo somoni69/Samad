@@ -279,7 +279,6 @@ export default function RequisitionsPage() {
     <>
       <PageHeader
         title="Заявки на склад"
-        description="Списание, перемещение и закупка. Отпуск уменьшает остаток материала на объекте."
         actions={
           can.create ? (
             <Button variant="primary" onClick={openCreate}>
@@ -289,6 +288,8 @@ export default function RequisitionsPage() {
         }
       />
       <Tabs
+        variant="segmented"
+        label="Статус заявки"
         tabs={[
           { id: "open", label: "Новые", count: state.requisitions.filter((row) => row.status === "open").length },
           { id: "issued", label: "Отпущено", count: state.requisitions.filter((row) => row.status === "issued").length },
@@ -298,7 +299,7 @@ export default function RequisitionsPage() {
         value={tab}
         onChange={setTab}
       />
-      <DataTable exportName={can.export ? "requisitions" : undefined} initialQuery={findTerm}
+      <DataTable compactTools exportName={can.export ? "requisitions" : undefined} initialQuery={findTerm}
         rows={tab === "all" ? state.requisitions : state.requisitions.filter((row) => row.status === tab)}
         columns={columns}
         getRowId={(row) => row.id}
