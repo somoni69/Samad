@@ -230,6 +230,8 @@ export interface CashTransaction {
   amountUsd: number;
   amountTjs: number;
   balanceAfter: number;
+  /** Остаток второго счёта после операции — только у перевода/обмена и только из живого API. */
+  counterBalanceAfter?: number | null;
   purpose: string;
   status: DocStatus;
   liquidationReason: string | null;

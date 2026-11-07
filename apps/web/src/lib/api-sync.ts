@@ -124,6 +124,7 @@ function adaptCashTx(r: Row): Of<"cashTx"> {
     counterAccountId: textOrNull(r.counterAccountId), projectId: textOrNull(r.projectId), categoryId: textOrNull(r.categoryId),
     contractId: textOrNull(r.contractId), counterpartyId: textOrNull(r.counterpartyId), currency: r.currency as Of<"cashTx">["currency"],
     amount: num(r.amount), exchangeRate: num(r.exchangeRate), amountUsd: num(r.amountUsd), amountTjs: num(r.amountTjs), balanceAfter: num(r.balanceAfter),
+    counterBalanceAfter: r.counterBalanceAfter == null ? null : num(r.counterBalanceAfter),
     purpose: text(r.purpose), status: r.status as Of<"cashTx">["status"], liquidationReason: textOrNull(r.liquidationReason),
     liquidatedBy: textOrNull(r.liquidatedBy), paymentId: textOrNull(r.paymentId),
   };

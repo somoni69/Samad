@@ -3,8 +3,12 @@
 import { useMemo, useState } from "react";
 import {
   accountById,
+  DEFAULT_USD_TO_TJS,
   formatDate,
   formatMoney,
+  round2,
+  round4,
+  sellOf,
   type CashTransaction,
   type CashType,
   type Currency,
@@ -104,11 +108,55 @@ export function CashboxScreen() {
   const printDisabled = selected ? selected.status !== "posted" : rows.length === 0;
   const needsCounter = mode === "exchange" || mode === "transfer";
   const target = state.cashTx.find((tx) => tx.id === liquidateId);
+
+  // При фильтре по счёту зачётная сторона перевода/обмена показывает остаток именно этого счёта, а не главного.
+  function remainderOf(tx: CashTransaction): { value: number; currency: Currency; name: string } {
+    const main = accountById(state, tx.accountId);
+    if (accountFilter && tx.counterAccountId === accountFilter && tx.counterBalanceAfter != null) {
+      const counter = accountById(state, accountFilter);
+      return { value: tx.counterBalanceAfter, currency: counter?.currency ?? tx.currency, name: counter?.name ?? "—" };
+    }
+    return { value: tx.balanceAfter, currency: main?.currency ?? tx.currency, name: main?.name ?? "—" };
+  }
   const categories = state.categories.filter((category) => {
     if (mode === "income") return category.kind === "income";
     if (mode === "expense") return category.kind === "expense";
     return true;
   });
+
+  // Живой обмен: второй счёт выбирается только в подходящей валюте — отказ сервера становится невозможным.
+  const counterOptions = state.accounts.filter((account) => {
+    if (account.id === draft.accountId) return false;
+    if (!live || !needsCounter) return true;
+    const first = accountById(state, draft.accountId);
+    if (!first) return true;
+    return mode === "exchange" ? account.currency !== first.currency : account.currency === first.currency;
+  });
+
+  // Превью обмена повторяет расчёт сервера: продажа сомони идёт по курсу продажи, покупка — по курсу покупки.
+  const exchangePreview = (() => {
+    if (!live || mode !== "exchange") return null;
+    const amount = parseAmount(draft.amount);
+    const first = accountById(state, draft.accountId);
+    const second = accountById(state, draft.counterAccountId);
+    if (!(amount > 0) || !first || !second || first.currency === second.currency) return null;
+    const day = (draft.txDate || state.today).slice(0, 10);
+    const quote = state.rates
+      .filter((rate) => rate.effectiveFrom.slice(0, 10) <= day)
+      .sort((a, b) => b.effectiveFrom.localeCompare(a.effectiveFrom) || b.id.localeCompare(a.id))[0];
+    const buy = quote && quote.buyUsdToTjs > 0 ? quote.buyUsdToTjs : DEFAULT_USD_TO_TJS;
+    const sell = quote && quote.sellTjsToUsd > 0 ? quote.sellTjsToUsd : sellOf(buy);
+    const incoming = first.currency === "TJS" ? round2(amount / round4(1 / sell)) : round2(amount * buy);
+    const rateText = new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 4 }).format(first.currency === "TJS" ? sell : buy);
+    return {
+      outgoing: formatMoney(amount, first.currency),
+      incoming: formatMoney(incoming, second.currency),
+      firstName: first.name,
+      secondName: second.name,
+      quote: first.currency === "TJS" ? `курс продажи ${rateText} $ за 1 с.` : `курс покупки ${rateText} с. за 1 $`,
+      day: formatDate(day),
+    };
+  })();
 
   function patchDraft(partial: Partial<CashDraft>) {
     setDraft((prev) => ({ ...prev, ...partial }));
@@ -133,12 +181,21 @@ export function CashboxScreen() {
 
   function setAccount(accountId: string) {
     const account = accountById(state, accountId);
-    setDraft((prev) => ({
-      ...prev,
-      accountId,
-      currency: account?.currency ?? prev.currency,
-      counterAccountId: prev.counterAccountId === accountId ? "" : prev.counterAccountId,
-    }));
+    setDraft((prev) => {
+      let counterAccountId = prev.counterAccountId === accountId ? "" : prev.counterAccountId;
+      // В живом контуре второй счёт обязан подходить под тип операции — при смене первого сбрасываем неподходящий.
+      if (live && counterAccountId && account && needsCounter) {
+        const counter = accountById(state, counterAccountId);
+        const fits = mode === "exchange" ? counter?.currency !== account.currency : counter?.currency === account.currency;
+        if (!fits) counterAccountId = "";
+      }
+      return {
+        ...prev,
+        accountId,
+        currency: account?.currency ?? prev.currency,
+        counterAccountId,
+      };
+    });
   }
 
   async function submitCash() {
@@ -287,7 +344,7 @@ export function CashboxScreen() {
     downloadCsv("касса.csv", [
       ["Дата", "Номер", "Тип", "Статус", "Счёт", "Объект", "Статья / контрагент", "Сумма", "Валюта", "Остаток после", "Назначение", "Причина"],
       ...rows.map((tx) => {
-        const account = accountById(state, tx.accountId);
+        const rem = remainderOf(tx);
         return [
           formatDate(tx.txDate),
           tx.number,
@@ -298,7 +355,7 @@ export function CashboxScreen() {
           txParty(state, tx),
           formatMoney(tx.amount, tx.currency),
           tx.currency,
-          formatMoney(tx.balanceAfter, account?.currency ?? tx.currency),
+          formatMoney(rem.value, rem.currency),
           tx.purpose,
           tx.liquidationReason ?? "",
         ];
@@ -369,12 +426,12 @@ export function CashboxScreen() {
       header: "Остаток после",
       numeric: true,
       width: "140px",
-      sortValue: (row) => row.balanceAfter,
+      sortValue: (row) => remainderOf(row).value,
       cell: (row) => {
-        const account = accountById(state, row.accountId);
+        const rem = remainderOf(row);
         return (
-          <span title={`Остаток счёта «${account?.name ?? "—"}» после операции`}>
-            <Money value={row.balanceAfter} currency={account?.currency ?? row.currency} />
+          <span title={`Остаток счёта «${rem.name}» после операции`}>
+            <Money value={rem.value} currency={rem.currency} />
           </span>
         );
       },
@@ -533,17 +590,21 @@ export function CashboxScreen() {
               </option>
             ))}
           </SelectField>
-          <SelectField
-            label="Валюта ордера"
-            value={draft.currency}
-            onChange={(event) => {
-              const value = event.currentTarget.value;
-              if (value === "USD" || value === "TJS") patchDraft({ currency: value });
-            }}
-          >
-            <option value="USD">USD</option>
-            <option value="TJS">TJS</option>
-          </SelectField>
+          {live ? (
+            <TextField label="Валюта ордера" value={draft.currency} disabled hint="Валюта следует за счётом" />
+          ) : (
+            <SelectField
+              label="Валюта ордера"
+              value={draft.currency}
+              onChange={(event) => {
+                const value = event.currentTarget.value;
+                if (value === "USD" || value === "TJS") patchDraft({ currency: value });
+              }}
+            >
+              <option value="USD">USD</option>
+              <option value="TJS">TJS</option>
+            </SelectField>
+          )}
           <NumberField label="Сумма" value={draft.amount} onChange={(event) => patchDraft({ amount: event.currentTarget.value })} autoFocus />
           {needsCounter ? (
             <SelectField
@@ -553,19 +614,19 @@ export function CashboxScreen() {
               onChange={(event) => patchDraft({ counterAccountId: event.currentTarget.value })}
             >
               <option value="">Выберите счёт</option>
-              {state.accounts
-                .filter((account) => account.id !== draft.accountId)
-                .map((account) => (
-                  <option key={account.id} value={account.id}>
-                    {account.name} · {account.currency}
-                  </option>
-                ))}
+              {counterOptions.map((account) => (
+                <option key={account.id} value={account.id}>
+                  {account.name} · {account.currency}
+                </option>
+              ))}
             </SelectField>
           ) : null}
           {needsCounter ? (
             <p className="sm:col-span-2 text-[12px] leading-4 text-secondary">
               {mode === "exchange"
-                ? "Сумма списывается с первого счёта. На второй зачисляется эквивалент по текущему курсу: из долларов в сомони или наоборот."
+                ? exchangePreview
+                  ? `Спишется ${exchangePreview.outgoing} со счёта «${exchangePreview.firstName}», зачислится ${exchangePreview.incoming} на «${exchangePreview.secondName}» — ${exchangePreview.quote} Курс на ${exchangePreview.day}.`
+                  : "Сумма списывается с первого счёта. На второй зачисляется эквивалент по текущему курсу: из долларов в сомони или наоборот."
                 : "Сумма списывается с первого счёта и зачисляется на второй тем же числом."}
             </p>
           ) : null}

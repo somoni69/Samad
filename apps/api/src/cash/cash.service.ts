@@ -52,6 +52,7 @@ type JournalOrder = {
   accountId: string;
   counterAccountId: string | null;
   balanceAfter: unknown;
+  counterBalanceAfter?: unknown;
 };
 
 /** What one order moved on one account, in that account's currency. A liquidated order moved nothing anywhere. */
@@ -91,6 +92,8 @@ function rebuildJournalRemainders(accounts: JournalAccount[], transactions: Jour
       running.set(account.id, round2(running.get(account.id)! + movementOf(tx, account)));
     }
     if (main) tx.balanceAfter = running.get(main.id);
+    // The counter account's remainder is tracked too, so a journal filtered by that account can show its own balance.
+    if (counter) tx.counterBalanceAfter = running.get(counter.id);
   }
 }
 
