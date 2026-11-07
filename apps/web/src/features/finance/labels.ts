@@ -14,14 +14,8 @@ export const ACCOUNT_TYPE_LABEL: Record<AccountType, string> = {
   acquiring: "Эквайринг",
 };
 
-const MONTHS = ["янв", "фев", "мар", "апр", "май", "июн", "июл", "авг", "сен", "окт", "ноя", "дек"] as const;
-
-export function periodLabel(period: string) {
-  const [year, month] = period.split("-");
-  const name = MONTHS[Number(month) - 1];
-  if (!year || !name) return period;
-  return `${name} ${year}`;
-}
+// Один список месяцев на экраны и на палитру: переход обещает строку, подписанную тем же словом, что и таблица.
+export { periodLabel } from "@wedom/shared";
 
 export function formatCount(value: number) {
   return new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 0 }).format(value);

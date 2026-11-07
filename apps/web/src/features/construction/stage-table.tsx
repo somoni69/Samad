@@ -63,6 +63,6 @@ const COLUMNS: DataColumn<GanttRow>[] = [
   },
 ];
 
-export function StageTable({ rows, onSelect }: { rows: GanttRow[]; onSelect: (row: GanttRow) => void }) {
-  return <DataTable exportName="works" rows={rows} columns={COLUMNS} getRowId={(row) => row.id} onRowClick={onSelect} empty="График пока пуст" />;
+export function StageTable({ rows, onSelect, initialQuery }: { rows: GanttRow[]; onSelect: (row: GanttRow) => void; initialQuery?: string }) {
+  return <DataTable exportName="works" rows={rows} columns={COLUMNS} getRowId={(row) => row.id} onRowClick={onSelect} initialQuery={initialQuery} empty="График пока пуст" />;
 }

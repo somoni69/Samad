@@ -20,6 +20,16 @@ export function monthKey(iso: string): string {
   return iso.slice(0, 7);
 }
 
+/** Periods are said as «окт 2026», never as «2026-10»: one list for every screen and for the palette. */
+export const PERIOD_MONTHS = ["янв", "фев", "мар", "апр", "май", "июн", "июл", "авг", "сен", "окт", "ноя", "дек"] as const;
+
+export function periodLabel(period: string): string {
+  const [year, month] = period.split("-");
+  const name = PERIOD_MONTHS[Number(month) - 1];
+  if (!year || !name) return period;
+  return `${name} ${year}`;
+}
+
 /** Due date used when a task is dropped into a bucket of the deadline board. */
 export function bucketDueDate(today: string, bucket: "overdue" | "today" | "tomorrow" | "week" | "next_week" | "later"): string {
   const days = { overdue: -1, today: 0, tomorrow: 1, week: 3, next_week: 8, later: 21 }[bucket];

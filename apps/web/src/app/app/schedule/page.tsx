@@ -13,6 +13,7 @@ import {
 } from "@wedom/shared";
 import { Button, cn, FilterBar, KpiGrid, NumberField, PageHeader, Panel, Select, SelectField, Switch, Tabs, TextArea, TextField } from "@wedom/ui";
 import { run } from "@/lib/action-feedback";
+import { useFindTerm, useJumpApply } from "@/lib/find-param";
 import { useCan } from "@/lib/permissions";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
 import { GanttChart, type GanttUnit } from "@/features/construction/gantt-chart";
@@ -76,6 +77,13 @@ export default function SchedulePage() {
   const [draft, setDraft] = useState<WorkDraft>(draftFromRow(null, state.today));
   const [error, setError] = useState("");
   const [full, setFull] = useState(false);
+  // Палитра нашла работу по названию. Она живёт в одном блоке, а экран показывает один блок и часто —
+  // диаграмму, где термин не фильтрует ничего: переход открывает нужный блок и переключает на «Список».
+  const findTerm = useFindTerm();
+  useJumpApply((jump) => {
+    if (jump.blockId) chooseBlock(jump.blockId);
+    if (jump.find) setMode("list");
+  });
 
   const block = state.blocks.find((item) => item.id === blockId) ?? state.blocks[0] ?? null;
   const model = block ? ganttModel(state, block.id) : null;
@@ -358,7 +366,7 @@ export default function SchedulePage() {
                       unit={unit}
                     />
                   ) : (
-                    <StageTable rows={model.rows} onSelect={(row) => openEditor(row)} />
+                    <StageTable rows={model.rows} onSelect={(row) => openEditor(row)} initialQuery={findTerm} />
                   )}
                 </>
               ) : (

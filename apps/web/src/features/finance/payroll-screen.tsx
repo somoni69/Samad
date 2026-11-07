@@ -6,6 +6,7 @@ import { Badge, Button, DataTable, FilterBar, Modal, NumberField, PageHeader, Pe
 import { apiDelete, apiPatch, apiPost, reasonOf } from "@/lib/api-client";
 import { refreshDomains } from "@/lib/api-sync";
 import { useDataMode } from "@/lib/data-mode";
+import { useFindTerm, useJumpApply } from "@/lib/find-param";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
 import { useCan } from "@/lib/permissions";
 import { run } from "@/lib/action-feedback";
@@ -42,6 +43,14 @@ export function PayrollScreen() {
   const [deleteRow, setDeleteRow] = useState<PayrollRow | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState("");
+  // Период и вкладка, выбранные человеком, не должны прятать найденное: переход раскрывает список целиком,
+  // а таблица оставляет в нём строки найденного человека.
+  const findTerm = useFindTerm();
+  useJumpApply((jump) => {
+    if (!jump.find) return;
+    setTab("all");
+    setRange({ from: "", to: "" });
+  });
   const can = useCan("payroll");
   const bankAccounts = state.accounts.filter((account) => account.type === "bank" && account.currency === "TJS");
 
@@ -357,7 +366,7 @@ export function PayrollScreen() {
       <FilterBar>
         <PeriodFilter today={state.today} from={range.from} to={range.to} onChange={setRange} />
       </FilterBar>
-      <DataTable rows={rows} columns={columns} getRowId={(row) => row.id} empty="Нет строк ведомости" />
+      <DataTable rows={rows} columns={columns} getRowId={(row) => row.id} initialQuery={findTerm} empty="Нет строк ведомости" />
 
       <Modal
         open={accrueOpen}

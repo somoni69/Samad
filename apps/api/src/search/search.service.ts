@@ -1,5 +1,5 @@
 import { Injectable } from "@nestjs/common";
-import { formatDate } from "@wedom/shared";
+import { formatDate, formatMoney, formatQty, payrollNet, periodLabel } from "@wedom/shared";
 import { Prisma, prisma } from "@wedom/db";
 import { may } from "../common/permissions";
 import { toPlain } from "../common/plain";
@@ -128,6 +128,44 @@ async function withPhoneHits<T extends { id: string; phone: string | null }>(
 }
 
 const byPhone = (run: string) => ({ contains: phoneMask(run) });
+
+/**
+ * Periods are stored as «2026-10» and said as «октябрь». A row of a schedule or of a payroll sheet is worth
+ * finding by either, but only when the term says nothing else: otherwise «Марина» would search March.
+ */
+const MONTH_WORDS: Record<string, number> = {
+  янв: 1, январь: 1, января: 1, январе: 1,
+  фев: 2, февраль: 2, февраля: 2, феврале: 2,
+  мар: 3, март: 3, марта: 3, марте: 3,
+  апр: 4, апрель: 4, апреля: 4, апреле: 4,
+  май: 5, мая: 5,
+  июн: 6, июнь: 6, июня: 6, июне: 6,
+  июл: 7, июль: 7, июля: 7, июле: 7,
+  авг: 8, август: 8, августа: 8, августе: 8,
+  сен: 9, сентябрь: 9, сентября: 9, сентябре: 9,
+  окт: 10, октябрь: 10, октября: 10, октябре: 10,
+  ноя: 11, ноябрь: 11, ноября: 11, ноябре: 11,
+  дек: 12, декабрь: 12, декабря: 12, декабре: 12,
+};
+
+/** «2026-10», «октябрь 2026», «окт», «2026» → a fragment `contains` can compare with a stored period; anything else → null. */
+function periodFragment(term: string): string | null {
+  const clean = term.trim().toLocaleLowerCase("ru");
+  if (!clean) return null;
+  const iso = clean.match(/^(20\d{2})[-./](\d{1,2})$/);
+  if (iso) return `${iso[1]}-${iso[2].padStart(2, "0")}`;
+  let year = "";
+  let month = 0;
+  for (const token of clean.split(/[^0-9a-zа-яё]+/).filter(Boolean)) {
+    if (/^20\d{2}$/.test(token)) year = token;
+    else if (MONTH_WORDS[token]) month = MONTH_WORDS[token];
+    else return null;
+  }
+  if (!year && !month) return null;
+  if (!month) return year;
+  const digits = String(month).padStart(2, "0");
+  return year ? `${year}-${digits}` : `-${digits}`;
+}
 
 const space = (...parts: Array<string | null | undefined>) => parts.filter((part) => part && part !== "").join(" · ");
 
@@ -404,6 +442,63 @@ async function findContracts(ctx: GroupContext, term: string): Promise<SearchIte
   }));
 }
 
+// Prisma отдаёт суммы ведомости Decimal-ом, а деньги в палитре печатаются числами.
+const payrollNetOf = (row: { baseSalary: unknown; bonus: unknown; advance: unknown; deduction: unknown }) =>
+  payrollNet({ baseSalary: Number(row.baseSalary), bonus: Number(row.bonus), advance: Number(row.advance), deduction: Number(row.deduction) });
+
+/**
+ * Строка ведомости — это человек и период. Термин перехода — фамилия: колонка «Сотрудник» показывает её целиком,
+ * поэтому найденная строка остаётся на экране, а не исчезает под фильтром, которого таблица не знает.
+ */
+async function findPayroll(ctx: GroupContext, term: string): Promise<SearchItem[]> {
+  const fragment = periodFragment(term);
+  const people = await prisma.employee.findMany({
+    where: { tenantId: ctx.tenantId, OR: matchAny<Prisma.EmployeeWhereInput>(["fullName", "position"], term) },
+    select: { id: true, fullName: true },
+  });
+  const or: Prisma.PayrollItemWhereInput[] = [];
+  if (people.length) or.push({ employeeId: { in: people.map((person) => person.id) } });
+  if (fragment) or.push({ period: { contains: fragment } });
+  if (!or.length) return [];
+  const rows = await prisma.payrollItem.findMany({
+    where: { tenantId: ctx.tenantId, OR: or },
+    orderBy: [{ period: "desc" }, { employeeId: "asc" }],
+    take: FETCH,
+  });
+  if (!rows.length) return [];
+  const names = new Map(people.map((person) => [person.id, person.fullName]));
+  const unknown = rows.map((row) => row.employeeId).filter((id) => !names.has(id));
+  if (unknown.length) {
+    const extra = await prisma.employee.findMany({ where: { tenantId: ctx.tenantId, id: { in: unknown } }, select: { id: true, fullName: true } });
+    for (const person of extra) names.set(person.id, person.fullName);
+  }
+  return rows.map((row) => ({
+    id: row.id,
+    title: names.get(row.employeeId) || "—",
+    subtitle: space(periodLabel(row.period), `к выплате ${formatMoney(payrollNetOf(row), "TJS")}`, row.paid ? "выплачена" : "не выплачена"),
+  }));
+}
+
+/**
+ * Этап стройки называют вслух — «каркас», «инженерные сети». Он живёт в одном блоке, а экран показывает один
+ * блок за раз, поэтому находка несёт ещё ЖК и блок: без них список открылся бы на первом попавшемся блоке,
+ * где такой работы нет.
+ */
+async function findSchedule(ctx: GroupContext, term: string): Promise<SearchItem[]> {
+  const rows = await prisma.constructionTask.findMany({
+    where: { block: { project: { tenantId: ctx.tenantId } }, OR: matchAny<Prisma.ConstructionTaskWhereInput>(["stageName", "note"], term) },
+    orderBy: [{ blockId: "asc" }, { plannedStart: "asc" }],
+    take: FETCH,
+    include: { block: { select: { id: true, name: true, projectId: true, project: { select: { name: true } } } } },
+  });
+  return rows.map((row) => ({
+    id: row.id,
+    title: row.stageName,
+    subtitle: space(`${row.block.project.name} · ${row.block.name}`, `${formatDate(row.plannedStart)} – ${formatDate(row.plannedEnd)}`, `готово ${formatQty(Number(row.progressPct))} %`),
+    scope: { projectId: row.block.projectId, blockId: row.block.id },
+  }));
+}
+
 const GROUPS: GroupSpec[] = [
   {
     module: "today",
@@ -585,6 +680,16 @@ const GROUPS: GroupSpec[] = [
     module: "expenses",
     label: "Расходы (РКО)",
     find: (ctx, term) => findCashOrder(ctx, term, "expense"),
+  },
+  {
+    module: "payroll",
+    label: "Ведомости",
+    find: findPayroll,
+  },
+  {
+    module: "schedule",
+    label: "График стройки",
+    find: findSchedule,
   },
 ];
 
