@@ -2,6 +2,7 @@
 
 import { demoStore, type ActionResult, type DemoState, type DemoStore } from "@wedom/shared";
 import { useSyncExternalStore } from "react";
+import { announceDone } from "@/lib/action-feedback";
 import { getScope, subscribeScope, scopeState } from "@/lib/project-scope";
 import { activeSlice, liveBaseState, sliceVersion, subscribeSlice, syncedStore } from "@/lib/api-sync";
 import { useDataMode } from "@/lib/data-mode";
@@ -95,7 +96,59 @@ export function useDemo(): DemoState {
   );
 }
 
+/**
+ * Тексты подтверждений. Только то, что создаёт или проводит документ и чего не видно сразу: перетаскивания, галочки
+ * и переключатели не перечислены — их результат на экране мгновенно. Новый текст добавляется одной строкой здесь.
+ */
+const DONE_TEXT: Record<string, string> = {
+  postCash: "Ордер проведён",
+  liquidateCash: "Ордер ликвидирован",
+  postPayment: "Оплата принята",
+  liquidatePayment: "Платёж ликвидирован",
+  postInvoice: "Накладная проведена",
+  liquidateInvoice: "Накладная ликвидирована",
+  addRequisition: "Заявка создана",
+  issueRequisition: "Заявка отпущена",
+  cancelRequisition: "Заявка отменена",
+  payPayroll: "Выплата проведена",
+  accrueHousing: "Квартплата начислена",
+  payHousing: "Оплата квартплаты принята",
+  createContract: "Договор оформлен",
+  terminateContract: "Договор аннулирован",
+  addLead: "Лид добавлен",
+  addClient: "Клиент добавлен",
+  addExchangeRate: "Курс сохранён",
+  markAllRead: "Все уведомления прочитаны",
+  clearReadNotifications: "Прочитанные скрыты",
+};
+
+/** Оборачивает действия: при успехе показывает плашку с подтверждением. Результат и аргументы не меняются. */
+function announcing(store: DemoStore): DemoStore {
+  const wrapped = new Map<string, unknown>();
+  return new Proxy(store, {
+    get(target, property, receiver) {
+      const value = Reflect.get(target, property, receiver);
+      if (typeof property !== "string" || typeof value !== "function" || !(property in DONE_TEXT)) return value;
+      let cached = wrapped.get(property);
+      if (!cached) {
+        cached = async (...args: unknown[]) => {
+          // Функцию берём в момент вызова, а не в момент первого обращения: под ней может смениться реализация.
+          const current = Reflect.get(target, property) as (...input: unknown[]) => Promise<{ ok: boolean }>;
+          const result = await current.apply(target, args);
+          if (result && result.ok) announceDone(DONE_TEXT[property]);
+          return result;
+        };
+        wrapped.set(property, cached);
+      }
+      return cached;
+    },
+  }) as DemoStore;
+}
+
+const announcingLive = announcing(liveActions);
+const announcingDemo = announcing(syncedStore);
+
 export function useDemoActions(): DemoStore {
   const mode = useDataMode();
-  return mode === "live" ? liveActions : syncedStore;
+  return mode === "live" ? announcingLive : announcingDemo;
 }

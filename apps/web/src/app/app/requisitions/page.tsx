@@ -18,6 +18,7 @@ import { formatStatAmount, formatStatInt, usePublishHeaderStats } from "@/lib/he
 import { useCan } from "@/lib/permissions";
 import { useFindTerm } from "@/lib/find-param";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
+import { useReveal } from "@/lib/use-reveal";
 
 const TYPE_LABEL: Record<RequisitionType, string> = {
   writeoff: "Списание",
@@ -54,6 +55,7 @@ export default function RequisitionsPage() {
   const [saving, setSaving] = useState(false);
   const [tab, setTab] = useState("all");
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const detailRef = useReveal<HTMLDivElement>(selectedId);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [panelError, setPanelError] = useState("");
   const [error, setError] = useState("");
@@ -311,6 +313,7 @@ export default function RequisitionsPage() {
         empty="Нет заявок"
       />
       {selected ? (
+        <div ref={detailRef} className="scroll-mb-4">
         <Panel className="mt-3 px-3 py-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="text-[13px] font-medium text-ink">
@@ -354,6 +357,7 @@ export default function RequisitionsPage() {
             ))}
           </ul>
         </Panel>
+        </div>
       ) : null}
       <Modal
         open={open}

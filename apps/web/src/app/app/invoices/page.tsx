@@ -18,6 +18,7 @@ import { formatStatAmount, formatStatInt, usePublishHeaderStats } from "@/lib/he
 import { useCan } from "@/lib/permissions";
 import { useFindTerm } from "@/lib/find-param";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
+import { useReveal } from "@/lib/use-reveal";
 
 interface InvoiceLineDraft {
   key: string;
@@ -82,6 +83,7 @@ export default function InvoicesPage() {
   const [draft, setDraft] = useState<InvoiceDraft>(() => blankInvoice(state.today, state.projects[0]?.id ?? "", state.counterparties[0]?.id ?? ""));
   const [formError, setFormError] = useState("");
   const [openedId, setOpenedId] = useState<string | null>(null);
+  const detailRef = useReveal<HTMLDivElement>(openedId);
   const [liquidateId, setLiquidateId] = useState<string | null>(null);
   const [reason, setReason] = useState("");
   const [liquidating, setLiquidating] = useState(false);
@@ -369,6 +371,7 @@ export default function InvoicesPage() {
       </Filters>
       <DataTable compactTools exportName={can.export ? "invoices" : undefined} initialQuery={findTerm} rows={(tab === "all" ? state.invoices : state.invoices.filter((row) => (tab === "posted") === (row.status === "posted"))).filter(inRange)} columns={columns} getRowId={(row) => row.id} onRowClick={(row) => setOpenedId(row.id)} empty="Нет накладных" />
       {opened ? (
+        <div ref={detailRef} className="scroll-mb-4">
         <Panel className="mt-3 px-3 py-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="text-[13px] font-medium text-ink">Строки {opened.number}</div>
@@ -390,6 +393,7 @@ export default function InvoicesPage() {
             ))}
           </ul>
         </Panel>
+        </div>
       ) : (
         <p className="mt-2 text-[12px] text-secondary">Выберите накладную, чтобы увидеть строки.</p>
       )}

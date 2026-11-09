@@ -84,7 +84,15 @@ export function Modal({
     modalStack.push(entry);
     if (!dialog.contains(document.activeElement)) {
       const autofocus = dialog.querySelector<HTMLElement>("[autofocus], [data-autofocus]");
-      (autofocus ?? dialog).focus({ preventScroll: true });
+      // Без явной пометки фокус идёт в первое поле формы, чтобы можно было сразу печатать. На телефоне (нет мыши) его
+      // не двигаем: иначе при каждом открытии формы выскакивает клавиатура и закрывает половину экрана.
+      const firstField =
+        !autofocus && window.matchMedia("(pointer: fine)").matches
+          ? dialog.querySelector<HTMLElement>(
+              'input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="date"]):not([type="month"]):not([type="time"]):not(:disabled):not([readonly]), textarea:not(:disabled):not([readonly]), [role="combobox"]:not(:disabled)',
+            )
+          : null;
+      (autofocus ?? firstField ?? dialog).focus({ preventScroll: true });
       if (!dialog.contains(document.activeElement)) dialog.focus({ preventScroll: true });
     }
 

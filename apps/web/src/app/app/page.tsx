@@ -3,7 +3,7 @@
 import type { CSSProperties } from "react";
 import Link from "next/link";
 import { ArrowUpRight, ChevronRight } from "lucide-react";
-import { MODULES, NAV_GROUPS, ROLE_LABEL } from "@wedom/shared";
+import { MODULES, NAV_GROUPS, ROLE_LABEL, formatDate, projectById } from "@wedom/shared";
 import { NavIcon } from "@/components/shell/nav-icons";
 import { usePermissions } from "@/lib/permissions";
 import { useAppHref } from "@/lib/data-mode";
@@ -51,6 +51,12 @@ export default function HomePage() {
     { key: "requisitions", href: "/app/requisitions", title: "Заявки склада", value: `${newReq}`, unit: "новых", lines: ["Ждут решения"] },
   ].filter((tile) => modules.some((item) => item.key === tile.key));
   const moneyChars = Math.max(10, ...tiles.filter((tile) => tile.money).map((tile) => tile.value.length));
+  // Ближайшие дела: свои открытые задачи, а если своих нет — все открытые; просроченные идут первыми (дата раньше).
+  const canToday = modules.some((item) => item.key === "today");
+  const mineOpen = open.filter((task) => task.mine);
+  const dueTasks = [...(mineOpen.length ? mineOpen : open)]
+    .sort((a, b) => a.dueDate.localeCompare(b.dueDate) || a.title.localeCompare(b.title, "ru"))
+    .slice(0, 6);
 
   return (
     <>
@@ -85,32 +91,60 @@ export default function HomePage() {
           ))}
         </div>
       ) : null}
-      <div className="mb-4 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-        <h2 className="font-display text-[19px] font-normal leading-tight tracking-[-0.03em] text-ink">Рабочее пространство</h2>
-        <span className="whitespace-nowrap text-[12px] text-secondary">Доступно модулей: <span className="num">{modules.length}</span></span>
-      </div>
-      <div className="columns-1 gap-8 md:columns-2 xl:columns-3">
-        {NAV_GROUPS.map((group) => ({ group, items: modules.filter((item) => item.group === group.id) }))
-          .filter((entry) => entry.items.length)
-          .sort((a, b) => b.items.length - a.items.length)
-          .map(({ group, items }) => (
-            <section key={group.id} aria-label={group.title} className="mb-7 break-inside-avoid border-t border-ink">
-              <div className="flex items-baseline justify-between py-2.5">
-                <h3 className="text-[13px] font-semibold text-ink">{group.title}</h3>
-                <span className="num text-[11px] text-muted">{String(items.length).padStart(2, "0")}</span>
-              </div>
-              <div>
-                {items.map((item) => (
-                  <Link key={item.key} href={appHref(item.href)} className="group flex min-h-11 items-center gap-3 border-t border-line py-2 text-[14px] text-secondary transition-colors duration-[var(--motion-fast)] hover:text-ink md:min-h-10 md:text-[13px]">
-                    <span className="text-muted transition-colors duration-[var(--motion-fast)] group-hover:text-accent"><NavIcon name={item.key} size={16} /></span>
-                    <span className="min-w-0 flex-1">{item.title}</span>
-                    <ChevronRight size={14} className="dashboard-arrow text-strong group-hover:text-ink" aria-hidden />
-                  </Link>
-                ))}
-              </div>
-            </section>
-          ))}
-      </div>
+      {canToday && dueTasks.length ? (
+        <section aria-label="Ближайшие дела" className="mb-10">
+          <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+            <h2 className="font-display text-[19px] font-normal leading-tight tracking-[-0.03em] text-ink">{mineOpen.length ? "Мои ближайшие дела" : "Ближайшие дела"}</h2>
+            <Link href={appHref("/app/today")} className="text-[12px] text-secondary underline-offset-2 hover:text-ink hover:underline">Все дела</Link>
+          </div>
+          <ul className="border-t border-ink">
+            {dueTasks.map((task) => (
+              <li key={task.id} className="border-b border-line">
+                <Link href={appHref("/app/today")} className="group flex min-h-11 items-center gap-3 py-2 text-[14px] transition-colors duration-[var(--motion-fast)] hover:bg-subtle md:text-[13px]">
+                  <span className={`num w-24 shrink-0 text-[12px] ${task.bucket === "overdue" ? "text-bad-ink" : "text-secondary"}`}>
+                    {task.bucket === "overdue" ? "Просрочено" : task.bucket === "today" ? "Сегодня" : formatDate(task.dueDate)}
+                  </span>
+                  <span className="min-w-0 flex-1 truncate text-ink">{task.title}</span>
+                  {task.projectId ? <span className="hidden max-w-48 truncate text-[12px] text-muted md:inline">{projectById(state, task.projectId)?.name}</span> : null}
+                  <ChevronRight size={14} className="dashboard-arrow shrink-0 text-strong group-hover:text-ink" aria-hidden />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+      {/* Полный список разделов нужен как справочник, а не как главный экран: те же разделы есть в левой колонке. */}
+      <details className="group/all">
+        <summary className="flex cursor-pointer list-none items-center justify-between gap-3 border-t border-ink py-3 text-[13px] font-semibold text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy [&::-webkit-details-marker]:hidden">
+          <span className="flex items-center gap-2">
+            <ChevronRight size={14} className="text-strong transition-transform duration-[var(--motion-fast)] group-open/all:rotate-90" aria-hidden />
+            Все разделы
+          </span>
+          <span className="num text-[12px] font-normal text-secondary">{modules.length}</span>
+        </summary>
+        <div className="columns-1 gap-8 pt-2 md:columns-2 xl:columns-3">
+          {NAV_GROUPS.map((group) => ({ group, items: modules.filter((item) => item.group === group.id) }))
+            .filter((entry) => entry.items.length)
+            .sort((a, b) => b.items.length - a.items.length)
+            .map(({ group, items }) => (
+              <section key={group.id} aria-label={group.title} className="mb-7 break-inside-avoid border-t border-ink">
+                <div className="flex items-baseline justify-between py-2.5">
+                  <h3 className="text-[13px] font-semibold text-ink">{group.title}</h3>
+                  <span className="num text-[11px] text-muted">{String(items.length).padStart(2, "0")}</span>
+                </div>
+                <div>
+                  {items.map((item) => (
+                    <Link key={item.key} href={appHref(item.href)} className="group flex min-h-11 items-center gap-3 border-t border-line py-2 text-[14px] text-secondary transition-colors duration-[var(--motion-fast)] hover:text-ink md:min-h-10 md:text-[13px]">
+                      <span className="text-muted transition-colors duration-[var(--motion-fast)] group-hover:text-accent"><NavIcon name={item.key} size={16} /></span>
+                      <span className="min-w-0 flex-1">{item.title}</span>
+                      <ChevronRight size={14} className="dashboard-arrow text-strong group-hover:text-ink" aria-hidden />
+                    </Link>
+                  ))}
+                </div>
+              </section>
+            ))}
+        </div>
+      </details>
     </>
   );
 }

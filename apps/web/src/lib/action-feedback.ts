@@ -48,3 +48,39 @@ export async function run(result: Promise<ActionResult>, onError?: (reason: stri
 export function useActionMessage(): string | null {
   return useSyncExternalStore(subscribeActionMessage, actionMessage, () => null);
 }
+
+// Подтверждение успеха: короткая плашка «Ордер проведён». Отказ остаётся красным банером выше; здесь только «получилось».
+let notice: string | null = null;
+let noticeTimer: ReturnType<typeof setTimeout> | null = null;
+const noticeListeners = new Set<() => void>();
+
+function publishNotice(next: string | null) {
+  if (noticeTimer) {
+    clearTimeout(noticeTimer);
+    noticeTimer = null;
+  }
+  if (notice !== next) {
+    notice = next;
+    for (const listener of noticeListeners) listener();
+  }
+  if (next) noticeTimer = setTimeout(() => publishNotice(null), 4_500);
+}
+
+export function announceDone(text: string) {
+  publishNotice(text);
+}
+
+export function clearNotice() {
+  publishNotice(null);
+}
+
+function subscribeNotice(listener: () => void) {
+  noticeListeners.add(listener);
+  return () => {
+    noticeListeners.delete(listener);
+  };
+}
+
+export function useActionNotice(): string | null {
+  return useSyncExternalStore(subscribeNotice, () => notice, () => null);
+}

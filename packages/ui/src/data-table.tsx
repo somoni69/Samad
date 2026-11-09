@@ -1,11 +1,12 @@
 "use client";
 
-import { isValidElement, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { isValidElement, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { flexRender, getCoreRowModel, getSortedRowModel, useReactTable, type ColumnDef, type SortingState } from "@tanstack/react-table";
 import { cn } from "./cn";
 import { Checkbox } from "./checkbox";
 import { ActionMenu, type MenuItem } from "./menu";
 import { Select } from "./select";
+import { TableFitContext } from "./table-fit";
 
 /** Подстрока — прежнее поведение таблицы, ничего кроме неё экранам не обещается. */
 function textIn(text: string, term: string): boolean {
@@ -247,6 +248,33 @@ export function DataTable<T>({
   const hasTools = showSearch || showPicker || exportName || toolbar || hasFooter || Boolean(moreItems?.length);
   const showPagination = model.length > 10 || Boolean(needle) || filtered.length !== rows.length;
 
+  // Внутри оболочки таблица занимает ровно то место, что осталось под ней: иначе над таблицей могут лежать вкладки,
+  // итоги и фильтры, а фиксированная высота выталкивает пагинацию за экран и даёт вложенную прокрутку.
+  const fit = useContext(TableFitContext);
+  const scrollerRef = useRef<HTMLDivElement>(null);
+  const [fitMax, setFitMax] = useState<number | null>(null);
+  useLayoutEffect(() => {
+    if (!fit) return;
+    const scroller = scrollerRef.current;
+    if (!scroller) return;
+    const measure = () => {
+      const top = scroller.getBoundingClientRect().top + window.scrollY;
+      // Под прокруткой остаются строка пагинации и нижний отступ страницы (32px у `main`).
+      const room = window.innerHeight - top - (showPagination ? 56 : 8) - 32;
+      const next = Math.max(280, Math.round(room));
+      setFitMax((previous) => (previous === next ? previous : next));
+    };
+    measure();
+    window.addEventListener("resize", measure);
+    // Высота того, что над таблицей, меняется (баннер, раскрытые фильтры, итоги): тогда меняется и высота страницы.
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
+    observer?.observe(document.body);
+    return () => {
+      window.removeEventListener("resize", measure);
+      observer?.disconnect();
+    };
+  }, [fit, showPagination, hasTools]);
+
   return (
     <div className="min-w-0 border border-line bg-surface" style={{ borderRadius: "var(--radius-panel, 2px)", boxShadow: "var(--shadow-panel, 0 1px 2px oklch(0.23 0.01 70 / 0.04))" }}>
       {hasTools ? (
@@ -341,7 +369,17 @@ export function DataTable<T>({
           </div>
         </div>
       ) : null}
-      <div className={cn("max-h-[calc(100vh-236px)] overflow-auto print:max-h-none print:overflow-visible", !hasTools && "rounded-t-[2px]", !showPagination && "rounded-b-[2px]")}>
+      <div
+        ref={scrollerRef}
+        style={fit && fitMax !== null ? ({ "--table-fit": `${fitMax}px` } as CSSProperties) : undefined}
+        className={cn(
+          "max-h-[var(--table-fit,calc(100vh-236px))] overflow-auto print:max-h-none print:overflow-visible",
+          // На телефоне над таблицей много фильтров, окно получилось бы крошечным: там страница прокручивается целиком.
+          fit && "max-md:max-h-none",
+          !hasTools && "rounded-t-[2px]",
+          !showPagination && "rounded-b-[2px]",
+        )}
+      >
         <table className="w-full border-separate border-spacing-0 text-left text-[13px] leading-5">
           <thead className="sticky top-0 z-10">
             {table.getHeaderGroups().map((group) => (

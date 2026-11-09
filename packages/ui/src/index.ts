@@ -9,4 +9,5 @@ export { Modal } from "./modal";
 export { DataTable, type DataColumn } from "./data-table";
 export { PageHeader, KpiGrid, Tabs, FilterBar, Filters, Panel, PeriodFilter } from "./chrome";
 export { ActionMenu, type MenuItem } from "./menu";
+export { TableFitProvider } from "./table-fit";
 export { cn } from "./cn";

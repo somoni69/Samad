@@ -26,9 +26,9 @@ import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { getScope, loadScope, setScope, subscribeScope } from "@/lib/project-scope";
 import { usePermissions } from "@/lib/permissions";
 import { RouteWarmup } from "@/components/shell/route-warmup";
-import { Button, Modal, Select, TextField } from "@wedom/ui";
+import { Button, Modal, Select, TableFitProvider, TextField } from "@wedom/ui";
 import { apiHealthy, apiRevokeOtherSessions } from "@/lib/api-client";
-import { clearActionMessage, useActionMessage } from "@/lib/action-feedback";
+import { clearActionMessage, clearNotice, useActionMessage, useActionNotice } from "@/lib/action-feedback";
 import { demoOnlyDomains, hydrate, isApiBacked, sliceVersion, subscribeSlice, unloadedDomains } from "@/lib/api-sync";
 import { apiSearch } from "@/lib/search";
 import { MODULE_HINTS } from "@/lib/module-hints";
@@ -181,6 +181,7 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
   // Re-renders whenever the API slice changes: the status line and the role switcher depend on it.
   useSyncExternalStore(subscribeSlice, sliceVersion, sliceVersion);
   const actionError = useActionMessage();
+  const doneNotice = useActionNotice();
   const apiBacked = isApiBacked();
   const demoOnly = demoOnlyDomains();
   const unloaded = unloadedDomains();
@@ -814,11 +815,21 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
                 </ul>
               </Modal>
             ) : null}
-            <main id="workspace" tabIndex={-1} className="px-4 py-6 outline-none md:px-8 md:py-8">{children}</main>
+            <main id="workspace" tabIndex={-1} className="px-4 py-6 outline-none md:px-8 md:py-8">
+              <TableFitProvider>{children}</TableFitProvider>
+            </main>
           </div>
         </div>
       </div>
       {passwordOpen ? <PasswordModal onClose={() => setPasswordOpen(false)} /> : null}
+      {doneNotice ? (
+        <div role="status" aria-live="polite" className="erp-toast print:hidden">
+          <span className="min-w-0 flex-1">{doneNotice}</span>
+          <button type="button" onClick={clearNotice} aria-label="Скрыть сообщение" className="erp-toast-close">
+            <X size={14} aria-hidden />
+          </button>
+        </div>
+      ) : null}
       <SectionPalette
         open={paletteOpen}
         onClose={() => setPaletteOpen(false)}
