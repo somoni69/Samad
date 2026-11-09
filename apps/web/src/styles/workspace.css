@@ -219,22 +219,67 @@ html:has(.erp-theme) .theme-toggle { border-radius: var(--r-ctl); }
   .erp-rail {
     position: sticky;
     top: 56px;
-    z-index: 10;
+    z-index: 25;
     display: flex;
     flex-direction: column;
     flex-shrink: 0;
     align-self: flex-start;
-    gap: 4px;
     width: 92px;
     height: calc(100dvh - 56px);
     padding: 10px 8px;
-    overflow-y: auto;
-    scrollbar-width: none;
     border-right: 1px solid var(--c-rule);
     background: var(--c-paper-2);
   }
-  .erp-rail::-webkit-scrollbar { display: none; }
 }
+/* Разделы прокручиваются сами, низ колонки с профилем стоит на месте: меню профиля не обрезается прокруткой. */
+.erp-rail-nav {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+.erp-rail-nav::-webkit-scrollbar { display: none; }
+/* Низ колонки: курс USD/TJS над профилем. */
+.erp-rail-bottom {
+  display: flex;
+  flex-shrink: 0;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  margin-top: 6px;
+  padding-top: 10px;
+  border-top: 1px solid var(--c-rule);
+}
+.erp-rail-rate {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  width: 100%;
+  padding: 7px 2px 6px;
+  border-radius: 10px;
+  background: var(--c-paper-3);
+  color: var(--c-ink-3);
+  font-size: 12px;
+  line-height: 1.15;
+  text-align: center;
+}
+.erp-rail-rate b { color: var(--c-ink); font-size: 13px; font-weight: 600; }
+a.erp-rail-rate { transition: background-color var(--motion-fast) var(--ease-out); }
+@media (hover: hover) {
+  a.erp-rail-rate:hover { background: var(--c-rule); }
+}
+.erp-rail-foot {
+  position: relative;
+  display: flex;
+  flex-shrink: 0;
+  justify-content: center;
+  width: 100%;
+}
+.erp-rail-foot .erp-avatar { width: 36px; height: 36px; }
 .erp-rail-link {
   display: flex;
   flex-direction: column;
@@ -445,6 +490,16 @@ html:has(.erp-theme) .theme-toggle { border-radius: var(--r-ctl); }
   transform: none;
   transition-delay: 0s;
 }
+/* Меню профиля из низа колонки открывается вправо и вверх от аватара. */
+.erp-profile-pop[data-place="rail"] {
+  bottom: 0;
+  left: calc(100% + 14px);
+  max-height: calc(100dvh - 72px);
+  overflow-y: auto;
+  transform: translateX(-6px) scale(0.985);
+  transform-origin: bottom left;
+}
+.erp-profile-pop[data-place="rail"][data-open="true"] { transform: none; }
 .erp-backdrop {
   opacity: 0;
   visibility: hidden;

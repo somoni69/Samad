@@ -119,6 +119,8 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
   const sidebarRef = useRef<HTMLElement>(null);
   const profileRef = useRef<HTMLDivElement>(null);
   const profileButtonRef = useRef<HTMLButtonElement>(null);
+  const profileHeaderRef = useRef<HTMLDivElement>(null);
+  const profileHeaderButtonRef = useRef<HTMLButtonElement>(null);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const closeMenuRef = useRef<HTMLButtonElement>(null);
   const lastKey = `${LAST_SECTION_KEY}.${isCrm ? "crm" : "app"}`;
@@ -160,6 +162,8 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
   };
   const notificationsItem = navModules.find((item) => item.key === "notifications");
   const canNotify = Boolean(notificationsItem && moduleVisible(notificationsItem));
+  const ratesItem = navModules.find((item) => item.key === "exchangerates");
+  const canRates = Boolean(ratesItem && moduleVisible(ratesItem));
 
   // Ящик для телефона: «Главная» и ежедневные пункты стоят над аккордеоном, поиск возвращает «Общее» на место.
   const quickItems = ["today", "notifications"]
@@ -360,12 +364,12 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
     if (!profileOpen) return;
     const dismiss = (event: PointerEvent) => {
       const target = event.target as HTMLElement;
-      if (!profileRef.current?.contains(target) && !target.closest(".wedom-select-pop")) setProfileOpen(false);
+      if (!profileRef.current?.contains(target) && !profileHeaderRef.current?.contains(target) && !target.closest(".wedom-select-pop")) setProfileOpen(false);
     };
     const escape = (event: KeyboardEvent) => {
       if (event.key === "Escape" && !document.querySelector('[aria-modal="true"]')) {
         setProfileOpen(false);
-        profileButtonRef.current?.focus();
+        [profileButtonRef.current, profileHeaderButtonRef.current].find((button) => button && button.offsetParent !== null)?.focus();
       }
     };
     document.addEventListener("pointerdown", dismiss);
@@ -464,6 +468,101 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
   };
   const rateText = rate ? `USD/TJS ${formatRate(rate.buyUsdToTjs)}` : "USD/TJS —";
   const notifyBadge = critical || unread;
+  const rateInner = (
+    <>
+      <span>USD/TJS</span>
+      <b className="num">{rate ? formatRate(rate.buyUsdToTjs) : "—"}</b>
+    </>
+  );
+
+  // Профиль: внизу левой колонки (от 768px) и в шапке на узком экране, где колонки нет. Состояние общее, виден один из двух.
+  const renderProfile = (place: "rail" | "header") => {
+    const rail = place === "rail";
+    const menuId = `profile-menu-${place}`;
+    return (
+      <div ref={rail ? profileRef : profileHeaderRef} className={rail ? "erp-rail-foot" : "relative shrink-0 md:hidden"}>
+        <button
+          ref={rail ? profileButtonRef : profileHeaderButtonRef}
+          type="button"
+          onClick={() => setProfileOpen((value) => !value)}
+          aria-expanded={profileOpen}
+          aria-controls={menuId}
+          aria-label="Меню профиля"
+          title={userEmail}
+          className="erp-avatar"
+        >
+          {userEmail.charAt(0).toUpperCase()}
+        </button>
+        <div id={menuId} inert={!profileOpen} data-open={profileOpen} data-place={place} className={`erp-profile-pop absolute z-40 w-[248px] rounded-ctl border border-line bg-surface p-2 ${rail ? "" : "right-0 top-full mt-2"}`} style={{ boxShadow: "var(--shadow-popover)" }}>
+          <div className="border-b border-line px-1 pb-2">
+            <p className="truncate text-[13px] text-ink">{userEmail}</p>
+            <p className="truncate text-[11px] text-muted">{ROLE_LABEL[state.role]} · {state.tenant.name}</p>
+          </div>
+          <div className="flex items-center justify-between gap-2 border-b border-line px-1 py-2 text-[11px] leading-4 text-secondary">
+            <span>Лицензия · {license.activeUnits} кв.</span>
+            <span className="num font-medium text-ink">{license.annual.toLocaleString("ru-RU")} с.</span>
+          </div>
+          {apiBacked || live ? null : (
+            <label className="mt-2 flex flex-col gap-1 px-1 text-[11px] text-secondary">
+              Роль демо
+              <Select value={state.role} onChange={(event) => actions.setRole(event.target.value as Role)}>
+                {ROLES.map((role) => (
+                  <option key={role} value={role}>
+                    {ROLE_LABEL[role]}
+                  </option>
+                ))}
+              </Select>
+            </label>
+          )}
+          {hasStats ? (
+            <button type="button" onClick={() => { setProfileOpen(false); toggleStats(); }} className="mt-1 flex h-10 w-full items-center rounded-ctl px-2 text-left text-[13px] text-ink transition-colors duration-100 hover:bg-subtle">
+              {statsVisible ? "Скрыть итоги" : "Показать итоги"}
+            </button>
+          ) : null}
+          {hint ? (
+            <button type="button" onClick={() => { setProfileOpen(false); setHintOpen(true); }} className="mt-1 flex h-10 w-full items-center rounded-ctl px-2 text-left text-[13px] text-ink transition-colors duration-100 hover:bg-subtle">
+              Памятка по разделу
+            </button>
+          ) : null}
+          <button type="button" onClick={() => { setProfileOpen(false); void refresh(); }} className="mt-1 flex h-10 w-full items-center rounded-ctl px-2 text-left text-[13px] text-ink transition-colors duration-100 hover:bg-subtle">
+            Обновить данные
+          </button>
+          <button type="button" onClick={() => setPasswordOpen(true)} className="mt-2 h-11 w-full border border-line text-[13px] text-ink transition-colors duration-100 hover:bg-canvas md:h-8" style={{ borderRadius: "var(--r-ctl)" }}>
+            Сменить пароль
+          </button>
+          {apiBacked || live ? (
+            <>
+              <button
+                type="button"
+                onClick={() => {
+                  void apiRevokeOtherSessions()
+                    .then((result) => {
+                      setSessionsNote(result.revoked > 0 ? `Закрыто входов: ${result.revoked}` : "Других входов не было");
+                    })
+                    .catch(() => {
+                      setSessionsNote("Не удалось закрыть другие входы");
+                    });
+                }}
+                className="mt-2 h-11 w-full border border-line text-[13px] text-ink transition-colors duration-100 hover:bg-canvas md:h-8"
+                style={{ borderRadius: "var(--r-ctl)" }}
+              >
+                Завершить другие входы
+              </button>
+              {sessionsNote ? <p className="mt-1 px-1 text-[11px] text-secondary">{sessionsNote}</p> : null}
+            </>
+          ) : null}
+          {apiBacked || live ? null : (
+            <button type="button" onClick={() => actions.reset()} className="mt-2 h-11 w-full border border-line text-[13px] text-ink transition-colors duration-100 hover:bg-canvas md:h-8" style={{ borderRadius: "var(--r-ctl)" }}>
+              Сбросить демо
+            </button>
+          )}
+          <button type="button" onClick={() => actions.logout()} className="mt-2 h-11 w-full text-[13px] text-secondary transition-colors duration-100 hover:bg-canvas hover:text-ink md:h-8" style={{ borderRadius: "var(--r-ctl)" }}>
+            Выйти
+          </button>
+        </div>
+      </div>
+    );
+  };
 
   return (
     <div className="erp-shell flex min-h-screen flex-col bg-canvas">
@@ -589,7 +688,6 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
               {projectOptions}
             </Select>
           </div>
-          <span className="num hidden shrink-0 text-[12px] text-muted xl:inline" title="Курс USD / TJS">{rateText}</span>
           <span className="min-w-0 flex-1 truncate font-medium text-ink md:hidden">{activeModule?.title ?? "Главная"}</span>
           <span className="hidden min-w-0 flex-1 md:block" aria-hidden />
           <button
@@ -619,110 +717,44 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
             </Link>
           ) : null}
           <ThemeToggle />
-          <div ref={profileRef} className="relative shrink-0">
-            <button
-              ref={profileButtonRef}
-              type="button"
-              onClick={() => setProfileOpen((value) => !value)}
-              aria-expanded={profileOpen}
-              aria-controls="profile-menu"
-              aria-label="Меню профиля"
-              title={userEmail}
-              className="erp-avatar"
-            >
-              {userEmail.charAt(0).toUpperCase()}
-            </button>
-            <div id="profile-menu" inert={!profileOpen} data-open={profileOpen} className="erp-profile-pop absolute right-0 top-full z-40 mt-2 w-[248px] rounded-ctl border border-line bg-surface p-2" style={{ boxShadow: "var(--shadow-popover)" }}>
-              <div className="border-b border-line px-1 pb-2">
-                <p className="truncate text-[13px] text-ink">{userEmail}</p>
-                <p className="truncate text-[11px] text-muted">{ROLE_LABEL[state.role]} · {state.tenant.name}</p>
-              </div>
-              <div className="flex items-center justify-between gap-2 border-b border-line px-1 py-2 text-[11px] leading-4 text-secondary">
-                <span>Лицензия · {license.activeUnits} кв.</span>
-                <span className="num font-medium text-ink">{license.annual.toLocaleString("ru-RU")} с.</span>
-              </div>
-              {apiBacked || live ? null : (
-                <label className="mt-2 flex flex-col gap-1 px-1 text-[11px] text-secondary">
-                  Роль демо
-                  <Select value={state.role} onChange={(event) => actions.setRole(event.target.value as Role)}>
-                    {ROLES.map((role) => (
-                      <option key={role} value={role}>
-                        {ROLE_LABEL[role]}
-                      </option>
-                    ))}
-                  </Select>
-                </label>
-              )}
-              {hasStats ? (
-                <button type="button" onClick={() => { setProfileOpen(false); toggleStats(); }} className="mt-1 flex h-10 w-full items-center rounded-ctl px-2 text-left text-[13px] text-ink transition-colors duration-100 hover:bg-subtle">
-                  {statsVisible ? "Скрыть итоги" : "Показать итоги"}
-                </button>
-              ) : null}
-              {hint ? (
-                <button type="button" onClick={() => { setProfileOpen(false); setHintOpen(true); }} className="mt-1 flex h-10 w-full items-center rounded-ctl px-2 text-left text-[13px] text-ink transition-colors duration-100 hover:bg-subtle">
-                  Памятка по разделу
-                </button>
-              ) : null}
-              <button type="button" onClick={() => { setProfileOpen(false); void refresh(); }} className="mt-1 flex h-10 w-full items-center rounded-ctl px-2 text-left text-[13px] text-ink transition-colors duration-100 hover:bg-subtle">
-                Обновить данные
-              </button>
-              <button type="button" onClick={() => setPasswordOpen(true)} className="mt-2 h-11 w-full border border-line text-[13px] text-ink transition-colors duration-100 hover:bg-canvas md:h-8" style={{ borderRadius: "var(--r-ctl)" }}>
-                Сменить пароль
-              </button>
-              {apiBacked || live ? (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      void apiRevokeOtherSessions()
-                        .then((result) => {
-                          setSessionsNote(result.revoked > 0 ? `Закрыто входов: ${result.revoked}` : "Других входов не было");
-                        })
-                        .catch(() => {
-                          setSessionsNote("Не удалось закрыть другие входы");
-                        });
-                    }}
-                    className="mt-2 h-11 w-full border border-line text-[13px] text-ink transition-colors duration-100 hover:bg-canvas md:h-8"
-                    style={{ borderRadius: "var(--r-ctl)" }}
-                  >
-                    Завершить другие входы
-                  </button>
-                  {sessionsNote ? <p className="mt-1 px-1 text-[11px] text-secondary">{sessionsNote}</p> : null}
-                </>
-              ) : null}
-              {apiBacked || live ? null : (
-                <button type="button" onClick={() => actions.reset()} className="mt-2 h-11 w-full border border-line text-[13px] text-ink transition-colors duration-100 hover:bg-canvas md:h-8" style={{ borderRadius: "var(--r-ctl)" }}>
-                  Сбросить демо
-                </button>
-              )}
-              <button type="button" onClick={() => actions.logout()} className="mt-2 h-11 w-full text-[13px] text-secondary transition-colors duration-100 hover:bg-canvas hover:text-ink md:h-8" style={{ borderRadius: "var(--r-ctl)" }}>
-                Выйти
-              </button>
-            </div>
-          </div>
+          {renderProfile("header")}
         </header>
 
         <div className="flex min-w-0 flex-1">
-          <nav aria-label="Разделы" className="erp-rail print:hidden">
-            {hubs.map((hub) => {
-              const href = hubHref(hub);
-              return (
-                <Link
-                  key={hub.id}
-                  href={href}
-                  prefetch={false}
-                  onMouseEnter={() => router.prefetch(href)}
-                  onFocus={() => router.prefetch(href)}
-                  aria-current={hub.id === activeHub?.id ? "true" : undefined}
-                  title={hub.label}
-                  className="erp-rail-link"
-                >
-                  <NavIcon name={hub.icon} size={24} active={hub.id === activeHub?.id} />
-                  <span>{hub.label}</span>
+          <div className="erp-rail print:hidden">
+            <nav aria-label="Разделы" className="erp-rail-nav">
+              {hubs.map((hub) => {
+                const href = hubHref(hub);
+                return (
+                  <Link
+                    key={hub.id}
+                    href={href}
+                    prefetch={false}
+                    onMouseEnter={() => router.prefetch(href)}
+                    onFocus={() => router.prefetch(href)}
+                    aria-current={hub.id === activeHub?.id ? "true" : undefined}
+                    title={hub.label}
+                    className="erp-rail-link"
+                  >
+                    <NavIcon name={hub.icon} size={24} active={hub.id === activeHub?.id} />
+                    <span>{hub.label}</span>
+                  </Link>
+                );
+              })}
+            </nav>
+            <div className="erp-rail-bottom">
+              {canRates ? (
+                <Link href={`${base}/exchangerates`} prefetch={false} className="erp-rail-rate" title="Курс USD / TJS: открыть курсы валют">
+                  {rateInner}
                 </Link>
-              );
-            })}
-          </nav>
+              ) : (
+                <div className="erp-rail-rate" title="Курс USD / TJS">
+                  {rateInner}
+                </div>
+              )}
+              {renderProfile("rail")}
+            </div>
+          </div>
 
           <div className="min-w-0 flex-1">
             {tabs.length > 0 && activeHub ? (
