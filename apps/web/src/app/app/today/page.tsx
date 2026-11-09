@@ -147,7 +147,7 @@ export default function TodayPage() {
                   aria-label={`Развернуть колонку ${TASK_BUCKET_LABEL[bucket]}`}
                   title="Развернуть"
                   className="flex min-h-40 flex-col items-center gap-2 border border-line bg-surface py-2 text-[13px] text-ink hover:bg-canvas"
-                  style={{ borderRadius: 2, borderTop: `2px solid ${BUCKET_MARK[bucket]}` }}
+                  style={{ borderRadius: "var(--r-ctl)", borderTop: `2px solid ${BUCKET_MARK[bucket]}` }}
                 >
                   <span className="num text-secondary">{items.length}</span>
                   <span className="font-medium" style={{ writingMode: "vertical-rl" }}>
@@ -178,7 +178,7 @@ export default function TodayPage() {
                         aria-label={`Добавить задачу в колонку ${TASK_BUCKET_LABEL[bucket]}`}
                         title="Добавить задачу"
                         className="grid h-11 w-11 place-items-center border border-line text-[15px] md:h-7 md:w-7 leading-none text-navy hover:bg-canvas"
-                        style={{ borderRadius: 2 }}
+                        style={{ borderRadius: "var(--r-ctl)" }}
                         onClick={() => {
                           setPresetBucket(bucket);
                           setOpen(true);
@@ -193,7 +193,7 @@ export default function TodayPage() {
                         aria-label={`Свернуть колонку ${TASK_BUCKET_LABEL[bucket]}`}
                         title="Свернуть"
                         className="grid h-11 w-11 place-items-center border border-line text-[13px] md:h-7 md:w-7 leading-none text-secondary hover:bg-canvas"
-                        style={{ borderRadius: 2 }}
+                        style={{ borderRadius: "var(--r-ctl)" }}
                         onClick={() => toggleBucket(bucket)}
                       >
                         ‹
@@ -257,10 +257,9 @@ export default function TodayPage() {
                                 <Phone size={11} aria-hidden />
                                 {task.phone}
                               </a>
-                              <a href={whatsappHref(task.phone)} className="task-chip" data-tone="link" target="_blank" rel="noreferrer">
-                                <MessageCircle size={11} aria-hidden />
-                                WhatsApp
-                              </a>
+                              <a href={whatsappHref(task.phone)} className="task-chip" data-tone="link" target="_blank" rel="noreferrer" aria-label="WhatsApp" title="WhatsApp">
+                                <MessageCircle size={12} aria-hidden />
+                                </a>
                             </div>
                           ) : null}
                           <TaskExtras task={task} meta={taskMeta.byTask.get(task.id)?.data} save={taskMeta.save} reload={taskMeta.reload} canEdit={can.edit} />

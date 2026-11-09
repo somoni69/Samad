@@ -112,7 +112,7 @@ export function AuthNotice({ children }: { children: ReactNode }) {
     <p
       role="status"
       className="border border-tint-line bg-tint px-3 py-2 text-[13px] leading-5 text-secondary"
-      style={{ borderRadius: 2 }}
+      style={{ borderRadius: "var(--r-ctl)" }}
     >
       {children}
     </p>
@@ -124,7 +124,7 @@ export function DevCodeHint({ code }: { code: string }) {
     <p
       role="status"
       className="border border-tint-line bg-tint px-3 py-2 text-[13px] leading-5 text-secondary"
-      style={{ borderRadius: 2 }}
+      style={{ borderRadius: "var(--r-ctl)" }}
     >
       Тестовый стенд: код <span className="num font-medium text-ink">{code}</span>
     </p>

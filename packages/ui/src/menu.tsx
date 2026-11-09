@@ -100,7 +100,7 @@ export function ActionMenu({ label = "Ещё", items, className }: { label?: str
           "inline-flex h-11 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap border border-strong bg-surface px-3 text-[13px] font-medium leading-5 text-ink outline-none transition-[background-color,border-color] duration-[var(--motion-fast,120ms)] hover:border-field hover:bg-canvas focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy md:h-9",
           className,
         )}
-        style={{ borderRadius: 2 }}
+        style={{ borderRadius: "var(--r-ctl)" }}
       >
         {label}
         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="text-muted">
@@ -129,7 +129,7 @@ export function ActionMenu({ label = "Ещё", items, className }: { label?: str
                     item.onSelect();
                   }}
                   className={cn(
-                    "flex min-h-11 w-full items-center rounded-[2px] px-3 text-left outline-none transition-colors duration-[var(--motion-fast,120ms)] hover:bg-canvas focus-visible:bg-tint disabled:pointer-events-none disabled:opacity-50 md:min-h-8",
+                    "flex min-h-11 w-full items-center rounded-ctl px-3 text-left outline-none transition-colors duration-[var(--motion-fast,120ms)] hover:bg-canvas focus-visible:bg-tint disabled:pointer-events-none disabled:opacity-50 md:min-h-8",
                     item.tone === "danger" ? "text-bad-ink" : "text-ink",
                   )}
                 >

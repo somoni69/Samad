@@ -442,7 +442,7 @@ export default function ProjectsPage() {
         {importHint && !blockId ? <p className="w-full text-[12px] text-bad-ink">Выберите один блок в фильтре, затем импортируйте CSV.</p> : null}
       </div>
       {visibleGroups.length === 0 ? (
-        <div className="border border-line bg-surface px-3 py-8 text-center text-[13px] text-secondary" style={{ borderRadius: 2 }}>
+        <div className="border border-line bg-surface px-3 py-8 text-center text-[13px] text-secondary" style={{ borderRadius: "var(--r-ctl)" }}>
           Нет объектов по фильтру
         </div>
       ) : (
@@ -580,7 +580,7 @@ export default function ProjectsPage() {
             помещениям станет доступно начисление квартплаты. Вернуть блок в стройку нельзя.
           </p>
           {commissionError ? (
-            <p className="mt-2 border border-bad bg-bad-bg px-2 py-1.5 text-[13px] text-bad-ink" style={{ borderRadius: 2 }} role="alert">
+            <p className="mt-2 border border-bad bg-bad-bg px-2 py-1.5 text-[13px] text-bad-ink" style={{ borderRadius: "var(--r-ctl)" }} role="alert">
               {commissionError}
             </p>
           ) : null}

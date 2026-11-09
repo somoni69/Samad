@@ -75,7 +75,7 @@ export function LiveSession({ children }: { children: ReactNode }) {
       <div className="w-full max-w-sm">
         <Wordmark size={28} />
         {status === "error" ? (
-          <div className="mt-5 border border-line bg-surface p-5" style={{ borderRadius: 2, boxShadow: "var(--shadow-popover)" }} role="alert">
+          <div className="mt-5 border border-line bg-surface p-5" style={{ borderRadius: "var(--r-ctl)", boxShadow: "var(--shadow-popover)" }} role="alert">
             <h1 className="font-display text-[18px] font-normal tracking-[-0.02em] text-ink">Сервер недоступен</h1>
             <p className="mt-2 text-[13px] leading-5 text-secondary">
               Не удалось открыть рабочее пространство компании. {message}

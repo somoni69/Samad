@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import "@/styles/workspace.css";
 
 export const metadata: Metadata = {
   // Absolute keeps the root layout's "%s · Samad" template from producing "CRM · Samad · Samad";
@@ -9,5 +10,5 @@ export const metadata: Metadata = {
 };
 
 export default function CrmRootLayout({ children }: { children: React.ReactNode }) {
-  return <div className="min-h-screen bg-canvas">{children}</div>;
+  return <div className="erp-theme min-h-screen bg-canvas">{children}</div>;
 }

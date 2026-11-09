@@ -161,7 +161,7 @@ export function Tabs({
       ref={scrollRef}
       role="group"
       aria-label={label}
-      className={cn("mb-4 max-w-full overflow-x-auto overscroll-x-contain", segmented ? "w-fit border border-line bg-surface p-0.5" : "border-b border-line", className)}
+      className={cn("mb-4 max-w-full overflow-x-auto overscroll-x-contain", segmented ? "wedom-seg w-fit border border-line bg-surface p-0.5" : "border-b border-line", className)}
       style={segmented ? { borderRadius: "var(--radius-panel, 2px)" } : undefined}
     >
       <div ref={trackRef} className={cn("relative flex w-max", segmented ? "gap-0.5" : "min-w-full gap-1")}>
@@ -181,7 +181,7 @@ export function Tabs({
               onKeyDown={(event) => handleKeyDown(event, index)}
               className={cn(
                 "inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap px-3 text-[13px] font-medium outline-none transition-colors duration-[var(--motion-fast,120ms)] ease-[var(--ease-out,cubic-bezier(0.23,1,0.32,1))] focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-navy",
-                segmented ? "h-10 rounded-[2px] md:h-8" : "h-11 md:h-10",
+                segmented ? "h-10 rounded-ctl md:h-8" : "h-11 md:h-10",
                 active ? (segmented ? "bg-subtle text-ink shadow-[inset_0_0_0_1px_var(--c-rule-2)]" : "text-ink") : segmented ? "text-secondary hover:bg-canvas hover:text-ink" : "text-secondary hover:text-ink",
               )}
             >
@@ -233,10 +233,10 @@ export function Filters({
         aria-controls={panelId}
         onClick={() => setOpen((value) => !value)}
         className="inline-flex h-11 shrink-0 items-center gap-2 border border-strong bg-surface px-3 text-[13px] font-medium text-ink outline-none transition-colors duration-[var(--motion-fast,120ms)] hover:border-field hover:bg-canvas focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy md:hidden"
-        style={{ borderRadius: 2 }}
+        style={{ borderRadius: "var(--r-ctl)" }}
       >
         Фильтры
-        {activeCount > 0 ? <span className="num bg-ink px-1.5 text-[11px] font-semibold leading-5 text-canvas" style={{ borderRadius: 2 }}>{activeCount}</span> : null}
+        {activeCount > 0 ? <span className="num bg-ink px-1.5 text-[11px] font-semibold leading-5 text-canvas" style={{ borderRadius: "var(--r-ctl)" }}>{activeCount}</span> : null}
       </button>
       <div id={panelId} className={cn(open ? "grid w-full grid-cols-2 gap-3" : "hidden", "md:contents")}>
         {children}

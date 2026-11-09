@@ -38,7 +38,7 @@ export function Checkbox({ checked, onChange, disabled, label, className, ...res
               "checked:border-ink checked:bg-ink enabled:hover:border-ink enabled:active:scale-95",
               "focus-visible:shadow-[0_0_0_3px_var(--color-tint-line)] disabled:cursor-not-allowed disabled:border-line disabled:bg-canvas disabled:opacity-60",
             )}
-            style={{ borderRadius: 2 }}
+            style={{ borderRadius: "var(--r-ctl)" }}
             {...rest}
           />
           <svg

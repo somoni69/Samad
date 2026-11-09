@@ -79,7 +79,7 @@ export function TaskExtras({
     }
   }
 
-  const small = "inline-flex h-11 min-w-11 items-center justify-center rounded-[2px] border border-line bg-surface px-2.5 text-[12px] font-medium text-secondary transition-[background-color,border-color,color,transform] duration-[var(--motion-fast)] ease-out hover:border-strong hover:bg-canvas hover:text-ink active:scale-[0.97] md:h-7";
+  const small = "inline-flex h-11 min-w-11 items-center justify-center rounded-ctl border border-line bg-surface px-2.5 text-[12px] font-medium text-secondary transition-[background-color,border-color,color,transform] duration-[var(--motion-fast)] ease-out hover:border-strong hover:bg-canvas hover:text-ink active:scale-[0.97] md:h-7";
   const percent = task.done ? 100 : current.progress;
   return (
     <div className="mt-3 border-t border-line pt-2.5" onClick={(event) => event.stopPropagation()}>
@@ -127,7 +127,7 @@ export function TaskExtras({
                 <button
                   type="button"
                   className="h-7 border border-bad bg-bad-bg px-1.5 text-[11px] font-medium text-bad-ink"
-                  style={{ borderRadius: 2 }}
+                  style={{ borderRadius: "var(--r-ctl)" }}
                   onClick={async () => {
                     const result = await run(actions.removeTask(task.id));
                     if (result.ok) await reload?.();
@@ -138,7 +138,7 @@ export function TaskExtras({
                 <button
                   type="button"
                   className="h-7 border border-line px-1.5 text-[11px] text-secondary hover:bg-canvas"
-                  style={{ borderRadius: 2 }}
+                  style={{ borderRadius: "var(--r-ctl)" }}
                   onClick={() => setConfirmDelete(false)}
                 >
                   Нет

@@ -195,7 +195,7 @@ function ContractBody({
         <Mini label="Просрочка" value={facts.daysOverdue > 0 ? `${facts.daysOverdue} дн.` : "нет"} />
       </dl>
       {schedule.length ? (
-        <div className="overflow-x-auto border border-line" style={{ borderRadius: 2 }}>
+        <div className="overflow-x-auto border border-line" style={{ borderRadius: "var(--r-ctl)" }}>
           <table className="w-full min-w-[430px] text-left text-[13px]">
             <thead>
               <tr className="bg-subtle text-[12px] font-medium text-secondary">
@@ -242,7 +242,7 @@ function ContractBody({
           </SelectField>
           <TextField label="Назначение" value={purpose} onChange={(event) => setPurpose(event.target.value)} />
           {error ? (
-            <p className="col-span-2 border border-bad bg-bad-bg px-2 py-1.5 text-[13px] text-bad-ink" style={{ borderRadius: 2 }} role="alert">
+            <p className="col-span-2 border border-bad bg-bad-bg px-2 py-1.5 text-[13px] text-bad-ink" style={{ borderRadius: "var(--r-ctl)" }} role="alert">
               {error}
             </p>
           ) : null}
@@ -275,7 +275,7 @@ function ContractBody({
                 }}
               />
               {terminateError ? (
-                <p className="border border-bad bg-bad-bg px-2 py-1.5 text-[13px] text-bad-ink" style={{ borderRadius: 2 }} role="alert">
+                <p className="border border-bad bg-bad-bg px-2 py-1.5 text-[13px] text-bad-ink" style={{ borderRadius: "var(--r-ctl)" }} role="alert">
                   {terminateError}
                 </p>
               ) : null}

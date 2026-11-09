@@ -15,3 +15,11 @@ Supporting docs, all aligned to v2 as of 2026-10-21:
 - Theme: custom OKLCH — graphite / limestone neutrals, lapis action colour, flat brass accent ≤ 5 %.
 - Landing is always dark; CRM, auth and buyer cabinet follow light / dark / system.
 - Banned: gradient or italic headings, eyebrows, glass, glow, floating animations, generic nav and footer, icon-tile cards.
+
+## Workspace layer (`/crm` and `/app`), 2026-11-09
+
+The owner rejected the editorial look inside the product. `/crm` and `/app` now override v2 through [`apps/web/src/styles/workspace.css`](apps/web/src/styles/workspace.css); the landing and `/lk` keep v2 unchanged.
+
+- Overrides apply under `html:has(.erp-theme)`, so portaled dialogs and menus get them too. Only `app/app/layout.tsx` and `app/crm/layout.tsx` import the file and set the class.
+- Golos Text for headings and figures (tabular), no Unbounded or Martian Mono. Radius 8px controls, 12px panels, 6px chess cells. Cool neutrals, wordmark blue as the primary action; dark theme is blue graphite.
+- Shared code uses `--r-ctl`, `--r-cell`, `--r-pill`, `--c-primary`, which default to the v2 values in `globals.css`. Never hard-code `2px` or `bg-ink` for workspace controls.

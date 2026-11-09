@@ -74,7 +74,7 @@ export default function ClientsPage() {
                 key={file.name}
                 type="button"
                 className="h-11 border border-line px-2 text-[12px] text-navy hover:bg-canvas md:h-7"
-                style={{ borderRadius: 2 }}
+                style={{ borderRadius: "var(--r-ctl)" }}
                 onClick={async () => {
                   const url = await scanObjectUrl(file.name);
                   if (url) window.open(url, "_blank", "noopener");
@@ -321,7 +321,7 @@ function ClientModal({ open, client, onClose }: { open: boolean; client: Client 
   }
 
   const scanSection = (
-    <div className="col-span-2 border border-line bg-canvas p-2" style={{ borderRadius: 2 }}>
+    <div className="col-span-2 border border-line bg-canvas p-2" style={{ borderRadius: "var(--r-ctl)" }}>
       <p className="text-[12px] font-medium text-ink">{editing ? "Сканы паспорта" : "Сканы паспорта (необязательно, до 4 файлов)"}</p>
       {editing ? (
         existingScanFiles.length > 0 ? (
@@ -331,7 +331,7 @@ function ClientModal({ open, client, onClose }: { open: boolean; client: Client 
                 key={file.name}
                 type="button"
                 className="h-8 border border-line px-2 text-[12px] text-navy hover:bg-surface"
-                style={{ borderRadius: 2 }}
+                style={{ borderRadius: "var(--r-ctl)" }}
                 onClick={() => void openScan(file.name)}
               >
                 Скан {index + 1}
@@ -365,7 +365,7 @@ function ClientModal({ open, client, onClose }: { open: boolean; client: Client 
   );
 
   const parseSection = (
-    <div className="col-span-2 border border-line bg-canvas p-2" style={{ borderRadius: 2 }}>
+    <div className="col-span-2 border border-line bg-canvas p-2" style={{ borderRadius: "var(--r-ctl)" }}>
       <p className="text-[12px] font-medium text-ink">Разбор текста документа</p>
       <p className="mt-0.5 text-[12px] text-muted">Распознавания по фотографии нет. Вставьте текст из документа или сообщения, поля заполнятся по шаблону, проверьте их.</p>
       <TextArea
@@ -436,7 +436,7 @@ function ClientModal({ open, client, onClose }: { open: boolean; client: Client 
           </>
         ) : null}
         {error ? (
-          <p className="col-span-2 border border-bad bg-bad-bg px-2 py-1.5 text-[13px] text-bad-ink" style={{ borderRadius: 2 }} role="alert">
+          <p className="col-span-2 border border-bad bg-bad-bg px-2 py-1.5 text-[13px] text-bad-ink" style={{ borderRadius: "var(--r-ctl)" }} role="alert">
             {error}
           </p>
         ) : null}

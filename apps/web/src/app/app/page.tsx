@@ -43,14 +43,13 @@ export default function HomePage() {
   const newReq = state.requisitions.filter((item) => item.status === "open").length;
 
   const modules = MODULES.filter((item) => perms.canView(state.role, item.key) && (item.toggleable ? state.modules[item.key] !== false : true));
-  const tiles: { key: string; href: string; title: string; value: string; unit?: string; money?: boolean; lines: string[]; alert?: boolean }[] = [
+  const tiles: { key: string; href: string; title: string; value: string; unit?: string; lines: string[]; alert?: boolean }[] = [
     { key: "today", href: "/app/today", title: "Дела на сегодня", value: `${open.length}`, unit: "задач", lines: [overdue ? `${overdue} просрочено` : "Просрочек нет", `${waiting} клиентов ждут ответа`], alert: overdue > 0 },
-    { key: "cashbox", href: "/app/cashbox", title: "Касса", value: whole(tjs, "c."), money: true, lines: [whole(usd, "$"), "Сейф и банк · все комплексы"] },
+    { key: "cashbox", href: "/app/cashbox", title: "Касса", value: whole(tjs, "c."), lines: [whole(usd, "$"), "Сейф и банк · все комплексы"] },
     { key: "chess", href: "/app/chess", title: "Продажи", value: `${sold}`, unit: `из ${total}`, lines: [`${total ? ((sold / total) * 100).toFixed(1).replace(".", ",") : "0"} % реализации`, `${free} свободно`] },
-    { key: "income", href: "/app/income", title: "Платежи за месяц", value: whole(monthPay, "c."), money: true, lines: ["Проведённые оплаты клиентов"] },
+    { key: "income", href: "/app/income", title: "Платежи за месяц", value: whole(monthPay, "c."), lines: ["Проведённые оплаты клиентов"] },
     { key: "requisitions", href: "/app/requisitions", title: "Заявки склада", value: `${newReq}`, unit: "новых", lines: ["Ждут решения"] },
   ].filter((tile) => modules.some((item) => item.key === tile.key));
-  const moneyChars = Math.max(10, ...tiles.filter((tile) => tile.money).map((tile) => tile.value.length));
   // Ближайшие дела: свои открытые задачи, а если своих нет — все открытые; просроченные идут первыми (дата раньше).
   const canToday = modules.some((item) => item.key === "today");
   const mineOpen = open.filter((task) => task.mine);
@@ -58,84 +57,117 @@ export default function HomePage() {
     .sort((a, b) => a.dueDate.localeCompare(b.dueDate) || a.title.localeCompare(b.title, "ru"))
     .slice(0, 6);
 
+  const showTasks = canToday && dueTasks.length > 0;
+  const showSales = modules.some((item) => item.key === "chess") && total > 0;
+  const salesRows = [
+    { key: "sold", label: "Продано", count: state.units.filter((unit) => unit.status === "sold").length, color: "var(--bar-sold)" },
+    { key: "installment", label: "В рассрочке", count: state.units.filter((unit) => unit.status === "installment").length, color: "var(--bar-ins)" },
+    { key: "reserved", label: "В оформлении", count: state.units.filter((unit) => unit.status === "reserved").length, color: "var(--bar-res)" },
+    { key: "available", label: "В продаже", count: free, color: "var(--bar-free)" },
+  ];
+  const share = (count: number) => `${((count / total) * 100).toFixed(1).replace(".", ",")} %`;
+
   return (
     <>
-      <header className="mb-7 flex flex-wrap items-start justify-between gap-3">
+      <header className="mb-5 flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="font-display text-[26px] font-normal leading-[1.12] tracking-[-0.035em] text-ink [text-wrap:balance] md:text-[30px]">
+          <h1 className="font-display text-ink [text-wrap:balance]">
             {greeting(now.getHours())}, {employee?.fullName ?? user?.email ?? "коллега"}
           </h1>
-          <p className="mt-2 text-[14px] leading-5 text-secondary">{state.tenant.name} · {dateLine}</p>
+          <p className="mt-1 text-[13px] leading-5 text-secondary">{state.tenant.name} · {dateLine} · {ROLE_LABEL[state.role]}</p>
         </div>
-        <span className="rounded-[2px] border border-strong px-2 py-1 text-[11px] font-medium text-secondary">{ROLE_LABEL[state.role]}</span>
       </header>
       {tiles.length ? (
-        <div className="home-brief mb-10" style={{ "--kpi-chars": moneyChars } as CSSProperties}>
+        <div className="home-kpis">
           {tiles.map((tile) => (
-            <Link key={tile.key} href={appHref(tile.href)} className="group">
-              <span className="home-brief-title flex items-center justify-between gap-2 text-[12px] font-medium text-secondary">
-                <span className="flex min-w-0 items-center gap-2"><NavIcon name={tile.key} size={15} />{tile.title}</span>
-                <ArrowUpRight size={14} className="dashboard-arrow hidden text-strong group-hover:text-ink lg:block" aria-hidden />
+            <Link key={tile.key} href={appHref(tile.href)} className="home-card home-kpi group">
+              <span className="flex items-center justify-between gap-2 text-[13px] font-medium text-secondary">
+                <span className="flex min-w-0 items-center gap-2"><NavIcon name={tile.key} size={16} /><span className="truncate">{tile.title}</span></span>
+                <ArrowUpRight size={14} className="dashboard-arrow hidden shrink-0 text-strong group-hover:text-ink lg:block" aria-hidden />
               </span>
-              <span className="home-brief-value text-ink">
-                <span className={tile.money ? "kpi-money num font-medium" : "font-display text-[30px] font-light leading-none tracking-[-0.04em] lg:text-[34px]"}>{tile.value}</span>
-                {tile.unit ? <span className="ml-1.5 text-[12px] text-secondary">{tile.unit}</span> : null}
+              <span className="home-kpi-value">
+                <span className="num">{tile.value}</span>
+                {tile.unit ? <span className="ml-1.5 text-[12px] font-normal tracking-normal text-secondary">{tile.unit}</span> : null}
               </span>
-              <span className="home-brief-lines flex flex-col gap-0.5">
+              <span className="mt-1.5 flex flex-col gap-0.5">
                 {tile.lines.map((line, index) => (
                   <span key={line} className={`text-[12px] leading-4 ${index === 0 && tile.alert ? "text-bad-ink" : "text-muted"}`}>{line}</span>
                 ))}
               </span>
-              <ChevronRight size={14} className="home-brief-chevron text-strong lg:hidden" aria-hidden />
             </Link>
           ))}
         </div>
       ) : null}
-      {canToday && dueTasks.length ? (
-        <section aria-label="Ближайшие дела" className="mb-10">
-          <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-            <h2 className="font-display text-[19px] font-normal leading-tight tracking-[-0.03em] text-ink">{mineOpen.length ? "Мои ближайшие дела" : "Ближайшие дела"}</h2>
-            <Link href={appHref("/app/today")} className="text-[12px] text-secondary underline-offset-2 hover:text-ink hover:underline">Все дела</Link>
-          </div>
-          <ul className="border-t border-ink">
-            {dueTasks.map((task) => (
-              <li key={task.id} className="border-b border-line">
-                <Link href={appHref("/app/today")} className="group flex min-h-11 items-center gap-3 py-2 text-[14px] transition-colors duration-[var(--motion-fast)] hover:bg-subtle md:text-[13px]">
-                  <span className={`num w-24 shrink-0 text-[12px] ${task.bucket === "overdue" ? "text-bad-ink" : "text-secondary"}`}>
-                    {task.bucket === "overdue" ? "Просрочено" : task.bucket === "today" ? "Сегодня" : formatDate(task.dueDate)}
-                  </span>
-                  <span className="min-w-0 flex-1 truncate text-ink">{task.title}</span>
-                  {task.projectId ? <span className="hidden max-w-48 truncate text-[12px] text-muted md:inline">{projectById(state, task.projectId)?.name}</span> : null}
-                  <ChevronRight size={14} className="dashboard-arrow shrink-0 text-strong group-hover:text-ink" aria-hidden />
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </section>
+      {showTasks || showSales ? (
+        <div className="home-columns">
+          {showTasks ? (
+            <section aria-label="Ближайшие дела" className="home-card">
+              <div className="home-card-head">
+                <h2 className="font-display text-ink">{mineOpen.length ? "Мои ближайшие дела" : "Ближайшие дела"}</h2>
+                <Link href={appHref("/app/today")} className="text-[13px] font-medium text-navy hover:text-navy-hover">Все дела</Link>
+              </div>
+              <ul>
+                {dueTasks.map((task) => (
+                  <li key={task.id}>
+                    <Link href={appHref("/app/today")} className="home-row group">
+                      <span className="home-pill num" data-tone={task.bucket === "overdue" ? "bad" : task.bucket === "today" ? "today" : undefined}>
+                        {task.bucket === "overdue" ? "Просрочено" : task.bucket === "today" ? "Сегодня" : formatDate(task.dueDate)}
+                      </span>
+                      <span className="min-w-0 flex-1 truncate text-ink">{task.title}</span>
+                      {task.projectId ? <span className="hidden max-w-48 truncate text-[12px] text-muted md:inline">{projectById(state, task.projectId)?.name}</span> : null}
+                      <ChevronRight size={14} className="dashboard-arrow shrink-0 text-strong group-hover:text-ink" aria-hidden />
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
+          {showSales ? (
+            <section aria-label="Продажи по статусам" className="home-card">
+              <div className="home-card-head">
+                <h2 className="font-display text-ink">Квартиры по статусам</h2>
+                <Link href={appHref("/app/chess")} className="text-[13px] font-medium text-navy hover:text-navy-hover">Шахматка</Link>
+              </div>
+              <div className="home-bar" aria-hidden>
+                {salesRows.filter((row) => row.count > 0).map((row) => (
+                  <span key={row.key} title={`${row.label}: ${row.count}`} style={{ "--seg": row.color, flexGrow: row.count, flexBasis: 0 } as CSSProperties} />
+                ))}
+              </div>
+              {salesRows.map((row) => (
+                <div key={row.key} className="home-legend">
+                  <i style={{ "--seg": row.color } as CSSProperties} aria-hidden />
+                  <span className="min-w-0 flex-1">{row.label}</span>
+                  <span className="num font-semibold text-ink">{row.count}</span>
+                  <span className="num w-14 text-right text-[12px] text-muted">{share(row.count)}</span>
+                </div>
+              ))}
+            </section>
+          ) : null}
+        </div>
       ) : null}
       {/* Полный список разделов нужен как справочник, а не как главный экран: те же разделы есть в левой колонке. */}
-      <details className="group/all">
-        <summary className="flex cursor-pointer list-none items-center justify-between gap-3 border-t border-ink py-3 text-[13px] font-semibold text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy [&::-webkit-details-marker]:hidden">
+      <details className="home-card group/all">
+        <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 rounded-card px-4 py-3 text-[14px] font-semibold text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy [&::-webkit-details-marker]:hidden">
           <span className="flex items-center gap-2">
             <ChevronRight size={14} className="text-strong transition-transform duration-[var(--motion-fast)] group-open/all:rotate-90" aria-hidden />
             Все разделы
           </span>
           <span className="num text-[12px] font-normal text-secondary">{modules.length}</span>
         </summary>
-        <div className="columns-1 gap-8 pt-2 md:columns-2 xl:columns-3">
+        <div className="columns-1 gap-8 border-t border-line px-4 pt-4 md:columns-2 xl:columns-3">
           {NAV_GROUPS.map((group) => ({ group, items: modules.filter((item) => item.group === group.id) }))
             .filter((entry) => entry.items.length)
             .sort((a, b) => b.items.length - a.items.length)
             .map(({ group, items }) => (
-              <section key={group.id} aria-label={group.title} className="mb-7 break-inside-avoid border-t border-ink">
-                <div className="flex items-baseline justify-between py-2.5">
+              <section key={group.id} aria-label={group.title} className="mb-5 break-inside-avoid">
+                <div className="flex items-baseline justify-between pb-1.5">
                   <h3 className="text-[13px] font-semibold text-ink">{group.title}</h3>
-                  <span className="num text-[11px] text-muted">{String(items.length).padStart(2, "0")}</span>
+                  <span className="num text-[12px] text-muted">{items.length}</span>
                 </div>
                 <div>
                   {items.map((item) => (
                     <Link key={item.key} href={appHref(item.href)} className="group flex min-h-11 items-center gap-3 border-t border-line py-2 text-[14px] text-secondary transition-colors duration-[var(--motion-fast)] hover:text-ink md:min-h-10 md:text-[13px]">
-                      <span className="text-muted transition-colors duration-[var(--motion-fast)] group-hover:text-accent"><NavIcon name={item.key} size={16} /></span>
+                      <span className="text-muted transition-colors duration-[var(--motion-fast)] group-hover:text-navy"><NavIcon name={item.key} size={16} /></span>
                       <span className="min-w-0 flex-1">{item.title}</span>
                       <ChevronRight size={14} className="dashboard-arrow text-strong group-hover:text-ink" aria-hidden />
                     </Link>

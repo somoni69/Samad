@@ -170,7 +170,7 @@ export function LeadSummary({ onShowOverdue, onOpenLead }: { onShowOverdue: () =
                   type="button"
                   onClick={() => onOpenLead(lead)}
                   className="grid grid-cols-[5.5rem_minmax(0,1fr)_minmax(0,0.8fr)] items-center gap-2 border border-line bg-surface px-2 py-1.5 text-left text-[12px] transition-colors hover:bg-canvas"
-                  style={{ borderRadius: 2 }}
+                  style={{ borderRadius: "var(--r-ctl)" }}
                 >
                   <span className="num text-bad-ink">{formatDate(lead.nextFollowupAt ?? "")}</span>
                   <span className="min-w-0 truncate text-ink">{lead.clientName}</span>
