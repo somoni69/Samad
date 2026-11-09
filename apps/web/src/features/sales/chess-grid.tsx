@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, type KeyboardEvent } from "react";
+import { useCallback, useMemo, useState, type KeyboardEvent } from "react";
 import { formatArea, formatMoney, unitTotal, type Unit, type UnitStatus } from "@wedom/shared";
 import { STATUS_LABEL } from "@wedom/ui";
 import { StatusDot, StatusTag } from "@/features/sales/status-tag";
@@ -68,55 +68,33 @@ export function ChessGrid({
     return { floors, entrances };
   }, [units]);
 
-  if (!units.length) {
-    return <p className="px-3 py-10 text-center text-[13px] text-secondary">В этом блоке нет помещений</p>;
-  }
-
-  function show(target: HTMLElement | null) {
-    const unit = target ? byId.get(target.dataset.unit ?? "") : undefined;
-    if (!target || !unit) {
-      setTip(null);
-      return;
-    }
-    const rect = target.getBoundingClientRect();
-    const x = Math.min(Math.max(rect.left + rect.width / 2, 110), window.innerWidth - 110);
-    const below = rect.top < 130;
-    setTip({ unit, x, y: below ? rect.bottom + 8 : rect.top - 8, below });
-  }
-
-  // Стрелки двигают фокус: влево-вправо по этажу, вверх-вниз — на ближайший этаж с помещениями в том же подъезде.
-  function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
-    const key = event.key;
-    if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(key)) return;
-    const cell = (event.target as HTMLElement).closest<HTMLElement>("[data-unit]");
-    const row = cell?.closest<HTMLElement>("[data-chess-row]");
-    if (!cell || !row) return;
-    event.preventDefault();
-    const siblings = Array.from(row.querySelectorAll<HTMLElement>("[data-unit]"));
-    const index = siblings.indexOf(cell);
-    let target: HTMLElement | undefined;
-    if (key === "ArrowLeft") target = siblings[index - 1];
-    else if (key === "ArrowRight") target = siblings[index + 1];
-    else {
-      const column = row.parentElement;
-      const rows = column ? Array.from(column.querySelectorAll<HTMLElement>("[data-chess-row]")) : [];
-      let at = rows.indexOf(row);
-      const step = key === "ArrowDown" ? 1 : -1;
-      while (!target && at + step >= 0 && at + step < rows.length) {
-        at += step;
-        const cells = Array.from(rows[at].querySelectorAll<HTMLElement>("[data-unit]"));
-        target = cells[Math.min(index, cells.length - 1)];
+  const show = useCallback(
+    (target: HTMLElement | null) => {
+      const unit = target ? byId.get(target.dataset.unit ?? "") : undefined;
+      if (!target || !unit) {
+        setTip(null);
+        return;
       }
-    }
-    target?.focus();
-  }
+      const rect = target.getBoundingClientRect();
+      const x = Math.min(Math.max(rect.left + rect.width / 2, 110), window.innerWidth - 110);
+      const below = rect.top < 130;
+      setTip({ unit, x, y: below ? rect.bottom + 8 : rect.top - 8, below });
+    },
+    [byId],
+  );
 
-  return (
-    <div className="chess-scroll" onKeyDown={onKeyDown} onPointerLeave={() => setTip(null)} onScroll={() => setTip(null)}>
+  // Клетки отдельным элементом: наведение меняет только подсказку и не перерисовывает весь дом.
+  const board = useMemo(
+    () => (
       <div
         className="chess-board"
         data-size={large ? "lg" : undefined}
-        onPointerOver={(event) => show((event.target as HTMLElement).closest<HTMLElement>("[data-unit]"))}
+        onPointerOver={(event) => {
+          const target = event.target as HTMLElement;
+          const tile = target.closest<HTMLElement>("[data-unit]");
+          // В зазоре между клетками подсказка остаётся, иначе она мигает при движении по дому.
+          if (tile || !target.closest(".chess-col")) show(tile);
+        }}
         onFocus={(event) => show((event.target as HTMLElement).closest<HTMLElement>("[data-unit]"))}
         onBlur={() => setTip(null)}
       >
@@ -165,8 +143,46 @@ export function ChessGrid({
           </section>
         ))}
       </div>
+    ),
+    [model, matches, present, large, floor, onPickFloor, onSelect, show],
+  );
+
+  if (!units.length) {
+    return <p className="px-3 py-10 text-center text-[13px] text-secondary">В этом блоке нет помещений</p>;
+  }
+
+  // Стрелки двигают фокус: влево-вправо по этажу, вверх-вниз — на ближайший этаж с помещениями в том же подъезде.
+  function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    const key = event.key;
+    if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(key)) return;
+    const cell = (event.target as HTMLElement).closest<HTMLElement>("[data-unit]");
+    const row = cell?.closest<HTMLElement>("[data-chess-row]");
+    if (!cell || !row) return;
+    event.preventDefault();
+    const siblings = Array.from(row.querySelectorAll<HTMLElement>("[data-unit]"));
+    const index = siblings.indexOf(cell);
+    let target: HTMLElement | undefined;
+    if (key === "ArrowLeft") target = siblings[index - 1];
+    else if (key === "ArrowRight") target = siblings[index + 1];
+    else {
+      const column = row.parentElement;
+      const rows = column ? Array.from(column.querySelectorAll<HTMLElement>("[data-chess-row]")) : [];
+      let at = rows.indexOf(row);
+      const step = key === "ArrowDown" ? 1 : -1;
+      while (!target && at + step >= 0 && at + step < rows.length) {
+        at += step;
+        const cells = Array.from(rows[at].querySelectorAll<HTMLElement>("[data-unit]"));
+        target = cells[Math.min(index, cells.length - 1)];
+      }
+    }
+    target?.focus();
+  }
+
+  return (
+    <div className="chess-scroll" onKeyDown={onKeyDown} onPointerLeave={() => setTip(null)} onScroll={() => setTip(null)}>
+      {board}
       {tip ? (
-        <div className="chess-tip" role="presentation" aria-hidden data-below={tip.below} style={{ left: tip.x, top: tip.y }}>
+        <div className="chess-tip" role="presentation" aria-hidden style={{ transform: `translate(${tip.x}px, ${tip.y}px) translate(-50%, ${tip.below ? "0" : "-100%"})` }}>
           <div className="chess-tip-title">
             № <span className="num">{tip.unit.unitNumber}</span>
             <span className="chess-tip-sub">
@@ -196,7 +212,7 @@ export function ChessLegend({
       {STATUS_ORDER.map((status) => (
         <button key={status} type="button" className="chess-legend-item" aria-pressed={active.includes(status)} onClick={() => onToggle(status)}>
           <StatusDot status={status} />
-          {STATUS_LABEL[status]}
+          <span className="erp-steady" data-label={STATUS_LABEL[status]}>{STATUS_LABEL[status]}</span>
           <span className="num chess-legend-count">({counts[status]})</span>
         </button>
       ))}

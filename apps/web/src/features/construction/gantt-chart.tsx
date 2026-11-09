@@ -173,8 +173,17 @@ export function GanttChart({
   const timelineRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const [timelineWidth, setTimelineWidth] = useState(900);
-  const [drag, setDrag] = useState<{ id: string; dx: number } | null>(null);
-  const dragRef = useRef<{ id: string; startX: number; pxPerDay: number; moved: boolean; deltaDays: number } | null>(null);
+  // Полоса едет через transform напрямую, без состояния: иначе каждое движение мыши перерисовывает весь график.
+  const dragRef = useRef<{ id: string; startX: number; pxPerDay: number; moved: boolean; deltaDays: number; layer: HTMLElement | null } | null>(null);
+
+  const releaseDrag = useCallback(() => {
+    const layer = dragRef.current?.layer;
+    if (layer) {
+      layer.style.transform = "";
+      layer.style.willChange = "";
+    }
+    dragRef.current = null;
+  }, []);
 
   useEffect(() => {
     const node = timelineRef.current;
@@ -219,8 +228,9 @@ export function GanttChart({
       if (!area) return;
       event.currentTarget.setPointerCapture(event.pointerId);
       const pxPerDay = area.getBoundingClientRect().width / Math.max(1, spanDays);
-      dragRef.current = { id, startX: event.clientX, pxPerDay, moved: false, deltaDays: 0 };
-      setDrag({ id, dx: 0 });
+      const layer = event.currentTarget.parentElement;
+      if (layer) layer.style.willChange = "transform";
+      dragRef.current = { id, startX: event.clientX, pxPerDay, moved: false, deltaDays: 0, layer };
     },
     [onMove],
   );
@@ -285,7 +295,7 @@ export function GanttChart({
           </div>
         </div>
 
-        <div ref={scrollRef} className="overflow-x-auto overscroll-x-contain">
+        <div ref={scrollRef} className="overflow-x-auto overscroll-x-contain bg-surface">
           <div style={{ width: contentWidth, minWidth }}>
             <div className={cn(GRID, "border-b border-line bg-canvas")} style={{ height: HEAD }}>
               <div className="sticky left-0 z-30 flex items-center justify-between border-r border-line bg-canvas px-3">
@@ -337,7 +347,6 @@ export function GanttChart({
               {model.rows.map((row) => {
                 const selected = row.id === selectedId;
                 const status = STATUS_META[row.status];
-                const dragging = drag?.id === row.id ? drag.dx : 0;
                 const progressWidth = Math.max(0, Math.min(row.widthPct, (row.widthPct * Math.max(0, Math.min(100, row.progress))) / 100));
                 const factEndPct = Math.min(100, row.factLeftPct + row.factWidthPct);
                 const rowTitle = [
@@ -393,7 +402,7 @@ export function GanttChart({
                           aria-hidden="true"
                         />
                       ) : null}
-                      <div className="absolute inset-0 z-[2]" style={{ transform: `translateX(${dragging}px)`, touchAction: onMove ? "none" : undefined }}>
+                      <div className="absolute inset-0 z-[2]" style={{ touchAction: onMove ? "none" : undefined }}>
                         <span
                           className="absolute rounded-ctl border"
                           style={{
@@ -444,12 +453,11 @@ export function GanttChart({
                             const dx = event.clientX - state.startX;
                             if (Math.abs(dx) > 4) state.moved = true;
                             state.deltaDays = Math.round(dx / state.pxPerDay);
-                            setDrag({ id: row.id, dx });
+                            if (state.layer) state.layer.style.transform = `translate3d(${dx}px, 0, 0)`;
                           }}
                           onPointerUp={() => {
                             const state = dragRef.current;
-                            setDrag(null);
-                            dragRef.current = null;
+                            releaseDrag();
                             if (!state) return;
                             if (state.moved && onMove && state.deltaDays !== 0) {
                               onMove(state.id, state.deltaDays);
@@ -457,10 +465,7 @@ export function GanttChart({
                               onSelect(row.id);
                             }
                           }}
-                          onPointerCancel={() => {
-                            setDrag(null);
-                            dragRef.current = null;
-                          }}
+                          onPointerCancel={releaseDrag}
                         />
                       </div>
                     </div>

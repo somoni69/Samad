@@ -30,16 +30,24 @@ export function ThemeToggle({ className = "" }: { className?: string }) {
     const radius = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y));
     const root = document.documentElement;
     root.setAttribute("data-theme-vt", "");
+    // Под круговым раскрытием цвета меняются разом, а сотни переходов цвета только заняли бы основной поток.
+    // Правило живёт лишь на время смены: постоянный селектор «*» замедлял бы каждый пересчёт стилей.
+    const freeze = document.createElement("style");
+    freeze.textContent = "*:not(.theme-toggle-core,.theme-toggle-cut,.theme-toggle-rays),*::before,*::after{transition:none!important}";
+    document.head.appendChild(freeze);
     const transition = doc.startViewTransition(() => setThemeMode(next));
     transition.ready
       .then(() => {
         root.animate(
           { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${radius}px at ${x}px ${y}px)`] },
-          { duration: 620, easing: "cubic-bezier(0.16, 1, 0.3, 1)", pseudoElement: "::view-transition-new(root)" },
+          { duration: 480, easing: "cubic-bezier(0.16, 1, 0.3, 1)", pseudoElement: "::view-transition-new(root)" },
         );
       })
       .catch(() => undefined);
-    transition.finished.finally(() => root.removeAttribute("data-theme-vt"));
+    transition.finished.finally(() => {
+      root.removeAttribute("data-theme-vt");
+      freeze.remove();
+    });
   }
 
   return (

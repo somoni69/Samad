@@ -7,6 +7,12 @@ html:has(.erp-theme) {
   --ff-display: var(--ff-body);
   --ff-num: var(--ff-body);
 
+  /* Кривая с мягким стартом: прежняя (0.16, 1, 0.3, 1) делала 62 % пути за первый кадр и читалась как рывок. */
+  --motion-fast: 130ms;
+  --motion-normal: 190ms;
+  --motion-slow: 260ms;
+  --ease-out: cubic-bezier(0.2, 0, 0, 1);
+
   --r-ctl: 8px;
   --r-cell: 6px;
   --r-pill: 999px;
@@ -125,6 +131,57 @@ html:has(.erp-theme) {
     --shadow-panel: none;
     --shadow-popover: 0 18px 44px -12px oklch(0.08 0.01 262 / 0.7), 0 0 0 1px var(--c-rule-2);
   }
+}
+
+/* ---------- Плавность ----------
+   Анимируем только transform и opacity: их считает композитор, поэтому они идут на частоте экрана, даже когда основной поток занят. */
+
+/* Полоса прокрутки всегда на месте, иначе страница прыгает вбок при переходе между короткими и длинными разделами.
+   Блокировка прокрутки поэтому ставится на <html>, а не на <body>. */
+@media screen {
+  html:has(.erp-theme) { overflow-y: scroll; }
+}
+
+/* Высоту таблицы читает только её контейнер прокрутки: без наследования запись значения не пересчитывает стили каждой ячейки. */
+@property --table-fit {
+  syntax: "*";
+  inherits: false;
+}
+
+/* Смена страницы: содержимое не гаснет до пустого фона, только мягко проявляется. Без transform: он сломал бы position: fixed внутри. */
+html:has(.erp-theme) .page-enter { animation: erp-page-in var(--motion-fast) var(--ease-out); }
+@keyframes erp-page-in {
+  from { opacity: 0.35; }
+  to { opacity: 1; }
+}
+
+/* Скелетон показываем только при заметном ожидании, быстрый переход проходит без вспышки. */
+html:has(.erp-theme) .skeleton {
+  animation: erp-skeleton-in var(--motion-normal) var(--ease-out) 160ms both, wedom-pulse 1.4s var(--ease-in-out) 350ms infinite;
+}
+@keyframes erp-skeleton-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* Жирность выбранного пункта не двигает соседей: ширину заранее держит невидимая жирная копия подписи. */
+.erp-steady { display: inline-grid; justify-items: center; }
+.erp-steady::after {
+  height: 0;
+  overflow: hidden;
+  font-weight: 600;
+  visibility: hidden;
+  content: attr(data-label);
+  pointer-events: none;
+  user-select: none;
+}
+
+/* В списке видно не больше 13 строк: остальным анимация появления не нужна, а слой на строку дорог. */
+html:has(.erp-theme) .wedom-select-item:nth-child(n + 15) { animation: none; }
+
+/* Телефон: слой ящика готов заранее, первый кадр выезда не ждёт отрисовки. */
+@media (max-width: 767px) {
+  .erp-sidebar { will-change: transform; }
 }
 
 /* Типографика: заголовки плотнее, цифры в колонку без моноширинного шрифта. */
@@ -931,7 +988,7 @@ html:has(.erp-theme) {
 .chess-legend-count { color: var(--c-ink-3); font-size: 12px; font-weight: 500; }
 
 /* Сетка: ось этажей слева, подъезды колонками, клетка — цветной квадрат с одной цифрой. */
-.chess-scroll { position: relative; overflow-x: auto; overscroll-behavior-x: contain; padding-bottom: 8px; }
+.chess-scroll { position: relative; overflow-x: auto; overscroll-behavior-x: contain; padding-bottom: 8px; background: var(--c-paper); }
 .chess-board { --tile: 36px; --gap: 5px; display: flex; align-items: flex-start; width: max-content; }
 .chess-board[data-size="lg"] { --tile: 46px; --gap: 6px; }
 @media (max-width: 767px) {
@@ -974,7 +1031,8 @@ html:has(.erp-theme) {
   font-size: 13px;
   font-weight: 600;
   line-height: 1;
-  transition: transform var(--motion-fast) var(--ease-out), box-shadow var(--motion-fast) var(--ease-out), opacity var(--motion-normal) var(--ease-out);
+  /* z-index держится, пока клетка сжимается обратно: иначе соседи на мгновение наезжают на неё. */
+  transition: transform var(--motion-fast) var(--ease-out), opacity var(--motion-normal) var(--ease-out), z-index 0s linear var(--motion-fast);
 }
 .chess-board[data-size="lg"] .chess-tile { border-radius: 10px; font-size: 17px; }
 .chess-tile[data-status="available"] { --tile-bg: var(--u-free-bg); --tile-ink: var(--u-free-ink); }
@@ -982,7 +1040,7 @@ html:has(.erp-theme) {
 .chess-tile[data-status="installment"] { --tile-bg: var(--u-ins-bg); --tile-ink: var(--u-ins-ink); }
 .chess-tile[data-status="sold"] { --tile-bg: var(--u-sold-bg); --tile-ink: var(--u-sold-ink); font-weight: 500; }
 @media (hover: hover) {
-  .chess-tile:hover { z-index: 1; transform: scale(1.14); box-shadow: 0 6px 14px -6px oklch(0.3 0.04 262 / 0.45); }
+  .chess-tile:hover { z-index: 1; transform: scale(1.14); box-shadow: 0 6px 14px -6px oklch(0.3 0.04 262 / 0.45); transition-delay: 0s; }
 }
 .chess-tile:active { transform: scale(0.96); }
 .chess-tile[data-dim="true"] { opacity: 0.2; }
@@ -991,6 +1049,8 @@ html:has(.erp-theme) {
 
 .chess-tip {
   position: fixed;
+  top: 0;
+  left: 0;
   z-index: 60;
   display: grid;
   gap: 3px;
@@ -1003,9 +1063,7 @@ html:has(.erp-theme) {
   color: var(--c-ink);
   font-size: 12px;
   pointer-events: none;
-  transform: translate(-50%, -100%);
 }
-.chess-tip[data-below="true"] { transform: translate(-50%, 0); }
 .chess-tip-title { font-size: 14px; font-weight: 600; }
 .chess-tip-sub { margin-left: 8px; color: var(--c-ink-3); font-size: 12px; font-weight: 400; }
 .chess-tip-price { font-size: 14px; font-weight: 600; }

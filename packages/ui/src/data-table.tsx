@@ -1,6 +1,6 @@
 "use client";
 
-import { isValidElement, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
+import { isValidElement, useContext, useDeferredValue, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { flexRender, getCoreRowModel, getSortedRowModel, useReactTable, type ColumnDef, type SortingState } from "@tanstack/react-table";
 import { cn } from "./cn";
 import { Checkbox } from "./checkbox";
@@ -207,7 +207,9 @@ export function DataTable<T>({
   useEffect(() => {
     try {
       const saved = localStorage.getItem(storeKey);
-      setHidden(saved ? JSON.parse(saved) : columns.filter((column) => column.hideByDefault).map((column) => column.id));
+      const next: string[] = saved ? JSON.parse(saved) : columns.filter((column) => column.hideByDefault).map((column) => column.id);
+      // Тот же набор оставляем прежним массивом: новый заставил бы таблицу отрисоваться второй раз сразу после показа.
+      setHidden((current) => (current.length === next.length && current.every((id, index) => id === next[index]) ? current : next));
     } catch {
       /* storage is optional */
     }
@@ -232,7 +234,11 @@ export function DataTable<T>({
   const shown = useMemo(() => columns.filter((column) => !hidden.includes(column.id)), [columns, hidden]);
   const showSearch = (search ?? rows.length > 8) || Boolean(initialQuery?.trim());
   const showPicker = columnPicker ?? columns.length > 5;
-  const needsSearchText = showSearch || Boolean(query);
+  // Поле поиска откликается сразу, а строки пересчитываются в низком приоритете и не задерживают ввод.
+  const deferredQuery = useDeferredValue(query);
+  const needle = deferredQuery.trim().toLowerCase();
+  // Тексты строк нужны только для поиска: пока запроса нет, каждую ячейку зря не строим.
+  const needsSearchText = needle !== "";
 
   const texts = useMemo(
     () =>
@@ -249,8 +255,7 @@ export function DataTable<T>({
         : null,
     [rows, columns, needsSearchText],
   );
-  const needle = query.trim().toLowerCase();
-  const filtered = useMemo(() => (needle && texts ? rows.filter((_, index) => rowMatches(texts[index] ?? "", query)) : rows), [rows, texts, needle, query, rowMatches]);
+  const filtered = useMemo(() => (needle && texts ? rows.filter((_, index) => rowMatches(texts[index] ?? "", deferredQuery)) : rows), [rows, texts, needle, deferredQuery, rowMatches]);
 
   const columnDefs = useMemo<ColumnDef<T>[]>(
     () =>
@@ -278,7 +283,7 @@ export function DataTable<T>({
   const current = Math.min(page, pages - 1);
   const first = model.length === 0 ? 0 : current * pageSize + 1;
   const last = Math.min(model.length, (current + 1) * pageSize);
-  const visible = printing ? model : model.slice(current * pageSize, current * pageSize + pageSize);
+  const visible = useMemo(() => (printing ? model : model.slice(current * pageSize, current * pageSize + pageSize)), [printing, model, current, pageSize]);
 
   useEffect(() => setPage(0), [needle, pageSize, sorting]);
   useEffect(() => {
@@ -347,7 +352,6 @@ export function DataTable<T>({
   // итоги и фильтры, а фиксированная высота выталкивает пагинацию за экран и даёт вложенную прокрутку.
   const fit = useContext(TableFitContext);
   const scrollerRef = useRef<HTMLDivElement>(null);
-  const [fitMax, setFitMax] = useState<number | null>(null);
   // Карточки вместо таблицы — только внутри оболочки CRM: кабинет покупателя остаётся как был. Печать всегда таблицей.
   const narrow = useSyncExternalStore(subscribePhone, () => window.matchMedia(PHONE_QUERY).matches, () => false);
   const asCards = Boolean(fit) && narrow && !printing;
@@ -361,12 +365,16 @@ export function DataTable<T>({
     if (!fit) return;
     const scroller = scrollerRef.current;
     if (!scroller) return;
+    let applied = -1;
     const measure = () => {
       const top = scroller.getBoundingClientRect().top + window.scrollY;
       // Под прокруткой остаются строка пагинации и нижний отступ страницы (32px у `main`).
       const room = window.innerHeight - top - (showPagination ? 56 : 8) - 32;
       const next = Math.max(280, Math.round(room));
-      setFitMax((previous) => (previous === next ? previous : next));
+      if (next === applied) return;
+      applied = next;
+      // Сразу в стиль, без состояния: иначе вся таблица рендерится при открытии дважды.
+      scroller.style.setProperty("--table-fit", `${next}px`);
     };
     measure();
     window.addEventListener("resize", measure);
@@ -378,6 +386,41 @@ export function DataTable<T>({
       observer?.disconnect();
     };
   }, [fit, showPagination, hasTools, asCards]);
+
+  // Строки отдельным элементом: ввод в поиск, меню колонок и итоги не перерисовывают каждую ячейку.
+  const rowNodes = useMemo(
+    () =>
+      asCards
+        ? null
+        : visible.map((row) => (
+            <tr
+              key={row.id}
+              tabIndex={onRowClick ? 0 : undefined}
+              aria-keyshortcuts={onRowClick ? "Enter Space" : undefined}
+              className={cn("hover:bg-subtle", onRowClick && "cursor-pointer focus-visible:bg-tint focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-navy")}
+              onClick={onRowClick ? (event) => {
+                const control = (event.target as Element).closest('a, button, input, select, textarea, label, [role="button"], [role="link"], [role="checkbox"], [role="combobox"], [contenteditable="true"], [tabindex]');
+                if (control && control !== event.currentTarget) return;
+                onRowClick(row.original);
+              } : undefined}
+              onKeyDown={onRowClick ? (event) => {
+                if (event.target !== event.currentTarget || event.defaultPrevented || (event.key !== "Enter" && event.key !== " ")) return;
+                event.preventDefault();
+                onRowClick(row.original);
+              } : undefined}
+            >
+              {row.getVisibleCells().map((cell, index) => {
+                const source = shown[index];
+                return (
+                  <td key={cell.id} data-pin={source?.id === pinId ? "" : undefined} data-wrap={source?.wrap ? "" : undefined} className={cn("border-b border-line px-3 text-ink", height, source?.wrap ? "min-w-64" : "whitespace-nowrap", source?.numeric && "num text-right")}>
+                    {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                  </td>
+                );
+              })}
+            </tr>
+          )),
+    [asCards, visible, shown, pinId, height, onRowClick],
+  );
 
   const emptyState = (
     <div className="flex flex-col items-center gap-2">
@@ -542,12 +585,15 @@ export function DataTable<T>({
         ref={scrollerRef}
         onScroll={(event) => {
           const element = event.currentTarget;
-          if (element.scrollLeft > 0) element.dataset.scrolled = "";
+          // Пишем только при смене: запись атрибута на каждый кадр пересчитывает стили всех закреплённых ячеек.
+          const scrolled = element.scrollLeft > 0;
+          if (scrolled === "scrolled" in element.dataset) return;
+          if (scrolled) element.dataset.scrolled = "";
           else delete element.dataset.scrolled;
         }}
-        style={fit && fitMax !== null ? ({ "--table-fit": `${fitMax}px` } as CSSProperties) : undefined}
         className={cn(
-          "max-h-[var(--table-fit,calc(100vh-236px))] overflow-auto print:max-h-none print:overflow-visible",
+          // Непрозрачный фон обязателен: на экране 100 % прозрачный контейнер браузер прокручивает основным потоком.
+          "max-h-[var(--table-fit,calc(100vh-236px))] overflow-auto bg-surface print:max-h-none print:overflow-visible",
           // На телефоне над таблицей много фильтров, окно получилось бы крошечным: там страница прокручивается целиком.
           fit && "max-md:max-h-none",
           !hasTools && "rounded-t-card",
@@ -594,33 +640,7 @@ export function DataTable<T>({
                 </td>
               </tr>
             ) : (
-              visible.map((row) => (
-                <tr
-                  key={row.id}
-                  tabIndex={onRowClick ? 0 : undefined}
-                  aria-keyshortcuts={onRowClick ? "Enter Space" : undefined}
-                  className={cn("hover:bg-subtle", onRowClick && "cursor-pointer focus-visible:bg-tint focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-navy")}
-                  onClick={onRowClick ? (event) => {
-                    const control = (event.target as Element).closest('a, button, input, select, textarea, label, [role="button"], [role="link"], [role="checkbox"], [role="combobox"], [contenteditable="true"], [tabindex]');
-                    if (control && control !== event.currentTarget) return;
-                    onRowClick(row.original);
-                  } : undefined}
-                  onKeyDown={onRowClick ? (event) => {
-                    if (event.target !== event.currentTarget || event.defaultPrevented || (event.key !== "Enter" && event.key !== " ")) return;
-                    event.preventDefault();
-                    onRowClick(row.original);
-                  } : undefined}
-                >
-                  {row.getVisibleCells().map((cell, index) => {
-                    const source = shown[index];
-                    return (
-                      <td key={cell.id} data-pin={source?.id === pinId ? "" : undefined} data-wrap={source?.wrap ? "" : undefined} className={cn("border-b border-line px-3 text-ink", height, source?.wrap ? "min-w-64" : "whitespace-nowrap", source?.numeric && "num text-right")}>
-                        {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                      </td>
-                    );
-                  })}
-                </tr>
-              ))
+              rowNodes
             )}
           </tbody>
           {hasFooter && totals ? (

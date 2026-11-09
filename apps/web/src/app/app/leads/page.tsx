@@ -144,7 +144,7 @@ export default function LeadsPage() {
       ) : (
         <>
           {tab === "funnel" ? (
-            <div className="overflow-x-auto">
+            <div className="overflow-x-auto bg-canvas">
               <div className="grid gap-2" style={{ gridTemplateColumns: LEAD_STAGES.map((stage) => (collapsed.includes(stage) ? "44px" : "minmax(216px, 1fr)")).join(" "), minWidth: 216 * (LEAD_STAGES.length - collapsed.length) + 44 * collapsed.length }}>
                 {LEAD_STAGES.map((stage) => {
                   const items = visible.filter((lead) => lead.stage === stage);

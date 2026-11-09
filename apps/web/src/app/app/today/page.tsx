@@ -113,7 +113,7 @@ export default function TodayPage() {
           Ни одна карточка не подходит под «{query.trim()}». {showDone ? "" : "Выполненные могут быть скрыты."}
         </p>
       ) : null}
-      <div className="overflow-x-auto">
+      <div className="overflow-x-auto bg-canvas">
         <div
           className="grid gap-2"
           style={{

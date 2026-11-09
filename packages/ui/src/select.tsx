@@ -352,6 +352,54 @@ export function Select({
   const small = size === "sm";
   const shift = pos?.up ? 6 : -6;
 
+  const chooseRef = useRef(choose);
+  chooseRef.current = choose;
+
+  // Активную строку показывает отдельная подсветка, строкам она не нужна: движение мыши не перерисовывает длинный список.
+  const rows = useMemo(
+    () =>
+      visible
+        ? entries.map((entry, index) => {
+            if (entry.kind === "group") {
+              return (
+                <div key={`g-${index}`} role="presentation" className="relative px-2.5 pb-1 pt-2 text-[11px] font-medium text-muted">
+                  {entry.label}
+                </div>
+              );
+            }
+            const isSelected = index === selectedIndex;
+            return (
+              <div
+                key={`${entry.value}-${index}`}
+                id={`${listId}-${index}`}
+                ref={(node) => {
+                  itemRefs.current[index] = node;
+                }}
+                role="option"
+                aria-selected={isSelected}
+                aria-disabled={entry.disabled || undefined}
+                title={entry.text}
+                className={cn(
+                  "wedom-select-item relative flex min-h-11 cursor-pointer select-none items-center px-2.5 py-1.5 text-[13px] leading-5 text-ink md:min-h-8",
+                  small && "text-[12px]",
+                  isSelected && "font-medium text-navy",
+                  entry.disabled && "cursor-not-allowed opacity-45",
+                )}
+                style={{ "--i": Math.min(index, 8), borderRadius: "var(--r-ctl)" } as CSSProperties}
+                onMouseMove={() => {
+                  if (!entry.disabled) setActive(index);
+                }}
+                onClick={() => chooseRef.current(index)}
+              >
+                <span className="min-w-0 flex-1 truncate">{entry.label}</span>
+                {isSelected ? <Check /> : null}
+              </div>
+            );
+          })
+        : null,
+    [visible, entries, selectedIndex, small, listId],
+  );
+
   const popover =
     visible && pos && typeof document !== "undefined"
       ? createPortal(
@@ -385,7 +433,7 @@ export function Select({
               role="listbox"
               aria-label={rest["aria-label"]}
               aria-activedescendant={active >= 0 ? `${listId}-${active}` : undefined}
-              className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain p-1"
+              className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain bg-surface p-1"
             >
               {bar ? (
                 <div
@@ -400,43 +448,7 @@ export function Select({
                   }}
                 />
               ) : null}
-              {entries.map((entry, index) => {
-                if (entry.kind === "group") {
-                  return (
-                    <div key={`g-${index}`} role="presentation" className="relative px-2.5 pb-1 pt-2 text-[11px] font-medium text-muted">
-                      {entry.label}
-                    </div>
-                  );
-                }
-                const isSelected = index === selectedIndex;
-                return (
-                  <div
-                    key={`${entry.value}-${index}`}
-                    id={`${listId}-${index}`}
-                    ref={(node) => {
-                      itemRefs.current[index] = node;
-                    }}
-                    role="option"
-                    aria-selected={isSelected}
-                    aria-disabled={entry.disabled || undefined}
-                    title={entry.text}
-                    className={cn(
-                      "wedom-select-item relative flex min-h-11 cursor-pointer select-none items-center px-2.5 py-1.5 text-[13px] leading-5 text-ink transition-colors duration-100 md:min-h-8",
-                      small && "text-[12px]",
-                      isSelected && "font-medium text-navy",
-                      entry.disabled && "cursor-not-allowed opacity-45",
-                    )}
-                    style={{ "--i": Math.min(index, 8), borderRadius: "var(--r-ctl)" } as CSSProperties}
-                    onMouseMove={() => {
-                      if (!entry.disabled && active !== index) setActive(index);
-                    }}
-                    onClick={() => choose(index)}
-                  >
-                    <span className="min-w-0 flex-1 truncate">{entry.label}</span>
-                    {isSelected ? <Check /> : null}
-                  </div>
-                );
-              })}
+              {rows}
             </div>
           </div>,
           document.body,

@@ -169,11 +169,12 @@ export default function ChessPage() {
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape" && !unitId) setFull(false);
     };
-    const previous = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
+    const root = document.documentElement;
+    const previous = root.style.overflow;
+    root.style.overflow = "hidden";
     window.addEventListener("keydown", onKey);
     return () => {
-      document.body.style.overflow = previous;
+      root.style.overflow = previous;
       window.removeEventListener("keydown", onKey);
     };
   }, [full, unitId]);
@@ -322,7 +323,7 @@ export default function ChessPage() {
         {VIEWS.map((view) => (
           <button key={view.id} type="button" className="chess-tab" aria-pressed={mode === view.id} onClick={() => setMode(view.id)}>
             <Icon name={view.icon} size={18} weight={mode === view.id ? "duotone" : "regular"} />
-            {view.label}
+            <span className="erp-steady" data-label={view.label}>{view.label}</span>
           </button>
         ))}
       </div>
@@ -394,7 +395,7 @@ export default function ChessPage() {
                   <div className="chess-group" role="group" aria-label="Тип помещения">
                     {kinds.map((item) => (
                       <button key={item} type="button" className="chess-chip" aria-pressed={kind === item} onClick={() => setKind(kind === item ? "" : item)}>
-                        {KIND_LABEL[item]}
+                        <span className="erp-steady" data-label={KIND_LABEL[item]}>{KIND_LABEL[item]}</span>
                       </button>
                     ))}
                   </div>

@@ -67,15 +67,17 @@ export function Modal({
     if (!present || !dialog) return;
 
     if (modalStack.length === 0) {
+      // Блокировка на <html>: в рабочей зоне у него overflow-y: scroll, и overflow на <body> до окна просмотра уже не доходит.
+      const root = document.documentElement;
       const body = document.body;
-      const overflow = body.style.overflow;
+      const overflow = root.style.overflow;
       const paddingRight = body.style.paddingRight;
-      const scrollbar = Math.max(0, window.innerWidth - document.documentElement.clientWidth);
+      const scrollbar = Math.max(0, window.innerWidth - root.clientWidth);
       const padding = parseFloat(getComputedStyle(body).paddingRight) || 0;
-      body.style.overflow = "hidden";
+      root.style.overflow = "hidden";
       if (scrollbar > 0) body.style.paddingRight = `${padding + scrollbar}px`;
       unlockBody = () => {
-        body.style.overflow = overflow;
+        root.style.overflow = overflow;
         body.style.paddingRight = paddingRight;
       };
     }
@@ -189,7 +191,7 @@ export function Modal({
             </svg>
           </button>
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-5 sm:px-5">{children}</div>
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-surface px-4 py-5 sm:px-5">{children}</div>
         {footer ? <div className="flex max-h-[40vh] shrink-0 flex-wrap items-center justify-end gap-2 overflow-y-auto border-t border-line bg-canvas px-4 py-3 sm:px-5">{footer}</div> : null}
       </div>
     </div>,

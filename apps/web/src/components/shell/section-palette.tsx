@@ -262,7 +262,7 @@ export function SectionPalette({
           </div>
         ) : null}
 
-        <div id="section-palette-list" role="listbox" aria-label="Разделы и записи" className="mt-2 max-h-[min(52vh,440px)] overflow-y-auto overscroll-contain">
+        <div id="section-palette-list" role="listbox" aria-label="Разделы и записи" className="mt-2 max-h-[min(52vh,440px)] overflow-y-auto overscroll-contain bg-surface">
           {groupedHits.map((group) => (
             <div key={`hits-${group.label}`} role="group" className="py-1">
               <div className="sticky top-0 z-10 flex items-center justify-between gap-2 bg-surface px-2 pb-1 pt-1.5 text-[11px] font-semibold text-muted">

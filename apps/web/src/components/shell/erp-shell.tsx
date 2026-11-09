@@ -382,8 +382,9 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (!menuOpen) return;
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
+    const root = document.documentElement;
+    const previousOverflow = root.style.overflow;
+    root.style.overflow = "hidden";
     closeMenuRef.current?.focus({ preventScroll: true });
     const desktop = window.matchMedia("(min-width: 768px)");
     const onResize = () => { if (desktop.matches) setMenuOpen(false); };
@@ -400,7 +401,7 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
     desktop.addEventListener("change", onResize);
     window.addEventListener("keydown", onKey);
     return () => {
-      document.body.style.overflow = previousOverflow;
+      root.style.overflow = previousOverflow;
       desktop.removeEventListener("change", onResize);
       window.removeEventListener("keydown", onKey);
       menuButtonRef.current?.focus({ preventScroll: true });
@@ -463,8 +464,10 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
     </>
   );
   const onProjectChange = (event: { target: { value: string } }) => {
-    setProject(event.target.value);
-    setScope(event.target.value);
+    const next = event.target.value;
+    setProject(next);
+    // Пересчёт всех разделов под новый комплекс тяжёлый: сначала список успевает начать закрываться.
+    requestAnimationFrame(() => requestAnimationFrame(() => setScope(next)));
   };
   const rateText = rate ? `USD/TJS ${formatRate(rate.buyUsdToTjs)}` : "USD/TJS —";
   const notifyBadge = critical || unread;
@@ -771,7 +774,7 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
                       aria-label={item.key === "notifications" && unread > 0 ? `${item.title}, непрочитанных: ${notifyBadge}` : undefined}
                       className="erp-tab"
                     >
-                      {item.title}
+                      <span className="erp-steady" data-label={item.title}>{item.title}</span>
                       {item.key === "notifications" && unread > 0 ? <span className="num erp-count">{notifyBadge}</span> : null}
                     </Link>
                   ))}
