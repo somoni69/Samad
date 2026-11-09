@@ -36,12 +36,12 @@ export interface HeaderStat {
 
 const STORAGE_KEY = "wedom.stats.visible";
 
-let visibleState = true;
+let visibleState = false;
 let hydrated = false;
 const visibleListeners = new Set<() => void>();
 
 function readInitialVisible(): boolean {
-  if (typeof window === "undefined") return true;
+  if (typeof window === "undefined") return false;
   if (!hydrated) {
     hydrated = true;
     try {
@@ -73,7 +73,7 @@ export function useStatsVisible(): [boolean, () => void] {
       return () => visibleListeners.delete(listener);
     },
     () => readInitialVisible(),
-    () => true,
+    () => false,
   );
   return [visible, toggleStatsVisible];
 }
@@ -240,16 +240,9 @@ export function defaultHeaderStats(
       ];
     }
 
-    case "chess": {
-      const total = state.units.length;
-      const sold = state.units.filter((unit) => unit.status === "sold" || unit.status === "installment").length;
-      const conversion = total > 0 ? ((sold / total) * 100).toFixed(1).replace(".", ",") : "0,0";
-      return [
-        { label: "Всего", value: formatStatInt(total) },
-        { label: "Продано", value: formatStatInt(sold), tone: "success" },
-        { label: "Конверсия", value: `${conversion}%`, tone: "info" },
-      ];
-    }
+    case "chess":
+      // Числа шахматки уже стоят в её легенде: вторая строка итогов только дублировала бы их.
+      return [];
 
     case "client-portal": {
       const withPhone = state.clients.filter((client) => client.phone.trim().length > 0).length;

@@ -2,7 +2,7 @@
 
 import type { CSSProperties } from "react";
 import Link from "next/link";
-import { ArrowUpRight, ChevronRight } from "lucide-react";
+import { Icon } from "@/components/icons/icon";
 import { MODULES, NAV_GROUPS, ROLE_LABEL, formatDate, projectById } from "@wedom/shared";
 import { NavIcon } from "@/components/shell/nav-icons";
 import { usePermissions } from "@/lib/permissions";
@@ -82,8 +82,8 @@ export default function HomePage() {
           {tiles.map((tile) => (
             <Link key={tile.key} href={appHref(tile.href)} className="home-card home-kpi group">
               <span className="flex items-center justify-between gap-2 text-[13px] font-medium text-secondary">
-                <span className="flex min-w-0 items-center gap-2"><NavIcon name={tile.key} size={16} /><span className="truncate">{tile.title}</span></span>
-                <ArrowUpRight size={14} className="dashboard-arrow hidden shrink-0 text-strong group-hover:text-ink lg:block" aria-hidden />
+                <span className="flex min-w-0 items-center gap-2"><NavIcon name={tile.key} size={18} /><span className="truncate">{tile.title}</span></span>
+                <Icon name="arrow-up-right" size={14} className="dashboard-arrow hidden shrink-0 text-strong group-hover:text-ink lg:block" aria-hidden />
               </span>
               <span className="home-kpi-value">
                 <span className="num">{tile.value}</span>
@@ -115,7 +115,7 @@ export default function HomePage() {
                       </span>
                       <span className="min-w-0 flex-1 truncate text-ink">{task.title}</span>
                       {task.projectId ? <span className="hidden max-w-48 truncate text-[12px] text-muted md:inline">{projectById(state, task.projectId)?.name}</span> : null}
-                      <ChevronRight size={14} className="dashboard-arrow shrink-0 text-strong group-hover:text-ink" aria-hidden />
+                      <Icon name="caret-right" size={14} className="dashboard-arrow shrink-0 text-strong group-hover:text-ink" aria-hidden />
                     </Link>
                   </li>
                 ))}
@@ -149,7 +149,7 @@ export default function HomePage() {
       <details className="home-card group/all">
         <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 rounded-card px-4 py-3 text-[14px] font-semibold text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy [&::-webkit-details-marker]:hidden">
           <span className="flex items-center gap-2">
-            <ChevronRight size={14} className="text-strong transition-transform duration-[var(--motion-fast)] group-open/all:rotate-90" aria-hidden />
+            <Icon name="caret-right" size={14} className="text-strong transition-transform duration-[var(--motion-fast)] group-open/all:rotate-90" aria-hidden />
             Все разделы
           </span>
           <span className="num text-[12px] font-normal text-secondary">{modules.length}</span>
@@ -167,9 +167,9 @@ export default function HomePage() {
                 <div>
                   {items.map((item) => (
                     <Link key={item.key} href={appHref(item.href)} className="group flex min-h-11 items-center gap-3 border-t border-line py-2 text-[14px] text-secondary transition-colors duration-[var(--motion-fast)] hover:text-ink md:min-h-10 md:text-[13px]">
-                      <span className="text-muted transition-colors duration-[var(--motion-fast)] group-hover:text-navy"><NavIcon name={item.key} size={16} /></span>
+                      <span className="text-muted transition-colors duration-[var(--motion-fast)] group-hover:text-navy"><NavIcon name={item.key} size={18} /></span>
                       <span className="min-w-0 flex-1">{item.title}</span>
-                      <ChevronRight size={14} className="dashboard-arrow text-strong group-hover:text-ink" aria-hidden />
+                      <Icon name="caret-right" size={14} className="dashboard-arrow text-strong group-hover:text-ink" aria-hidden />
                     </Link>
                   ))}
                 </div>

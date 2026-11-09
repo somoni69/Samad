@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { API_URL } from "@/lib/api-client";
 import { accountById, counterpartyById, currentRate, DEFAULT_USD_TO_TJS, formatDate, formatMoney, payableRows, round2, sum2 } from "@wedom/shared";
-import { Button, DataTable, KpiGrid, Modal, NumberField, PageHeader, SelectField, TextField, type DataColumn } from "@wedom/ui";
+import { ActionMenu, Button, DataTable, KpiGrid, Modal, NumberField, PageHeader, SelectField, TextField, type DataColumn } from "@wedom/ui";
 import { formatStatAmount, formatStatInt, usePublishHeaderStats } from "@/lib/header-stats";
 import { useDataMode } from "@/lib/data-mode";
 import { useCan } from "@/lib/permissions";
@@ -11,7 +11,7 @@ import { useDemo, useDemoActions } from "@/lib/use-demo";
 import { downloadCsv } from "./csv";
 import { parseAmount } from "./convert";
 import { Money, PhoneLinks } from "./display";
-import { formatCurrencyTotals, formatCount } from "./labels";
+import { formatCurrencyTotals } from "./labels";
 
 type Payable = ReturnType<typeof payableRows>[number];
 
@@ -199,13 +199,15 @@ export function PayablesScreen() {
       header: "Акт сверки",
       width: "150px",
       cell: (row) => (
-        <span className="flex gap-1" onClick={(event) => event.stopPropagation()}>
-          <Button variant="secondary" className="h-11 px-2 md:h-7" onClick={() => openAct(row.counterpartyId, actMonth, "pdf", setActError)}>
-            PDF
-          </Button>
-          <Button variant="secondary" className="h-11 px-2 md:h-7" onClick={() => openAct(row.counterpartyId, actMonth, "docx", setActError)}>
-            DOCX
-          </Button>
+        <span onClick={(event) => event.stopPropagation()}>
+          <ActionMenu
+            label="Скачать"
+            className="h-11 px-2 text-[12px] md:h-7"
+            items={[
+              { label: "PDF", onSelect: () => openAct(row.counterpartyId, actMonth, "pdf", setActError) },
+              { label: "Word (DOCX)", onSelect: () => openAct(row.counterpartyId, actMonth, "docx", setActError) },
+            ]}
+          />
         </span>
       ),
     },
@@ -243,18 +245,17 @@ export function PayablesScreen() {
         <Button variant="secondary" className="min-w-11" aria-label="Предыдущий месяц" onClick={() => setMonth(shiftMonth(actMonth, -1))}>
           ‹
         </Button>
-        <span className="num min-w-36 px-2 text-center text-[13px] font-medium text-ink">{month ? `${MONTH_NAMES[Number(month.slice(5)) - 1]} ${month.slice(0, 4)}` : "Все месяцы"}</span>
+        <span className="num min-w-36 px-2 text-center text-[13px] font-medium text-ink" title={`Акт сверки строится на конец выбранного месяца (${MONTH_NAMES[Number(actMonth.slice(5)) - 1]} ${actMonth.slice(0, 4)})`}>{month ? `${MONTH_NAMES[Number(month.slice(5)) - 1]} ${month.slice(0, 4)}` : "Все месяцы"}</span>
         <Button variant="secondary" className="min-w-11" aria-label="Следующий месяц" onClick={() => setMonth(shiftMonth(actMonth, 1))}>
           ›
         </Button>
         <Button variant={month ? "secondary" : "primary"} onClick={() => setMonth(null)}>
           Все
         </Button>
-        <span className="ml-2 text-[12px] text-muted">Акт сверки строится на конец выбранного месяца ({MONTH_NAMES[Number(actMonth.slice(5)) - 1]} {actMonth.slice(0, 4)}).</span>
       </div>
       {actError ? <p className="mb-2 text-[12px] text-bad-ink" role="alert">{actError}</p> : null}
       {rows.length > 0 ? (
-        <KpiGrid items={[...kpi, { label: "Накладных", value: formatCount(rows.length) }]} />
+        <KpiGrid items={kpi} />
       ) : null}
       {noInvoices ? (
         <p className="mb-2 text-[12px] text-secondary" role="status">

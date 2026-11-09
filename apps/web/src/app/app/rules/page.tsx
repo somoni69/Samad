@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { canSee, type RuleEvent } from "@wedom/shared";
-import { Badge, KpiGrid, NumberField, PageHeader, Panel, Switch } from "@wedom/ui";
+import { Badge, NumberField, PageHeader, Panel, Switch } from "@wedom/ui";
 import { parseDecimal } from "@/features/directories/parse";
 import { run } from "@/lib/action-feedback";
 import { useCan } from "@/lib/permissions";
@@ -23,20 +23,12 @@ export default function RulesPage() {
   const actions = useDemoActions();
   const can = useCan("rules");
   const allowed = canSee(state.role, "rules");
-  const active = state.rules.filter((rule) => rule.active).length;
 
   return (
     <>
       <PageHeader title="Правила" description="Уведомления директору по событиям кассы и рассрочки." />
       {allowed ? (
         <>
-          <KpiGrid
-            items={[
-              { label: "Правила", value: String(state.rules.length) },
-              { label: "Включено", value: String(active) },
-              { label: "Выключено", value: String(state.rules.length - active) },
-            ]}
-          />
           <div className="grid gap-2">
             {state.rules.map((rule) => (
               <Panel key={rule.id} className="flex flex-wrap items-end justify-between gap-3 p-3">

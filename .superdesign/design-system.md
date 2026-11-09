@@ -85,3 +85,7 @@ Unsplash photos (Unsplash License, free for commercial use), stored as AVIF/WebP
 ## Accessibility floor
 
 Contrast: body text ≥ 4.5:1, control borders ≥ 3:1 (values above are checked). Every interactive element has hover, focus-visible, active and disabled states; nothing is hover-only. Layout holds at 320, 375, 414, 768, 1024, 1440 px with no horizontal page scroll; clickable labels never wrap to two lines.
+
+## Icons (workspace, 2026-11-09)
+
+`/crm` and `/app` use Phosphor Icons 2.1.1 (MIT), inlined through `components/icons/icon.tsx` (no dependency). Navigation icons are regular line, the active item is duotone; icons up to 14px are bold. Landing and buyer cabinet keep their previous icons. Add icons with `apps/web/scripts/generate-icons.cjs`.

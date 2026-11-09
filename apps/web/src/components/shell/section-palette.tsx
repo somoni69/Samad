@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
-import { CornerDownLeft, Search, X } from "lucide-react";
+import { Icon } from "@/components/icons/icon";
 import type { ModuleDef } from "@wedom/shared";
 import { Modal } from "@wedom/ui";
 import { announceJump } from "@/lib/find-param";
@@ -207,7 +207,7 @@ export function SectionPalette({
     >
       <div className="flex flex-col">
         <div className="relative">
-          <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" aria-hidden />
+          <Icon name="magnifying-glass" size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" aria-hidden />
           <input
             ref={inputRef}
             type="text"
@@ -240,7 +240,7 @@ export function SectionPalette({
               aria-label="Очистить поиск"
               className="absolute right-1.5 top-1/2 inline-flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-ctl text-muted transition-colors hover:bg-canvas hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy"
             >
-              <X size={14} aria-hidden />
+              <Icon name="x" size={14} aria-hidden />
             </button>
           ) : null}
         </div>
@@ -288,12 +288,12 @@ export function SectionPalette({
                     onClick={() => choose(row)}
                     className={`flex h-10 w-full items-center gap-2.5 rounded-ctl px-2 text-left text-[13px] transition-colors duration-100 ${isActive ? "bg-subtle text-ink" : "text-ink hover:bg-subtle"}`}
                   >
-                    <span className="shrink-0 text-muted">
-                      <NavIcon name={row.module} size={16} />
+                    <span className="shrink-0 text-secondary">
+                      <NavIcon name={row.module} size={18} />
                     </span>
                     <span className="min-w-0 truncate font-medium">{row.title}</span>
                     <span className="min-w-0 flex-1 truncate text-[11px] text-muted">{row.subtitle}</span>
-                    {isActive ? <CornerDownLeft size={14} className="shrink-0 text-muted" aria-hidden /> : null}
+                    {isActive ? <Icon name="arrow-elbow-down-left" size={14} className="shrink-0 text-muted" aria-hidden /> : null}
                   </button>
                 );
               })}
@@ -311,7 +311,12 @@ export function SectionPalette({
                   id={`palette-group-${group.id}`}
                   className="sticky top-0 z-10 flex items-center justify-between gap-2 bg-surface px-2 pb-1 pt-1.5 text-[11px] font-semibold text-muted"
                 >
-                  <span>{group.title}</span>
+                  <span className="flex min-w-0 items-center gap-2">
+                    <span className="text-navy">
+                      <NavIcon name={`hub-${group.id}`} size={16} active />
+                    </span>
+                    <span className="truncate">{group.title}</span>
+                  </span>
                   {needle ? null : <span className="num text-[10px] font-normal" aria-hidden>{group.items.length}</span>}
                 </div>
                 {group.items.map((item) => {
@@ -332,14 +337,14 @@ export function SectionPalette({
                       onClick={() => choose({ kind: "section", rowId, item })}
                       className={`flex h-10 w-full items-center gap-2.5 rounded-ctl px-2 text-left text-[13px] transition-colors duration-100 ${isActive ? "bg-subtle text-ink" : "text-ink hover:bg-subtle"}`}
                     >
-                      <span className={isCurrent ? "text-accent-ink" : "text-muted"}>
-                        <NavIcon name={item.key} size={16} />
+                      <span className={isCurrent ? "text-navy" : "text-secondary"}>
+                        <NavIcon name={item.key} size={18} />
                       </span>
                       <span className="min-w-0 flex-1 truncate">{item.title}</span>
                       {isCurrent ? (
                         <span className="shrink-0 text-[10px] text-muted">сейчас</span>
                       ) : isActive ? (
-                        <CornerDownLeft size={14} className="shrink-0 text-muted" aria-hidden />
+                        <Icon name="arrow-elbow-down-left" size={14} className="shrink-0 text-muted" aria-hidden />
                       ) : null}
                     </button>
                   );

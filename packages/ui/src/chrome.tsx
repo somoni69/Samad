@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
+import { Children, Fragment, isValidElement, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { Button } from "./button";
 import { cn } from "./cn";
 import { TextField } from "./fields";
@@ -186,7 +186,7 @@ export function Tabs({
               )}
             >
               {tab.label}
-              {tab.count !== undefined ? <span className={cn("num inline-block text-[11px] leading-5", active ? "text-ink" : "text-muted")}>{tab.count}</span> : null}
+              {tab.count ? <span className={cn("num inline-block text-[11px] leading-5", active ? "text-ink" : "text-muted")}>{tab.count}</span> : null}
             </button>
           );
         })}
@@ -206,9 +206,72 @@ export function FilterBar({ children }: { children: ReactNode }) {
   return <div className="mb-4 flex flex-wrap items-end gap-3 border border-line bg-surface p-3" style={panelStyle}>{children}</div>;
 }
 
+interface FilterChip {
+  key: string;
+  label: string;
+  clear: () => void;
+}
+
+const textOf = (node: ReactNode): string => {
+  let out = "";
+  Children.forEach(node, (child) => {
+    if (typeof child === "string" || typeof child === "number") out += child;
+    else if (isValidElement(child)) out += textOf((child.props as { children?: ReactNode }).children);
+  });
+  return out;
+};
+
+function optionsOf(node: ReactNode, out: { value: string; label: string }[] = []) {
+  Children.forEach(node, (child) => {
+    if (!isValidElement(child)) return;
+    const props = child.props as { value?: unknown; children?: ReactNode };
+    if (child.type === "option") out.push({ value: String(props.value ?? ""), label: textOf(props.children) });
+    else if (props.children) optionsOf(props.children, out);
+  });
+  return out;
+}
+
+const dateText = (value: string) => (value ? value.split("-").reverse().join(".") : "");
+
 /**
- * Фильтры без рамки-панели. `primary` (обычно поиск) всегда на виду; остальные поля на телефоне
- * прячутся за кнопкой «Фильтры» со счётчиком выбранных, а на широком экране стоят в одну строку.
+ * Включённые фильтры берутся прямо из полей панели: выбранный пункт списка и период. Крестик возвращает полю первое значение
+ * списка («Все …») или пустой период, поэтому экранам не нужно отдельно описывать плашки.
+ */
+function collectChips(node: ReactNode, out: FilterChip[] = []): FilterChip[] {
+  Children.forEach(node, (child) => {
+    if (!isValidElement(child)) return;
+    const props = child.props as Record<string, unknown>;
+    if (child.type === Fragment) {
+      collectChips(props.children as ReactNode, out);
+      return;
+    }
+    if (child.type === PeriodFilter) {
+      const from = String(props.from ?? "");
+      const to = String(props.to ?? "");
+      if (from || to) {
+        const onChange = props.onChange as (range: { from: string; to: string }) => void;
+        out.push({ key: `period-${out.length}`, label: `Период: ${from && to ? `${dateText(from)}–${dateText(to)}` : from ? `с ${dateText(from)}` : `по ${dateText(to)}`}`, clear: () => onChange({ from: "", to: "" }) });
+      }
+      return;
+    }
+    if (typeof props.onChange === "function" && "value" in props && props.children && props.type === undefined) {
+      const options = optionsOf(props.children as ReactNode);
+      if (options.length < 2) return;
+      const empty = options[0].value;
+      const value = String(props.value ?? "");
+      if (value === empty) return;
+      const picked = options.find((option) => option.value === value);
+      const onChange = props.onChange as (event: unknown) => void;
+      const label = typeof props.label === "string" && props.label ? `${props.label}: ` : "";
+      out.push({ key: `select-${out.length}`, label: `${label}${picked?.label ?? value}`, clear: () => onChange({ target: { value: empty }, currentTarget: { value: empty } }) });
+    }
+  });
+  return out;
+}
+
+/**
+ * Фильтры в один ряд: поиск (primary) всегда на виду, остальные поля — за кнопкой «Фильтры» со счётчиком, а включённые
+ * показаны плашками с крестиком и кнопкой «Очистить». Панель скрыта атрибутом hidden, поэтому поля не теряют состояние.
  */
 export function Filters({
   primary,
@@ -218,34 +281,52 @@ export function Filters({
 }: {
   primary?: ReactNode;
   children: ReactNode;
-  /** Сколько фильтров выбрано: число на кнопке и показ «Сбросить». */
+  /** Сколько фильтров выбрано: число на кнопке и показ «Очистить». */
   activeCount?: number;
   onReset?: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const panelId = useId();
+  const chips = collectChips(children);
   return (
-    <div className="mb-4 flex flex-wrap items-end gap-x-3 gap-y-3">
-      {primary ? <div className="min-w-0 flex-1 md:flex-none">{primary}</div> : null}
-      <button
-        type="button"
-        aria-expanded={open}
-        aria-controls={panelId}
-        onClick={() => setOpen((value) => !value)}
-        className="inline-flex h-11 shrink-0 items-center gap-2 border border-strong bg-surface px-3 text-[13px] font-medium text-ink outline-none transition-colors duration-[var(--motion-fast,120ms)] hover:border-field hover:bg-canvas focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy md:hidden"
-        style={{ borderRadius: "var(--r-ctl)" }}
-      >
-        Фильтры
-        {activeCount > 0 ? <span className="num bg-ink px-1.5 text-[11px] font-semibold leading-5 text-canvas" style={{ borderRadius: "var(--r-ctl)" }}>{activeCount}</span> : null}
-      </button>
-      <div id={panelId} className={cn(open ? "grid w-full grid-cols-2 gap-3" : "hidden", "md:contents")}>
+    <div className="contents">
+      <div className={`flex flex-wrap items-center gap-2 ${open ? "mb-3" : "mb-4"}`}>
+        {primary ? <div className="min-w-0 flex-1 md:w-72 md:flex-none">{primary}</div> : null}
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls={panelId}
+          onClick={() => setOpen((value) => !value)}
+          className="inline-flex h-11 shrink-0 items-center gap-2 border border-strong bg-surface px-3 text-[13px] font-medium text-ink outline-none transition-colors duration-[var(--motion-fast,120ms)] hover:border-field hover:bg-canvas focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy md:h-9"
+          style={{ borderRadius: "var(--r-ctl)" }}
+        >
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="text-muted">
+            <path d="M4 7h9M19 7h1M4 17h1M11 17h9" />
+            <circle cx="16" cy="7" r="2.2" />
+            <circle cx="8" cy="17" r="2.2" />
+          </svg>
+          Фильтры
+          {activeCount > 0 ? <span className="num inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-navy px-1.5 text-[11px] font-semibold text-on-navy">{activeCount}</span> : null}
+        </button>
+        {chips.map((chip) => (
+          <span key={chip.key} className="inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-full bg-tint pl-2.5 pr-1 text-[12px] font-medium text-navy">
+            {chip.label}
+            <button type="button" aria-label={`Убрать фильтр: ${chip.label}`} onClick={chip.clear} className="grid h-5 w-5 place-items-center rounded-full hover:bg-tint-line">
+              <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true">
+                <path d="m6 6 12 12M18 6 6 18" />
+              </svg>
+            </button>
+          </span>
+        ))}
+        {activeCount > 0 && onReset ? (
+          <button type="button" onClick={onReset} className="h-7 px-2 text-[12px] font-semibold text-navy hover:underline">
+            Очистить
+          </button>
+        ) : null}
+      </div>
+      <div id={panelId} hidden={!open} className="mb-4 grid w-full grid-cols-2 gap-3 border border-line bg-surface p-3 md:flex md:flex-wrap md:items-end" style={panelStyle}>
         {children}
       </div>
-      {activeCount > 0 && onReset ? (
-        <Button variant="ghost" className="text-[12px] text-navy enabled:hover:bg-tint enabled:hover:text-navy-hover" onClick={onReset}>
-          Сбросить
-        </Button>
-      ) : null}
     </div>
   );
 }

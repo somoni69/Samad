@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Pencil, Trash2 } from "lucide-react";
+import { Icon } from "@/components/icons/icon";
 import type { DemoState, TaskBucket } from "@wedom/shared";
 import { Button, FileField, Select, SelectField } from "@wedom/ui";
 import { TaskModal } from "@/features/tasks/task-modal";
@@ -95,11 +95,6 @@ export function TaskExtras({
         </div>
       ) : null}
       <div className="flex flex-wrap gap-1.5">
-        {!current.started && !task.done && mayEdit ? (
-          <button type="button" className={small} onClick={() => write({ started: true, progress: 10 })}>
-            Начать
-          </button>
-        ) : null}
         {current.started && !task.done && mayEdit ? (
           <Select size="sm" aria-label="Готовность" value={current.progress} onChange={(event) => write({ progress: Number(event.target.value) })} className="min-w-[4.5rem]">
             {[10, 25, 50, 75, 90, 100].map((value) => (
@@ -109,17 +104,26 @@ export function TaskExtras({
             ))}
           </Select>
         ) : null}
-        {!task.done && mayEdit ? (
-          <button type="button" className={`${small} !border-tint-line !bg-tint !text-navy-hover hover:!border-navy hover:!bg-subtle`} onClick={finish}>
-            Готово
-          </button>
-        ) : null}
         <button type="button" className={small} aria-expanded={open} onClick={() => setOpen((value) => !value)}>
           Ещё{current.files.length ? ` · ${current.files.length}` : ""}
         </button>
       </div>
       {open ? (
         <div className="mt-1.5 grid gap-1.5 text-[12px]">
+          {mayEdit && !task.done ? (
+            <div className="flex flex-wrap gap-1.5">
+            {!current.started && !task.done && mayEdit ? (
+              <button type="button" className={small} onClick={() => write({ started: true, progress: 10 })}>
+                Начать
+              </button>
+            ) : null}
+            {!task.done && mayEdit ? (
+              <button type="button" className={`${small} !border-tint-line !bg-tint !text-navy-hover hover:!border-navy hover:!bg-subtle`} onClick={finish}>
+                Готово
+              </button>
+            ) : null}
+            </div>
+          ) : null}
           {mayEdit ? (
             confirmDelete ? (
               <span className="flex items-center gap-1.5">
@@ -148,7 +152,7 @@ export function TaskExtras({
               <span className="flex items-center gap-1.5">
                 <button type="button" className={small} onClick={() => setEditing(true)}>
                   <span className="inline-flex items-center gap-1.5">
-                    <Pencil size={11} aria-hidden />
+                    <Icon name="pencil-simple" size={11} aria-hidden />
                     Изменить
                   </span>
                 </button>
@@ -159,7 +163,7 @@ export function TaskExtras({
                   className={`${small} hover:!border-bad hover:!bg-bad-bg hover:!text-bad-ink`}
                   onClick={() => setConfirmDelete(true)}
                 >
-                  <Trash2 size={11} aria-hidden />
+                  <Icon name="trash" size={11} aria-hidden />
                 </button>
               </span>
             )

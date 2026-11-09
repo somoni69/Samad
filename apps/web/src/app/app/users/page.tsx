@@ -122,14 +122,15 @@ export default function UsersPage() {
           {
             id: "invite",
             header: "Приглашение",
-            width: "210px",
+            width: "140px",
             cell: (row) => (
               <Button
-                className="h-8 text-[12px] md:h-8"
+                variant="ghost"
+                className="h-8 px-2 text-[12px] font-medium !text-navy md:h-8"
                 disabled={Boolean(inviteBusy)}
                 onClick={() => void invite(row)}
               >
-                {inviteBusy === row.id ? "Отправляю…" : "Пригласить сотрудника"}
+                {inviteBusy === row.id ? "Отправляю…" : "Пригласить"}
               </Button>
             ),
           },

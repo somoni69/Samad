@@ -173,12 +173,10 @@ export default function WarehousePage() {
           ) : null
         }
       />
-      <div className="mb-4">
-        <TextField label="Поиск" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Материал или ЖК" className="w-full md:w-80" autoComplete="off" />
-      </div>
       <DataTable
         moreItems={[{ label: "Скачать CSV", onSelect: exportCsv }]}
         search={false}
+        toolbar={<TextField className="w-full sm:w-72" aria-label="Поиск" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Материал или ЖК" autoComplete="off" />}
         rows={rows}
         columns={columns}
         getRowId={(row) => row.id}

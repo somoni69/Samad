@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { formatMoney, sum2, telHref, textMatches, type Employee } from "@wedom/shared";
-import { Badge, Button, DataTable, KpiGrid, Modal, NumberField, PageHeader, SelectField, Tabs, TextField, type DataColumn } from "@wedom/ui";
+import { Badge, Button, DataTable, Modal, NumberField, PageHeader, SelectField, Tabs, TextField, type DataColumn } from "@wedom/ui";
 import { parseDecimal } from "@/features/directories/parse";
 import { apiDelete, apiPatch, reasonOf } from "@/lib/api-client";
 import { refreshDomains } from "@/lib/api-sync";
@@ -110,7 +110,6 @@ export default function EmployeesPage() {
           ) : null
         }
       />
-      <KpiGrid items={[{ label: "Фонд окладов", value: formatMoney(sum2(rows.map((row) => row.salaryTjs)), "TJS") }]} />
       <Tabs
         variant="segmented"
         label="Статус сотрудника"

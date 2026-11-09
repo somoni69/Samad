@@ -14,12 +14,13 @@ import {
   unitTotal,
   type Unit,
 } from "@wedom/shared";
-import { Badge, Button, Modal, NumberField, SelectField, STATUS_LABEL, TextField } from "@wedom/ui";
+import { Badge, Button, Modal, NumberField, SelectField, TextField } from "@wedom/ui";
 import { run } from "@/lib/action-feedback";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
 import { useCan } from "@/lib/permissions";
 import { CATEGORY_LABEL, unitRoomsLabel } from "@/features/sales/labels";
 import { PhoneActions } from "@/features/sales/phone-actions";
+import { StatusTag } from "@/features/sales/status-tag";
 
 export function UnitDialog({
   unitId,
@@ -59,7 +60,7 @@ function UnitBody({ unit, present }: { unit: Unit; present: boolean }) {
           </p>
           <div className="mt-1.5 flex flex-wrap items-center gap-2.5">
             <span className="num text-[22px] font-semibold leading-7 text-ink">№ {unit.unitNumber}</span>
-            <Badge tone={unit.status}>{STATUS_LABEL[unit.status]}</Badge>
+            <span className="text-[13px] font-medium text-secondary"><StatusTag status={unit.status} /></span>
           </div>
           <p className="mt-1 text-[13px] text-secondary">
             {CATEGORY_LABEL[unit.category]} · {unitRoomsLabel(unit)} · <span className="num">{formatArea(unit.areaSqm)}</span>

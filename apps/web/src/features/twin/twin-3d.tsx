@@ -2953,11 +2953,11 @@ export default function Twin3D() {
       <div className="relative overflow-hidden border border-strong bg-canvas" style={{ borderRadius: "var(--r-ctl)", height: "min(76vh, 780px)", minHeight: 480 }}>
         {/* Top-left Architectural Compass & Insolation HUD */}
         <div className="pointer-events-none absolute left-2.5 top-2.5 z-20 flex items-center gap-2.5 border border-strong bg-surface px-2.5 py-1.5 text-[11px] shadow-[var(--shadow-popover)]" style={{ borderRadius: "var(--r-ctl)" }}>
-          <div className="relative flex h-7 w-7 items-center justify-center border border-line bg-canvas font-mono text-[9px] font-semibold text-ink" style={{ borderRadius: "var(--r-ctl)" }} aria-hidden>
-            <span className="absolute top-0 text-[8px] text-secondary">С</span>
-            <span className="absolute bottom-0 text-[8px] font-bold text-ink">Ю</span>
-            <span className="absolute left-0.5 text-[8px] text-muted">З</span>
-            <span className="absolute right-0.5 text-[8px] text-muted">В</span>
+          <div className="relative flex h-10 w-10 items-center justify-center border border-line bg-canvas text-[11px] font-semibold text-ink" style={{ borderRadius: "var(--r-ctl)" }} aria-hidden>
+            <span className="absolute top-0.5 text-[11px] leading-none text-secondary">С</span>
+            <span className="absolute bottom-0.5 text-[11px] font-bold leading-none text-ink">Ю</span>
+            <span className="absolute left-1 text-[11px] leading-none text-secondary">З</span>
+            <span className="absolute right-1 text-[11px] leading-none text-secondary">В</span>
             <span className="h-1.5 w-1.5 bg-ink" style={{ borderRadius: 1 }} />
           </div>
           <div>

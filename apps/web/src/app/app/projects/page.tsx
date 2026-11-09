@@ -412,30 +412,25 @@ export default function ProjectsPage() {
             </option>
           ))}
         </SelectField>
+        {blockOptions.length > 1 ? (
+          <SelectField
+            label="Блок"
+            className="w-full md:w-64"
+            value={activeBlockId}
+            onChange={(event) => {
+              setBlockId(event.target.value);
+              setImportHint(false);
+            }}
+          >
+            {blockOptions.map((block) => (
+              <option key={block.id} value={block.id}>
+                {projectId ? block.name : `${block.name} · ${projectById(state, block.projectId)?.name ?? ""}`}
+              </option>
+            ))}
+          </SelectField>
+        ) : null}
         {importHint && !activeBlockId ? <p className="w-full text-[12px] text-bad-ink">Сначала создайте блок, затем импортируйте CSV.</p> : null}
       </div>
-      {blockOptions.length > 1 ? (
-        <div className="chess-blocks" role="group" aria-label="Блок">
-          {blockOptions.map((block) => {
-            const units = state.units.filter((unit) => unit.blockId === block.id);
-            return (
-              <button
-                key={block.id}
-                type="button"
-                className="chess-block"
-                aria-pressed={block.id === activeBlockId}
-                onClick={() => {
-                  setBlockId(block.id);
-                  setImportHint(false);
-                }}
-              >
-                <b>{block.name}</b>
-                <span>{projectId ? <><span className="num">{units.length}</span> помещ.</> : projectById(state, block.projectId)?.name}</span>
-              </button>
-            );
-          })}
-        </div>
-      ) : null}
       {visibleGroups.length === 0 ? (
         <div className="border border-line bg-surface px-3 py-8 text-center text-[13px] text-secondary" style={{ borderRadius: "var(--r-ctl)" }}>
           Нет объектов по фильтру
@@ -446,13 +441,11 @@ export default function ProjectsPage() {
             <div className="mb-2 flex flex-wrap items-center gap-2">
               <h2 className="text-[15px] font-semibold text-ink">{group.project.name}</h2>
               <span className="text-[13px] text-secondary">{group.project.address}</span>
-              <Badge tone={group.project.status === "active" ? "sold" : "neutral"}>
-                {group.project.status === "active" ? "Активный" : "Архив"}
-              </Badge>
-              {live && can.edit ? (
-                <Button variant="secondary" className="ml-auto" onClick={() => setEditProject(group.project)}>
-                  Изменить объект
-                </Button>
+              {group.project.status === "active" ? null : <Badge tone="neutral">Архив</Badge>}
+              {live && can.edit && group.blocks.length === 0 ? (
+                <span className="ml-auto">
+                  <ActionMenu items={[{ label: "Изменить объект", onSelect: () => setEditProject(group.project) }]} />
+                </span>
               ) : null}
             </div>
             {group.blocks.length === 0 ? (
@@ -480,21 +473,19 @@ export default function ProjectsPage() {
                         </>
                       ) : (
                         <>
-                          сдача <span className="num">{formatDate(block.plannedCompletion)}</span>
+                          сдача <span className="num">{formatDate(block.plannedCompletion)}</span> · готовность <span className="num">{block.readinessPct}%</span>
                         </>
-                      )}{" "}
-                      · готовность <span className="num">{block.readinessPct}%</span> · помещений <span className="num">{units.length}</span>
+                      )}
                     </span>
                     {live && can.edit ? (
-                      <span className="ml-auto flex flex-wrap items-center gap-2">
-                        <Button variant="secondary" onClick={() => setEditBlock(block)}>
-                          Изменить блок
-                        </Button>
-                        {block.constructionStatus === "building" ? (
-                          <Button variant="secondary" onClick={() => setCommissionTarget(block)}>
-                            Сдать блок
-                          </Button>
-                        ) : null}
+                      <span className="ml-auto">
+                        <ActionMenu
+                          items={[
+                            { label: "Изменить блок", onSelect: () => setEditBlock(block) },
+                            ...(block.constructionStatus === "building" ? [{ label: "Сдать блок", onSelect: () => setCommissionTarget(block) }] : []),
+                            { label: "Изменить объект", onSelect: () => setEditProject(group.project) },
+                          ]}
+                        />
                       </span>
                     ) : null}
                   </div>

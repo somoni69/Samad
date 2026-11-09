@@ -323,7 +323,7 @@ export default function IncomePage() {
           setPaymentType("");
           setRange({ from: "", to: "" });
         }}
-        primary={<TextField className="w-full md:w-64" label="Поиск" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="ФИО, помещение, назначение" />}
+        primary={<TextField className="w-full md:w-64" aria-label="Поиск" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="ФИО, помещение, назначение" />}
       >
         <SelectField label="Тип" value={paymentType} onChange={(event) => setPaymentType(event.target.value as "" | PaymentType)}>
           <option value="">Все</option>

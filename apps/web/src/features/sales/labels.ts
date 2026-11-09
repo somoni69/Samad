@@ -82,11 +82,11 @@ export const SCHEDULE_TONE = {
 } as const;
 
 /** Цвета клеток шахматки — переменные статусов (--s-*) из globals.css; переключаются темой. */
-export const UNIT_PAINT: Record<UnitStatus, { background: string; border: string; color: string }> = {
-  available: { background: "var(--s-free-bg)", border: "var(--s-free-line)", color: "var(--s-free-ink)" },
-  reserved: { background: "var(--s-res-bg)", border: "var(--s-res-line)", color: "var(--s-res-ink)" },
-  installment: { background: "var(--s-ins-bg)", border: "var(--s-ins-line)", color: "var(--s-ins-ink)" },
-  sold: { background: "var(--s-sold-bg)", border: "var(--s-sold-line)", color: "var(--s-sold-ink)" },
+export const UNIT_PAINT: Record<UnitStatus, { background: string; border: string; color: string; dot: string }> = {
+  available: { background: "var(--u-free-bg, var(--s-free-bg))", border: "var(--u-free-line, var(--s-free-line))", color: "var(--u-free-ink, var(--s-free-ink))", dot: "var(--u-free-bg, var(--s-free-line))" },
+  reserved: { background: "var(--u-res-bg, var(--s-res-bg))", border: "var(--u-res-line, var(--s-res-line))", color: "var(--u-res-ink, var(--s-res-ink))", dot: "var(--u-res-bg, var(--s-res-line))" },
+  installment: { background: "var(--u-ins-bg, var(--s-ins-bg))", border: "var(--u-ins-line, var(--s-ins-line))", color: "var(--u-ins-ink, var(--s-ins-ink))", dot: "var(--u-ins-bg, var(--s-ins-line))" },
+  sold: { background: "var(--u-sold-bg, var(--s-sold-bg))", border: "var(--u-sold-line, var(--s-sold-line))", color: "var(--u-sold-ink, var(--s-sold-ink))", dot: "var(--u-sold-dot, var(--s-sold-line))" },
 };
 
 /** Бронь читается штриховкой поверх тона — как на архитектурном чертеже. */

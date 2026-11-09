@@ -121,12 +121,10 @@ export default function ClientsPage() {
           ) : null
         }
       />
-      <div className="mb-4">
-        <TextField className="w-full md:w-80" label="Поиск" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="ФИО, телефон, паспорт, ИНН, адрес" />
-      </div>
       <DataTable
         compactTools
         search={false}
+        toolbar={<TextField className="w-full sm:w-72" aria-label="Поиск" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="ФИО, телефон, паспорт, ИНН, адрес" />}
         exportName="clients"
         rows={rows}
         columns={columns}

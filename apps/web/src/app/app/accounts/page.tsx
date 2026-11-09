@@ -30,7 +30,6 @@ export default function AccountsPage() {
         id: "name",
         header: "Название",
         sortValue: (row) => row.name,
-        footer: () => "Итого",
         cell: (row) => row.name,
       },
       {
@@ -53,11 +52,6 @@ export default function AccountsPage() {
         header: "Остаток",
         numeric: true,
         sortValue: (row) => row.balance,
-        footer: (rows) => {
-          const usd = sum2(rows.filter((row) => row.currency === "USD").map((row) => row.balance));
-          const tjs = sum2(rows.filter((row) => row.currency === "TJS").map((row) => row.balance));
-          return `${formatMoney(usd, "USD")} · ${formatMoney(tjs, "TJS")}`;
-        },
         cell: (row) => <Money value={row.balance} currency={row.currency} />,
       },
       {

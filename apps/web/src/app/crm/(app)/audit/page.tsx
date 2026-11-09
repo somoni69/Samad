@@ -130,7 +130,7 @@ export default function AuditPage() {
       <Filters
         activeCount={(actor ? 1 : 0) + (action ? 1 : 0) + (period !== "week" ? 1 : 0)}
         onReset={reset}
-        primary={<TextField className="w-full md:w-72" label="Поиск" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="объект, номер или детали" />}
+        primary={<TextField className="w-full md:w-72" aria-label="Поиск" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="объект, номер или детали" />}
       >
         <SelectField label="Кто" value={actor} onChange={(event) => setActor(event.target.value)} className="md:min-w-44">
           <option value="">Все</option>

@@ -301,7 +301,7 @@ export default function ContractsPage() {
           setCurrency("");
           setManager("");
         }}
-        primary={<TextField className="w-full md:w-80" label="Поиск" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="ФИО, телефон, договор, помещение" />}
+        primary={<TextField className="w-full md:w-80" aria-label="Поиск" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="ФИО, телефон, договор, помещение" />}
       >
         <SelectField
           label="ЖК"

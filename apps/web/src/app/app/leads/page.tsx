@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { Building2, CalendarDays, MessageCircle, Pencil, Phone, Trash2, User } from "lucide-react";
+import { Icon } from "@/components/icons/icon";
 import {
   employeeById,
   formatDate,
@@ -16,7 +16,7 @@ import {
   type LeadSource,
   type LeadStage,
 } from "@wedom/shared";
-import { Button, DataTable, Modal, NumberField, PageHeader, Panel, Select, SelectField, Switch, Tabs, TextArea, TextField, type DataColumn } from "@wedom/ui";
+import { ActionMenu, Button, DataTable, Modal, NumberField, PageHeader, Panel, Select, SelectField, Switch, Tabs, TextArea, TextField, type DataColumn } from "@wedom/ui";
 import { run } from "@/lib/action-feedback";
 import { addLeadContactNote } from "@/lib/api-sync";
 import { useDataMode } from "@/lib/data-mode";
@@ -112,7 +112,23 @@ export default function LeadsPage() {
           ) : null
         }
       />
-      <Tabs variant="segmented" label="Вид" tabs={tabs} value={tab} onChange={setTab} />
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <Tabs className="!mb-0" variant="segmented" label="Вид" tabs={tabs} value={tab} onChange={setTab} />
+        {tab === "funnel" || tab === "reminders" ? (
+          <div className="flex w-full flex-wrap items-center gap-2 md:w-auto">
+            <div className="min-w-0 flex-1 md:w-52 md:flex-none">
+              <Select aria-label="Показать" value={filter} onChange={(event) => setFilter(event.target.value as LeadFilter)}>
+                <option value="all">Все · {countOf("all")}</option>
+                <option value="waiting">Ждут ответа · {countOf("waiting")}</option>
+                {live ? <option value="overdue">Просрочено · {countOf("overdue")}</option> : null}
+                <option value="mine">Мои · {countOf("mine")}</option>
+                <option value="today">Задачи на сегодня · {countOf("today")}</option>
+              </Select>
+            </div>
+            <TextField className="min-w-0 flex-1 md:w-56 md:flex-none" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Поиск: имя, номер" aria-label="Поиск по лидам" autoComplete="off" />
+          </div>
+        ) : null}
+      </div>
       {tab === "summary" ? (
         <LeadSummary
           onShowOverdue={() => {
@@ -127,26 +143,6 @@ export default function LeadsPage() {
         <LinksPanel />
       ) : (
         <>
-          <div className="mb-4 flex flex-wrap items-center gap-2">
-            <FilterButton active={filter === "all"} onClick={() => setFilter("all")}>
-              Все {countOf("all")}
-            </FilterButton>
-            <FilterButton active={filter === "waiting"} onClick={() => setFilter("waiting")}>
-              Ждут ответа {countOf("waiting")}
-            </FilterButton>
-            {live ? (
-              <FilterButton active={filter === "overdue"} onClick={() => setFilter("overdue")}>
-                Просрочено {countOf("overdue")}
-              </FilterButton>
-            ) : null}
-            <FilterButton active={filter === "mine"} onClick={() => setFilter("mine")} title={mineName}>
-              Мои {countOf("mine")}
-            </FilterButton>
-            <FilterButton active={filter === "today"} onClick={() => setFilter("today")}>
-              Задачи на сегодня {countOf("today")}
-            </FilterButton>
-            <TextField className="w-full md:ml-auto md:w-72" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Поиск: имя, номер" aria-label="Поиск по лидам" />
-          </div>
           {tab === "funnel" ? (
             <div className="overflow-x-auto">
               <div className="grid gap-2" style={{ gridTemplateColumns: LEAD_STAGES.map((stage) => (collapsed.includes(stage) ? "44px" : "minmax(216px, 1fr)")).join(" "), minWidth: 216 * (LEAD_STAGES.length - collapsed.length) + 44 * collapsed.length }}>
@@ -303,14 +299,6 @@ function matchLead(lead: Lead, filter: LeadFilter, today: string, mineId: string
   return true;
 }
 
-function FilterButton({ active, children, onClick, title }: { active: boolean; children: React.ReactNode; onClick: () => void; title?: string }) {
-  return (
-    <Button variant={active ? "primary" : "secondary"} onClick={onClick} title={title}>
-      {children}
-    </Button>
-  );
-}
-
 function LeadCard({
   lead,
   projectName,
@@ -354,116 +342,77 @@ function LeadCard({
       data-dragging={dragging}
       className="task-card cursor-grab active:cursor-grabbing"
     >
-      <div className="flex items-center justify-between gap-2">
-        <span className="task-chip" data-tone={SOURCE_TONE[lead.source]}>
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0 break-words text-[14px] font-semibold leading-5 text-ink" title={[lead.clientName, managerName, note].filter(Boolean).join("\n")}>
+          {lead.clientName}
+        </div>
+        <span className="num shrink-0 text-[13px] font-semibold leading-5 text-ink">{formatMoney(lead.budget, lead.budgetCurrency)}</span>
+      </div>
+      <div className="mt-1 flex items-center gap-1.5 text-[12px] leading-4 text-secondary">
+        <span className="task-chip shrink-0" data-tone={SOURCE_TONE[lead.source]}>
           {SOURCE_LABEL[lead.source]}
         </span>
-        <span className="task-chip num text-ink" data-tone="budget">
-          {formatMoney(lead.budget, lead.budgetCurrency)}
-        </span>
-      </div>
-      <div className="mt-2 truncate text-[13px] font-medium leading-5 text-ink" title={lead.clientName}>
-        {lead.clientName}
-      </div>
-      <div className="mt-1.5 flex items-center gap-1.5 text-[12px] leading-4 text-secondary">
-        <Building2 size={12} className="shrink-0 text-muted" aria-hidden />
         <span className="min-w-0 truncate" title={`${lead.roomsLabel} · ${projectName}`}>
           {lead.roomsLabel} · {projectName}
         </span>
       </div>
-      <div className="mt-1 flex min-h-[22px] items-center gap-1.5 text-[12px] leading-4 text-secondary">
-        <User size={12} className="shrink-0 text-muted" aria-hidden />
-        <span className="min-w-0 truncate" title={managerName}>
-          {managerName}
-        </span>
+      <div className="mt-2 flex items-center gap-1.5">
+        <a href={telHref(lead.phone)} className="task-chip num" data-tone="link">
+          <Icon name="phone" size={11} aria-hidden />
+          {lead.phone}
+        </a>
+        <a href={whatsappHref(lead.phone)} target="_blank" rel="noreferrer" className="task-chip" data-tone="link" aria-label="WhatsApp" title="WhatsApp">
+          <Icon name="whatsapp-logo" size={12} aria-hidden />
+        </a>
         {lead.nextFollowupAt ? (
           <span className="task-chip num ml-auto shrink-0" data-tone={followupDue ? "overdue" : "date"} title={formatDate(lead.nextFollowupAt)}>
-            <CalendarDays size={11} aria-hidden />
+            <Icon name="calendar-blank" size={11} aria-hidden />
             {formatDate(lead.nextFollowupAt).slice(0, 5)}
           </span>
         ) : null}
       </div>
-      <div className="mt-2 flex flex-wrap items-center gap-1.5">
-        <a href={telHref(lead.phone)} className="task-chip num" data-tone="link">
-          <Phone size={11} aria-hidden />
-          {lead.phone}
-        </a>
-        <a href={whatsappHref(lead.phone)} target="_blank" rel="noreferrer" className="task-chip" data-tone="link" aria-label="WhatsApp" title="WhatsApp">
-          <MessageCircle size={12} aria-hidden />
-        </a>
-      </div>
-      {note ? (
-        <div className="mt-2 truncate text-[12px] leading-4 text-secondary" title={lead.notes.at(-1)?.text}>
-          {note}
-        </div>
-      ) : null}
-      <div className="mt-2.5 flex items-center justify-end gap-1.5 border-t border-line pt-2">
-        <div className="flex min-w-0 flex-1 items-center gap-1">
-          {canEdit ? (
-            confirmDelete ? (
-              <>
-                <button
-                  type="button"
-                  className="h-6 border border-bad bg-bad-bg px-1.5 text-[11px] font-medium text-bad-ink"
-                  style={{ borderRadius: "var(--r-ctl)" }}
-                  onClick={() => {
-                    setConfirmDelete(false);
-                    onDelete();
-                  }}
-                >
-                  Удалить
-                </button>
-                <button
-                  type="button"
-                  className="h-6 border border-line px-1.5 text-[11px] text-secondary hover:bg-canvas"
-                  style={{ borderRadius: "var(--r-ctl)" }}
-                  onClick={() => setConfirmDelete(false)}
-                >
-                  Нет
-                </button>
-              </>
-            ) : (
-              <>
-                <button
-                  type="button"
-                  aria-label="Редактировать лид"
-                  title="Редактировать"
-                  className="grid h-7 w-7 shrink-0 place-items-center text-secondary hover:bg-subtle hover:text-ink"
-                  style={{ borderRadius: "var(--r-ctl)" }}
-                  onClick={onEdit}
-                >
-                  <Pencil size={12} aria-hidden />
-                </button>
-                <button
-                  type="button"
-                  aria-label="Удалить лид"
-                  title="Удалить"
-                  className="grid h-7 w-7 shrink-0 place-items-center text-secondary hover:bg-bad-bg hover:text-bad-ink"
-                  style={{ borderRadius: "var(--r-ctl)" }}
-                  onClick={() => setConfirmDelete(true)}
-                >
-                  <Trash2 size={12} aria-hidden />
-                </button>
-              </>
-            )
-          ) : null}
-          <div className="ml-auto min-w-0 flex-1">
-            <Select
-              size="sm"
-              aria-label="Перевести лид"
-              value={lead.stage}
-              disabled={!canEdit}
-              onChange={(event) => onMove(event.target.value as LeadStage)}
-              className="h-7 w-full text-[12px]"
+      <div className="mt-2.5 flex items-center gap-1.5 border-t border-line pt-2">
+        {canEdit && confirmDelete ? (
+          <>
+            <span className="min-w-0 flex-1 text-[12px] text-ink">Удалить лид?</span>
+            <button
+              type="button"
+              className="h-7 border border-bad bg-bad-bg px-2 text-[12px] font-medium text-bad-ink"
+              style={{ borderRadius: "var(--r-ctl)" }}
+              onClick={() => {
+                setConfirmDelete(false);
+                onDelete();
+              }}
             >
-              {LEAD_STAGES.map((stage) => (
-                <option key={stage} value={stage}>
-                  {STAGE_LABEL[stage]}
-                </option>
-              ))}
-            </Select>
-          </div>
-        </div>
+              Удалить
+            </button>
+            <button type="button" className="h-7 border border-line px-2 text-[12px] text-secondary hover:bg-canvas" style={{ borderRadius: "var(--r-ctl)" }} onClick={() => setConfirmDelete(false)}>
+              Нет
+            </button>
+          </>
+        ) : (
+          <>
+            <div className="min-w-0 flex-1">
+              <Select size="sm" aria-label="Перевести лид" value={lead.stage} disabled={!canEdit} onChange={(event) => onMove(event.target.value as LeadStage)} className="h-7 w-full text-[12px]">
+                {LEAD_STAGES.map((stage) => (
+                  <option key={stage} value={stage}>
+                    {STAGE_LABEL[stage]}
+                  </option>
+                ))}
+              </Select>
+            </div>
+            {canEdit ? (
+              <ActionMenu
+                label="Ещё"
+                className="h-7 px-2 text-[12px]"
+                items={[
+                  { label: "Редактировать", onSelect: onEdit },
+                  { label: "Удалить", tone: "danger", onSelect: () => setConfirmDelete(true) },
+                ]}
+              />
+            ) : null}
+          </>
+        )}
       </div>
     </article>
   );

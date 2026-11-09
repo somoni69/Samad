@@ -1,6 +1,6 @@
 "use client";
 
-import { MessageCircle } from "lucide-react";
+import { Icon } from "@/components/icons/icon";
 import { telHref, whatsappHref } from "@wedom/shared";
 
 /** Номер — сразу ссылка на звонок, рядом один значок WhatsApp: в строке таблицы больше ничего не нужно. */
@@ -20,7 +20,7 @@ export function PhoneActions({ phone, wrap = false }: { phone: string; wrap?: bo
         onClick={(event) => event.stopPropagation()}
         className="wedom-wa"
       >
-        <MessageCircle size={13} aria-hidden />
+        <Icon name="whatsapp-logo" size={13} aria-hidden />
       </a>
     </span>
   );

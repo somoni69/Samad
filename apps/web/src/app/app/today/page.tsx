@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, type DragEvent } from "react";
-import { Building2, CalendarDays, MessageCircle, Phone } from "lucide-react";
+import { Icon } from "@/components/icons/icon";
 import { formatDate, projectById, telHref, textMatches, whatsappHref, type TaskBucket } from "@wedom/shared";
 import { Button, PageHeader, Panel, Tabs, TextField } from "@wedom/ui";
 import { TaskExtras, useTaskMeta } from "@/features/tasks/task-extras";
@@ -85,7 +85,7 @@ export default function TodayPage() {
           </>
         }
       />
-      <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <Tabs
           className="mb-0"
           variant="segmented"
@@ -100,7 +100,7 @@ export default function TodayPage() {
         {live ? (
           <TextField
             className="w-full md:w-72"
-            label="Поиск"
+            aria-label="Поиск"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             placeholder="Название, категория или телефон"
@@ -228,7 +228,7 @@ export default function TodayPage() {
                               {TASK_CATEGORY_LABEL[task.category]}
                             </span>
                             <span className="task-chip num ml-auto shrink-0" data-tone={overdue ? "overdue" : "date"}>
-                              <CalendarDays size={11} aria-hidden />
+                              <Icon name="calendar-blank" size={11} aria-hidden />
                               {formatDate(task.dueDate)}
                             </span>
                           </div>
@@ -248,17 +248,17 @@ export default function TodayPage() {
                             <div className={`min-w-0 flex-1 text-[13px] leading-5 ${task.done ? "text-muted line-through decoration-strong" : "font-medium text-ink"}`}>{task.title}</div>
                           </div>
                           <div className="mt-2 flex items-center gap-1.5 text-[12px] text-secondary">
-                            <Building2 size={12} className="shrink-0 text-muted" aria-hidden />
+                            <Icon name="buildings" size={12} className="shrink-0 text-muted" aria-hidden />
                             <span className="min-w-0 truncate">{projectName}</span>
                           </div>
                           {task.phone ? (
                             <div className="mt-2 flex flex-wrap items-center gap-1.5">
                               <a href={telHref(task.phone)} className="task-chip num" data-tone="link">
-                                <Phone size={11} aria-hidden />
+                                <Icon name="phone" size={11} aria-hidden />
                                 {task.phone}
                               </a>
                               <a href={whatsappHref(task.phone)} className="task-chip" data-tone="link" target="_blank" rel="noreferrer" aria-label="WhatsApp" title="WhatsApp">
-                                <MessageCircle size={12} aria-hidden />
+                                <Icon name="whatsapp-logo" size={12} aria-hidden />
                                 </a>
                             </div>
                           ) : null}
