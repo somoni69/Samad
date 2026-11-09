@@ -581,7 +581,7 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
             </svg>
           </button>
           <Link href="/" prefetch={false} aria-label="Samad" className="hidden shrink-0 md:block">
-            <Wordmark size={22} />
+            <Wordmark size={24} />
           </Link>
           <span className="hidden h-5 w-px shrink-0 bg-line md:block" aria-hidden />
           <div className="hidden w-44 shrink-0 md:block lg:w-56">

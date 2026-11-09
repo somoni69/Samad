@@ -52,7 +52,7 @@ Three surfaces share one token set: the landing is always dark; the CRM, auth an
 
 Status palette (chess cells, badges, drawing): free = paper-2 + field outline; reserved = amber tint + **diagonal hatch**; installment = lapis tint; sold = sage-green tint (app) / brass-light fill (landing drawing); overdue = brick tint. Tokens `--s-free-*`, `--s-res-*`, `--s-ins-*`, `--s-sold-*`, `--s-over-*` with `-bg`, `-line`, `-ink`.
 
-The wordmark is unchanged: "Sa" #2B5ED3 with the dot, "mad" ink; on dark "Sa" #7f9fe6 and "mad" white.
+The wordmark (restyled 2026-11-09 after the WeBrand logo) is the designer-supplied SVG (apps/web/public/brand/samad-logo*.svg, favicon in samad-favicon*.svg), inlined in `Wordmark`: "Sa" and the dot in #2B5ED3, "mad" in ink; on dark #4C84F2 and white.
 
 ## Shape, space, motion
 

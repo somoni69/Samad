@@ -171,7 +171,7 @@
     --s-over-bg: oklch(0.68 0.13 28 / 0.15);
     --s-over-line: oklch(0.68 0.13 28 / 0.55);
     --s-over-ink: oklch(0.82 0.09 28);
-    --wm-sa: #7f9fe6;
+    --wm-sa: #4c84f2;
     --wm-mad: #ffffff;
     --shadow-panel: none;
     --shadow-popover: 0 24px 60px -20px oklch(0 0 0 / 0.75), 0 0 0 1px var(--c-rule-2);
