@@ -11,7 +11,7 @@ import {
   type HousingCharge,
   type HousingRequest,
 } from "@wedom/shared";
-import { Badge, Button, DataTable, KpiGrid, Modal, NumberField, PageHeader, SelectField, Tabs, TextField, type DataColumn } from "@wedom/ui";
+import { ActionMenu, Badge, Button, DataTable, KpiGrid, Modal, NumberField, PageHeader, SelectField, Tabs, TextField, type DataColumn } from "@wedom/ui";
 import { apiDelete, apiPatch, reasonOf } from "@/lib/api-client";
 import { refreshDomains } from "@/lib/api-sync";
 import { useDataMode } from "@/lib/data-mode";
@@ -341,7 +341,7 @@ export function HousingScreen() {
 
   const chargeColumns: DataColumn<HousingUnitRow>[] = [
     { id: "unit", header: "Квартира", width: "280px", sortValue: (row) => row.title, cell: (row) => <span className="whitespace-nowrap">{row.title}</span> },
-    { id: "owner", header: "Собственник", sortValue: (row) => row.owner, cell: (row) => <span className="whitespace-nowrap">{dash(row.owner)}</span> },
+    { id: "owner", header: "Собственник", card: "value", sortValue: (row) => row.owner, cell: (row) => <span className="whitespace-nowrap">{dash(row.owner)}</span> },
     {
       id: "area",
       header: "Площадь",
@@ -353,6 +353,7 @@ export function HousingScreen() {
     {
       id: "charged",
       header: "Начислено",
+      card: "value",
       numeric: true,
       sortValue: (row) => row.charged,
       footer: (items) => formatMoney(sum2(items.map((row) => row.charged)), "TJS"),
@@ -369,13 +370,16 @@ export function HousingScreen() {
     {
       id: "debt",
       header: "Долг",
+      card: "value",
       numeric: true,
       sortValue: (row) => row.debt,
       footer: (items) => formatMoney(sum2(items.map((row) => row.debt)), "TJS"),
       cell: (row) => <Money value={row.debt} currency="TJS" />,
     },
-    ...periods.map((item): DataColumn<HousingUnitRow> => ({
+    // На виду последние три месяца, остальные включаются в «Колонках».
+    ...periods.map((item, index): DataColumn<HousingUnitRow> => ({
       id: item,
+      hideByDefault: index < periods.length - 3,
       header: periodLabel(item),
       numeric: true,
       width: "120px",
@@ -420,24 +424,24 @@ export function HousingScreen() {
   const requestActionColumn: DataColumn<HousingRequest> = {
     id: "actions",
     header: "Действия",
-    width: "220px",
+    width: "90px",
+    card: "actions",
     cell: (row) =>
       live && can.edit ? (
-        <span className="inline-flex items-center gap-1">
-          <Button className="h-7 px-2" onClick={() => openEditRequest(row)}>
-            Изменить
-          </Button>
-          <Button
-            variant="danger"
-            className="h-7 px-2"
-            onClick={() => {
-              setRequestEditError("");
-              setDeleteRequest(row);
-            }}
-          >
-            Удалить
-          </Button>
-        </span>
+        <ActionMenu
+          className="h-11 px-2 text-[12px] md:h-7"
+          items={[
+            { label: "Изменить", onSelect: () => openEditRequest(row) },
+            {
+              label: "Удалить",
+              tone: "danger",
+              onSelect: () => {
+                setRequestEditError("");
+                setDeleteRequest(row);
+              },
+            },
+          ]}
+        />
       ) : (
         "—"
       ),
@@ -458,7 +462,7 @@ export function HousingScreen() {
       cell: (row) => unitCaption(state, row.unitId),
     },
     { id: "author", header: "Автор", sortValue: (row) => row.author, cell: (row) => row.author },
-    { id: "phone", header: "Телефон", width: "240px", sortValue: (row) => row.phone, cell: (row) => <PhoneLinks phone={row.phone} /> },
+    { id: "phone", header: "Телефон", width: "170px", sortValue: (row) => row.phone, cell: (row) => <PhoneLinks phone={row.phone} /> },
     {
       id: "text",
       header: "Текст",
@@ -544,24 +548,24 @@ export function HousingScreen() {
     {
       id: "actions",
       header: "Действия",
-      width: "220px",
+      width: "90px",
+      card: "actions",
       cell: (row) =>
         live && can.edit && row.paid <= 0 ? (
-          <span className="inline-flex items-center gap-1">
-            <Button className="h-7 px-2" onClick={() => openEditCharge(row)}>
-              Изменить
-            </Button>
-            <Button
-              variant="danger"
-              className="h-7 px-2"
-              onClick={() => {
-                setChargeError("");
-                setDeleteCharge(row);
-              }}
-            >
-              Удалить
-            </Button>
-          </span>
+          <ActionMenu
+            className="h-11 px-2 text-[12px] md:h-7"
+            items={[
+              { label: "Изменить", onSelect: () => openEditCharge(row) },
+              {
+                label: "Удалить",
+                tone: "danger",
+                onSelect: () => {
+                  setChargeError("");
+                  setDeleteCharge(row);
+                },
+              },
+            ]}
+          />
         ) : (
           <span title={row.paid > 0 ? "Сначала ликвидируйте кассовый ордер оплаты" : undefined}>—</span>
         ),

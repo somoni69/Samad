@@ -137,7 +137,7 @@ export default function InvoicesPage() {
   const columns: DataColumn<(typeof state.invoices)[number]>[] = [
     {
       id: "number",
-      header: "N",
+      header: "N", hideByDefault: true,
       cell: (row) => (
         <div className="py-1 leading-4">
           <div>{row.number}</div>
@@ -150,13 +150,13 @@ export default function InvoicesPage() {
     },
     {
       id: "date",
-      header: "Дата",
+      header: "Дата", card: "value",
       cell: (row) => <span className="num">{formatDate(row.date)}</span>,
       sortValue: (row) => row.date,
     },
     {
       id: "project",
-      header: "ЖК",
+      header: "ЖК", card: "sub",
       cell: (row) => projectById(state, row.projectId)?.name ?? "—",
       sortValue: (row) => projectById(state, row.projectId)?.name ?? "",
     },
@@ -168,33 +168,33 @@ export default function InvoicesPage() {
     },
     {
       id: "supplier",
-      header: "Поставщик",
+      header: "Поставщик", pin: true, card: "title",
       cell: (row) => counterpartyById(state, row.counterpartyId)?.name ?? "—",
       sortValue: (row) => counterpartyById(state, row.counterpartyId)?.name ?? "",
     },
     {
       id: "settlement",
-      header: "Расчёт",
+      header: "Расчёт", hideByDefault: true,
       cell: (row) => <Badge tone={row.settlement === "paid" ? "sold" : "reserved"}>{row.settlement === "paid" ? "оплачено" : "в долг"}</Badge>,
       sortValue: (row) => row.settlement,
     },
     {
       id: "currency",
-      header: "Валюта",
+      header: "Валюта", hideByDefault: true,
       cell: (row) => <span className="num">{row.currency}</span>,
       sortValue: (row) => row.currency,
       width: "72px",
     },
     {
       id: "amount",
-      header: "Сумма",
+      header: "Сумма", card: "value",
       numeric: true,
       cell: (row) => <span className="num whitespace-nowrap">{formatMoney(row.amount, row.currency)}</span>,
       sortValue: (row) => row.amount,
     },
     {
       id: "rate",
-      header: "Курс",
+      header: "Курс", hideByDefault: true,
       numeric: true,
       cell: (row) => <span className="num">{formatRate(row.exchangeRate)}</span>,
       sortValue: (row) => row.exchangeRate,
@@ -215,14 +215,14 @@ export default function InvoicesPage() {
     },
     {
       id: "note",
-      header: "Примечание",
+      header: "Примечание", hideByDefault: true,
       wrap: true,
       cell: (row) => row.note || "—",
       sortValue: (row) => row.note,
     },
     {
       id: "status",
-      header: "Статус",
+      header: "Статус", card: "value",
       cell: (row) => (
         <div className="flex flex-col items-start gap-1 py-1">
           <div className="flex items-center gap-2">
@@ -355,6 +355,7 @@ export default function InvoicesPage() {
           ) : null
         }
       />
+      <div className="page-controls">
       <Tabs
         variant="segmented"
         label="Статус накладной"
@@ -369,6 +370,7 @@ export default function InvoicesPage() {
       <Filters activeCount={range.from || range.to ? 1 : 0} onReset={() => setRange({ from: "", to: "" })}>
         <PeriodFilter today={state.today} from={range.from} to={range.to} onChange={setRange} />
       </Filters>
+      </div>
       <DataTable compactTools exportName={can.export ? "invoices" : undefined} initialQuery={findTerm} rows={(tab === "all" ? state.invoices : state.invoices.filter((row) => (tab === "posted") === (row.status === "posted"))).filter(inRange)} columns={columns} getRowId={(row) => row.id} onRowClick={(row) => setOpenedId(row.id)} empty="Нет накладных" />
       {opened ? (
         <div ref={detailRef} className="scroll-mb-4">

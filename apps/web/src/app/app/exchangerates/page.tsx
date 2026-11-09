@@ -85,6 +85,7 @@ export default function ExchangeRatesPage() {
           { label: "Продажа TJS→USD", value: latest ? formatRate(latest.sellTjsToUsd) : "—" },
         ]}
       />
+      <div className="page-controls">
       <Tabs
         variant="segmented"
         label="Вид курсов"
@@ -99,6 +100,7 @@ export default function ExchangeRatesPage() {
       <Filters activeCount={range.from || range.to ? 1 : 0} onReset={() => setRange({ from: "", to: "" })}>
         <PeriodFilter today={state.today} from={range.from} to={range.to} onChange={setRange} />
       </Filters>
+      </div>
       <DataTable
         compactTools
         exportName={can.export ? "exchangerates" : undefined}

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { formatMoney, payrollNet, sum2, type PayrollRow } from "@wedom/shared";
-import { Badge, Button, DataTable, Filters, Modal, NumberField, PageHeader, PeriodFilter, SelectField, Tabs, TextField, type DataColumn } from "@wedom/ui";
+import { ActionMenu, Badge, Button, DataTable, Filters, Modal, NumberField, PageHeader, PeriodFilter, SelectField, Tabs, TextField, type DataColumn, type MenuItem } from "@wedom/ui";
 import { apiDelete, apiPatch, apiPost, reasonOf } from "@/lib/api-client";
 import { refreshDomains } from "@/lib/api-sync";
 import { useDataMode } from "@/lib/data-mode";
@@ -17,7 +17,6 @@ import { periodLabel } from "./labels";
 import { employeeLabel } from "./lookup";
 
 /** Row actions share one compact width so the status cell reads as a block instead of three ragged buttons. */
-const ROW_ACTION = "min-w-[88px] justify-center px-2";
 
 export function PayrollScreen() {
   const state = useDemo();
@@ -167,13 +166,13 @@ export function PayrollScreen() {
   const columns: DataColumn<PayrollRow>[] = [
     {
       id: "employee",
-      header: "Сотрудник",
+      header: "Сотрудник", card: "title",
       sortValue: (row) => employeeLabel(state, row.employeeId),
       cell: (row) => employeeLabel(state, row.employeeId) || "—",
     },
     {
       id: "period",
-      header: "Период",
+      header: "Период", card: "sub",
       width: "110px",
       sortValue: (row) => row.period,
       cell: (row) => periodLabel(row.period),
@@ -212,7 +211,7 @@ export function PayrollScreen() {
     },
     {
       id: "net",
-      header: "К выплате",
+      header: "К выплате", card: "value",
       numeric: true,
       sortValue: (row) => payrollNet(row),
       footer: (items) => formatMoney(sum2(items.map((row) => payrollNet(row))), "TJS"),
@@ -221,60 +220,47 @@ export function PayrollScreen() {
     {
       id: "status",
       header: "Статус",
-      width: "292px",
+      card: "value",
       sortValue: (row) => (row.paid ? 1 : 0),
-      cell: (row) =>
-        row.paid ? (
-          <Badge tone="sold">Выплачено</Badge>
-        ) : (
-          <span className="flex flex-col items-start gap-1.5 whitespace-nowrap">
-            <Badge tone="neutral">Не выплачено</Badge>
-            {can.edit ? (
-              // One line, one size: equal-width actions keep the eye on the money instead of on the ragged buttons.
-              <span className="flex items-center gap-1.5">
-                {live ? (
-                  <Button className={ROW_ACTION} onClick={() => openAdjust(row)}>
-                    Изменить
-                  </Button>
-                ) : null}
-                <Button
-                  variant="primary"
-                  className={ROW_ACTION}
-                  onClick={() => (live ? openPay(row) : void run(actions.payPayroll(row.id)))}
-                >
-                  Выплатить
-                </Button>
-                {live ? (
-                  <Button
-                    variant="danger"
-                    className={ROW_ACTION}
-                    onClick={() => {
-                      setDeleteRow(row);
-                      setDeleteError("");
-                    }}
-                  >
-                    Удалить
-                  </Button>
-                ) : null}
-              </span>
-            ) : null}
-          </span>
-        ),
+      exportValue: (row) => (row.paid ? "Выплачено" : "Не выплачено"),
+      cell: (row) => <Badge tone={row.paid ? "sold" : "neutral"}>{row.paid ? "Выплачено" : "Не выплачено"}</Badge>,
     },
-    ...(can.export
-      ? [
-          {
-            id: "print",
-            header: "Листок",
-            width: "96px",
-            cell: (row: PayrollRow) => (
-              <Button className={ROW_ACTION} onClick={() => printSlip(row)}>
-                Печать
+    {
+      id: "actions",
+      header: "Действия",
+      card: "actions",
+      width: "190px",
+      // Главное действие на виду, редкие — в меню: строка остаётся в одну линию.
+      cell: (row) => {
+        const editable = !row.paid && can.edit && live;
+        const items: MenuItem[] = [
+          ...(editable ? [{ label: "Изменить", onSelect: () => openAdjust(row) }] : []),
+          ...(can.export ? [{ label: "Печать листка", onSelect: () => printSlip(row) }] : []),
+          ...(editable
+            ? [
+                {
+                  label: "Удалить",
+                  tone: "danger" as const,
+                  onSelect: () => {
+                    setDeleteRow(row);
+                    setDeleteError("");
+                  },
+                },
+              ]
+            : []),
+        ];
+        return (
+          <span className="inline-flex items-center gap-1.5">
+            {!row.paid && can.edit ? (
+              <Button className="h-11 px-2.5 md:h-7" onClick={() => (live ? openPay(row) : void run(actions.payPayroll(row.id)))}>
+                Выплатить
               </Button>
-            ),
-          } satisfies DataColumn<PayrollRow>,
-        ]
-      : []),
+            ) : null}
+            <ActionMenu items={items} className="h-11 px-2 text-[12px] md:h-7" />
+          </span>
+        );
+      },
+    },
   ];
 
   function exportCsv() {
@@ -349,6 +335,7 @@ export function PayrollScreen() {
           {notice}
         </p>
       ) : null}
+      <div className="page-controls">
       <Tabs
         variant="segmented"
         label="Статус выплаты"
@@ -363,6 +350,7 @@ export function PayrollScreen() {
       <Filters activeCount={range.from || range.to ? 1 : 0} onReset={() => setRange({ from: "", to: "" })}>
         <PeriodFilter today={state.today} from={range.from} to={range.to} onChange={setRange} />
       </Filters>
+      </div>
       <DataTable
         moreItems={can.export ? [{ label: "Печать ведомости", onSelect: printRegister }, { label: "Скачать CSV", onSelect: exportCsv }] : undefined}
         rows={rows}

@@ -106,32 +106,33 @@ export function DebtsScreen() {
   const columns: DataColumn<DebtRow>[] = [
     {
       id: "status",
-      header: "Статус",
+      header: "Статус", card: "value",
       width: "120px",
       sortValue: (row) => row.status,
       cell: (row) => (row.status === "overdue" ? <Badge tone="overdue">Просрочен</Badge> : <Badge tone="neutral">Открыт</Badge>),
     },
     {
       id: "date",
-      header: "Срок",
+      header: "Срок", card: "value",
       width: "104px",
       sortValue: (row) => row.date,
       cell: (row) => <span className="num whitespace-nowrap">{formatDate(row.date)}</span>,
     },
-    { id: "project", header: "ЖК", sortValue: (row) => row.projectName, cell: (row) => row.projectName || "—" },
-    { id: "who", header: "Контрагент", sortValue: (row) => row.counterparty, cell: (row) => row.counterparty || "—" },
+    { id: "project", header: "ЖК", card: "sub", sortValue: (row) => row.projectName, cell: (row) => row.projectName || "—" },
+    { id: "who", header: "Контрагент", pin: true, card: "title", sortValue: (row) => row.counterparty, cell: (row) => row.counterparty || "—" },
     {
       id: "phone",
       header: "Телефон",
-      width: "240px",
+      card: "value",
+      width: "170px",
       sortValue: (row) => row.phone,
       cell: (row) => <PhoneLinks phone={row.phone} />,
     },
-    { id: "kind", header: "Тип", width: "120px", sortValue: (row) => row.kind, cell: (row) => row.kind },
-    { id: "currency", header: "Валюта", width: "72px", sortValue: (row) => row.currency, cell: (row) => row.currency },
+    { id: "kind", header: "Тип", hideByDefault: true, width: "120px", sortValue: (row) => row.kind, cell: (row) => row.kind },
+    { id: "currency", header: "Валюта", hideByDefault: true, width: "72px", sortValue: (row) => row.currency, cell: (row) => row.currency },
     {
       id: "amount",
-      header: "Сумма",
+      header: "Сумма", hideByDefault: true,
       numeric: true,
       sortValue: (row) => row.amount,
       footer: (items) => formatCurrencyTotals(items.map((row) => ({ currency: row.currency, amount: row.amount }))),
@@ -139,7 +140,7 @@ export function DebtsScreen() {
     },
     {
       id: "paid",
-      header: "Оплата",
+      header: "Оплата", hideByDefault: true,
       numeric: true,
       sortValue: (row) => row.paid,
       footer: (items) => formatCurrencyTotals(items.map((row) => ({ currency: row.currency, amount: row.paid }))),
@@ -147,7 +148,7 @@ export function DebtsScreen() {
     },
     {
       id: "percent",
-      header: "%",
+      header: "%", hideByDefault: true,
       numeric: true,
       width: "80px",
       sortValue: (row) => row.paidPercent,
@@ -155,14 +156,14 @@ export function DebtsScreen() {
     },
     {
       id: "deviation",
-      header: "Отклонение",
+      header: "Отклонение", hideByDefault: true,
       numeric: true,
       sortValue: (row) => row.deviation,
       cell: (row) => <Money value={row.deviation} currency={row.currency} />,
     },
     {
       id: "days",
-      header: "Дни",
+      header: "Дни", hideByDefault: true,
       numeric: true,
       width: "72px",
       sortValue: (row) => row.days,
@@ -170,7 +171,7 @@ export function DebtsScreen() {
     },
     {
       id: "due",
-      header: "К оплате",
+      header: "К оплате", card: "value",
       numeric: true,
       sortValue: (row) => row.dueNow,
       footer: (items) => formatCurrencyTotals(items.map((row) => ({ currency: row.currency, amount: row.dueNow }))),
@@ -178,7 +179,7 @@ export function DebtsScreen() {
     },
     {
       id: "left",
-      header: "Остаток",
+      header: "Остаток", card: "value",
       numeric: true,
       sortValue: (row) => row.remaining,
       footer: (items) => formatCurrencyTotals(items.map((row) => ({ currency: row.currency, amount: row.remaining }))),
@@ -188,7 +189,8 @@ export function DebtsScreen() {
       ? [
           {
             id: "pay",
-            header: "Оплата",
+            header: "Действие",
+            card: "actions",
             width: "110px",
             cell: (row: DebtRow) =>
               row.kind === "дольщик" ? (
@@ -228,6 +230,7 @@ export function DebtsScreen() {
   return (
     <>
       <PageHeader title="Дебиторка" />
+      <div className="page-controls">
       <Tabs
         variant="segmented"
         label="Статус долга"
@@ -265,6 +268,7 @@ export function DebtsScreen() {
           ))}
         </SelectField>
       </Filters>
+      </div>
       <DataTable moreItems={[{ label: "Скачать CSV", onSelect: exportCsv }]} rows={rows} columns={columns} getRowId={(row) => row.id} empty="Нет долгов" />
 
       <Modal

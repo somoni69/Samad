@@ -1,6 +1,6 @@
 "use client";
 
-import { isValidElement, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { isValidElement, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { flexRender, getCoreRowModel, getSortedRowModel, useReactTable, type ColumnDef, type SortingState } from "@tanstack/react-table";
 import { cn } from "./cn";
 import { Checkbox } from "./checkbox";
@@ -25,6 +25,96 @@ export interface DataColumn<T> {
   width?: string;
   /** Free text (notes, message bodies) wraps. Every other cell stays on one line and the table scrolls sideways. */
   wrap?: boolean;
+  /** Колонка, которая остаётся на месте при прокрутке вбок. По умолчанию — первая. */
+  pin?: boolean;
+  /** Редкая колонка: скрыта, пока её не включат в «Колонках». В выгрузку попадает всё равно. */
+  hideByDefault?: boolean;
+  /** Роль в карточке на телефоне. Без подсказки: первая текстовая — заголовок, колонка без сортировки — действия, ещё три — на виду. */
+  card?: "title" | "sub" | "value" | "detail" | "actions";
+}
+
+const PHONE_QUERY = "(max-width: 767px)";
+
+function subscribePhone(notify: () => void) {
+  const query = window.matchMedia(PHONE_QUERY);
+  query.addEventListener("change", notify);
+  return () => query.removeEventListener("change", notify);
+}
+
+/** Как расставить колонки в карточке телефона: заголовок, подзаголовок, главное на виду, остальное по кнопке. */
+function cardLayout<T>(columns: DataColumn<T>[], pinId?: string) {
+  const isAction = (column: DataColumn<T>) => column.card === "actions" || (!column.card && !column.sortValue && !column.exportValue && !column.numeric);
+  const actions = columns.filter(isAction);
+  const rest = columns.filter((column) => !isAction(column));
+  const title =
+    rest.find((column) => column.card === "title") ?? rest.find((column) => column.id === pinId && !column.numeric) ?? rest.find((column) => !column.numeric) ?? rest[0];
+  const sub = rest.find((column) => column.card === "sub");
+  const others = rest.filter((column) => column !== title && column !== sub);
+  const chosen = others.filter((column) => column.card === "value");
+  const main = chosen.length ? chosen : others.filter((column) => !column.card && !column.hideByDefault).slice(0, 3);
+  const details = others.filter((column) => !main.includes(column));
+  return { title, sub, main, details, actions };
+}
+
+function DataCard<T>({
+  row,
+  layout,
+  onOpen,
+}: {
+  row: T;
+  layout: ReturnType<typeof cardLayout<T>>;
+  onOpen?: (row: T) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const { title, sub, main, details, actions } = layout;
+  const lines = (columns: DataColumn<T>[]) =>
+    columns.map((column) => (
+      <div key={column.id} className="wedom-card-line">
+        <dt>{column.header}</dt>
+        <dd className={column.numeric ? "num" : undefined}>{column.cell(row)}</dd>
+      </div>
+    ));
+  return (
+    <li
+      className="wedom-card"
+      data-clickable={onOpen ? "" : undefined}
+      tabIndex={onOpen ? 0 : undefined}
+      onClick={
+        onOpen
+          ? (event) => {
+              if ((event.target as Element).closest('a, button, input, select, textarea, label, [role="button"], [role="link"], [role="combobox"]')) return;
+              onOpen(row);
+            }
+          : undefined
+      }
+      onKeyDown={
+        onOpen
+          ? (event) => {
+              if (event.target !== event.currentTarget || (event.key !== "Enter" && event.key !== " ")) return;
+              event.preventDefault();
+              onOpen(row);
+            }
+          : undefined
+      }
+    >
+      {title ? <div className="wedom-card-title">{title.cell(row)}</div> : null}
+      {sub ? <div className="wedom-card-sub">{sub.cell(row)}</div> : null}
+      {main.length ? <dl className="wedom-card-lines">{lines(main)}</dl> : null}
+      {open && details.length ? <dl className="wedom-card-lines wedom-card-more">{lines(details)}</dl> : null}
+      {actions.length || details.length ? (
+        <div className="wedom-card-foot">
+          {actions.map((column) => (
+            <span key={column.id}>{column.cell(row)}</span>
+          ))}
+          {details.length ? (
+            <button type="button" className="wedom-card-toggle" aria-expanded={open} onClick={() => setOpen((value) => !value)}>
+              {open ? "Свернуть" : "Подробнее"}
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+    </li>
+  );
 }
 
 const PAGE_SIZES = [25, 50, 100];
@@ -101,7 +191,7 @@ export function DataTable<T>({
 }) {
   const [sorting, setSorting] = useState<SortingState>([]);
   const [query, setQuery] = useState(initialQuery ?? "");
-  const [hidden, setHidden] = useState<string[]>([]);
+  const [hidden, setHidden] = useState<string[]>(() => columns.filter((column) => column.hideByDefault).map((column) => column.id));
   const [pickerOpen, setPickerOpen] = useState(false);
   const [totals, setTotals] = useState(true);
   const [pageSize, setPageSize] = useState(initialPageSize);
@@ -117,10 +207,12 @@ export function DataTable<T>({
   useEffect(() => {
     try {
       const saved = localStorage.getItem(storeKey);
-      if (saved) setHidden(JSON.parse(saved));
+      setHidden(saved ? JSON.parse(saved) : columns.filter((column) => column.hideByDefault).map((column) => column.id));
     } catch {
       /* storage is optional */
     }
+    // The key already encodes the column set.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [storeKey]);
 
   // A Ctrl+K jump can land on a table that is already mounted: adopt the new term instead of keeping the old one.
@@ -224,10 +316,12 @@ export function DataTable<T>({
 
   function exportExcel() {
     const sorted = model.map((row) => row.original);
+    // Колонки, скрытые по умолчанию ради ширины экрана, в файле нужны; убранные человеком — нет.
+    const exported = columns.filter((column) => column.hideByDefault || !hidden.includes(column.id));
     const lines = [
-      shown.map((column) => csvCell(column.header)).join(";"),
+      exported.map((column) => csvCell(column.header)).join(";"),
       ...sorted.map((row) =>
-        shown
+        exported
           .map((column) => {
             const value = column.exportValue?.(row) ?? column.sortValue?.(row);
             return csvCell(value !== undefined && value !== "" ? String(value) : nodeText(column.cell(row)));
@@ -247,12 +341,22 @@ export function DataTable<T>({
   ];
   const hasTools = showSearch || showPicker || exportName || toolbar || hasFooter || Boolean(moreItems?.length);
   const showPagination = model.length > 10 || Boolean(needle) || filtered.length !== rows.length;
+  const pinId = (shown.find((column) => column.pin) ?? shown[0])?.id;
 
   // Внутри оболочки таблица занимает ровно то место, что осталось под ней: иначе над таблицей могут лежать вкладки,
   // итоги и фильтры, а фиксированная высота выталкивает пагинацию за экран и даёт вложенную прокрутку.
   const fit = useContext(TableFitContext);
   const scrollerRef = useRef<HTMLDivElement>(null);
   const [fitMax, setFitMax] = useState<number | null>(null);
+  // Карточки вместо таблицы — только внутри оболочки CRM: кабинет покупателя остаётся как был. Печать всегда таблицей.
+  const narrow = useSyncExternalStore(subscribePhone, () => window.matchMedia(PHONE_QUERY).matches, () => false);
+  const asCards = Boolean(fit) && narrow && !printing;
+  const layout = useMemo(() => cardLayout(columns, columns.find((column) => column.pin)?.id ?? columns[0]?.id), [columns]);
+  const sortable = columns.filter((column) => column.sortValue);
+  // На телефоне длинная страница карточек тяжела: страница короче.
+  useEffect(() => {
+    if (asCards) setPageSize((value) => Math.min(value, 25));
+  }, [asCards]);
   useLayoutEffect(() => {
     if (!fit) return;
     const scroller = scrollerRef.current;
@@ -273,12 +377,24 @@ export function DataTable<T>({
       window.removeEventListener("resize", measure);
       observer?.disconnect();
     };
-  }, [fit, showPagination, hasTools]);
+  }, [fit, showPagination, hasTools, asCards]);
+
+  const emptyState = (
+    <div className="flex flex-col items-center gap-2">
+      <span className="font-medium text-ink">{needle ? "Ничего не найдено" : empty}</span>
+      {needle ? (
+        <>
+          <span className="text-[12px] text-muted">Измените запрос или сбросьте поиск</span>
+          <button type="button" className={cn(toolButton, "mt-2 text-navy")} onClick={clearSearch}>Сбросить поиск</button>
+        </>
+      ) : null}
+    </div>
+  );
 
   return (
     <div className="min-w-0 border border-line bg-surface" style={{ borderRadius: "var(--radius-panel, 2px)", boxShadow: "var(--shadow-panel, 0 1px 2px oklch(0.23 0.01 70 / 0.04))" }}>
       {hasTools ? (
-        <div className="flex flex-wrap items-center gap-3 rounded-t-card border-b border-line px-3 py-3 print:hidden">
+        <div className="wedom-table-tools flex flex-wrap items-center gap-3 rounded-t-card border-b border-line px-3 py-3 print:hidden">
           {toolbar}
           {showSearch ? (
             <div className="flex h-11 w-full min-w-0 items-center gap-2 rounded-ctl border border-field bg-surface pl-3 transition-[border-color,box-shadow] duration-[var(--motion-fast)] focus-within:border-navy focus-within:shadow-[0_0_0_3px_var(--color-tint-line)] hover:border-strong focus-within:hover:border-navy motion-reduce:transition-none sm:w-60 md:h-8">
@@ -305,12 +421,40 @@ export function DataTable<T>({
             </div>
           ) : null}
           <div className="relative ml-auto flex flex-wrap items-center gap-2">
+            {asCards && sortable.length ? (
+              <span className="flex items-center gap-1">
+                <Select
+                  size="sm"
+                  aria-label="Сортировка"
+                  className="min-w-36"
+                  value={sorting[0]?.id ?? ""}
+                  onChange={(event) => setSorting(event.target.value ? [{ id: event.target.value, desc: sorting[0]?.desc ?? false }] : [])}
+                >
+                  <option value="">Сортировка</option>
+                  {sortable.map((column) => (
+                    <option key={column.id} value={column.id}>
+                      {column.header}
+                    </option>
+                  ))}
+                </Select>
+                {sorting[0] ? (
+                  <button
+                    type="button"
+                    className={toolButton}
+                    aria-label={sorting[0].desc ? "По убыванию, сменить" : "По возрастанию, сменить"}
+                    onClick={() => setSorting([{ id: sorting[0].id, desc: !sorting[0].desc }])}
+                  >
+                    {sorting[0].desc ? "↓" : "↑"}
+                  </button>
+                ) : null}
+              </span>
+            ) : null}
             {hasFooter && !compact ? (
               <button type="button" className={toolButton} aria-pressed={totals} onClick={() => setTotals((value) => !value)}>
                 {totals ? "Скрыть итоги" : "Показать итоги"}
               </button>
             ) : null}
-            {showPicker ? (
+            {showPicker && !asCards ? (
               <div
                 ref={pickerRef}
                 onKeyDown={(event) => {
@@ -369,8 +513,38 @@ export function DataTable<T>({
           </div>
         </div>
       ) : null}
+      {asCards ? (
+        <>
+          {model.length === 0 ? (
+            <div className="px-4 py-12 text-center text-[13px] text-secondary">{emptyState}</div>
+          ) : (
+            <ul className="wedom-cards">
+              {visible.map((row) => (
+                <DataCard key={row.id} row={row.original} layout={layout} onOpen={onRowClick} />
+              ))}
+            </ul>
+          )}
+          {hasFooter && totals && model.length ? (
+            <dl className="wedom-card-lines wedom-card-totals">
+              {columns
+                .filter((column) => column.footer)
+                .map((column) => (
+                  <div key={column.id} className="wedom-card-line">
+                    <dt>{column.header}</dt>
+                    <dd className={column.numeric ? "num" : undefined}>{column.footer?.(filtered)}</dd>
+                  </div>
+                ))}
+            </dl>
+          ) : null}
+        </>
+      ) : (
       <div
         ref={scrollerRef}
+        onScroll={(event) => {
+          const element = event.currentTarget;
+          if (element.scrollLeft > 0) element.dataset.scrolled = "";
+          else delete element.dataset.scrolled;
+        }}
         style={fit && fitMax !== null ? ({ "--table-fit": `${fitMax}px` } as CSSProperties) : undefined}
         className={cn(
           "max-h-[var(--table-fit,calc(100vh-236px))] overflow-auto print:max-h-none print:overflow-visible",
@@ -392,6 +566,7 @@ export function DataTable<T>({
                       key={header.id}
                       style={{ width: source?.width }}
                       aria-sort={dir === "asc" ? "ascending" : dir === "desc" ? "descending" : undefined}
+                      data-pin={source?.id === pinId ? "" : undefined}
                       data-wrap={source?.wrap ? "" : undefined}
                       className={cn("border-b border-line bg-canvas px-3 text-[12px] font-medium text-secondary", height, source?.wrap ? "min-w-64" : "whitespace-nowrap", source?.numeric && "num text-right")}
                     >
@@ -415,15 +590,7 @@ export function DataTable<T>({
             {model.length === 0 ? (
               <tr>
                 <td colSpan={Math.max(1, shown.length)} className="px-4 py-12 text-center text-[13px] text-secondary">
-                  <div className="flex flex-col items-center gap-2">
-                    <span className="font-medium text-ink">{needle ? "Ничего не найдено" : empty}</span>
-                    {needle ? (
-                      <>
-                        <span className="text-[12px] text-muted">Измените запрос или сбросьте поиск</span>
-                        <button type="button" className={cn(toolButton, "mt-2 text-navy")} onClick={clearSearch}>Сбросить поиск</button>
-                      </>
-                    ) : null}
-                  </div>
+                  {emptyState}
                 </td>
               </tr>
             ) : (
@@ -447,7 +614,7 @@ export function DataTable<T>({
                   {row.getVisibleCells().map((cell, index) => {
                     const source = shown[index];
                     return (
-                      <td key={cell.id} data-wrap={source?.wrap ? "" : undefined} className={cn("border-b border-line px-3 text-ink", height, source?.wrap ? "min-w-64" : "whitespace-nowrap", source?.numeric && "num text-right")}>
+                      <td key={cell.id} data-pin={source?.id === pinId ? "" : undefined} data-wrap={source?.wrap ? "" : undefined} className={cn("border-b border-line px-3 text-ink", height, source?.wrap ? "min-w-64" : "whitespace-nowrap", source?.numeric && "num text-right")}>
                         {flexRender(cell.column.columnDef.cell, cell.getContext())}
                       </td>
                     );
@@ -460,7 +627,7 @@ export function DataTable<T>({
             <tfoot className="sticky bottom-0 z-10">
               <tr>
                 {shown.map((column, index) => (
-                  <td key={column.id} className={cn("whitespace-nowrap border-t border-line bg-subtle px-3 font-medium text-ink", height, column.numeric && "num text-right")}>
+                  <td key={column.id} data-pin={column.id === pinId ? "" : undefined} className={cn("whitespace-nowrap border-t border-line bg-subtle px-3 font-medium text-ink", height, column.numeric && "num text-right")}>
                     {column.footer ? column.footer(filtered) : index === 0 ? "Итого" : null}
                   </td>
                 ))}
@@ -469,6 +636,7 @@ export function DataTable<T>({
           ) : null}
         </table>
       </div>
+      )}
       {showPagination ? (
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-b-card border-t border-line px-3 py-2.5 text-[12px] text-secondary print:hidden">
           <span className="num" role="status" aria-live="polite" aria-atomic="true">

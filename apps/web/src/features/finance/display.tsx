@@ -1,6 +1,7 @@
 "use client";
 
-import { formatArea, formatMoney, formatQty, telHref, whatsappHref, type Currency } from "@wedom/shared";
+import { formatArea, formatMoney, formatQty, type Currency } from "@wedom/shared";
+import { PhoneActions } from "@/features/sales/phone-actions";
 import { formatCount, percentText } from "./labels";
 
 const CURRENCY_SIGN: Record<Currency, string> = { USD: "$", TJS: "с." };
@@ -33,15 +34,5 @@ export function Qty({ value }: { value: number }) {
 }
 
 export function PhoneLinks({ phone }: { phone: string }) {
-  if (!phone.trim()) return <>—</>;
-  return (
-    <span className="inline-flex items-center gap-2 whitespace-nowrap">
-      <a className="text-ink" href={telHref(phone)}>
-        {phone}
-      </a>
-      <a className="text-secondary" href={whatsappHref(phone)} target="_blank" rel="noopener noreferrer">
-        WhatsApp
-      </a>
-    </span>
-  );
+  return phone.trim() ? <PhoneActions phone={phone} /> : <>—</>;
 }

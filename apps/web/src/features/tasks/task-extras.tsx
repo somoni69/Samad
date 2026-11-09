@@ -79,7 +79,7 @@ export function TaskExtras({
     }
   }
 
-  const small = "inline-flex h-11 min-w-11 items-center justify-center rounded-ctl border border-line bg-surface px-2.5 text-[12px] font-medium text-secondary transition-[background-color,border-color,color,transform] duration-[var(--motion-fast)] ease-out hover:border-strong hover:bg-canvas hover:text-ink active:scale-[0.97] md:h-7";
+  const small = "inline-flex h-11 min-w-11 items-center justify-center rounded-ctl border border-line bg-surface px-2.5 md:min-w-0 md:px-2 text-[12px] font-medium text-secondary transition-[background-color,border-color,color,transform] duration-[var(--motion-fast)] ease-out hover:border-strong hover:bg-canvas hover:text-ink active:scale-[0.97] md:h-7";
   const percent = task.done ? 100 : current.progress;
   return (
     <div className="mt-3 border-t border-line pt-2.5" onClick={(event) => event.stopPropagation()}>
@@ -97,7 +97,7 @@ export function TaskExtras({
       <div className="flex flex-wrap gap-1.5">
         {!current.started && !task.done && mayEdit ? (
           <button type="button" className={small} onClick={() => write({ started: true, progress: 10 })}>
-            Начали
+            Начать
           </button>
         ) : null}
         {current.started && !task.done && mayEdit ? (
@@ -111,7 +111,7 @@ export function TaskExtras({
         ) : null}
         {!task.done && mayEdit ? (
           <button type="button" className={`${small} !border-tint-line !bg-tint !text-navy-hover hover:!border-navy hover:!bg-subtle`} onClick={finish}>
-            Готово 100%
+            Готово
           </button>
         ) : null}
         <button type="button" className={small} aria-expanded={open} onClick={() => setOpen((value) => !value)}>

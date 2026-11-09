@@ -217,7 +217,7 @@ export function CashJournal({
     { id: "number", header: kind === "income" ? "№ ПКО" : "№ РКО", width: "96px", sortValue: (row) => row.number, cell: (row) => <span className="num">{row.number}</span> },
     {
       id: "date",
-      header: "Дата",
+      header: "Дата", card: "value",
       width: "148px",
       sortValue: (row) => row.txDate,
       cell: (row) => (
@@ -233,7 +233,7 @@ export function CashJournal({
     },
     {
       id: "account",
-      header: "Счёт",
+      header: "Счёт", card: "sub",
       sortValue: (row) => accountLabel(state, row.accountId),
       cell: (row) => accountLabel(state, row.accountId) || "—",
     },
@@ -245,13 +245,13 @@ export function CashJournal({
     },
     {
       id: "category",
-      header: "Статья",
+      header: "Статья", card: "title",
       sortValue: (row) => categoryLabel(state, row.categoryId),
       cell: (row) => categoryLabel(state, row.categoryId) || "—",
     },
     {
       id: "amount",
-      header: "Сумма",
+      header: "Сумма", card: "value",
       numeric: true,
       sortValue: (row) => row.amount,
       footer: (rows) => formatCurrencyTotals(rows.map((row) => ({ currency: row.currency, amount: row.amount }))),
@@ -343,6 +343,7 @@ export function CashJournal({
           ) : null
         }
       />
+      <div className="page-controls">
       <Tabs
         variant="segmented"
         label="Статус ордера"
@@ -380,6 +381,7 @@ export function CashJournal({
         </SelectField>
         <PeriodFilter today={state.today} from={range.from} to={range.to} onChange={setRange} />
       </Filters>
+      </div>
       {tab !== "posted" ? (
         <p className="mb-2 text-[12px] text-secondary">
           {tab === "liquidated" ? "Эти ордера не входят в итог проведённых." : "В суммах сверху учтены только проведённые ордера, ликвидированные — нет."}

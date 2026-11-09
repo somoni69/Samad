@@ -133,11 +133,11 @@ export function PayablesScreen() {
     }));
 
   const columns: DataColumn<Payable>[] = [
-    { id: "supplier", header: "Поставщик", sortValue: (row) => row.supplier, cell: (row) => row.supplier || "—" },
-    { id: "project", header: "Объект", sortValue: (row) => row.projectName, cell: (row) => row.projectName || "—" },
+    { id: "supplier", header: "Поставщик", pin: true, card: "title", sortValue: (row) => row.supplier, cell: (row) => row.supplier || "—" },
+    { id: "project", header: "Объект", card: "sub", sortValue: (row) => row.projectName, cell: (row) => row.projectName || "—" },
     {
       id: "date",
-      header: "Дата",
+      header: "Дата", card: "value",
       width: "104px",
       sortValue: (row) => row.date,
       cell: (row) => <span className="num whitespace-nowrap">{formatDate(row.date)}</span>,
@@ -152,7 +152,7 @@ export function PayablesScreen() {
         </span>
       ),
     },
-    { id: "currency", header: "Валюта", width: "72px", sortValue: (row) => row.currency, cell: (row) => row.currency },
+    { id: "currency", header: "Валюта", hideByDefault: true, width: "72px", sortValue: (row) => row.currency, cell: (row) => row.currency },
     {
       id: "amount",
       header: "Начислено",
@@ -171,7 +171,7 @@ export function PayablesScreen() {
     },
     {
       id: "remaining",
-      header: "Остаток",
+      header: "Остаток", card: "value",
       numeric: true,
       sortValue: (row) => row.remaining,
       footer: (items) => formatCurrencyTotals(items.map((row) => ({ currency: row.currency, amount: row.remaining }))),
@@ -211,7 +211,7 @@ export function PayablesScreen() {
     },
     {
       id: "phone",
-      header: "Телефон",
+      header: "Телефон", card: "value", hideByDefault: true,
       width: "240px",
       sortValue: (row) => counterpartyById(state, row.counterpartyId)?.phone ?? "",
       cell: (row) => <PhoneLinks phone={counterpartyById(state, row.counterpartyId)?.phone ?? ""} />,

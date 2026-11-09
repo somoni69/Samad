@@ -98,7 +98,7 @@ export default function RequisitionsPage() {
   const columns: DataColumn<(typeof state.requisitions)[number]>[] = [
     {
       id: "number",
-      header: "N",
+      header: "N", hideByDefault: true,
       cell: (row) => (
         <div className="py-1 leading-4">
           <div>{row.number}</div>
@@ -149,19 +149,19 @@ export default function RequisitionsPage() {
     },
     {
       id: "author",
-      header: "Создал",
+      header: "Создал", hideByDefault: true,
       cell: (row) => row.createdBy,
       sortValue: (row) => row.createdBy,
     },
     {
       id: "issuer",
-      header: "Отпустил",
+      header: "Отпустил", hideByDefault: true,
       cell: (row) => row.issuedBy ?? "—",
       sortValue: (row) => row.issuedBy ?? "",
     },
     {
       id: "status",
-      header: "Статус",
+      header: "Статус", card: "value",
       cell: (row) => (
         <div className="flex items-center gap-2">
           <Badge tone={STATUS_TONE[row.status]}>{STATUS_LABEL[row.status]}</Badge>

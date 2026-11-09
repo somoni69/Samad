@@ -175,22 +175,22 @@ export default function IncomePage() {
   );
 
   const columns: DataColumn<IncomeRow>[] = [
-    { id: "n", header: "N", numeric: true, width: "56px", sortValue: (row) => row.n, cell: (row) => row.n },
-    { id: "date", header: "Дата", numeric: true, sortValue: (row) => row.paidAt, cell: (row) => formatDate(row.paidAt) },
+    { id: "n", header: "N", hideByDefault: true, numeric: true, width: "56px", sortValue: (row) => row.n, cell: (row) => row.n },
+    { id: "date", header: "Дата", card: "value", numeric: true, sortValue: (row) => row.paidAt, cell: (row) => formatDate(row.paidAt) },
     { id: "project", header: "ЖК", sortValue: (row) => row.projectName, cell: (row) => row.projectName || "—", footer: () => "Проведённые" },
-    { id: "block", header: "Блок", sortValue: (row) => row.blockName, cell: (row) => row.blockName || "—" },
-    { id: "unit", header: "№ помещения", numeric: true, sortValue: (row) => row.unitNumber, cell: (row) => row.unitNumber || "—" },
-    { id: "client", header: "ФИО", sortValue: (row) => row.clientName, cell: (row) => row.clientName || "—" },
+    { id: "block", header: "Блок", hideByDefault: true, sortValue: (row) => row.blockName, cell: (row) => row.blockName || "—" },
+    { id: "unit", header: "№ помещения", card: "sub", numeric: true, sortValue: (row) => row.unitNumber, cell: (row) => row.unitNumber || "—" },
+    { id: "client", header: "ФИО", pin: true, card: "title", sortValue: (row) => row.clientName, cell: (row) => row.clientName || "—" },
     { id: "type", header: "Тип", sortValue: (row) => PAYMENT_LABEL[row.paymentType], cell: (row) => PAYMENT_LABEL[row.paymentType] },
-    { id: "currency", header: "Валюта", sortValue: (row) => row.currency, cell: (row) => row.currency },
+    { id: "currency", header: "Валюта", hideByDefault: true, sortValue: (row) => row.currency, cell: (row) => row.currency },
     {
       id: "amount",
-      header: "Сумма",
+      header: "Сумма", card: "value",
       numeric: true,
       sortValue: (row) => row.amount,
       cell: (row) => <Money value={row.amount} currency={row.currency} />,
     },
-    { id: "rate", header: "Курс", numeric: true, sortValue: (row) => row.exchangeRate, cell: (row) => formatRate(row.exchangeRate) },
+    { id: "rate", header: "Курс", hideByDefault: true, numeric: true, sortValue: (row) => row.exchangeRate, cell: (row) => formatRate(row.exchangeRate) },
     {
       id: "usd",
       header: "USD",
@@ -209,7 +209,7 @@ export default function IncomePage() {
     },
     {
       id: "purpose",
-      header: "Назначение",
+      header: "Назначение", hideByDefault: true,
       sortValue: (row) => row.purpose,
       cell: (row) => (
         <span className="block max-w-[220px] truncate" title={row.purpose}>
@@ -219,7 +219,7 @@ export default function IncomePage() {
     },
     {
       id: "status",
-      header: "Статус",
+      header: "Статус", card: "value",
       sortValue: (row) => row.status,
       cell: (row) => (
         <span className="inline-flex items-center gap-2" title={row.reason ?? undefined}>
@@ -305,6 +305,7 @@ export default function IncomePage() {
           </>
         }
       />
+      <div className="page-controls">
       <Tabs
         variant="segmented"
         label="Статус платежа"
@@ -334,6 +335,7 @@ export default function IncomePage() {
         </SelectField>
         <PeriodFilter today={state.today} from={range.from} to={range.to} onChange={setRange} />
       </Filters>
+      </div>
       <DataTable search={false} moreItems={can.export ? [{ label: "Скачать CSV", onSelect: download }] : undefined} rows={rows} columns={columns} getRowId={(row) => row.id} empty="Нет платежей" />
       <OnlinePaymentsModal open={onlineOpen} onClose={() => setOnlineOpen(false)} />
       <Modal

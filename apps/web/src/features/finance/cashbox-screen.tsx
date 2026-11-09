@@ -373,14 +373,14 @@ export function CashboxScreen() {
     },
     {
       id: "date",
-      header: "Дата",
+      header: "Дата", card: "value",
       width: "104px",
       sortValue: (row) => row.txDate,
       cell: (row) => <span className="num whitespace-nowrap">{formatDate(row.txDate)}</span>,
     },
     {
       id: "type",
-      header: "Тип",
+      header: "Тип", card: "value",
       width: "168px",
       sortValue: (row) => row.type,
       cell: (row) => (
@@ -397,7 +397,7 @@ export function CashboxScreen() {
     },
     {
       id: "account",
-      header: "Счёт",
+      header: "Счёт", card: "sub",
       sortValue: (row) => cashAccountsLabel(state, row),
       cell: (row) => cashAccountsLabel(state, row),
     },
@@ -409,13 +409,13 @@ export function CashboxScreen() {
     },
     {
       id: "party",
-      header: "Статья / контрагент",
+      header: "Статья / контрагент", card: "title",
       sortValue: (row) => txParty(state, row),
       cell: (row) => <span title={row.purpose}>{txParty(state, row) || "—"}</span>,
     },
     {
       id: "amount",
-      header: "Сумма",
+      header: "Сумма", card: "value",
       numeric: true,
       width: "132px",
       sortValue: (row) => row.amount,
@@ -423,7 +423,7 @@ export function CashboxScreen() {
     },
     {
       id: "balance",
-      header: "Остаток после",
+      header: "Остаток после", card: "value",
       numeric: true,
       width: "140px",
       sortValue: (row) => remainderOf(row).value,
@@ -530,6 +530,7 @@ export function CashboxScreen() {
           hint: ACCOUNT_TYPE_LABEL[account.type],
         }))}
       />
+      <div className="page-controls">
       <Tabs variant="segmented" label="Тип операций" tabs={typeTabs} value={typeFilter} onChange={(id) => setTypeFilter(id as "" | CashType)} />
       <Filters
         activeCount={activeFilters}
@@ -559,6 +560,7 @@ export function CashboxScreen() {
         </SelectField>
         <PeriodFilter today={state.today} from={range.from} to={range.to} onChange={setRange} />
       </Filters>
+      </div>
       <DataTable
         compactTools
         initialQuery={findTerm}

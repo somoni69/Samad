@@ -270,26 +270,46 @@ export function PeriodFilter({
     quarter: { from: shift(-89), to: today },
     year: { from: `${today.slice(0, 4)}-01-01`, to: today },
   };
-  const current = Object.entries(presets).find(([, range]) => range.from === from && range.to === to)?.[0] ?? "";
+  const preset = Object.entries(presets).find(([, range]) => range.from === from && range.to === to)?.[0];
+  const empty = !from && !to;
+  // Поля дат нужны редко: они появляются, только когда выбран «Свой период».
+  const [customOpen, setCustomOpen] = useState(false);
+  const wasFilled = useRef(!empty);
+  useLayoutEffect(() => {
+    // Период сбросили снаружи (кнопка «Сбросить» у фильтров) — поля дат тоже убираем.
+    if (wasFilled.current && empty) setCustomOpen(false);
+    wasFilled.current = !empty;
+  }, [empty]);
+  const showDates = customOpen || (!empty && !preset);
+  const current = showDates ? "custom" : (preset ?? "all");
   return (
     <>
       <label className="flex min-w-0 flex-col gap-1.5 text-[12px] leading-4 text-secondary">
-        <span className="font-medium">Готовый период</span>
-        <Select className="min-w-36" value={current} onChange={(event) => onChange(presets[event.target.value] ?? { from, to })}>
-          <option value="">Свой период</option>
+        <span className="font-medium">Период</span>
+        <Select
+          className="min-w-36"
+          value={current}
+          onChange={(event) => {
+            const next = event.target.value;
+            setCustomOpen(next === "custom");
+            if (next === "all") onChange({ from: "", to: "" });
+            else if (presets[next]) onChange(presets[next]);
+          }}
+        >
+          <option value="all">Всё время</option>
           <option value="today">Сегодня</option>
           <option value="week">7 дней</option>
           <option value="month">Месяц</option>
           <option value="quarter">90 дней</option>
           <option value="year">Год</option>
+          <option value="custom">Свой период</option>
         </Select>
       </label>
-      <TextField label="с" type="date" value={from} max={to || undefined} onChange={(event) => onChange({ from: event.target.value, to })} />
-      <TextField label="по" type="date" value={to} min={from || undefined} onChange={(event) => onChange({ from, to: event.target.value })} />
-      {from || to ? (
-        <Button variant="ghost" className="text-[12px] text-navy enabled:hover:bg-tint enabled:hover:text-navy-hover" onClick={() => onChange({ from: "", to: "" })}>
-          Сбросить период
-        </Button>
+      {showDates ? (
+        <>
+          <TextField label="с" type="date" value={from} max={to || undefined} onChange={(event) => onChange({ from: event.target.value, to })} />
+          <TextField label="по" type="date" value={to} min={from || undefined} onChange={(event) => onChange({ from, to: event.target.value })} />
+        </>
       ) : null}
     </>
   );

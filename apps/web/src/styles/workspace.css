@@ -191,7 +191,7 @@ html:has(.erp-theme) .wedom-table th {
   background: var(--c-paper-2);
   color: var(--c-ink-3);
 }
-html:has(.erp-theme) .wedom-table:not([data-dense]) td { height: 42px; }
+html:has(.erp-theme) .wedom-table:not([data-dense]) td { height: 40px; }
 html:has(.erp-theme) .wedom-table tbody tr:last-child td { border-bottom-color: transparent; }
 html:has(.erp-theme) .wedom-table tfoot td { background: var(--c-paper-3); font-weight: 600; }
 @media (min-width: 768px) {
@@ -225,7 +225,7 @@ html:has(.erp-theme) .theme-toggle { border-radius: var(--r-ctl); }
     flex-shrink: 0;
     align-self: flex-start;
     gap: 4px;
-    width: 88px;
+    width: 92px;
     height: calc(100dvh - 56px);
     padding: 10px 8px;
     overflow-y: auto;
@@ -244,7 +244,7 @@ html:has(.erp-theme) .theme-toggle { border-radius: var(--r-ctl); }
   padding: 10px 2px 9px;
   border-radius: 10px;
   color: var(--c-ink-2);
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 500;
   line-height: 1.15;
   text-align: center;
@@ -265,7 +265,7 @@ html:has(.erp-theme) .theme-toggle { border-radius: var(--r-ctl); }
   border-radius: 999px;
   background: var(--c-bad-bg);
   color: var(--c-bad-ink);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   line-height: 18px;
   text-align: center;
@@ -393,7 +393,7 @@ html:has(.erp-theme) .theme-toggle { border-radius: var(--r-ctl); }
     background: var(--c-paper-2);
     color: var(--c-ink-3);
     font-family: var(--ff-body), system-ui, sans-serif;
-    font-size: 11px;
+    font-size: 12px;
   }
 }
 
@@ -570,7 +570,7 @@ li:last-child > .home-row { border-bottom-left-radius: var(--radius-panel); bord
   border-radius: 999px;
   background: var(--c-paper-3);
   color: var(--c-ink-2);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 500;
 }
 .home-pill[data-tone="bad"] { background: var(--c-bad-bg); color: var(--c-bad-ink); }
@@ -614,7 +614,7 @@ li:last-child > .home-row { border-bottom-left-radius: var(--radius-panel); bord
   border-radius: 999px;
   background: var(--c-paper-3);
   color: var(--c-ink-2);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 500;
   line-height: 1;
   white-space: nowrap;
@@ -694,7 +694,7 @@ li:last-child > .home-row { border-bottom-left-radius: var(--radius-panel); bord
   transition: border-color var(--motion-fast) var(--ease-out), background-color var(--motion-fast) var(--ease-out);
 }
 .chess-block b { color: var(--c-ink); font-size: 13px; font-weight: 600; line-height: 18px; }
-.chess-block > span { color: var(--c-ink-3); font-size: 11.5px; line-height: 16px; }
+.chess-block > span { color: var(--c-ink-3); font-size: 12px; line-height: 16px; }
 .chess-block-track { height: 3px; margin-top: 6px; overflow: hidden; border-radius: 2px; background: var(--c-rule); }
 .chess-block-track i { display: block; height: 100%; background: var(--bar-sold); }
 @media (hover: hover) {
@@ -791,7 +791,7 @@ li:last-child > .home-row { border-bottom-left-radius: var(--radius-panel); bord
   display: flex;
   flex-direction: column;
   gap: 2px;
-  width: 112px;
+  width: 122px;
   min-height: 62px;
   padding: 7px 9px 8px;
   border: 1px solid;
@@ -800,7 +800,7 @@ li:last-child > .home-row { border-bottom-left-radius: var(--radius-panel); bord
   transition: transform var(--motion-fast) var(--ease-out), box-shadow var(--motion-fast) var(--ease-out), opacity var(--motion-normal) var(--ease-out);
 }
 @media (max-width: 767px) {
-  .chess-cell { width: 104px; }
+  .chess-cell { width: 116px; }
 }
 @media (hover: hover) {
   .chess-cell:hover { z-index: 1; transform: translateY(-1px); box-shadow: 0 6px 14px -6px oklch(0.3 0.04 262 / 0.35); }
@@ -811,5 +811,85 @@ li:last-child > .home-row { border-bottom-left-radius: var(--radius-panel); bord
 .chess-cell[data-dim="true"]:focus-visible { opacity: 1; }
 .chess-cell-no { font-size: 13px; font-weight: 600; line-height: 16px; }
 .chess-cell-mark { position: absolute; top: 7px; right: 8px; opacity: 0.8; }
-.chess-cell-meta { font-size: 11px; line-height: 14px; opacity: 0.85; white-space: nowrap; }
+.chess-cell-meta { font-size: 12px; line-height: 14px; opacity: 0.85; white-space: nowrap; }
 .chess-cell-price { font-size: 12px; font-weight: 600; line-height: 15px; white-space: nowrap; }
+
+/* ---------- Плотность и удобство таблиц ---------- */
+
+/* Мельче 12px в рабочей зоне текста нет. */
+html:has(.erp-theme) .text-\[10px\],
+html:has(.erp-theme) .text-\[11px\] { font-size: 12px; }
+
+.page-controls { display: flex; flex-wrap: wrap; align-items: flex-end; column-gap: 16px; }
+.page-controls > * { max-width: 100%; }
+html:has(.erp-theme) .wedom-table-tools { padding-block: 8px; }
+
+/* Показатели ниже: подпись и пояснение в одну строку, значение под ними. */
+html:has(.erp-theme) .kpi-grid > * { padding: 10px 14px; }
+html:has(.erp-theme) .kpi-grid [data-kpi-value] { margin-top: 2px; line-height: 26px; }
+html:has(.erp-theme) .kpi-grid [data-kpi-value]:not(.kpi-money) { font-size: 22px; }
+@media (min-width: 768px) {
+  html:has(.erp-theme) .kpi-grid > * { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 10px; align-content: start; }
+  html:has(.erp-theme) .kpi-grid > * > :first-child { grid-area: 1 / 1; }
+  html:has(.erp-theme) .kpi-grid > * > [data-kpi-value] { grid-area: 2 / 1 / 3 / 3; }
+  html:has(.erp-theme) .kpi-grid > * > :nth-child(3) { grid-area: 1 / 2; margin-top: 0; }
+}
+
+/* Закреплённая колонка при прокрутке вбок. */
+html:has(.erp-theme) .wedom-table [data-pin] { position: sticky; left: 0; z-index: 1; background: var(--c-paper-2); }
+html:has(.erp-theme) .wedom-table thead [data-pin] { z-index: 2; }
+html:has(.erp-theme) .wedom-table tbody tr:hover [data-pin] { background: var(--c-paper-3); }
+html:has(.erp-theme) .wedom-table tfoot [data-pin] { background: var(--c-paper-3); }
+html:has(.erp-theme) [data-scrolled] > .wedom-table [data-pin] { box-shadow: 1px 0 0 var(--c-rule), 6px 0 8px -6px oklch(0.3 0.04 262 / 0.18); }
+
+.wedom-phone { color: var(--c-action); }
+@media (hover: hover) {
+  .wedom-phone:hover { text-decoration: underline; text-underline-offset: 2px; }
+}
+.wedom-wa {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  background: var(--c-wash);
+  color: var(--c-action);
+}
+@media (hover: hover) {
+  .wedom-wa:hover { background: var(--c-wash-line); }
+}
+
+/* Телефон: строки таблицы становятся карточками. */
+.wedom-cards { display: grid; gap: 8px; margin: 0; padding: 8px; list-style: none; }
+.wedom-card { padding: 12px; border: 1px solid var(--c-rule); border-radius: 10px; background: var(--c-paper); }
+.wedom-card[data-clickable] { cursor: pointer; }
+.wedom-card-title { color: var(--c-ink); font-size: 15px; font-weight: 600; line-height: 20px; overflow-wrap: anywhere; }
+.wedom-card-sub { margin-top: 2px; color: var(--c-ink-3); font-size: 13px; line-height: 18px; }
+.wedom-card-lines { display: grid; gap: 2px; margin: 8px 0 0; }
+.wedom-card-line { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 28px; font-size: 14px; }
+.wedom-card-line dt { flex-shrink: 0; color: var(--c-ink-3); font-size: 13px; }
+.wedom-card-line dd { min-width: 0; margin: 0; color: var(--c-ink); text-align: right; overflow-wrap: anywhere; }
+.wedom-card-more { padding-top: 8px; border-top: 1px solid var(--c-rule); }
+.wedom-card-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
+.wedom-card-toggle { min-height: 40px; margin-left: auto; padding-inline: 8px; color: var(--c-action); font-size: 13px; font-weight: 500; }
+.wedom-card-totals { margin: 0 8px 8px; padding: 10px 12px; border-radius: 10px; background: var(--c-paper-3); }
+
+/* Телефон: всё нажимаемое не меньше 40px. */
+@media (max-width: 767px) {
+  .wedom-card button, .wedom-card a[href] { min-height: 40px; }
+  /* Счета и суммы — полосой вбок, чтобы карточки операций начинались выше. */
+  html:has(.erp-theme) .kpi-ledger { display: flex; overflow-x: auto; scrollbar-width: none; }
+  html:has(.erp-theme) .kpi-ledger::-webkit-scrollbar { display: none; }
+  html:has(.erp-theme) .kpi-ledger > * { flex: 0 0 min(76%, 260px); }
+  .wedom-phone { display: inline-flex; align-items: center; min-height: 40px; }
+  .wedom-wa { width: 40px; height: 40px; border-radius: 10px; }
+  .task-chip[data-tone="link"] { height: 40px; padding-inline: 12px; font-size: 13px; }
+  .task-check { width: 24px; height: 24px; background-size: 15px; }
+  .task-card label:has(.task-check) { margin: -8px; padding: 8px; }
+  .task-card button { min-height: 40px; min-width: 40px; }
+  .task-card [role="combobox"] { min-height: 40px; }
+  .home-card a[href]:not(.home-kpi):not(.home-row) { display: inline-flex; align-items: center; min-height: 40px; }
+}
+

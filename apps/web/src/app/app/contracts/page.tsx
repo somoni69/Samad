@@ -203,46 +203,45 @@ export default function ContractsPage() {
     {
       id: "status",
       header: "Статус",
+      card: "value",
       sortValue: (row) => row.contract.status,
-      exportValue: (row) =>
-        [statusLabel(row), row.contract.number, row.facts.daysOverdue > 0 ? `просрочка ${row.facts.daysOverdue} дн.` : ""].filter(Boolean).join(" · "),
+      exportValue: (row) => [statusLabel(row), row.facts.daysOverdue > 0 ? `просрочка ${row.facts.daysOverdue} дн.` : ""].filter(Boolean).join(" · "),
       cell: (row) => (
-        <div className="flex flex-col items-start gap-1">
+        <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
           <Badge tone={statusTone(row)}>{statusLabel(row)}</Badge>
-          <span className="num text-[12px]">{row.contract.number}</span>
-          {row.facts.daysOverdue > 0 ? <span className="num text-[11px] text-bad-ink">просрочка {row.facts.daysOverdue} дн.</span> : null}
-        </div>
+          {row.facts.daysOverdue > 0 ? <span className="num text-[12px] text-bad-ink" title={`Просрочка ${row.facts.daysOverdue} дн.`}>{row.facts.daysOverdue} дн.</span> : null}
+        </span>
       ),
     },
+    { id: "number", header: "Договор", card: "detail", sortValue: (row) => row.contract.number, cell: (row) => <span className="num whitespace-nowrap">{row.contract.number}</span> },
     {
       id: "premise",
       header: "Помещение",
+      card: "sub",
       sortValue: (row) => row.unitNumber,
-      exportValue: (row) =>
-        [row.unitNumber ? `№ ${row.unitNumber}` : "", row.category, [row.projectName, row.blockName].filter(Boolean).join(" · ")].filter(Boolean).join(" · "),
+      exportValue: (row) => [row.unitNumber ? `№ ${row.unitNumber}` : "", row.category].filter(Boolean).join(" · "),
       cell: (row) => (
-        <div className="flex flex-col gap-0.5">
-          <span>
-            <span className="num">{row.unitNumber ? `№ ${row.unitNumber}` : "—"}</span>
-            {row.category ? <span className="text-secondary"> · {row.category}</span> : null}
-          </span>
-          <span className="text-[11px] text-muted">{[row.projectName, row.blockName].filter(Boolean).join(" · ") || "—"}</span>
-        </div>
+        <span className="whitespace-nowrap">
+          <span className="num">{row.unitNumber ? `№ ${row.unitNumber}` : "—"}</span>
+          {row.category ? <span className="text-secondary"> · {row.category}</span> : null}
+        </span>
       ),
     },
-    { id: "name", header: "ФИО", sortValue: (row) => row.clientName, cell: (row) => row.clientName || "—" },
+    { id: "project", header: "ЖК и блок", card: "detail", sortValue: (row) => row.projectName, cell: (row) => <span className="whitespace-nowrap">{[row.projectName, row.blockName].filter(Boolean).join(" · ") || "—"}</span> },
+    { id: "name", header: "ФИО", pin: true, card: "title", sortValue: (row) => row.clientName, cell: (row) => row.clientName || "—" },
     moneyColumn("total", "Сумма договора", (row) => row.contract.totalAmount),
     {
       id: "paid",
       header: "Выплачено",
+      card: "value",
       numeric: true,
       sortValue: (row) => row.facts.paid,
       exportValue: (row) => `${formatMoney(row.facts.paid, row.contract.currency)} · ${row.facts.paidPercent.toLocaleString("ru-RU", { maximumFractionDigits: 1 })}%`,
       cell: (row) => (
-        <div className="flex flex-col items-end gap-0.5">
+        <span className="inline-flex items-baseline gap-1.5 whitespace-nowrap">
+          <span className="num text-[12px] text-muted">{row.facts.paidPercent.toLocaleString("ru-RU", { maximumFractionDigits: 1 })}%</span>
           <Money value={row.facts.paid} currency={row.contract.currency} />
-          <span className="num text-[11px] text-muted">{row.facts.paidPercent.toLocaleString("ru-RU", { maximumFractionDigits: 1 })}%</span>
-        </div>
+        </span>
       ),
       footer: (items) => moneyFooter(items, (row) => row.facts.paid),
     },
@@ -280,6 +279,7 @@ export default function ContractsPage() {
   return (
     <div>
       <PageHeader title="Договоры" />
+      <div className="page-controls">
       <Tabs
         variant="segmented"
         label="Статус договора"
@@ -344,6 +344,7 @@ export default function ContractsPage() {
           ))}
         </SelectField>
       </Filters>
+      </div>
       <DataTable compactTools search={false} exportName={can.export ? "contracts" : undefined} rows={visibleRows} columns={columns} getRowId={(row) => row.id} empty="Нет договоров" onRowClick={(row) => setSelectedId(row.id)} />
       <Modal
         open={Boolean(noteFor)}

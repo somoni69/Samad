@@ -19,7 +19,6 @@ import {
   Badge,
   Button,
   DataTable,
-  KpiGrid,
   Modal,
   NumberField,
   PageHeader,
@@ -326,6 +325,8 @@ export default function ProjectsPage() {
   const [commissionError, setCommissionError] = useState("");
 
   const blockOptions = state.blocks.filter((block) => !projectId || block.projectId === projectId);
+  // На странице всегда один блок: раньше все таблицы шли подряд, и страница тянулась на пять тысяч пикселей.
+  const activeBlockId = blockOptions.some((block) => block.id === blockId) ? blockId : (blockOptions[0]?.id ?? "");
 
   async function commissionBlock() {
     if (!commissionTarget || commissioning) return;
@@ -348,7 +349,7 @@ export default function ProjectsPage() {
       .map((project) => ({
         project,
         blocks: state.blocks
-          .filter((block) => block.projectId === project.id && (!blockId || block.id === blockId))
+          .filter((block) => block.projectId === project.id && (!activeBlockId || block.id === activeBlockId))
           .map((block) => ({
             block,
             units: state.units
@@ -357,16 +358,14 @@ export default function ProjectsPage() {
               .map((unit, index) => ({ ...unit, n: index + 1 })),
           })),
       }));
-  }, [state.projects, state.blocks, state.units, projectId, blockId]);
+  }, [state.projects, state.blocks, state.units, projectId, activeBlockId]);
 
-  const visibleGroups = groups.filter((group) => group.blocks.length > 0 || !blockId);
-  const visibleUnits = visibleGroups.flatMap((group) => group.blocks.flatMap((item) => item.units));
-  const available = visibleUnits.filter((unit) => unit.status === "available").length;
-  const selectedBlock = state.blocks.find((block) => block.id === blockId);
+  const visibleGroups = groups.filter((group) => group.blocks.length > 0 || !activeBlockId || group.project.id === projectId);
+  const selectedBlock = state.blocks.find((block) => block.id === activeBlockId);
   const selectedBlockLabel = selectedBlock ? `${projectById(state, selectedBlock.projectId)?.name ?? "Объект"} · ${selectedBlock.name}` : "";
 
   function openImport() {
-    if (!blockId) {
+    if (!activeBlockId) {
       setImportHint(true);
       return;
     }
@@ -395,14 +394,6 @@ export default function ProjectsPage() {
           ) : null
         }
       />
-      <KpiGrid
-        items={[
-          { label: "Объекты", value: String(visibleGroups.length) },
-          { label: "Блоки", value: String(visibleGroups.reduce((acc, group) => acc + group.blocks.length, 0)) },
-          { label: "Помещения", value: String(visibleUnits.length) },
-          { label: "Свободно", value: String(available) },
-        ]}
-      />
       <div className="mb-4 flex flex-wrap items-end gap-3">
         <SelectField
           label="ЖК"
@@ -411,9 +402,7 @@ export default function ProjectsPage() {
           onChange={(event) => {
             const next = event.target.value;
             setProjectId(next);
-            if (blockId && !state.blocks.some((block) => block.id === blockId && (!next || block.projectId === next))) {
-              setBlockId("");
-            }
+            setBlockId("");
           }}
         >
           <option value="">Все</option>
@@ -423,24 +412,30 @@ export default function ProjectsPage() {
             </option>
           ))}
         </SelectField>
-        <SelectField
-          label="Блок"
-          className="w-full md:w-64"
-          value={blockId}
-          onChange={(event) => {
-            setBlockId(event.target.value);
-            if (event.target.value) setImportHint(false);
-          }}
-        >
-          <option value="">Все</option>
-          {blockOptions.map((block) => (
-            <option key={block.id} value={block.id}>
-              {projectId ? block.name : `${projectById(state, block.projectId)?.name ?? ""} · ${block.name}`}
-            </option>
-          ))}
-        </SelectField>
-        {importHint && !blockId ? <p className="w-full text-[12px] text-bad-ink">Выберите один блок в фильтре, затем импортируйте CSV.</p> : null}
+        {importHint && !activeBlockId ? <p className="w-full text-[12px] text-bad-ink">Сначала создайте блок, затем импортируйте CSV.</p> : null}
       </div>
+      {blockOptions.length > 1 ? (
+        <div className="chess-blocks" role="group" aria-label="Блок">
+          {blockOptions.map((block) => {
+            const units = state.units.filter((unit) => unit.blockId === block.id);
+            return (
+              <button
+                key={block.id}
+                type="button"
+                className="chess-block"
+                aria-pressed={block.id === activeBlockId}
+                onClick={() => {
+                  setBlockId(block.id);
+                  setImportHint(false);
+                }}
+              >
+                <b>{block.name}</b>
+                <span>{projectId ? <><span className="num">{units.length}</span> помещ.</> : projectById(state, block.projectId)?.name}</span>
+              </button>
+            );
+          })}
+        </div>
+      ) : null}
       {visibleGroups.length === 0 ? (
         <div className="border border-line bg-surface px-3 py-8 text-center text-[13px] text-secondary" style={{ borderRadius: "var(--r-ctl)" }}>
           Нет объектов по фильтру
@@ -467,7 +462,7 @@ export default function ProjectsPage() {
                 <div key={block.id} className="mb-3">
                   <div className="mb-1 flex flex-wrap items-center gap-2 text-[13px] text-secondary">
                     <span className="font-medium text-ink">
-                      {group.project.name} → {block.name}
+                      {block.name}
                     </span>
                     <Badge tone={block.constructionStatus === "commissioned" ? "sold" : "installment"}>
                       {block.constructionStatus === "commissioned" ? "Сдан" : "Строится"}
@@ -525,11 +520,11 @@ export default function ProjectsPage() {
             id: block.id,
             label: `${projectById(state, block.projectId)?.name ?? "Объект"} · ${block.name}`,
           }))}
-          presetBlockId={blockId || blockOptions[0]?.id || state.blocks[0]?.id || ""}
+          presetBlockId={activeBlockId || state.blocks[0]?.id || ""}
           onClose={() => setModal(null)}
         />
       ) : null}
-      {modal === "import" && blockId ? <ImportModal blockId={blockId} blockLabel={selectedBlockLabel} onClose={() => setModal(null)} /> : null}
+      {modal === "import" && activeBlockId ? <ImportModal blockId={activeBlockId} blockLabel={selectedBlockLabel} onClose={() => setModal(null)} /> : null}
       {editProject ? (
         <ProjectModal key={editProject.id} project={editProject} onClose={() => setEditProject(null)} />
       ) : null}
