@@ -52,18 +52,29 @@ function UnitBody({ unit, present }: { unit: Unit; present: boolean }) {
 
   return (
     <div className="flex flex-col gap-4">
-      <dl className="grid grid-cols-2 gap-x-4">
-        <Fact label="ЖК" value={project?.name ?? "—"} />
-        <Fact label="Блок" value={block?.name ?? "—"} />
+      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3 rounded-card bg-subtle p-4">
+        <div className="min-w-0">
+          <p className="text-[12px] text-secondary">
+            {project?.name ?? "—"} · {block?.name ?? "—"}
+          </p>
+          <div className="mt-1.5 flex flex-wrap items-center gap-2.5">
+            <span className="num text-[22px] font-semibold leading-7 text-ink">№ {unit.unitNumber}</span>
+            <Badge tone={unit.status}>{STATUS_LABEL[unit.status]}</Badge>
+          </div>
+          <p className="mt-1 text-[13px] text-secondary">
+            {CATEGORY_LABEL[unit.category]} · {unitRoomsLabel(unit)} · <span className="num">{formatArea(unit.areaSqm)}</span>
+          </p>
+        </div>
+        {present ? null : (
+          <div className="text-right">
+            <p className="num text-[22px] font-semibold leading-7 text-ink">{formatMoney(unitTotal(unit), unit.currency)}</p>
+            <p className="num mt-1 text-[12px] text-secondary">{formatMoney(unit.pricePerSqm, unit.currency)} за м²</p>
+          </div>
+        )}
+      </div>
+      <dl className="grid grid-cols-3 gap-x-4">
         <Fact label="Подъезд" value={String(unit.entrance)} num />
         <Fact label="Этаж" value={String(unit.floor)} num />
-        <Fact label="Номер" value={unit.unitNumber} num />
-        <Fact label="Тип" value={CATEGORY_LABEL[unit.category]} />
-        <Fact label="Комнаты" value={unitRoomsLabel(unit)} />
-        <Fact label="Площадь" value={formatArea(unit.areaSqm)} num />
-        {present ? null : <Fact label="Цена за м²" value={formatMoney(unit.pricePerSqm, unit.currency)} num />}
-        {present ? null : <Fact label="Стоимость" value={formatMoney(unitTotal(unit), unit.currency)} num />}
-        <Fact label="Статус" value={<Badge tone={unit.status}>{STATUS_LABEL[unit.status]}</Badge>} />
         <Fact label="Валюта" value={unit.currency} />
       </dl>
       {!present && contract && facts ? (
@@ -190,9 +201,6 @@ function AvailableActions({ unit }: { unit: Unit }) {
       </div>
       {canContract ? (
         <form className="grid grid-cols-2 gap-2" onSubmit={submit}>
-        <p className="col-span-2 text-[12px] text-secondary">
-          Стоимость <span className="num text-ink">{formatMoney(unitTotal(unit), unit.currency)}</span>
-        </p>
         <TextField className="col-span-2" label="Поиск клиента" value={clientQuery} onChange={(event) => setClientQuery(event.target.value)} placeholder="ФИО или телефон" />
         <SelectField className="col-span-2" label="Клиент" value={clientId} onChange={(event) => setClientId(event.target.value)}>
           <option value="">Выберите клиента</option>

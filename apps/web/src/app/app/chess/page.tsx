@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
-import { clientById, type UnitStatus } from "@wedom/shared";
-import { Button, FileField, KpiGrid, PageHeader, SelectField, STATUS_LABEL, Tabs, TextField } from "@wedom/ui";
+import { clientById, currentRate, formatArea, formatMoney, unitTotal, type Unit, type UnitStatus } from "@wedom/shared";
+import { Badge, Button, DataTable, FileField, PageHeader, SelectField, STATUS_LABEL, Tabs, TextField, type DataColumn } from "@wedom/ui";
+import { Search, X } from "lucide-react";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
 import { formatStatInt, usePublishHeaderStats } from "@/lib/header-stats";
 import { useDataMode } from "@/lib/data-mode";
@@ -19,8 +20,32 @@ import {
   type FacadeFit,
 } from "@/features/sales/facade-fit";
 import { FloorPlan } from "@/features/sales/floor-plan";
-import { ChessGrid, StatusLegend } from "@/features/sales/chess-grid";
+import { ChessGrid, StatusBar, StatusChips, StatusLegend, countByStatus } from "@/features/sales/chess-grid";
+import { unitRoomsLabel } from "@/features/sales/labels";
 import { UnitDialog } from "@/features/sales/unit-dialog";
+
+type Kind = "" | "1" | "2" | "3" | "4" | "commercial" | "parking" | "storage";
+const KIND_LABEL: Record<Exclude<Kind, "">, string> = {
+  "1": "1 ком.",
+  "2": "2 ком.",
+  "3": "3 ком.",
+  "4": "4+ ком.",
+  commercial: "Коммерция",
+  parking: "Паркинг",
+  storage: "Кладовая",
+};
+const KIND_ORDER = Object.keys(KIND_LABEL) as Exclude<Kind, "">[];
+
+function kindOf(unit: Unit): Exclude<Kind, ""> | null {
+  if (unit.category === "commercial" || unit.category === "parking" || unit.category === "storage") return unit.category;
+  if (unit.rooms <= 0) return null;
+  return unit.rooms >= 4 ? "4" : (String(unit.rooms) as "1" | "2" | "3");
+}
+
+const parseNumber = (text: string) => {
+  const value = Number(text.trim().replace(/\s/g, "").replace(",", "."));
+  return text.trim() !== "" && Number.isFinite(value) ? value : null;
+};
 
 export default function ChessPage() {
   const state = useDemo();
@@ -32,9 +57,14 @@ export default function ChessPage() {
   const [zoom, setZoom] = useState(100);
   const [projectId, setProjectId] = useState("prj-park");
   const [blockId, setBlockId] = useState("blk-park-a");
-  const [rooms, setRooms] = useState<"" | "1" | "2" | "3" | "commercial">("");
-  const [status, setStatus] = useState<"" | UnitStatus>("");
+  const [kind, setKind] = useState<Kind>("");
+  const [statuses, setStatuses] = useState<UnitStatus[]>([]);
   const [search, setSearch] = useState("");
+  const [areaFrom, setAreaFrom] = useState("");
+  const [areaTo, setAreaTo] = useState("");
+  const [priceFrom, setPriceFrom] = useState("");
+  const [priceTo, setPriceTo] = useState("");
+  const [moreOpen, setMoreOpen] = useState(false);
   const [floor, setFloor] = useState<number | null>(null);
   const [unitId, setUnitId] = useState<string | null>(null);
   const [facadeError, setFacadeError] = useState("");
@@ -75,33 +105,68 @@ export default function ChessPage() {
     return map;
   }, [state]);
 
-  const units = useMemo(() => {
-    if (!block) return [];
-    const needle = search.trim().toLocaleLowerCase("ru");
-    return state.units.filter((unit) => {
-      if (unit.blockId !== block.id) return false;
-      if (floor != null && unit.floor !== floor) return false;
-      if (status && unit.status !== status) return false;
-      if (rooms === "commercial") {
-        if (unit.category !== "commercial") return false;
-      } else if (rooms) {
-        const count = Number(rooms);
-        if (unit.category === "commercial" || unit.category === "parking" || unit.category === "storage" || unit.rooms !== count) return false;
-      }
-      if (!needle) return true;
-      const name = clientNames.get(unit.id) ?? "";
-      return `${unit.unitNumber} ${name}`.toLocaleLowerCase("ru").includes(needle);
-    });
-  }, [state.units, block, floor, status, rooms, search, clientNames]);
+  // Плашки блоков: сколько свободно и какая доля продана — выбрать блок можно, не открывая список.
+  const blockStats = useMemo(() => {
+    const byBlock = new Map<string, { total: number; free: number; sold: number }>();
+    for (const unit of state.units) {
+      const row = byBlock.get(unit.blockId) ?? { total: 0, free: 0, sold: 0 };
+      row.total += 1;
+      if (unit.status === "available") row.free += 1;
+      if (unit.status === "sold" || unit.status === "installment") row.sold += 1;
+      byBlock.set(unit.blockId, row);
+    }
+    return byBlock;
+  }, [state.units]);
 
   const blockUnits = useMemo(() => (block ? state.units.filter((unit) => unit.blockId === block.id) : []), [state.units, block]);
-  const isFiltered = units.length !== blockUnits.length;
-  const soldInSlice = units.filter((unit) => unit.status === "sold" || unit.status === "installment").length;
-  const conversionPct = units.length > 0 ? ((soldInSlice / units.length) * 100).toFixed(1).replace(".", ",") : "0,0";
+  const counts = useMemo(() => countByStatus(blockUnits), [blockUnits]);
+  const kinds = useMemo(() => {
+    const present = new Set(blockUnits.map(kindOf));
+    return KIND_ORDER.filter((item) => present.has(item));
+  }, [blockUnits]);
+  // В одном блоке бывают помещения в сомони и в долларах (паркинг, коммерция): фильтр цены считает в валюте большинства.
+  const rate = currentRate(state)?.buyUsdToTjs ?? null;
+  const mainCurrency = blockUnits.filter((unit) => unit.currency === "TJS").length > blockUnits.length / 2 ? "TJS" : "USD";
+  const currency = mainCurrency === "TJS" ? "с." : "$";
+  const totalInMain = (unit: Unit) => {
+    const total = unitTotal(unit);
+    if (unit.currency === mainCurrency || !rate) return total;
+    return mainCurrency === "USD" ? total / rate : total * rate;
+  };
+
+  const needle = search.trim().toLocaleLowerCase("ru");
+  const moreCount = [areaFrom, areaTo, priceFrom, priceTo].filter((value) => parseNumber(value) !== null).length;
+  const filtered = statuses.length > 0 || kind !== "" || needle !== "" || floor !== null || moreCount > 0;
+
+  // Совпавшие помещения: сетка приглушает остальные, список показывает только их.
+  const matched = useMemo(() => {
+    if (!filtered) return blockUnits;
+    const aFrom = parseNumber(areaFrom);
+    const aTo = parseNumber(areaTo);
+    const pFrom = parseNumber(priceFrom);
+    const pTo = parseNumber(priceTo);
+    return blockUnits.filter((unit) => {
+      if (floor !== null && unit.floor !== floor) return false;
+      if (statuses.length && !statuses.includes(unit.status)) return false;
+      if (kind && kindOf(unit) !== kind) return false;
+      if (aFrom !== null && unit.areaSqm < aFrom) return false;
+      if (aTo !== null && unit.areaSqm > aTo) return false;
+      const total = totalInMain(unit);
+      if (pFrom !== null && total < pFrom) return false;
+      if (pTo !== null && total > pTo) return false;
+      if (!needle) return true;
+      return `${unit.unitNumber} ${clientNames.get(unit.id) ?? ""}`.toLocaleLowerCase("ru").includes(needle);
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [blockUnits, filtered, floor, statuses, kind, areaFrom, areaTo, priceFrom, priceTo, needle, clientNames, mainCurrency, rate]);
+  const matchSet = useMemo(() => (filtered ? new Set(matched.map((unit) => unit.id)) : null), [filtered, matched]);
+
+  const soldInSlice = matched.filter((unit) => unit.status === "sold" || unit.status === "installment").length;
+  const conversionPct = matched.length > 0 ? ((soldInSlice / matched.length) * 100).toFixed(1).replace(".", ",") : "0,0";
 
   usePublishHeaderStats(
     [
-      { label: isFiltered ? "В срезе" : "Всего", value: formatStatInt(units.length) },
+      { label: filtered ? "В срезе" : "Всего", value: formatStatInt(matched.length) },
       { label: "Продано", value: formatStatInt(soldInSlice), tone: "success" },
       { label: "Конверсия", value: `${conversionPct}%`, tone: "info" },
     ],
@@ -141,6 +206,7 @@ export default function ChessPage() {
     const first = state.blocks.find((item) => item.projectId === next);
     setBlockId(first?.id ?? "");
     setFloor(null);
+    setKind("");
   }
 
   function pickFloor(next: number) {
@@ -196,12 +262,38 @@ export default function ChessPage() {
     setFitOpen(false);
   }
 
-  const counts = {
-    available: units.filter((unit) => unit.status === "available").length,
-    reserved: units.filter((unit) => unit.status === "reserved").length,
-    installment: units.filter((unit) => unit.status === "installment").length,
-    sold: units.filter((unit) => unit.status === "sold").length,
-  };
+  function resetFilters() {
+    setStatuses([]);
+    setKind("");
+    setSearch("");
+    setFloor(null);
+    setAreaFrom("");
+    setAreaTo("");
+    setPriceFrom("");
+    setPriceTo("");
+  }
+
+  function toggleStatus(status: UnitStatus) {
+    setStatuses((current) => (current.includes(status) ? current.filter((item) => item !== status) : [...current, status]));
+  }
+
+  const listColumns = useMemo<DataColumn<Unit>[]>(
+    () => [
+      { id: "no", header: "№", cell: (unit) => <span className="font-semibold">{unit.unitNumber}</span>, sortValue: (unit) => unit.unitNumber, exportValue: (unit) => unit.unitNumber },
+      { id: "entrance", header: "Подъезд", cell: (unit) => <span className="num">{unit.entrance}</span>, sortValue: (unit) => unit.entrance, numeric: true },
+      { id: "floor", header: "Этаж", cell: (unit) => <span className="num">{unit.floor}</span>, sortValue: (unit) => unit.floor, numeric: true },
+      { id: "type", header: "Тип", cell: (unit) => unitRoomsLabel(unit), sortValue: (unit) => unitRoomsLabel(unit) },
+      { id: "area", header: "Площадь", cell: (unit) => formatArea(unit.areaSqm), sortValue: (unit) => unit.areaSqm, numeric: true },
+      { id: "sqm", header: "Цена за м²", cell: (unit) => formatMoney(unit.pricePerSqm, unit.currency), sortValue: (unit) => unit.pricePerSqm, numeric: true },
+      { id: "total", header: "Стоимость", cell: (unit) => <span className="font-semibold">{formatMoney(unitTotal(unit), unit.currency)}</span>, sortValue: (unit) => unitTotal(unit), numeric: true },
+      { id: "status", header: "Статус", cell: (unit) => <Badge tone={unit.status}>{STATUS_LABEL[unit.status]}</Badge>, sortValue: (unit) => STATUS_LABEL[unit.status], exportValue: (unit) => STATUS_LABEL[unit.status] },
+      { id: "client", header: "Клиент", cell: (unit) => clientNames.get(unit.id) ?? "—", sortValue: (unit) => clientNames.get(unit.id) ?? "" },
+    ],
+    [clientNames],
+  );
+
+  const showFilters = (mode === "grid" || mode === "list") && !full;
+  const title = `${project?.name ?? "ЖК"} · ${block?.name ?? "Блок"}`;
 
   return (
     <div>
@@ -213,70 +305,102 @@ export default function ChessPage() {
           </Button>
         }
       />
-      <Tabs
-        variant="segmented"
-        label="Вид шахматки"
-        tabs={[
-          { id: "grid", label: "Сетка" },
-          { id: "facade", label: "Фасад" },
-          { id: "plan", label: "План этажа" },
-        ]}
-        value={mode}
-        onChange={setMode}
-      />
-      {/* ЖК и блок определяют, что вообще показано, поэтому здесь поля всегда на виду, а не за кнопкой «Фильтры». */}
-      <div className="mb-4 flex flex-wrap items-end gap-3">
-        <SelectField label="ЖК" value={project?.id ?? ""} onChange={(event) => pickProject(event.target.value)}>
-          {state.projects.map((item) => (
-            <option key={item.id} value={item.id}>
-              {item.name}
-            </option>
-          ))}
-        </SelectField>
-        <SelectField
-          label="Блок"
-          value={block?.id ?? ""}
-          onChange={(event) => {
-            setBlockId(event.target.value);
-            setFloor(null);
-          }}
-        >
-          {blocks.map((item) => (
-            <option key={item.id} value={item.id}>
-              {item.name}
-            </option>
-          ))}
-        </SelectField>
-        <SelectField label="Комнаты" value={rooms} onChange={(event) => setRooms(event.target.value as typeof rooms)}>
-          <option value="">Все</option>
-          <option value="1">1</option>
-          <option value="2">2</option>
-          <option value="3">3</option>
-          <option value="commercial">Коммерция</option>
-        </SelectField>
-        <SelectField label="Статус" value={status} onChange={(event) => setStatus(event.target.value as typeof status)}>
-          <option value="">Все</option>
-          {(Object.keys(STATUS_LABEL) as UnitStatus[]).map((item) => (
-            <option key={item} value={item}>
-              {STATUS_LABEL[item]}
-            </option>
-          ))}
-        </SelectField>
-        <TextField className="w-56" label="Поиск" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Номер или ФИО" />
-        {floor != null ? (
-          <label className="flex flex-col gap-1 text-[12px] text-secondary">
-            <span>
-              Этаж <span className="num">{floor}</span>
-            </span>
-            <Button variant="secondary" onClick={() => setFloor(null)}>
-              Все этажи
-            </Button>
-          </label>
-        ) : null}
+      <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
+        <Tabs
+          variant="segmented"
+          label="Вид шахматки"
+          className="!mb-0"
+          tabs={[
+            { id: "grid", label: "Сетка" },
+            { id: "list", label: "Список" },
+            { id: "facade", label: "Фасад" },
+            { id: "plan", label: "План этажа" },
+          ]}
+          value={mode}
+          onChange={setMode}
+        />
+        <div className="flex flex-wrap items-end gap-3">
+          <SelectField label="ЖК" className="w-52" value={project?.id ?? ""} onChange={(event) => pickProject(event.target.value)}>
+            {state.projects.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.name}
+              </option>
+            ))}
+          </SelectField>
+          {showFilters ? (
+            <div className="relative w-full sm:w-56">
+              <Search size={14} className="pointer-events-none absolute left-3 top-1/2 z-[1] -translate-y-1/2 text-muted" aria-hidden />
+              <TextField aria-label="Поиск по номеру или ФИО" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Номер или ФИО" className="[&_input]:pl-8" />
+            </div>
+          ) : null}
+        </div>
       </div>
 
+      <div className="chess-blocks" role="group" aria-label="Блок">
+        {blocks.map((item) => {
+          const stat = blockStats.get(item.id) ?? { total: 0, free: 0, sold: 0 };
+          const pct = stat.total ? Math.round((stat.sold / stat.total) * 100) : 0;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              className="chess-block"
+              aria-pressed={item.id === block?.id}
+              onClick={() => {
+                setBlockId(item.id);
+                setFloor(null);
+                setKind("");
+              }}
+            >
+              <b>{item.name}</b>
+              <span>
+                <span className="num">{stat.free}</span> св. из <span className="num">{stat.total}</span>
+              </span>
+              <span className="chess-block-track" aria-hidden>
+                <i style={{ width: `${pct}%` }} />
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
+      {showFilters ? (
+        <>
+          <div className="chess-filters">
+            <StatusChips counts={counts} active={statuses} onToggle={toggleStatus} />
+            <div className="chess-group" role="group" aria-label="Тип помещения и параметры">
+              {kinds.length > 1
+                ? kinds.map((item) => (
+                    <button key={item} type="button" className="chess-chip" aria-pressed={kind === item} onClick={() => setKind(kind === item ? "" : item)}>
+                      {KIND_LABEL[item]}
+                    </button>
+                  ))
+                : null}
+              <button type="button" className="chess-chip" aria-expanded={moreOpen} aria-pressed={moreCount > 0} onClick={() => setMoreOpen((value) => !value)}>
+                Площадь и цена
+                {moreCount > 0 ? <span className="num chess-chip-count">{moreCount}</span> : null}
+              </button>
+              {filtered ? (
+                <button type="button" className="chess-chip" onClick={resetFilters}>
+                  <X size={13} aria-hidden />
+                  Сбросить
+                </button>
+              ) : null}
+            </div>
+          </div>
+          {moreOpen ? (
+            <div className="mb-3 grid max-w-3xl grid-cols-2 gap-3 md:grid-cols-4">
+              <TextField label="Площадь от, м²" inputMode="decimal" value={areaFrom} onChange={(event) => setAreaFrom(event.target.value)} />
+              <TextField label="Площадь до, м²" inputMode="decimal" value={areaTo} onChange={(event) => setAreaTo(event.target.value)} />
+              <TextField label={`Стоимость от, ${currency}`} inputMode="decimal" value={priceFrom} onChange={(event) => setPriceFrom(event.target.value)} />
+              <TextField label={`Стоимость до, ${currency}`} inputMode="decimal" value={priceTo} onChange={(event) => setPriceTo(event.target.value)} />
+            </div>
+          ) : null}
+        </>
+      ) : null}
+
       {mode === "plan" && block ? (
-        <section className="border border-line bg-canvas p-3" style={{ borderRadius: "var(--r-ctl)" }}>
+        <section className="chess-panel">
           <div className="mb-3 flex flex-wrap items-end gap-2">
             <SelectField label="Этаж" value={String(floor ?? 1)} onChange={(event) => setFloor(Number(event.target.value))}>
               {Array.from({ length: block.floors }, (_, index) => block.floors - index).map((value) => (
@@ -290,7 +414,7 @@ export default function ChessPage() {
           <FloorPlan units={blockUnits} floor={floor ?? 1} onSelect={setUnitId} />
         </section>
       ) : mode === "facade" && block ? (
-        <section className="border border-line bg-surface p-3" style={{ borderRadius: "var(--r-ctl)" }}>
+        <section className="chess-panel">
           <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
             <h2 className="text-[15px] font-semibold text-ink">
               {project?.name} · {block.name}
@@ -449,49 +573,66 @@ export default function ChessPage() {
             </div>
           ) : null}
         </section>
+      ) : mode === "list" ? (
+        <DataTable
+          rows={matched}
+          columns={listColumns}
+          getRowId={(unit) => unit.id}
+          onRowClick={(unit) => setUnitId(unit.id)}
+          search={false}
+          columnPicker={false}
+          exportName="shakhmatka"
+          empty="Нет помещений по фильтру"
+        />
       ) : (
-        <section className="border border-line bg-canvas p-3" style={{ borderRadius: "var(--r-ctl)" }}>
-          <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
-            <h2 className="text-[15px] font-semibold text-ink">
-              {project?.name ?? "ЖК"} · {block?.name ?? "Блок"}
-            </h2>
-            <span className="num text-[12px] text-secondary">{units.length}</span>
-          </div>
-          <KpiGrid
-            items={[
-              { label: "В продаже", value: String(counts.available) },
-              { label: "В оформлении", value: String(counts.reserved) },
-              { label: "В рассрочке", value: String(counts.installment) },
-              { label: "Продано", value: String(counts.sold) },
-            ]}
-          />
-          <div className="mb-2 flex items-center gap-1" role="group" aria-label="Масштаб шахматки">
-            <Button variant="secondary" className="min-w-11" aria-label="Уменьшить" disabled={zoom <= 60} onClick={() => setZoom((value) => Math.max(60, value - 10))}>
-              −
-            </Button>
-            <button type="button" className="num h-11 min-w-14 border border-line bg-surface px-2 text-[13px] text-ink hover:bg-canvas md:h-8" style={{ borderRadius: "var(--r-ctl)" }} onClick={() => setZoom(100)} title="Сбросить масштаб">
-              {zoom}%
-            </button>
-            <Button variant="secondary" className="min-w-11" aria-label="Увеличить" disabled={zoom >= 160} onClick={() => setZoom((value) => Math.min(160, value + 10))}>
-              +
-            </Button>
-          </div>
-          <StatusLegend />
-          <div className="overflow-x-auto">
-            <div style={{ zoom: zoom / 100 }}>
-              <ChessGrid units={units} present={false} onSelect={setUnitId} />
+        <section className="chess-panel">
+          <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2">
+            <div className="min-w-0">
+              <h2 className="text-[15px] font-semibold text-ink">{title}</h2>
+              <p className="mt-0.5 text-[12px] text-secondary">
+                {filtered ? (
+                  <>
+                    Подходит <span className="num font-medium text-ink">{matched.length}</span> из <span className="num">{blockUnits.length}</span>
+                  </>
+                ) : (
+                  <>
+                    <span className="num font-medium text-ink">{blockUnits.length}</span> помещений · продано и в рассрочке{" "}
+                    <span className="num font-medium text-ink">{counts.sold + counts.installment}</span>
+                  </>
+                )}
+              </p>
             </div>
+            <div className="flex items-center gap-1" role="group" aria-label="Масштаб шахматки">
+              <Button variant="ghost" className="min-w-11 md:min-w-9" aria-label="Уменьшить" disabled={zoom <= 60} onClick={() => setZoom((value) => Math.max(60, value - 10))}>
+                −
+              </Button>
+              <button type="button" className="num h-11 min-w-12 rounded-ctl px-2 text-[12px] text-secondary hover:bg-subtle hover:text-ink md:h-9" onClick={() => setZoom(100)} title="Сбросить масштаб">
+                {zoom}%
+              </button>
+              <Button variant="ghost" className="min-w-11 md:min-w-9" aria-label="Увеличить" disabled={zoom >= 160} onClick={() => setZoom((value) => Math.min(160, value + 10))}>
+                +
+              </Button>
+            </div>
+          </div>
+          <StatusBar counts={counts} />
+          {filtered && matched.length === 0 ? (
+            <p className="mb-3 rounded-ctl bg-subtle px-3 py-2 text-[13px] text-secondary" role="status">
+              Ничего не подходит. Смягчите фильтры или нажмите «Сбросить».
+            </p>
+          ) : null}
+          <div style={{ zoom: zoom / 100 }}>
+            <ChessGrid units={blockUnits} matches={matchSet} present={false} floor={floor} onPickFloor={pickFloor} onSelect={setUnitId} />
           </div>
         </section>
       )}
 
       {full ? (
         <div className="fixed inset-0 z-40 overflow-auto bg-canvas" role="region" aria-label="Показ шахматки">
-          <div className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-line bg-canvas px-4 py-3">
+          <div className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-line bg-surface px-4 py-3">
             <div>
               <h2 className="text-[15px] font-semibold text-ink">Шахматка · показ</h2>
               <p className="text-[12px] text-secondary">
-                {project?.name} · {block?.name}
+                {title}
                 {floor != null ? (
                   <>
                     {" "}
@@ -505,9 +646,9 @@ export default function ChessPage() {
               Закрыть показ
             </Button>
           </div>
-          <div className="bg-canvas p-4">
+          <div className="p-4">
             <StatusLegend />
-            <ChessGrid units={units} present onSelect={setUnitId} />
+            <ChessGrid units={blockUnits} matches={matchSet} present floor={floor} onPickFloor={pickFloor} onSelect={setUnitId} />
           </div>
         </div>
       ) : null}
