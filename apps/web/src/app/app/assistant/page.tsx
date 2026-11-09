@@ -39,7 +39,7 @@ export default function AssistantPage() {
                 <div
                   aria-label={done[index] ? `Шаг пройден: ${step.title}` : `Шаг ${index + 1}: ${step.title}`}
                   className={`num flex h-7 w-7 shrink-0 items-center justify-center border text-[13px] font-medium ${done[index] ? "border-line bg-ok-bg text-ok-ink" : "border-line bg-subtle text-ink"}`}
-                  style={{ borderRadius: 2 }}
+                  style={{ borderRadius: "var(--r-ctl)" }}
                 >
                   {done[index] ? <Check size={14} aria-hidden /> : index + 1}
                 </div>

@@ -366,7 +366,7 @@ export function Select({
                 top: pos.top,
                 bottom: pos.bottom,
                 maxHeight: pos.maxHeight,
-                borderRadius: 2,
+                borderRadius: "var(--r-ctl)",
                 boxShadow: "0 16px 40px -18px oklch(0.23 0.01 70 / 0.35), 0 2px 6px oklch(0.23 0.01 70 / 0.06)",
                 transformOrigin: pos.up ? "bottom center" : "top center",
                 "--select-shift": `${shift}px`,
@@ -394,7 +394,7 @@ export function Select({
                   style={{
                     height: bar.height,
                     transform: `translateY(${bar.top}px)`,
-                    borderRadius: 2,
+                    borderRadius: "var(--r-ctl)",
                     willChange: "transform",
                     transition: barOn ? "transform 150ms var(--ease-out)" : "none",
                   }}
@@ -426,7 +426,7 @@ export function Select({
                       isSelected && "font-medium text-navy",
                       entry.disabled && "cursor-not-allowed opacity-45",
                     )}
-                    style={{ "--i": Math.min(index, 8), borderRadius: 2 } as CSSProperties}
+                    style={{ "--i": Math.min(index, 8), borderRadius: "var(--r-ctl)" } as CSSProperties}
                     onMouseMove={() => {
                       if (!entry.disabled && active !== index) setActive(index);
                     }}
@@ -466,7 +466,7 @@ export function Select({
           disabled && "cursor-not-allowed bg-canvas text-muted hover:border-line",
           className,
         )}
-        style={{ borderRadius: 2 }}
+        style={{ borderRadius: "var(--r-ctl)" }}
       >
         <span className={cn("min-w-0 flex-1 truncate", !selected && "text-muted")}>{selected ? selected.label : placeholder}</span>
         <Chevron open={phase === "open"} />

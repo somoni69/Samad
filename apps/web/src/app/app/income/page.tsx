@@ -357,7 +357,7 @@ export default function IncomePage() {
             </p>
             <TextField label="Причина" value={reason} onChange={(event) => setReason(event.target.value)} autoFocus />
             {liquidateError ? (
-              <p className="border border-bad bg-bad-bg px-2 py-1.5 text-[13px] text-bad-ink" style={{ borderRadius: 2 }} role="alert">
+              <p className="border border-bad bg-bad-bg px-2 py-1.5 text-[13px] text-bad-ink" style={{ borderRadius: "var(--r-ctl)" }} role="alert">
                 {liquidateError}
               </p>
             ) : null}
@@ -415,7 +415,7 @@ export default function IncomePage() {
             Платёж зачисляется в договор и проводится приходным кассовым ордером на счёт в валюте договора.
           </p>
           {payError ? (
-            <p className="border border-bad bg-bad-bg px-2 py-1.5 text-[13px] text-bad-ink sm:col-span-2" style={{ borderRadius: 2 }} role="alert">
+            <p className="border border-bad bg-bad-bg px-2 py-1.5 text-[13px] text-bad-ink sm:col-span-2" style={{ borderRadius: "var(--r-ctl)" }} role="alert">
               {payError}
             </p>
           ) : null}

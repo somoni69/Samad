@@ -227,7 +227,7 @@ export function SectionPalette({
             onKeyDown={onKeyDown}
             placeholder={search ? "ФИО, телефон, номер договора, контрагент…" : "Название раздела или группы…"}
             className="h-10 w-full border border-field bg-surface pl-9 pr-9 text-[14px] text-ink placeholder:text-muted focus-visible:border-navy focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-navy"
-            style={{ borderRadius: 2 }}
+            style={{ borderRadius: "var(--r-ctl)" }}
           />
           {query ? (
             <button
@@ -238,7 +238,7 @@ export function SectionPalette({
                 inputRef.current?.focus();
               }}
               aria-label="Очистить поиск"
-              className="absolute right-1.5 top-1/2 inline-flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-[2px] text-muted transition-colors hover:bg-canvas hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy"
+              className="absolute right-1.5 top-1/2 inline-flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-ctl text-muted transition-colors hover:bg-canvas hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy"
             >
               <X size={14} aria-hidden />
             </button>
@@ -286,7 +286,7 @@ export function SectionPalette({
                     tabIndex={-1}
                     onMouseEnter={() => setActive(index)}
                     onClick={() => choose(row)}
-                    className={`flex h-10 w-full items-center gap-2.5 rounded-[2px] px-2 text-left text-[13px] transition-colors duration-100 ${isActive ? "bg-subtle text-ink" : "text-ink hover:bg-subtle"}`}
+                    className={`flex h-10 w-full items-center gap-2.5 rounded-ctl px-2 text-left text-[13px] transition-colors duration-100 ${isActive ? "bg-subtle text-ink" : "text-ink hover:bg-subtle"}`}
                   >
                     <span className="shrink-0 text-muted">
                       <NavIcon name={row.module} size={16} />
@@ -330,7 +330,7 @@ export function SectionPalette({
                       tabIndex={-1}
                       onMouseEnter={() => setActive(index)}
                       onClick={() => choose({ kind: "section", rowId, item })}
-                      className={`flex h-10 w-full items-center gap-2.5 rounded-[2px] px-2 text-left text-[13px] transition-colors duration-100 ${isActive ? "bg-subtle text-ink" : "text-ink hover:bg-subtle"}`}
+                      className={`flex h-10 w-full items-center gap-2.5 rounded-ctl px-2 text-left text-[13px] transition-colors duration-100 ${isActive ? "bg-subtle text-ink" : "text-ink hover:bg-subtle"}`}
                     >
                       <span className={isCurrent ? "text-accent-ink" : "text-muted"}>
                         <NavIcon name={item.key} size={16} />

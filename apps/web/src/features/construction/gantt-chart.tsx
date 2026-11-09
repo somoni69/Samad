@@ -243,7 +243,7 @@ export function GanttChart({
 
   return (
     <section className="w-full" aria-label="Диаграмма Ганта">
-      <div className="overflow-hidden border border-line bg-surface" style={{ borderRadius: 2 }}>
+      <div className="overflow-hidden border border-line bg-surface" style={{ borderRadius: "var(--r-ctl)" }}>
         <div className="flex flex-wrap items-center justify-between gap-x-5 gap-y-2 border-b border-line px-3 py-2">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] text-secondary">
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="shrink-0 text-muted" aria-hidden="true">
@@ -258,7 +258,7 @@ export function GanttChart({
           </div>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[11px] text-secondary">
             <span className="inline-flex items-center gap-1.5">
-              <span className="h-2.5 w-5 rounded-[2px] border border-line" style={{ background: PLAN_FILL }} aria-hidden="true" />
+              <span className="h-2.5 w-5 rounded-ctl border border-line" style={{ background: PLAN_FILL }} aria-hidden="true" />
               План
             </span>
             <span className="inline-flex items-center gap-1.5">
@@ -395,7 +395,7 @@ export function GanttChart({
                       ) : null}
                       <div className="absolute inset-0 z-[2]" style={{ transform: `translateX(${dragging}px)`, touchAction: onMove ? "none" : undefined }}>
                         <span
-                          className="absolute rounded-[2px] border"
+                          className="absolute rounded-ctl border"
                           style={{
                             left: `${row.leftPct}%`,
                             width: `${row.widthPct}%`,
@@ -408,7 +408,7 @@ export function GanttChart({
                         />
                         {progressWidth > 0 ? (
                           <span
-                            className="absolute rounded-[2px]"
+                            className="absolute rounded-ctl"
                             style={{ left: `${row.leftPct}%`, width: `${progressWidth}%`, top: 10, height: 15, background: status.color }}
                             aria-hidden="true"
                           />

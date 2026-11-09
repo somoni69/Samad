@@ -342,7 +342,7 @@ export default function RequisitionsPage() {
             </div>
           </div>
           {panelError ? (
-            <p className="mt-2 border border-bad bg-bad-bg px-2 py-1.5 text-[13px] text-bad-ink" style={{ borderRadius: 2 }} role="alert">
+            <p className="mt-2 border border-bad bg-bad-bg px-2 py-1.5 text-[13px] text-bad-ink" style={{ borderRadius: "var(--r-ctl)" }} role="alert">
               {panelError}
             </p>
           ) : null}

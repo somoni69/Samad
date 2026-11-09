@@ -1157,7 +1157,7 @@ function Complex({
                       interactive={false}
                       text={`Блок ${block.letter} · ${floor} эт. · своб. ${freeCount}`}
                       className="num pointer-events-none whitespace-nowrap border border-strong bg-surface px-2 py-0.5 text-[11px] font-medium text-ink shadow-sm"
-                      style={{ borderRadius: 2 }}
+                      style={{ borderRadius: "var(--r-ctl)" }}
                     />
                   ) : null}
                 </group>
@@ -1171,7 +1171,7 @@ function Complex({
                 text={`Блок ${block.letter} · своб. ${freeIn(block.id)}`}
                 onClick={() => onSelect(block.id)}
                 className={`num whitespace-nowrap border px-2.5 py-1 text-[12px] font-medium transition-colors ${isSelected ? "border-ink bg-ink text-canvas" : "border-strong bg-surface text-ink hover:border-ink"}`}
-                style={{ borderRadius: 2 }}
+                style={{ borderRadius: "var(--r-ctl)" }}
               />
             ) : null}
           </group>
@@ -1207,7 +1207,7 @@ function Complex({
                 interactive={false}
                 text={`Коммерция · свободно ${shopFree(block.id)}`}
                 className="num pointer-events-none whitespace-nowrap border border-strong bg-surface px-2 py-0.5 text-[11px] font-medium text-ink shadow-sm"
-                style={{ borderRadius: 2 }}
+                style={{ borderRadius: "var(--r-ctl)" }}
               />
             ) : null}
           </group>
@@ -1293,13 +1293,13 @@ function ShopPlan({ unit }: { unit: Unit }) {
 function ShopPlanPreview({ unit }: { unit: Unit | null }) {
   if (!unit) {
     return (
-      <div className="mt-2 border border-line bg-canvas px-2 py-4 text-center text-[11px] text-muted" style={{ borderRadius: 2 }}>
+      <div className="mt-2 border border-line bg-canvas px-2 py-4 text-center text-[11px] text-muted" style={{ borderRadius: "var(--r-ctl)" }}>
         Наведите на помещение — покажем его схему
       </div>
     );
   }
   return (
-    <div className="mt-2 border border-line bg-canvas p-1.5" style={{ borderRadius: 2 }}>
+    <div className="mt-2 border border-line bg-canvas p-1.5" style={{ borderRadius: "var(--r-ctl)" }}>
       <ShopPlan unit={unit} />
       <div className="mt-1 text-[11px] text-secondary">Схема {unit.unitNumber} · витрина · 1 этаж · пропорции по площади</div>
     </div>
@@ -1313,16 +1313,16 @@ function PlanPreview({ unit }: { unit: Unit | null }) {
   const src = file ? `/twin-private/plans/${file}` : null;
   if (!unit || !src || failed[src]) {
     return (
-      <div className="mt-2 border border-line bg-canvas px-2 py-3 text-center text-[11px] text-muted" style={{ borderRadius: 2 }}>
+      <div className="mt-2 border border-line bg-canvas px-2 py-3 text-center text-[11px] text-muted" style={{ borderRadius: "var(--r-ctl)" }}>
         Наведите на квартиру — покажем архитектурный чертёж и экспликацию
       </div>
     );
   }
   const total = unitTotal(unit);
   return (
-    <div className="mt-2 border border-line bg-canvas p-1.5" style={{ borderRadius: 2 }}>
+    <div className="mt-2 border border-line bg-canvas p-1.5" style={{ borderRadius: "var(--r-ctl)" }}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={src} alt={`Чертёж кв. ${unit.unitNumber}`} className="max-h-44 w-full bg-white object-contain" style={{ borderRadius: 2 }} onError={() => setFailed((list) => ({ ...list, [src]: true }))} />
+      <img src={src} alt={`Чертёж кв. ${unit.unitNumber}`} className="max-h-44 w-full bg-white object-contain" style={{ borderRadius: "var(--r-ctl)" }} onError={() => setFailed((list) => ({ ...list, [src]: true }))} />
       <div className="mt-1.5 flex items-center justify-between text-[11px]">
         <span className="text-secondary">
           кв. <span className="num font-medium text-ink">{unit.unitNumber}</span> · <span className="num">{unit.rooms}К</span> · <span className="num">{formatArea(unit.areaSqm)}</span>
@@ -1663,7 +1663,7 @@ function FlatPlan({
         onEnter={() => onHover(unit.id)}
         onLeave={() => onHover(null)}
         className="num whitespace-nowrap border px-1.5 py-0.5 text-[11px] font-medium shadow-sm transition-colors"
-        style={{ borderRadius: 2, borderColor: TINT[unit.status], background: hovered ? TINT[unit.status] : "var(--c-paper-2)", color: hovered ? "#ffffff" : "var(--c-ink)" }}
+        style={{ borderRadius: "var(--r-ctl)", borderColor: TINT[unit.status], background: hovered ? TINT[unit.status] : "var(--c-paper-2)", color: hovered ? "#ffffff" : "var(--c-ink)" }}
       />
     </group>
   );
@@ -1782,7 +1782,7 @@ function FloorExplorer({
         interactive={false}
         text="ЮГ · УЛ. КАХХОРОВА (СОЛНЕЧНАЯ СТОРОНА)"
         className="num pointer-events-none whitespace-nowrap border border-strong bg-surface px-2 py-0.5 text-[10px] font-medium tracking-wider text-secondary shadow-sm"
-        style={{ borderRadius: 2 }}
+        style={{ borderRadius: "var(--r-ctl)" }}
       />
       <TwinHtml
         kind="span"
@@ -1791,7 +1791,7 @@ function FloorExplorer({
         interactive={false}
         text="СЕВЕР · ДВОР И НАБЕРЕЖНАЯ КАНАЛА"
         className="num pointer-events-none whitespace-nowrap border border-strong bg-surface px-2 py-0.5 text-[10px] font-medium tracking-wider text-secondary shadow-sm"
-        style={{ borderRadius: 2 }}
+        style={{ borderRadius: "var(--r-ctl)" }}
       />
       {/* коридор этажа (плитка) по обе стороны от ядра */}
       {[-1, 1].map((dir) => (
@@ -1826,7 +1826,7 @@ function FloorExplorer({
               <boxGeometry args={[2.2, wallH, 8.6]} />
             </mesh>
           )}
-          <TwinHtml kind="span" position={[side * 4.7, 1.5, 0]} z={30} interactive={false} text={`Подъезд ${side === -1 ? 1 : 2}`} className="pointer-events-none whitespace-nowrap border border-line bg-surface px-1.5 py-0.5 text-[11px] font-medium text-secondary shadow-sm" style={{ borderRadius: 2 }} />
+          <TwinHtml kind="span" position={[side * 4.7, 1.5, 0]} z={30} interactive={false} text={`Подъезд ${side === -1 ? 1 : 2}`} className="pointer-events-none whitespace-nowrap border border-line bg-surface px-1.5 py-0.5 text-[11px] font-medium text-secondary shadow-sm" style={{ borderRadius: "var(--r-ctl)" }} />
         </group>
       ))}
       {/* лифт с дверным проёмом */}
@@ -1837,7 +1837,7 @@ function FloorExplorer({
         <boxGeometry args={[1.3, 1.0, 0.04]} />
       </mesh>
       {cells.length === 0 ? (
-        <TwinHtml kind="span" position={[0, 2.2, 0]} z={30} interactive={false} text="Квартиры этого этажа не загружены" className="pointer-events-none whitespace-nowrap border border-line bg-surface px-2 py-1 text-[12px] text-secondary" style={{ borderRadius: 2 }} />
+        <TwinHtml kind="span" position={[0, 2.2, 0]} z={30} interactive={false} text="Квартиры этого этажа не загружены" className="pointer-events-none whitespace-nowrap border border-line bg-surface px-2 py-1 text-[12px] text-secondary" style={{ borderRadius: "var(--r-ctl)" }} />
       ) : null}
       {cells.map((cell) => (
         <FlatPlan
@@ -2768,7 +2768,7 @@ export default function Twin3D() {
     <div className="space-y-3">
       {/* KPI Ledger Strip (Samad v2 «Проект») */}
       {hasData ? (
-        <div className="grid grid-cols-2 gap-px overflow-hidden border border-line bg-line sm:grid-cols-5" style={{ borderRadius: 2 }}>
+        <div className="grid grid-cols-2 gap-px overflow-hidden border border-line bg-line sm:grid-cols-5" style={{ borderRadius: "var(--r-ctl)" }}>
           <div className="bg-surface px-3.5 py-2.5">
             <div className="text-[11px] font-medium text-secondary">Квартир в 6 блоках</div>
             <div className="mt-1 flex items-baseline gap-2">
@@ -2819,10 +2819,10 @@ export default function Twin3D() {
       ) : null}
 
       {/* Top Architectural Workbench Bar: Blocks + Filters + Camera Viewpoints + Insolation */}
-      <div className="grid gap-2 border border-line bg-surface p-2.5" style={{ borderRadius: 2 }}>
+      <div className="grid gap-2 border border-line bg-surface p-2.5" style={{ borderRadius: "var(--r-ctl)" }}>
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-2">
           <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Быстрый выбор блока">
-            <button type="button" className={chip(!selected)} style={{ borderRadius: 2 }} onClick={reset}>
+            <button type="button" className={chip(!selected)} style={{ borderRadius: "var(--r-ctl)" }} onClick={reset}>
               Весь комплекс
             </button>
             {blocks.map((block) => {
@@ -2832,7 +2832,7 @@ export default function Twin3D() {
                   key={block.id}
                   type="button"
                   className={chip(active)}
-                  style={{ borderRadius: 2 }}
+                  style={{ borderRadius: "var(--r-ctl)" }}
                   onClick={() => selectBlock(block.id)}
                 >
                   <span>Блок {block.letter}</span>
@@ -2855,7 +2855,7 @@ export default function Twin3D() {
                   key={val || "all"}
                   type="button"
                   className={chip(roomsFilter === val)}
-                  style={{ borderRadius: 2 }}
+                  style={{ borderRadius: "var(--r-ctl)" }}
                   onClick={() => setRoomsFilter(val)}
                 >
                   {label}
@@ -2864,7 +2864,7 @@ export default function Twin3D() {
             </div>
             <div className="flex items-center gap-1" role="group" aria-label="Фильтр по статусу">
               <span className="ml-1 mr-0.5 text-[12px] text-secondary">Статус:</span>
-              <button type="button" className={chip(statusFilter === "")} style={{ borderRadius: 2 }} onClick={() => setStatusFilter("")}>
+              <button type="button" className={chip(statusFilter === "")} style={{ borderRadius: "var(--r-ctl)" }} onClick={() => setStatusFilter("")}>
                 Все
               </button>
               {RANK.map((st) => (
@@ -2872,7 +2872,7 @@ export default function Twin3D() {
                   key={st}
                   type="button"
                   className={chip(statusFilter === st)}
-                  style={{ borderRadius: 2 }}
+                  style={{ borderRadius: "var(--r-ctl)" }}
                   onClick={() => setStatusFilter(statusFilter === st ? "" : st)}
                 >
                   <span className="mr-1.5 inline-block h-2 w-2" style={{ background: TINT[st], borderRadius: 1 }} aria-hidden />
@@ -2892,14 +2892,14 @@ export default function Twin3D() {
                   key={vp.key}
                   type="button"
                   className={chip(!selected && viewpoint === vp.key)}
-                  style={{ borderRadius: 2 }}
+                  style={{ borderRadius: "var(--r-ctl)" }}
                   onClick={() => pickViewpoint(vp.key)}
                 >
                   {vp.label}
                 </button>
               ))}
             </div>
-            <button type="button" className={chip(tour)} style={{ borderRadius: 2 }} aria-pressed={tour} onClick={toggleTour}>
+            <button type="button" className={chip(tour)} style={{ borderRadius: "var(--r-ctl)" }} aria-pressed={tour} onClick={toggleTour}>
               Облёт 360°
             </button>
           </div>
@@ -2907,12 +2907,12 @@ export default function Twin3D() {
           <div className="flex flex-wrap items-center gap-2">
             <div className="flex items-center gap-1" role="group" aria-label="Время суток">
               {(["day", "evening", "night"] as const).map((item) => (
-                <button key={item} type="button" className={chip(time === item)} style={{ borderRadius: 2 }} aria-pressed={time === item} onClick={() => pickTime(item)}>
+                <button key={item} type="button" className={chip(time === item)} style={{ borderRadius: "var(--r-ctl)" }} aria-pressed={time === item} onClick={() => pickTime(item)}>
                   {item === "day" ? "День" : item === "evening" ? "Вечер" : "Ночь"}
                 </button>
               ))}
             </div>
-            <label className="flex h-8 items-center gap-2 border border-field bg-canvas px-2.5" style={{ borderRadius: 2 }} title="Инсоляция: движение солнца с востока (06:00) через юг (13:00) на запад (19:30)">
+            <label className="flex h-8 items-center gap-2 border border-field bg-canvas px-2.5" style={{ borderRadius: "var(--r-ctl)" }} title="Инсоляция: движение солнца с востока (06:00) через юг (13:00) на запад (19:30)">
               <span className="text-[11px] text-secondary">Инсоляция:</span>
               <input
                 type="range"
@@ -2928,7 +2928,7 @@ export default function Twin3D() {
             </label>
             <div className="flex items-center gap-1" role="group" aria-label="Погода">
               {(["clear", "rain", "snow"] as const).map((item) => (
-                <button key={item} type="button" className={chip(weather === item)} style={{ borderRadius: 2 }} aria-pressed={weather === item} onClick={() => setWeather(item)}>
+                <button key={item} type="button" className={chip(weather === item)} style={{ borderRadius: "var(--r-ctl)" }} aria-pressed={weather === item} onClick={() => setWeather(item)}>
                   {item === "clear" ? "Ясно" : item === "rain" ? "Дождь" : "Снег"}
                 </button>
               ))}
@@ -2940,7 +2940,7 @@ export default function Twin3D() {
             <div className="flex items-center gap-1" role="group" aria-label="Качество">
               <span className="text-secondary">Графика:</span>
               {(["high", "medium", "low"] as const).map((item) => (
-                <button key={item} type="button" className={chip(quality === item)} style={{ borderRadius: 2 }} aria-pressed={quality === item} onClick={() => setQuality(item)}>
+                <button key={item} type="button" className={chip(quality === item)} style={{ borderRadius: "var(--r-ctl)" }} aria-pressed={quality === item} onClick={() => setQuality(item)}>
                   {item === "high" ? "Выс." : item === "medium" ? "Сред." : "Баз."}
                 </button>
               ))}
@@ -2950,10 +2950,10 @@ export default function Twin3D() {
       </div>
 
       {/* Main 3D Viewport + Grounded Architectural Inspector */}
-      <div className="relative overflow-hidden border border-strong bg-canvas" style={{ borderRadius: 2, height: "min(76vh, 780px)", minHeight: 480 }}>
+      <div className="relative overflow-hidden border border-strong bg-canvas" style={{ borderRadius: "var(--r-ctl)", height: "min(76vh, 780px)", minHeight: 480 }}>
         {/* Top-left Architectural Compass & Insolation HUD */}
-        <div className="pointer-events-none absolute left-2.5 top-2.5 z-20 flex items-center gap-2.5 border border-strong bg-surface px-2.5 py-1.5 text-[11px] shadow-[var(--shadow-popover)]" style={{ borderRadius: 2 }}>
-          <div className="relative flex h-7 w-7 items-center justify-center border border-line bg-canvas font-mono text-[9px] font-semibold text-ink" style={{ borderRadius: 2 }} aria-hidden>
+        <div className="pointer-events-none absolute left-2.5 top-2.5 z-20 flex items-center gap-2.5 border border-strong bg-surface px-2.5 py-1.5 text-[11px] shadow-[var(--shadow-popover)]" style={{ borderRadius: "var(--r-ctl)" }}>
+          <div className="relative flex h-7 w-7 items-center justify-center border border-line bg-canvas font-mono text-[9px] font-semibold text-ink" style={{ borderRadius: "var(--r-ctl)" }} aria-hidden>
             <span className="absolute top-0 text-[8px] text-secondary">С</span>
             <span className="absolute bottom-0 text-[8px] font-bold text-ink">Ю</span>
             <span className="absolute left-0.5 text-[8px] text-muted">З</span>
@@ -2969,7 +2969,7 @@ export default function Twin3D() {
         </div>
 
         {!hasData ? (
-          <div className="absolute bottom-12 right-3 z-30 max-w-[min(340px,calc(100%-24px))] border border-strong bg-surface p-3 text-[12px] text-secondary shadow-[var(--shadow-popover)]" style={{ borderRadius: 2 }} role="status">
+          <div className="absolute bottom-12 right-3 z-30 max-w-[min(340px,calc(100%-24px))] border border-strong bg-surface p-3 text-[12px] text-secondary shadow-[var(--shadow-popover)]" style={{ borderRadius: "var(--r-ctl)" }} role="status">
             {otherScope ? (
               <>
                 <div className="text-ink">В меню выбран другой ЖК — показана архитектурная модель без статусов квартир.</div>
@@ -3034,7 +3034,7 @@ export default function Twin3D() {
                 { at: [0, 10.5, 52] as const, text: "Торговый подиум · Маркази Савдо" },
                 { at: [0, 4, -132] as const, text: "Набережная и канал" },
               ].map((poi) => (
-                <TwinHtml key={poi.text} kind="span" position={poi.at} z={10} interactive={false} text={poi.text} className="pointer-events-none whitespace-nowrap border border-line bg-surface px-2 py-0.5 text-[11px] text-secondary shadow-sm" style={{ borderRadius: 2 }} />
+                <TwinHtml key={poi.text} kind="span" position={poi.at} z={10} interactive={false} text={poi.text} className="pointer-events-none whitespace-nowrap border border-line bg-surface px-2 py-0.5 text-[11px] text-secondary shadow-sm" style={{ borderRadius: "var(--r-ctl)" }} />
               ))}
             </>
           ) : null}
@@ -3049,7 +3049,7 @@ export default function Twin3D() {
         {unitId ? <div className="absolute inset-0 z-40 bg-scrim" aria-hidden /> : null}
 
         {/* Bottom-left Legend & Telemetry Strip */}
-        <div className="absolute bottom-2.5 left-2.5 z-30 flex max-w-[calc(100%-20px)] flex-wrap items-center gap-x-3.5 gap-y-1 border border-strong bg-surface px-3 py-1.5 text-[11px] text-secondary shadow-[var(--shadow-popover)]" style={{ borderRadius: 2 }} aria-label="Легенда">
+        <div className="absolute bottom-2.5 left-2.5 z-30 flex max-w-[calc(100%-20px)] flex-wrap items-center gap-x-3.5 gap-y-1 border border-strong bg-surface px-3 py-1.5 text-[11px] text-secondary shadow-[var(--shadow-popover)]" style={{ borderRadius: "var(--r-ctl)" }} aria-label="Легенда">
           {RANK.map((item) => (
             <span key={item} className="inline-flex items-center gap-1.5">
               <span className="inline-block h-2.5 w-2.5" style={{ background: TINT[item], borderRadius: 1 }} aria-hidden />
@@ -3073,7 +3073,7 @@ export default function Twin3D() {
 
         {/* Right Inspector Panel: Commercial / Floor Plan / Block Floor Matrix */}
         {shopView && shopBlock ? (
-          <aside className="absolute right-2.5 top-2.5 z-30 flex max-h-[calc(100%-20px)] w-[min(320px,calc(100%-20px))] flex-col overflow-y-auto border border-strong bg-surface p-3 text-[12px] shadow-[var(--shadow-popover)]" style={{ borderRadius: 2 }} aria-label="Коммерческие помещения">
+          <aside className="absolute right-2.5 top-2.5 z-30 flex max-h-[calc(100%-20px)] w-[min(320px,calc(100%-20px))] flex-col overflow-y-auto border border-strong bg-surface p-3 text-[12px] shadow-[var(--shadow-popover)]" style={{ borderRadius: "var(--r-ctl)" }} aria-label="Коммерческие помещения">
             <div className="flex items-center justify-between gap-2 border-b border-line pb-2">
               <div>
                 <div className="font-display text-[15px] font-normal tracking-[-0.02em] text-ink">{shopBlock.name} · Коммерция</div>
@@ -3082,7 +3082,7 @@ export default function Twin3D() {
               <button
                 type="button"
                 className={chip(false)}
-                style={{ borderRadius: 2 }}
+                style={{ borderRadius: "var(--r-ctl)" }}
                 onClick={() => {
                   setShopView(null);
                   selectBlock(shopView);
@@ -3116,7 +3116,7 @@ export default function Twin3D() {
                     onPointerLeave={() => setHoverShop(null)}
                     className="flex items-center justify-between border px-2.5 py-2 text-left transition-colors hover:border-ink"
                     style={{
-                      borderRadius: 2,
+                      borderRadius: "var(--r-ctl)",
                       backgroundColor: paint.background,
                       backgroundImage: unit.status === "reserved" ? RESERVED_HATCH : undefined,
                       borderColor: paint.border,
@@ -3136,7 +3136,7 @@ export default function Twin3D() {
             </div>
           </aside>
         ) : floorView && floorBlock ? (
-          <aside className="absolute right-2.5 top-2.5 z-30 flex max-h-[calc(100%-20px)] w-[min(344px,calc(100%-20px))] flex-col overflow-y-auto border border-strong bg-surface p-3 text-[12px] shadow-[var(--shadow-popover)]" style={{ borderRadius: 2 }} aria-label="План этажа">
+          <aside className="absolute right-2.5 top-2.5 z-30 flex max-h-[calc(100%-20px)] w-[min(344px,calc(100%-20px))] flex-col overflow-y-auto border border-strong bg-surface p-3 text-[12px] shadow-[var(--shadow-popover)]" style={{ borderRadius: "var(--r-ctl)" }} aria-label="План этажа">
             <div className="flex items-center justify-between gap-2 border-b border-line pb-2">
               <div>
                 <div className="font-display text-[15px] font-normal tracking-[-0.02em] text-ink">
@@ -3148,7 +3148,7 @@ export default function Twin3D() {
                 <button
                   type="button"
                   className={chip(false)}
-                  style={{ borderRadius: 2 }}
+                  style={{ borderRadius: "var(--r-ctl)" }}
                   disabled={floorView.floor <= 3}
                   onClick={() => openFloor(floorView.blockId, floorView.floor - 1)}
                   aria-label="Этаж ниже"
@@ -3159,7 +3159,7 @@ export default function Twin3D() {
                 <button
                   type="button"
                   className={chip(false)}
-                  style={{ borderRadius: 2 }}
+                  style={{ borderRadius: "var(--r-ctl)" }}
                   disabled={floorView.floor >= floorBlock.floors}
                   onClick={() => openFloor(floorView.blockId, floorView.floor + 1)}
                   aria-label="Этаж выше"
@@ -3170,7 +3170,7 @@ export default function Twin3D() {
                 <button
                   type="button"
                   className={chip(false)}
-                  style={{ borderRadius: 2 }}
+                  style={{ borderRadius: "var(--r-ctl)" }}
                   onClick={() => {
                     setFloorView(null);
                     selectBlock(floorView.blockId);
@@ -3194,7 +3194,7 @@ export default function Twin3D() {
                     className={`num h-7 min-w-7 border px-1.5 text-[11px] font-medium transition-colors ${
                       active ? "border-ink bg-ink text-canvas" : "border-line bg-canvas text-ink hover:border-field"
                     }`}
-                    style={{ borderRadius: 2 }}
+                    style={{ borderRadius: "var(--r-ctl)" }}
                   >
                     {fl}
                   </button>
@@ -3239,7 +3239,7 @@ export default function Twin3D() {
                           onPointerLeave={() => setHoverUnit(null)}
                           className={`border px-2 py-1.5 text-left transition-opacity hover:border-ink ${fit ? "" : "opacity-40"}`}
                           style={{
-                            borderRadius: 2,
+                            borderRadius: "var(--r-ctl)",
                             backgroundColor: paint.background,
                             backgroundImage: unit.status === "reserved" ? RESERVED_HATCH : undefined,
                             borderColor: hoverUnit === unit.id ? "var(--c-ink)" : paint.border,
@@ -3264,7 +3264,7 @@ export default function Twin3D() {
             })}
           </aside>
         ) : selectedBlock ? (
-          <aside className="absolute right-2.5 top-2.5 z-30 flex max-h-[calc(100%-20px)] w-[min(320px,calc(100%-20px))] flex-col overflow-y-auto border border-strong bg-surface p-3 text-[12px] shadow-[var(--shadow-popover)]" style={{ borderRadius: 2 }} aria-label="Выбранный блок">
+          <aside className="absolute right-2.5 top-2.5 z-30 flex max-h-[calc(100%-20px)] w-[min(320px,calc(100%-20px))] flex-col overflow-y-auto border border-strong bg-surface p-3 text-[12px] shadow-[var(--shadow-popover)]" style={{ borderRadius: "var(--r-ctl)" }} aria-label="Выбранный блок">
             <div className="flex items-start justify-between gap-2 border-b border-line pb-2">
               <div>
                 <div className="font-display text-[16px] font-normal tracking-[-0.02em] text-ink">{selectedBlock.name}</div>
@@ -3272,17 +3272,17 @@ export default function Twin3D() {
                   {selectedBlock.floors} этажей · 2 подъезда · свободно {freeIn(selectedBlock.id)} из {totalIn(selectedBlock.id)}
                 </div>
               </div>
-              <button type="button" className={chip(false)} style={{ borderRadius: 2 }} onClick={reset}>
+              <button type="button" className={chip(false)} style={{ borderRadius: "var(--r-ctl)" }} onClick={reset}>
                 Закрыть
               </button>
             </div>
 
-            <div className="mt-2 flex items-center justify-between border border-line bg-canvas px-2.5 py-2" style={{ borderRadius: 2 }}>
+            <div className="mt-2 flex items-center justify-between border border-line bg-canvas px-2.5 py-2" style={{ borderRadius: "var(--r-ctl)" }}>
               <div>
                 <div className="text-[12px] font-medium text-ink">Торговый подиум · 1 этаж</div>
                 <div className="num text-[11px] text-secondary">Свободно витрин: {shopFree(selectedBlock.id)}</div>
               </div>
-              <button type="button" className={chip(false)} style={{ borderRadius: 2 }} onClick={() => openShop(selectedBlock.id)}>
+              <button type="button" className={chip(false)} style={{ borderRadius: "var(--r-ctl)" }} onClick={() => openShop(selectedBlock.id)}>
                 Открыть
               </button>
             </div>
@@ -3302,7 +3302,7 @@ export default function Twin3D() {
                     type="button"
                     onClick={() => openFloor(selectedBlock.id, floor)}
                     className="flex h-8 items-center justify-between border border-line bg-canvas px-2.5 text-left transition-colors hover:border-ink hover:bg-subtle"
-                    style={{ borderRadius: 2 }}
+                    style={{ borderRadius: "var(--r-ctl)" }}
                   >
                     <span className="num text-[12px] font-medium text-ink">{floor} этаж</span>
                     <span className="flex items-center gap-2">

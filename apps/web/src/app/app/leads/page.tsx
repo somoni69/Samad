@@ -171,7 +171,7 @@ export default function LeadsPage() {
                         aria-label={`Развернуть колонку ${STAGE_LABEL[stage]}`}
                         title="Развернуть"
                         className="flex min-h-40 flex-col items-center gap-2 border border-line bg-surface py-2 text-[13px] text-ink hover:bg-canvas"
-                        style={{ borderRadius: 2, borderTop: `2px solid ${STAGE_MARK[stage]}` }}
+                        style={{ borderRadius: "var(--r-ctl)", borderTop: `2px solid ${STAGE_MARK[stage]}` }}
                       >
                         <span className="num text-secondary">{items.length}</span>
                         <span className="font-medium" style={{ writingMode: "vertical-rl" }}>
@@ -209,7 +209,7 @@ export default function LeadsPage() {
                             aria-label={`Добавить лид в этап ${STAGE_LABEL[stage]}`}
                             title="Добавить лид"
                             className="grid h-11 w-11 place-items-center border border-line text-[15px] md:h-7 md:w-7 leading-none text-navy hover:bg-canvas"
-                            style={{ borderRadius: 2 }}
+                            style={{ borderRadius: "var(--r-ctl)" }}
                             onClick={() => {
                               setPresetStage(stage);
                               setOpen(true);
@@ -224,7 +224,7 @@ export default function LeadsPage() {
                             aria-label={`Свернуть колонку ${STAGE_LABEL[stage]}`}
                             title="Свернуть"
                             className="grid h-11 w-11 place-items-center border border-line text-[13px] md:h-7 md:w-7 leading-none text-secondary hover:bg-canvas"
-                            style={{ borderRadius: 2 }}
+                            style={{ borderRadius: "var(--r-ctl)" }}
                             onClick={() => toggleStage(stage)}
                           >
                             ‹
@@ -365,15 +365,21 @@ function LeadCard({
       <div className="mt-2 truncate text-[13px] font-medium leading-5 text-ink" title={lead.clientName}>
         {lead.clientName}
       </div>
-      <div className="mt-2 flex items-center gap-1.5 text-[12px] text-secondary">
+      <div className="mt-1.5 flex items-center gap-1.5 text-[12px] leading-4 text-secondary">
         <Building2 size={12} className="shrink-0 text-muted" aria-hidden />
-        <span className="min-w-0 truncate">
+        <span className="min-w-0 truncate" title={`${lead.roomsLabel} · ${projectName}`}>
           {lead.roomsLabel} · {projectName}
         </span>
+      </div>
+      <div className="mt-1 flex min-h-[22px] items-center gap-1.5 text-[12px] leading-4 text-secondary">
+        <User size={12} className="shrink-0 text-muted" aria-hidden />
+        <span className="min-w-0 truncate" title={managerName}>
+          {managerName}
+        </span>
         {lead.nextFollowupAt ? (
-          <span className="task-chip num ml-auto shrink-0" data-tone={followupDue ? "overdue" : "date"}>
+          <span className="task-chip num ml-auto shrink-0" data-tone={followupDue ? "overdue" : "date"} title={formatDate(lead.nextFollowupAt)}>
             <CalendarDays size={11} aria-hidden />
-            {formatDate(lead.nextFollowupAt)}
+            {formatDate(lead.nextFollowupAt).slice(0, 5)}
           </span>
         ) : null}
       </div>
@@ -382,9 +388,8 @@ function LeadCard({
           <Phone size={11} aria-hidden />
           {lead.phone}
         </a>
-        <a href={whatsappHref(lead.phone)} target="_blank" rel="noreferrer" className="task-chip" data-tone="link">
-          <MessageCircle size={11} aria-hidden />
-          WhatsApp
+        <a href={whatsappHref(lead.phone)} target="_blank" rel="noreferrer" className="task-chip" data-tone="link" aria-label="WhatsApp" title="WhatsApp">
+          <MessageCircle size={12} aria-hidden />
         </a>
       </div>
       {note ? (
@@ -392,21 +397,15 @@ function LeadCard({
           {note}
         </div>
       ) : null}
-      <div className="mt-2.5 flex items-center justify-between gap-1.5 border-t border-line pt-2">
-        <span className="flex min-w-0 items-center gap-1.5 text-[12px] text-secondary">
-          <User size={12} className="shrink-0 text-muted" aria-hidden />
-          <span className="truncate" title={managerName}>
-            {managerName}
-          </span>
-        </span>
-        <div className="flex shrink-0 items-center gap-1">
+      <div className="mt-2.5 flex items-center justify-end gap-1.5 border-t border-line pt-2">
+        <div className="flex min-w-0 flex-1 items-center gap-1">
           {canEdit ? (
             confirmDelete ? (
               <>
                 <button
                   type="button"
                   className="h-6 border border-bad bg-bad-bg px-1.5 text-[11px] font-medium text-bad-ink"
-                  style={{ borderRadius: 2 }}
+                  style={{ borderRadius: "var(--r-ctl)" }}
                   onClick={() => {
                     setConfirmDelete(false);
                     onDelete();
@@ -417,7 +416,7 @@ function LeadCard({
                 <button
                   type="button"
                   className="h-6 border border-line px-1.5 text-[11px] text-secondary hover:bg-canvas"
-                  style={{ borderRadius: 2 }}
+                  style={{ borderRadius: "var(--r-ctl)" }}
                   onClick={() => setConfirmDelete(false)}
                 >
                   Нет
@@ -429,8 +428,8 @@ function LeadCard({
                   type="button"
                   aria-label="Редактировать лид"
                   title="Редактировать"
-                  className="grid h-6 w-6 place-items-center border border-line text-secondary hover:bg-canvas hover:text-ink"
-                  style={{ borderRadius: 2 }}
+                  className="grid h-7 w-7 shrink-0 place-items-center text-secondary hover:bg-subtle hover:text-ink"
+                  style={{ borderRadius: "var(--r-ctl)" }}
                   onClick={onEdit}
                 >
                   <Pencil size={12} aria-hidden />
@@ -439,8 +438,8 @@ function LeadCard({
                   type="button"
                   aria-label="Удалить лид"
                   title="Удалить"
-                  className="grid h-6 w-6 place-items-center border border-line text-secondary hover:border-bad hover:bg-bad-bg hover:text-bad-ink"
-                  style={{ borderRadius: 2 }}
+                  className="grid h-7 w-7 shrink-0 place-items-center text-secondary hover:bg-bad-bg hover:text-bad-ink"
+                  style={{ borderRadius: "var(--r-ctl)" }}
                   onClick={() => setConfirmDelete(true)}
                 >
                   <Trash2 size={12} aria-hidden />
@@ -448,14 +447,14 @@ function LeadCard({
               </>
             )
           ) : null}
-          <div className="w-[96px]">
+          <div className="ml-auto min-w-0 flex-1">
             <Select
               size="sm"
               aria-label="Перевести лид"
               value={lead.stage}
               disabled={!canEdit}
               onChange={(event) => onMove(event.target.value as LeadStage)}
-              className="h-6 w-full text-[11px]"
+              className="h-7 w-full text-[12px]"
             >
               {LEAD_STAGES.map((stage) => (
                 <option key={stage} value={stage}>
@@ -692,7 +691,7 @@ function LeadModal({
             ))}
         </SelectField>
         {error ? (
-          <p className="col-span-2 border border-bad bg-bad-bg px-2 py-1.5 text-[13px] text-bad-ink" style={{ borderRadius: 2 }} role="alert">
+          <p className="col-span-2 border border-bad bg-bad-bg px-2 py-1.5 text-[13px] text-bad-ink" style={{ borderRadius: "var(--r-ctl)" }} role="alert">
             {error}
           </p>
         ) : null}
@@ -740,7 +739,7 @@ function LeadModal({
                     type="button"
                     onClick={() => setNextFollowup(choice.value)}
                     className={`h-7 border px-2 text-[11px] ${nextFollowup === choice.value ? "border-navy bg-tint text-ink" : "border-line text-secondary hover:bg-canvas"}`}
-                    style={{ borderRadius: 2 }}
+                    style={{ borderRadius: "var(--r-ctl)" }}
                   >
                     {choice.label}
                   </button>
@@ -749,7 +748,7 @@ function LeadModal({
                   type="button"
                   onClick={() => setNextFollowup("")}
                   className={`h-7 border px-2 text-[11px] ${!nextFollowup ? "border-navy bg-tint text-ink" : "border-line text-secondary hover:bg-canvas"}`}
-                  style={{ borderRadius: 2 }}
+                  style={{ borderRadius: "var(--r-ctl)" }}
                 >
                   Без даты
                 </button>
@@ -765,7 +764,7 @@ function LeadModal({
               </Button>
             </div>
             {noteError ? (
-              <p className="border border-bad bg-bad-bg px-2 py-1.5 text-[12px] text-bad-ink" style={{ borderRadius: 2 }} role="alert">
+              <p className="border border-bad bg-bad-bg px-2 py-1.5 text-[12px] text-bad-ink" style={{ borderRadius: "var(--r-ctl)" }} role="alert">
                 {noteError}
               </p>
             ) : null}

@@ -17,7 +17,7 @@ export function Badge({ tone = "neutral", children }: { tone?: BadgeTone; childr
   return (
     <span
       className="inline-flex h-[22px] items-center whitespace-nowrap px-2 text-[12px] font-medium leading-none"
-      style={{ background: palette.background, color: palette.color, border: `1px solid ${palette.border}`, borderRadius: 2 }}
+      data-tone={tone} style={{ background: palette.background, color: palette.color, border: `1px solid var(--badge-line, ${palette.border})`, borderRadius: "var(--r-pill, 2px)" }}
     >
       {children}
     </span>

@@ -310,7 +310,7 @@ function StockModal({ open, stock, onClose }: { open: boolean; stock: Stock | nu
           Остаток можно поправить вручную или приходовать накладной. Удаление запрещено, пока на материал есть открытая заявка.
         </p>
         {error ? (
-          <p className="col-span-2 border border-bad bg-bad-bg px-2 py-1.5 text-[13px] text-bad-ink" style={{ borderRadius: 2 }} role="alert">
+          <p className="col-span-2 border border-bad bg-bad-bg px-2 py-1.5 text-[13px] text-bad-ink" style={{ borderRadius: "var(--r-ctl)" }} role="alert">
             {error}
           </p>
         ) : null}

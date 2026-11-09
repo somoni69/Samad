@@ -257,7 +257,7 @@ function RoleMatrix({ editable }: { editable: boolean }) {
             type="button"
             onClick={() => setRole(item)}
             className={`flex h-11 w-full items-center justify-between px-2.5 text-left text-[13px] transition-colors duration-100 md:h-9 ${role === item ? "bg-tint font-medium text-navy-hover" : "text-ink hover:bg-canvas"}`}
-            style={{ borderRadius: 2 }}
+            style={{ borderRadius: "var(--r-ctl)" }}
           >
             <span>{ROLE_LABEL[item]}</span>
             <span className="num text-[12px] text-secondary">{countFor(item)}</span>

@@ -3,7 +3,7 @@
 import { useMemo } from "react";
 import { formatArea, formatMoney, unitTotal, type Unit, type UnitStatus } from "@wedom/shared";
 import { STATUS_LABEL } from "@wedom/ui";
-import { AVAILABLE_MARKER, RESERVED_HATCH, UNIT_PAINT, unitRoomsLabel } from "@/features/sales/labels";
+import { RESERVED_HATCH, UNIT_PAINT, unitRoomsLabel } from "@/features/sales/labels";
 
 export function ChessGrid({
   units,
@@ -38,7 +38,7 @@ export function ChessGrid({
 
   if (!units.length) {
     return (
-      <p className="border border-line bg-surface px-3 py-8 text-center text-[13px] text-secondary" style={{ borderRadius: 2 }}>
+      <p className="border border-line bg-surface px-3 py-8 text-center text-[13px] text-secondary" style={{ borderRadius: "var(--r-cell)" }}>
         Нет помещений по фильтру
       </p>
     );
@@ -89,8 +89,7 @@ function ChessCell({ unit, present, onSelect }: { unit: Unit; present: boolean; 
         backgroundImage: unit.status === "reserved" ? RESERVED_HATCH : undefined,
         borderColor: paint.border,
         color: paint.color,
-        borderRadius: 2,
-        boxShadow: unit.status === "available" ? `inset 2px 0 0 ${AVAILABLE_MARKER}` : undefined,
+        borderRadius: "var(--r-cell)",
       }}
     >
       <span className="num text-[13px] font-medium leading-4">{unit.unitNumber}</span>
@@ -113,8 +112,7 @@ export function StatusLegend() {
               backgroundColor: UNIT_PAINT[status].background,
               backgroundImage: status === "reserved" ? RESERVED_HATCH : undefined,
               borderColor: UNIT_PAINT[status].border,
-              borderRadius: 2,
-              boxShadow: status === "available" ? `inset 2px 0 0 ${AVAILABLE_MARKER}` : undefined,
+              borderRadius: "var(--r-cell)",
             }}
             aria-hidden
           />

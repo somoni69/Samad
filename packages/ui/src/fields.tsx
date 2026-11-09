@@ -21,7 +21,7 @@ export function TextField({
       <input
         {...props}
         className={cn(control, "h-11 md:h-9", isDateLike(props.type) && "wedom-date num")}
-        style={{ borderRadius: 2 }}
+        style={{ borderRadius: "var(--r-ctl)" }}
       />
       {hint ? <span className="text-muted">{hint}</span> : null}
     </label>
@@ -40,7 +40,7 @@ export function TextArea({
   return (
     <label className={cn(fieldLabel, className)}>
       {label ? <span className="font-medium">{label}</span> : null}
-      <textarea {...props} className={cn(control, "min-h-20 resize-y py-2")} style={{ borderRadius: 2 }} />
+      <textarea {...props} className={cn(control, "min-h-20 resize-y py-2")} style={{ borderRadius: "var(--r-ctl)" }} />
     </label>
   );
 }
@@ -85,7 +85,7 @@ export function FileField({
           "peer-focus-visible:border-navy peer-focus-visible:shadow-[0_0_0_3px_var(--color-tint-line)]",
           "peer-disabled:pointer-events-none peer-disabled:bg-canvas peer-disabled:text-muted peer-disabled:opacity-60",
         )}
-        style={{ borderRadius: 2 }}
+        style={{ borderRadius: "var(--r-ctl)" }}
       >
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" className="shrink-0 text-muted">
           <path d="M21.44 11.05l-8.49 8.49a5 5 0 01-7.07-7.07l8.49-8.49a3.5 3.5 0 014.95 4.95l-8.1 8.1a2 2 0 01-2.83-2.83l7.78-7.78" />

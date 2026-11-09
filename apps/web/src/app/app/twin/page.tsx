@@ -9,7 +9,7 @@ const Twin3D = dynamic(() => import("@/features/twin/twin-3d"), {
   loading: () => (
     <div
       className="grid place-items-center border border-line bg-surface text-[13px] text-secondary animate-pulse"
-      style={{ borderRadius: 2, height: "min(78vh, 800px)", minHeight: 480 }}
+      style={{ borderRadius: "var(--r-ctl)", height: "min(78vh, 800px)", minHeight: 480 }}
     >
       Загружаем 3D-макет Paradise Hall…
     </div>

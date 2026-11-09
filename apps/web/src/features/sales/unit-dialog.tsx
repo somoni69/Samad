@@ -67,7 +67,7 @@ function UnitBody({ unit, present }: { unit: Unit; present: boolean }) {
         <Fact label="Валюта" value={unit.currency} />
       </dl>
       {!present && contract && facts ? (
-        <div className="border border-line p-3" style={{ borderRadius: 2 }}>
+        <div className="border border-line p-3" style={{ borderRadius: "var(--r-ctl)" }}>
           <div className="mb-2 text-[13px] font-medium text-ink">Договор</div>
           <p className="num text-[13px] text-ink">{contract.number}</p>
           <p className="mt-1 text-[13px] text-ink">{client?.fullName ?? "—"}</p>
@@ -223,7 +223,7 @@ function AvailableActions({ unit }: { unit: Unit }) {
           ))}
         </SelectField>
         {error ? (
-          <p className="col-span-2 border border-bad bg-bad-bg px-2 py-1.5 text-[13px] text-bad-ink" style={{ borderRadius: 2 }} role="alert">
+          <p className="col-span-2 border border-bad bg-bad-bg px-2 py-1.5 text-[13px] text-bad-ink" style={{ borderRadius: "var(--r-ctl)" }} role="alert">
             {error}
           </p>
         ) : null}

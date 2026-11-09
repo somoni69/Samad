@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { Bell, CircleHelp, RefreshCw, Search, X } from "lucide-react";
+import { Bell, ChartNoAxesColumn, CircleCheck, CircleHelp, RefreshCw, Search, X } from "lucide-react";
 import {
   CRM_MODULES,
   DEMO_PASSWORD,
@@ -285,7 +285,7 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
           <span className="truncate">{item.title}</span>
         </span>
         {item.key === "notifications" && unread > 0 ? (
-          <span className="num rounded-[2px] bg-bad-bg px-1.5 text-[11px] font-medium leading-5 text-bad-ink">{critical || unread}</span>
+          <span className="num rounded-ctl bg-bad-bg px-1.5 text-[11px] font-medium leading-5 text-bad-ink">{critical || unread}</span>
         ) : null}
       </Link>
     );
@@ -415,7 +415,7 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
       <div className="flex min-h-screen items-center justify-center bg-canvas px-4">
         <form
           className="w-full max-w-sm border border-line bg-surface p-6"
-          style={{ borderRadius: 2, boxShadow: "var(--shadow-popover)" }}
+          style={{ borderRadius: "var(--r-ctl)", boxShadow: "var(--shadow-popover)" }}
           onSubmit={async (event) => {
             event.preventDefault();
             if (signingIn) return;
@@ -510,7 +510,7 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
               placeholder="Найти раздел…"
               aria-label="Поиск раздела"
               className="h-8 w-full border border-line bg-surface pl-7 pr-2 text-[13px] text-ink placeholder:text-muted focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-navy"
-              style={{ borderRadius: 2 }}
+              style={{ borderRadius: "var(--r-ctl)" }}
             />
           </div>
         </div>
@@ -540,7 +540,7 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
                   onClick={() => toggleGroup(group.id)}
                   aria-expanded={!collapsed}
                   aria-controls={`nav-group-${group.id}`}
-                  className={`group/head flex h-8 w-full items-center justify-between rounded-[2px] px-2.5 text-[13px] font-semibold transition-colors duration-100 hover:text-ink ${!needle && (!collapsed || activeGroup) ? "text-ink" : "text-muted"}`}
+                  className={`group/head flex h-8 w-full items-center justify-between rounded-ctl px-2.5 text-[13px] font-semibold transition-colors duration-100 hover:text-ink ${!needle && (!collapsed || activeGroup) ? "text-ink" : "text-muted"}`}
                 >
                   <span className="flex min-w-0 items-center gap-2">
                     <span className="truncate">{group.title}</span>
@@ -566,7 +566,7 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
       </aside>
 
       <div className="flex min-h-screen min-w-0 flex-1 flex-col" inert={menuOpen}>
-        <header className="sticky top-0 z-20 flex h-14 shrink-0 items-center gap-2 border-b border-line bg-canvas px-3 text-[13px] text-secondary print:hidden md:gap-3 md:px-5">
+        <header className="sticky top-0 z-20 flex h-14 shrink-0 items-center gap-2 border-b border-line bg-surface px-3 text-[13px] text-secondary print:hidden md:gap-2.5 md:px-5">
           <button
             ref={menuButtonRef}
             type="button"
@@ -615,8 +615,20 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
               className="shell-icon-button relative"
             >
               <Bell size={17} aria-hidden />
-              {notifyBadge > 0 ? <span className="num absolute -right-0.5 -top-0.5 min-w-4 rounded-[2px] bg-bad-bg px-1 text-center text-[10px] font-semibold leading-4 text-bad-ink">{notifyBadge > 99 ? "99+" : notifyBadge}</span> : null}
+              {notifyBadge > 0 ? <span className="num absolute -right-0.5 -top-0.5 min-w-4 rounded-ctl bg-bad-bg px-1 text-center text-[10px] font-semibold leading-4 text-bad-ink">{notifyBadge > 99 ? "99+" : notifyBadge}</span> : null}
             </Link>
+          ) : null}
+          {hasStats ? (
+            <button
+              type="button"
+              onClick={toggleStats}
+              aria-pressed={statsVisible}
+              aria-label={statsVisible ? "Скрыть итоги" : "Показать итоги"}
+              title={statsVisible ? "Скрыть итоги" : "Показать итоги"}
+              className={`shell-icon-button hidden sm:inline-flex ${statsVisible ? "text-navy" : ""}`}
+            >
+              <ChartNoAxesColumn size={17} aria-hidden />
+            </button>
           ) : null}
           {hint ? (
             <button
@@ -650,11 +662,11 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
               aria-controls="profile-menu"
               aria-label="Меню профиля"
               title={userEmail}
-              className="inline-flex h-8 w-8 items-center justify-center rounded-[2px] border border-strong bg-surface text-[13px] font-semibold text-ink transition-colors duration-100 hover:bg-subtle"
+              className="erp-avatar"
             >
               {userEmail.charAt(0).toUpperCase()}
             </button>
-            <div id="profile-menu" inert={!profileOpen} data-open={profileOpen} className="erp-profile-pop absolute right-0 top-full z-40 mt-2 w-[248px] rounded-[2px] border border-line bg-surface p-2" style={{ boxShadow: "var(--shadow-popover)" }}>
+            <div id="profile-menu" inert={!profileOpen} data-open={profileOpen} className="erp-profile-pop absolute right-0 top-full z-40 mt-2 w-[248px] rounded-ctl border border-line bg-surface p-2" style={{ boxShadow: "var(--shadow-popover)" }}>
               <div className="border-b border-line px-1 pb-2">
                 <p className="truncate text-[13px] text-ink">{userEmail}</p>
                 <p className="truncate text-[11px] text-muted">{ROLE_LABEL[state.role]} · {state.tenant.name}</p>
@@ -675,15 +687,20 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
                   </Select>
                 </label>
               )}
+              {hasStats ? (
+                <button type="button" onClick={() => { setProfileOpen(false); toggleStats(); }} className="mt-2 h-11 w-full border border-line text-[13px] text-ink transition-colors duration-100 hover:bg-canvas sm:hidden" style={{ borderRadius: "var(--r-ctl)" }}>
+                  {statsVisible ? "Скрыть итоги" : "Показать итоги"}
+                </button>
+              ) : null}
               {hint ? (
-                <button type="button" onClick={() => { setProfileOpen(false); setHintOpen(true); }} className="mt-2 h-11 w-full border border-line text-[13px] text-ink transition-colors duration-100 hover:bg-canvas sm:hidden" style={{ borderRadius: 2 }}>
+                <button type="button" onClick={() => { setProfileOpen(false); setHintOpen(true); }} className="mt-2 h-11 w-full border border-line text-[13px] text-ink transition-colors duration-100 hover:bg-canvas sm:hidden" style={{ borderRadius: "var(--r-ctl)" }}>
                   Памятка по разделу
                 </button>
               ) : null}
-              <button type="button" onClick={() => { setProfileOpen(false); void refresh(); }} className="mt-2 h-11 w-full border border-line text-[13px] text-ink transition-colors duration-100 hover:bg-canvas sm:hidden" style={{ borderRadius: 2 }}>
+              <button type="button" onClick={() => { setProfileOpen(false); void refresh(); }} className="mt-2 h-11 w-full border border-line text-[13px] text-ink transition-colors duration-100 hover:bg-canvas sm:hidden" style={{ borderRadius: "var(--r-ctl)" }}>
                 Обновить данные
               </button>
-              <button type="button" onClick={() => setPasswordOpen(true)} className="mt-2 h-11 w-full border border-line text-[13px] text-ink transition-colors duration-100 hover:bg-canvas md:h-8" style={{ borderRadius: 2 }}>
+              <button type="button" onClick={() => setPasswordOpen(true)} className="mt-2 h-11 w-full border border-line text-[13px] text-ink transition-colors duration-100 hover:bg-canvas md:h-8" style={{ borderRadius: "var(--r-ctl)" }}>
                 Сменить пароль
               </button>
               {apiBacked || live ? (
@@ -700,7 +717,7 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
                         });
                     }}
                     className="mt-2 h-11 w-full border border-line text-[13px] text-ink transition-colors duration-100 hover:bg-canvas md:h-8"
-                    style={{ borderRadius: 2 }}
+                    style={{ borderRadius: "var(--r-ctl)" }}
                   >
                     Завершить другие входы
                   </button>
@@ -708,11 +725,11 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
                 </>
               ) : null}
               {apiBacked || live ? null : (
-                <button type="button" onClick={() => actions.reset()} className="mt-2 h-11 w-full border border-line text-[13px] text-ink transition-colors duration-100 hover:bg-canvas md:h-8" style={{ borderRadius: 2 }}>
+                <button type="button" onClick={() => actions.reset()} className="mt-2 h-11 w-full border border-line text-[13px] text-ink transition-colors duration-100 hover:bg-canvas md:h-8" style={{ borderRadius: "var(--r-ctl)" }}>
                   Сбросить демо
                 </button>
               )}
-              <button type="button" onClick={() => actions.logout()} className="mt-2 h-11 w-full text-[13px] text-secondary transition-colors duration-100 hover:bg-canvas hover:text-ink md:h-8" style={{ borderRadius: 2 }}>
+              <button type="button" onClick={() => actions.logout()} className="mt-2 h-11 w-full text-[13px] text-secondary transition-colors duration-100 hover:bg-canvas hover:text-ink md:h-8" style={{ borderRadius: "var(--r-ctl)" }}>
                 Выйти
               </button>
             </div>
@@ -742,37 +759,25 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
           </nav>
 
           <div className="min-w-0 flex-1">
-            {tabs.length > 0 || hasStats ? (
+            {tabs.length > 0 && activeHub ? (
               <div className="erp-subbar print:hidden">
-                {tabs.length > 0 && activeHub ? (
-                  <nav aria-label={activeHub.label} className="erp-tabs">
-                    {tabs.map((item) => (
-                      <Link
-                        key={item.key}
-                        href={item.href}
-                        prefetch={false}
-                        onMouseEnter={() => router.prefetch(item.href)}
-                        onFocus={() => router.prefetch(item.href)}
-                        aria-current={isHere(item) ? "page" : undefined}
-                        aria-label={item.key === "notifications" && unread > 0 ? `${item.title}, непрочитанных: ${notifyBadge}` : undefined}
-                        className="erp-tab"
-                      >
-                        {item.title}
-                        {item.key === "notifications" && unread > 0 ? (
-                          <span className="num rounded-[2px] bg-bad-bg px-1.5 text-[11px] font-medium leading-5 text-bad-ink">{notifyBadge}</span>
-                        ) : null}
-                      </Link>
-                    ))}
-                  </nav>
-                ) : (
-                  <span className="flex-1" aria-hidden />
-                )}
-                {hasStats ? (
-                  <button type="button" onClick={toggleStats} aria-pressed={statsVisible} aria-label={statsVisible ? "Скрыть итоги" : "Показать итоги"} className="erp-stats-toggle">
-                    <span className="md:hidden" aria-hidden>Итоги</span>
-                    <span className="hidden md:inline" aria-hidden>{statsVisible ? "Скрыть итоги" : "Показать итоги"}</span>
-                  </button>
-                ) : null}
+                <nav aria-label={activeHub.label} className="erp-tabs">
+                  {tabs.map((item) => (
+                    <Link
+                      key={item.key}
+                      href={item.href}
+                      prefetch={false}
+                      onMouseEnter={() => router.prefetch(item.href)}
+                      onFocus={() => router.prefetch(item.href)}
+                      aria-current={isHere(item) ? "page" : undefined}
+                      aria-label={item.key === "notifications" && unread > 0 ? `${item.title}, непрочитанных: ${notifyBadge}` : undefined}
+                      className="erp-tab"
+                    >
+                      {item.title}
+                      {item.key === "notifications" && unread > 0 ? <span className="num erp-count">{notifyBadge}</span> : null}
+                    </Link>
+                  ))}
+                </nav>
               </div>
             ) : null}
             {hasStats && statsVisible ? (
@@ -815,7 +820,7 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
                 </ul>
               </Modal>
             ) : null}
-            <main id="workspace" tabIndex={-1} className="px-4 py-6 outline-none md:px-8 md:py-8">
+            <main id="workspace" tabIndex={-1} className="px-4 py-5 outline-none md:px-7 md:py-6">
               <TableFitProvider>{children}</TableFitProvider>
             </main>
           </div>
@@ -824,6 +829,7 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
       {passwordOpen ? <PasswordModal onClose={() => setPasswordOpen(false)} /> : null}
       {doneNotice ? (
         <div role="status" aria-live="polite" className="erp-toast print:hidden">
+          <CircleCheck size={17} aria-hidden />
           <span className="min-w-0 flex-1">{doneNotice}</span>
           <button type="button" onClick={clearNotice} aria-label="Скрыть сообщение" className="erp-toast-close">
             <X size={14} aria-hidden />
