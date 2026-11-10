@@ -7,10 +7,8 @@ html:has(.erp-theme) {
   --ff-display: var(--ff-body);
   --ff-num: var(--ff-body);
 
-  /* Кривая с мягким стартом: прежняя (0.16, 1, 0.3, 1) делала 62 % пути за первый кадр и читалась как рывок. */
-  --motion-fast: 130ms;
-  --motion-normal: 190ms;
-  --motion-slow: 260ms;
+  /* Кривая с мягким стартом: прежняя (0.16, 1, 0.3, 1) делала 62 % пути за первый кадр и читалась как рывок.
+     Длительности общие с globals.css (--motion-*): одна шкала на весь продукт. */
   --ease-out: cubic-bezier(0.2, 0, 0, 1);
 
   --r-ctl: 8px;
@@ -148,21 +146,35 @@ html:has(.erp-theme) {
   inherits: false;
 }
 
-/* Смена страницы: содержимое не гаснет до пустого фона, только мягко проявляется. Без transform: он сломал бы position: fixed внутри. */
-html:has(.erp-theme) .page-enter { animation: erp-page-in var(--motion-fast) var(--ease-out); }
+/* Смена страницы: содержимое не гаснет до пустого фона, только мягко проявляется. Без transform: он сломал бы position: fixed
+   внутри и сдвинул бы замер высоты таблиц (DataTable читает getBoundingClientRect при появлении). */
+html:has(.erp-theme) .page-enter { animation: erp-page-in 260ms var(--ease-emph); }
 @keyframes erp-page-in {
   from { opacity: 0.35; }
   to { opacity: 1; }
 }
 
-/* Скелетон показываем только при заметном ожидании, быстрый переход проходит без вспышки. */
-html:has(.erp-theme) .skeleton {
-  animation: erp-skeleton-in var(--motion-normal) var(--ease-out) 160ms both, wedom-pulse 1.4s var(--ease-in-out) 350ms infinite;
-}
+/* Скелетон показываем только при заметном ожидании, быстрый переход проходит без вспышки. Блик стартует, когда заготовка уже видна. */
+html:has(.erp-theme) .skeleton { animation: erp-skeleton-in var(--motion-slow) var(--ease-emph) 160ms both; }
+html:has(.erp-theme) .skeleton::after { animation-delay: 400ms; }
 @keyframes erp-skeleton-in {
   from { opacity: 0; }
   to { opacity: 1; }
 }
+
+/* Общий подъём блоков первого экрана: карточки встают одна за другой. Заливка только назад (backwards),
+   чтобы после анимации transform снова принадлежал наведению. */
+@keyframes erp-rise {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* Вход: колонка формы собирается сверху вниз (заголовок, пояснение, поля, ссылки), фото справа проявляется следом. */
+.auth-in {
+  animation: erp-rise 620ms var(--ease-emph) backwards;
+  animation-delay: calc(var(--i, 0) * 70ms + 60ms);
+}
+.auth-photo { animation: wedom-fade 900ms var(--ease-emph) 140ms backwards; }
 
 /* Жирность выбранного пункта не двигает соседей: ширину заранее держит невидимая жирная копия подписи. */
 .erp-steady { display: inline-grid; justify-items: center; }
@@ -242,6 +254,12 @@ html:has(.erp-theme) .wedom-seg button[aria-pressed="true"] {
   color: var(--c-ink);
 }
 html:has(.erp-theme) .wedom-seg button[aria-pressed="false"]:hover { background: transparent; }
+/* Когда отметка измерена (data-thumb), приподнятый фон рисует она и переезжает между сегментами. */
+html:has(.erp-theme) .wedom-seg-thumb {
+  background: var(--c-seg-on);
+  box-shadow: 0 1px 2px oklch(0.3 0.03 262 / 0.12);
+}
+html:has(.erp-theme) .wedom-seg[data-thumb] button[aria-pressed="true"] { background: transparent; box-shadow: none; }
 
 /* Таблицы: строки свободнее, действие «Ликвидировать» в строке не кричит красной рамкой. */
 html:has(.erp-theme) .wedom-table th {
@@ -290,6 +308,7 @@ html:has(.erp-theme) .theme-toggle { border-radius: var(--r-ctl); }
 }
 /* Разделы прокручиваются сами, низ колонки с профилем стоит на месте: меню профиля не обрезается прокруткой. */
 .erp-rail-nav {
+  position: relative;
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -299,6 +318,25 @@ html:has(.erp-theme) .theme-toggle { border-radius: var(--r-ctl); }
   scrollbar-width: none;
 }
 .erp-rail-nav::-webkit-scrollbar { display: none; }
+
+/* Отметка активного пункта — одна на список и переезжает между пунктами (useSlidingMark пишет --mark-*).
+   Движется только transform, поэтому идёт на композиторе, даже пока основной поток собирает новую страницу.
+   Без скрипта и до первого замера работает прежняя заливка самого пункта. */
+.erp-rail-nav[data-mark]::before {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: var(--mark-h, 0px);
+  border-radius: 10px;
+  background: var(--c-wash);
+  content: "";
+  pointer-events: none;
+  transform: translateY(var(--mark-y, 0px));
+}
+.erp-rail-nav[data-mark="live"]::before { transition: transform var(--motion-slow) var(--ease-emph); }
+.erp-rail-nav[data-mark] .erp-rail-link[aria-current],
+.erp-rail-nav[data-mark] .erp-rail-link[aria-current]:hover { background: transparent; }
 /* Низ колонки: курс USD/TJS над профилем. */
 .erp-rail-bottom {
   display: flex;
@@ -338,6 +376,7 @@ a.erp-rail-rate { transition: background-color var(--motion-fast) var(--ease-out
 }
 .erp-rail-foot .erp-avatar { width: 36px; height: 36px; }
 .erp-rail-link {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -352,13 +391,17 @@ a.erp-rail-rate { transition: background-color var(--motion-fast) var(--ease-out
   text-align: center;
   transition: background-color var(--motion-fast) var(--ease-out), color var(--motion-fast) var(--ease-out);
 }
-.erp-rail-link svg { color: var(--c-ink-3); transition: color var(--motion-fast) var(--ease-out); }
+.erp-rail-link svg {
+  color: var(--c-ink-3);
+  transition: color var(--motion-fast) var(--ease-out), transform var(--motion-normal) var(--ease-emph);
+}
 @media (hover: hover) {
   .erp-rail-link:hover { background: var(--c-paper-3); color: var(--c-ink); }
-  .erp-rail-link:hover svg { color: var(--c-ink-2); }
+  .erp-rail-link:hover svg { color: var(--c-ink-2); transform: translateY(-1px); }
 }
+.erp-rail-link:active svg { transform: scale(0.9); transition-duration: var(--motion-instant); }
 .erp-rail-link[aria-current] { background: var(--c-wash); color: var(--c-action); font-weight: 600; }
-.erp-rail-link[aria-current] svg { color: var(--c-action); }
+.erp-rail-link[aria-current] svg { color: var(--c-action); transform: none; }
 
 .erp-count {
   flex-shrink: 0;
@@ -403,6 +446,7 @@ a.erp-rail-rate { transition: background-color var(--motion-fast) var(--ease-out
   .erp-subbar { padding-inline: 28px; }
 }
 .erp-tabs {
+  position: relative;
   display: flex;
   flex: 1;
   min-width: 0;
@@ -411,6 +455,22 @@ a.erp-rail-rate { transition: background-color var(--motion-fast) var(--ease-out
   scrollbar-width: none;
 }
 .erp-tabs::-webkit-scrollbar { display: none; }
+/* Подчёркивание активной вкладки — одно и скользит: линия шириной 1px, растянутая scaleX, без пересчёта вёрстки. */
+.erp-tabs[data-mark]::before {
+  position: absolute;
+  bottom: 0;
+  left: 12px;
+  width: 1px;
+  height: 2px;
+  background: var(--c-action);
+  content: "";
+  pointer-events: none;
+  /* --mark-w — ширина вкладки в px без единицы; линия короче на поля вкладки (12px с каждой стороны). */
+  transform: translateX(var(--mark-x, 0px)) scaleX(calc(var(--mark-w, 24) - 24));
+  transform-origin: left;
+}
+.erp-tabs[data-mark="live"]::before { transition: transform var(--motion-slow) var(--ease-emph); }
+.erp-tabs[data-mark] .erp-tab[aria-current="page"]::after { background: transparent; }
 .erp-tab {
   position: relative;
   display: inline-flex;
@@ -468,8 +528,10 @@ a.erp-rail-rate { transition: background-color var(--motion-fast) var(--ease-out
   border-radius: var(--r-ctl);
   color: var(--c-ink-2);
   font-size: 13px;
-  transition: background-color var(--motion-fast) var(--ease-out);
+  transition: background-color var(--motion-fast) var(--ease-out), color var(--motion-fast) var(--ease-out),
+    transform var(--motion-normal) var(--ease-emph);
 }
+.erp-search:active { transform: scale(0.985); transition-duration: var(--motion-instant); }
 .erp-search-text, .erp-search-kbd { display: none; }
 @media (hover: hover) {
   .erp-search:hover { background: var(--c-paper-3); color: var(--c-ink); }
@@ -505,9 +567,18 @@ a.erp-rail-rate { transition: background-color var(--motion-fast) var(--ease-out
   visibility: hidden;
   transform: translateX(-100%);
   background: var(--c-paper-2);
-  transition: transform var(--motion-slow) var(--ease-drawer), visibility 0s var(--motion-slow);
+  /* Выезд длиннее и с долгим оседанием, как у системных листов; закрытие короче — меню не задерживает. */
+  transition: transform 280ms var(--ease-drawer), visibility 0s 280ms;
 }
-.erp-sidebar[data-open="true"] { visibility: visible; transform: none; transition-delay: 0s; }
+.erp-sidebar[data-open="true"] {
+  visibility: visible;
+  transform: none;
+  transition: transform 440ms var(--ease-drawer), visibility 0s;
+}
+/* Тень едет вместе с ящиком: закрытый ящик скрыт (visibility), и тень не выглядывает из-за края. */
+@media (max-width: 767px) {
+  .erp-sidebar { box-shadow: 24px 0 60px -30px oklch(0.2 0.03 262 / 0.45); }
+}
 .erp-sidebar button[aria-expanded] { min-height: 44px; }
 @media (min-width: 768px) {
   .erp-sidebar, .erp-backdrop { display: none; }
@@ -528,24 +599,25 @@ a.erp-rail-rate { transition: background-color var(--motion-fast) var(--ease-out
 }
 .erp-nav-link[aria-current="page"] { background: var(--c-wash); color: var(--c-action); font-weight: 600; }
 .erp-nav-link[aria-current="page"] svg { color: var(--c-action); }
-.erp-group-items { animation: wedom-group-in 180ms var(--ease-out) both; }
+.erp-group-items { animation: wedom-group-in 260ms var(--ease-emph) both; }
 @keyframes wedom-group-in {
-  from { opacity: 0; transform: translateY(-4px); }
+  from { opacity: 0; transform: translateY(-6px); }
   to { opacity: 1; transform: none; }
 }
 
+/* Меню профиля растёт из аватара; закрывается быстрее, чем открывается. */
 .erp-profile-pop {
   opacity: 0;
   visibility: hidden;
-  transform: translateY(-6px) scale(0.985);
+  transform: translateY(-6px) scale(0.96);
   transform-origin: top right;
-  transition: opacity var(--motion-fast) var(--ease-out), transform var(--motion-normal) var(--ease-out), visibility 0s var(--motion-normal);
+  transition: opacity 120ms var(--ease-exit), transform 120ms var(--ease-exit), visibility 0s 120ms;
 }
 .erp-profile-pop[data-open="true"] {
   opacity: 1;
   visibility: visible;
   transform: none;
-  transition-delay: 0s;
+  transition: opacity var(--motion-fast) linear, transform var(--motion-normal) var(--ease-emph), visibility 0s;
 }
 /* Меню профиля из низа колонки открывается вправо и вверх от аватара. */
 .erp-profile-pop[data-place="rail"] {
@@ -553,16 +625,16 @@ a.erp-rail-rate { transition: background-color var(--motion-fast) var(--ease-out
   left: calc(100% + 14px);
   max-height: calc(100dvh - 72px);
   overflow-y: auto;
-  transform: translateX(-6px) scale(0.985);
+  transform: translateX(-8px) scale(0.96);
   transform-origin: bottom left;
 }
 .erp-profile-pop[data-place="rail"][data-open="true"] { transform: none; }
 .erp-backdrop {
   opacity: 0;
   visibility: hidden;
-  transition: opacity var(--motion-normal) var(--ease-out), visibility 0s var(--motion-normal);
+  transition: opacity 240ms var(--ease-exit), visibility 0s 240ms;
 }
-.erp-backdrop[data-open="true"] { opacity: 1; visibility: visible; transition-delay: 0s; }
+.erp-backdrop[data-open="true"] { opacity: 1; visibility: visible; transition: opacity var(--motion-slow) linear, visibility 0s; }
 
 /* Подтверждение успеха: короткая плашка внизу, сама исчезает. */
 .erp-toast {
@@ -582,9 +654,27 @@ a.erp-rail-rate { transition: background-color var(--motion-fast) var(--ease-out
   color: var(--c-ink);
   font-size: 13px;
   line-height: 20px;
-  animation: wedom-pop var(--motion-normal) var(--ease-out);
+  transform-origin: bottom center;
+  animation: erp-toast-in var(--motion-slow) var(--ease-emph) both;
 }
-.erp-toast > svg { flex-shrink: 0; color: var(--c-ok); }
+/* Плашка поднимается снизу, а уходит туда же и короче; галочка рисуется, когда плашка уже на месте. */
+.erp-toast[data-state="closed"] {
+  pointer-events: none;
+  animation: erp-toast-out 180ms var(--ease-exit) both;
+}
+@keyframes erp-toast-in {
+  0% { opacity: 0; transform: translateY(18px) scale(0.96); }
+  55% { opacity: 1; }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes erp-toast-out {
+  to { opacity: 0; transform: translateY(10px) scale(0.98); }
+}
+.erp-toast > svg { flex-shrink: 0; color: var(--c-ok); animation: erp-toast-mark 420ms var(--ease-emph) 120ms backwards; }
+@keyframes erp-toast-mark {
+  from { opacity: 0; transform: scale(0.5) rotate(-20deg); }
+  to { opacity: 1; transform: none; }
+}
 @media (min-width: 640px) {
   .erp-toast { left: auto; right: 24px; bottom: 24px; min-width: 260px; max-width: 420px; }
 }
@@ -626,11 +716,28 @@ a.erp-rail-rate { transition: background-color var(--motion-fast) var(--ease-out
   flex-direction: column;
   container-type: inline-size;
   padding: 14px 16px;
-  transition: border-color var(--motion-fast) var(--ease-out), box-shadow var(--motion-fast) var(--ease-out);
+  transition: border-color var(--motion-fast) var(--ease-out), box-shadow var(--motion-normal) var(--ease-out),
+    transform var(--motion-normal) var(--ease-emph);
 }
 @media (hover: hover) {
-  .home-kpi:hover { border-color: var(--c-wash-line); box-shadow: 0 4px 14px -6px oklch(0.3 0.04 262 / 0.2); }
+  .home-kpi:hover { border-color: var(--c-wash-line); box-shadow: 0 10px 24px -12px oklch(0.3 0.04 262 / 0.28); transform: translateY(-2px); }
 }
+.home-kpi:active { transform: scale(0.985); transition-duration: var(--motion-instant); }
+
+/* Главная собирается сверху вниз: показатели по одному, затем списки. Один раз при входе, дальше экран стоит спокойно. */
+.home-kpis > *,
+.home-columns > *,
+.home-columns ~ .home-card {
+  animation: erp-rise 440ms var(--ease-emph) backwards;
+  animation-delay: calc(var(--i, 0) * 40ms);
+}
+.home-kpis > :nth-child(2) { --i: 1; }
+.home-kpis > :nth-child(3) { --i: 2; }
+.home-kpis > :nth-child(4) { --i: 3; }
+.home-kpis > :nth-child(n + 5) { --i: 4; }
+.home-columns > :nth-child(1) { --i: 4; }
+.home-columns > :nth-child(2) { --i: 5; }
+.home-columns ~ .home-card { --i: 6; }
 .home-kpi-value {
   margin-top: 10px;
   color: var(--c-ink);
@@ -687,14 +794,28 @@ li:last-child > .home-row { border-bottom-left-radius: var(--radius-panel); bord
 }
 .home-pill[data-tone="bad"] { background: var(--c-bad-bg); color: var(--c-bad-ink); }
 .home-pill[data-tone="today"] { background: var(--c-wash); color: var(--c-action); }
-.home-bar { display: flex; gap: 2px; height: 10px; margin: 2px 16px 14px; }
+/* Полоса статусов вырастает слева направо, когда карточка уже встала. */
+.home-bar {
+  display: flex;
+  gap: 2px;
+  height: 10px;
+  margin: 2px 16px 14px;
+  transform-origin: left center;
+  animation: home-bar-in 720ms var(--ease-emph) 300ms backwards;
+}
+@keyframes home-bar-in {
+  from { opacity: 0; transform: scaleX(0); }
+  30% { opacity: 1; }
+}
 .home-bar > span { min-width: 3px; background: var(--seg); }
 .home-bar > span:first-child { border-radius: 4px 0 0 4px; }
 .home-bar > span:last-child { border-radius: 0 4px 4px 0; }
 .home-legend { display: flex; align-items: center; gap: 9px; padding: 8px 16px; border-top: 1px solid var(--c-rule); font-size: 13px; color: var(--c-ink-2); }
 .home-legend i { flex-shrink: 0; width: 10px; height: 10px; border-radius: 3px; background: var(--seg); }
-.dashboard-arrow { transition: transform var(--motion-normal) var(--ease-out); }
+.dashboard-arrow { transition: transform var(--motion-normal) var(--ease-emph), color var(--motion-fast) var(--ease-out); }
 .group:hover .dashboard-arrow { transform: translateX(3px); }
+/* Стрелка «открыть» у показателя уходит по своей диагонали. */
+.home-kpi:hover .dashboard-arrow { transform: translate(2px, -2px); }
 
 /* ---------- Доски «Лиды» и «Дела» ---------- */
 
@@ -706,16 +827,17 @@ li:last-child > .home-row { border-bottom-left-radius: var(--radius-panel); bord
   border-radius: 10px;
   background: var(--c-paper-2);
   box-shadow: var(--shadow-panel);
-  transition: border-color var(--motion-fast) var(--ease-out), box-shadow var(--motion-fast) var(--ease-out), opacity var(--motion-fast) var(--ease-out), transform var(--motion-normal) var(--ease-out);
+  transition: border-color var(--motion-fast) var(--ease-out), box-shadow var(--motion-normal) var(--ease-out), opacity var(--motion-fast) var(--ease-out), transform var(--motion-normal) var(--ease-emph);
 }
 .task-card[data-tone="overdue"] { border-color: var(--s-over-line); }
 .task-card[data-tone="done"],
 .task-card[data-tone="lost"] { background: var(--c-paper); box-shadow: none; }
-.task-card[data-dragging="true"] { opacity: 0.45; transform: scale(0.985); }
 @media (hover: hover) {
-  .task-card:hover { border-color: var(--c-rule-2); box-shadow: 0 4px 14px -6px oklch(0.3 0.04 262 / 0.2); }
+  .task-card:hover { border-color: var(--c-rule-2); box-shadow: 0 8px 20px -10px oklch(0.3 0.04 262 / 0.26); transform: translateY(-1px); }
   .task-card[data-tone="overdue"]:hover { border-color: var(--c-bad); }
 }
+/* Перетаскиваемая карточка остаётся на месте приглушённым следом — после hover, чтобы подъём её не перебивал. */
+.task-card[data-dragging="true"] { opacity: 0.45; transform: scale(0.97); box-shadow: none; }
 .task-chip {
   display: inline-flex;
   align-items: center;
@@ -762,22 +884,23 @@ li:last-child > .home-row { border-bottom-left-radius: var(--radius-panel); bord
   border-radius: 999px;
   background: var(--c-paper-2) center / 12px no-repeat;
   cursor: pointer;
-  transition: background-color var(--motion-fast) var(--ease-out), border-color var(--motion-fast) var(--ease-out), transform var(--motion-fast) var(--ease-out);
+  transition: background-color var(--motion-fast) var(--ease-out), border-color var(--motion-fast) var(--ease-out), transform var(--motion-normal) var(--ease-emph);
 }
 @media (hover: hover) {
   .task-check:hover:not(:disabled) { border-color: var(--c-action); }
 }
-.task-check:active:not(:disabled) { transform: scale(0.9); }
+.task-check:active:not(:disabled) { transform: scale(0.88); transition-duration: var(--motion-instant); }
 .task-check:checked {
   border-color: var(--c-primary);
   background-color: var(--c-primary);
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E");
-  animation: wedom-check-pop 220ms var(--ease-out);
+  animation: wedom-check-pop 320ms var(--ease-emph);
 }
 .task-check:disabled { cursor: not-allowed; opacity: 0.5; }
+/* Отметка «сделано»: кружок сжимается и возвращается с едва заметным запасом — подтверждение, а не прыжок. */
 @keyframes wedom-check-pop {
-  0% { transform: scale(0.8); }
-  60% { transform: scale(1.1); }
+  0% { transform: scale(0.78); }
+  55% { transform: scale(1.06); }
   100% { transform: scale(1); }
 }
 
@@ -924,8 +1047,12 @@ html:has(.erp-theme) {
   font-size: 12px;
   font-weight: 500;
   white-space: nowrap;
+  animation: chess-pill-in var(--motion-normal) var(--ease-emph);
 }
-.chess-pill button { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 999px; }
+@keyframes chess-pill-in {
+  from { opacity: 0; transform: scale(0.9); }
+}
+.chess-pill button { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 999px; transition: background-color var(--motion-fast) var(--ease-out); }
 @media (hover: hover) {
   .chess-pill button:hover { background: var(--c-wash-line); }
 }
@@ -962,6 +1089,7 @@ html:has(.erp-theme) {
   border: 1px solid var(--c-rule);
   border-radius: var(--radius-panel);
   background: var(--c-paper-2);
+  animation: wedom-reveal var(--motion-normal) var(--ease-emph);
 }
 .chess-box-label { display: block; margin-bottom: 6px; color: var(--c-ink-3); font-size: 12px; font-weight: 500; }
 
@@ -1032,7 +1160,8 @@ html:has(.erp-theme) {
   font-weight: 600;
   line-height: 1;
   /* z-index держится, пока клетка сжимается обратно: иначе соседи на мгновение наезжают на неё. */
-  transition: transform var(--motion-fast) var(--ease-out), opacity var(--motion-normal) var(--ease-out), z-index 0s linear var(--motion-fast);
+  transition: transform var(--motion-normal) var(--ease-emph), box-shadow var(--motion-normal) var(--ease-out),
+    opacity var(--motion-normal) var(--ease-out), z-index 0s linear var(--motion-normal);
 }
 .chess-board[data-size="lg"] .chess-tile { border-radius: 10px; font-size: 17px; }
 .chess-tile[data-status="available"] { --tile-bg: var(--u-free-bg); --tile-ink: var(--u-free-ink); }
@@ -1040,9 +1169,10 @@ html:has(.erp-theme) {
 .chess-tile[data-status="installment"] { --tile-bg: var(--u-ins-bg); --tile-ink: var(--u-ins-ink); }
 .chess-tile[data-status="sold"] { --tile-bg: var(--u-sold-bg); --tile-ink: var(--u-sold-ink); font-weight: 500; }
 @media (hover: hover) {
-  .chess-tile:hover { z-index: 1; transform: scale(1.14); box-shadow: 0 6px 14px -6px oklch(0.3 0.04 262 / 0.45); transition-delay: 0s; }
+  /* Наведение отвечает быстрее, чем клетка возвращается: под курсором дом «подсвечивается», а след за ним гаснет мягко. */
+  .chess-tile:hover { z-index: 1; transform: scale(1.14); box-shadow: 0 8px 18px -8px oklch(0.3 0.04 262 / 0.5); transition-duration: var(--motion-fast), var(--motion-fast), var(--motion-fast), 0s; transition-delay: 0s; }
 }
-.chess-tile:active { transform: scale(0.96); }
+.chess-tile:active { transform: scale(0.96); transition-duration: var(--motion-instant); }
 .chess-tile[data-dim="true"] { opacity: 0.2; }
 .chess-tile[data-dim="true"]:hover,
 .chess-tile[data-dim="true"]:focus-visible { opacity: 1; }
@@ -1063,6 +1193,13 @@ html:has(.erp-theme) {
   color: var(--c-ink);
   font-size: 12px;
   pointer-events: none;
+  /* Положение задаёт transform в разметке, поэтому появление — отдельным свойством scale. Между клетками подсказка
+     коротко доезжает, а не перескакивает. */
+  transition: transform 110ms var(--ease-emph);
+  animation: chess-tip-in var(--motion-fast) var(--ease-emph);
+}
+@keyframes chess-tip-in {
+  from { opacity: 0; scale: 0.94; }
 }
 .chess-tip-title { font-size: 14px; font-weight: 600; }
 .chess-tip-sub { margin-left: 8px; color: var(--c-ink-3); font-size: 12px; font-weight: 400; }

@@ -16,7 +16,7 @@ const wrap = "inline-flex min-w-0 cursor-pointer items-center gap-2";
 const hitArea = "inline-flex shrink-0 items-center justify-center p-2.5 -m-2.5 md:p-1.5 md:-m-1.5";
 const labelText = "text-[13px] leading-5 text-ink";
 const motion =
-  "transition-[background-color,border-color,box-shadow,transform] duration-[var(--motion-fast,120ms)] ease-[var(--ease-out,cubic-bezier(0.23,1,0.32,1))]";
+  "transition-[background-color,border-color,box-shadow,transform] duration-[var(--motion-fast,140ms)] ease-[var(--ease-out,cubic-bezier(0.2,0,0,1))]";
 
 /**
  * Галочка и ручка позиционируются относительно самого контрола (внутренний `relative`), а не области нажатия:
@@ -35,7 +35,7 @@ export function Checkbox({ checked, onChange, disabled, label, className, ...res
             className={cn(
               "peer relative m-0 h-[18px] w-[18px] shrink-0 appearance-none border border-field bg-surface outline-none",
               motion,
-              "checked:border-ink checked:bg-ink enabled:hover:border-ink enabled:active:scale-95",
+              "checked:border-ink checked:bg-ink enabled:hover:border-ink enabled:active:scale-90 enabled:active:duration-[var(--motion-instant,90ms)]",
               "focus-visible:shadow-[0_0_0_3px_var(--color-tint-line)] disabled:cursor-not-allowed disabled:border-line disabled:bg-canvas disabled:opacity-60",
             )}
             style={{ borderRadius: "var(--r-ctl)" }}
@@ -49,11 +49,8 @@ export function Checkbox({ checked, onChange, disabled, label, className, ...res
             strokeLinecap="round"
             strokeLinejoin="round"
             aria-hidden
-            className={cn(
-              "pointer-events-none absolute left-1/2 top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 scale-75 text-canvas",
-              "opacity-0 peer-checked:scale-100 peer-checked:opacity-100",
-              motion,
-            )}
+            // Галочка рисуется штрихом (.wedom-check-mark, globals.css), а не всплывает целиком.
+            className="wedom-check-mark pointer-events-none absolute left-1/2 top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 text-canvas"
           >
             <path d="M5 12.5l4.5 4.5L19 7.5" />
           </svg>
@@ -88,9 +85,11 @@ export function Switch({ checked, onChange, disabled, label, className, ...rest 
           />
           <span
             aria-hidden
+            // Под пальцем ручка вытягивается в сторону хода (16 → 20px) и только потом переезжает — как у системных переключателей.
             className={cn(
               "pointer-events-none absolute left-[3px] top-1/2 h-4 w-4 -translate-y-1/2 rounded-full bg-field peer-checked:bg-surface",
-              "transition-transform duration-[var(--motion-normal,180ms)] ease-[var(--ease-out,cubic-bezier(0.23,1,0.32,1))] peer-checked:translate-x-4",
+              "transition-[transform,width,background-color] duration-[var(--motion-normal,200ms)] ease-[var(--ease-emph,cubic-bezier(0.2,0,0,1))] peer-checked:translate-x-4",
+              "peer-enabled:peer-active:w-5 peer-enabled:peer-checked:peer-active:translate-x-3",
               disabled && "opacity-70",
             )}
           />

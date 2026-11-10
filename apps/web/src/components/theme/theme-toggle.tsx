@@ -40,7 +40,8 @@ export function ThemeToggle({ className = "" }: { className?: string }) {
       .then(() => {
         root.animate(
           { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${radius}px at ${x}px ${y}px)`] },
-          { duration: 480, easing: "cubic-bezier(0.16, 1, 0.3, 1)", pseudoElement: "::view-transition-new(root)" },
+          // Мягкий старт и долгое оседание: круг не «выстреливает» из кнопки, а раскрывается, и край доходит до углов плавно.
+          { duration: 620, easing: "cubic-bezier(0.3, 0, 0.1, 1)", pseudoElement: "::view-transition-new(root)" },
         );
       })
       .catch(() => undefined);

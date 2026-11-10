@@ -59,7 +59,7 @@ The wordmark (restyled 2026-11-09 after the WeBrand logo) is the designer-suppli
 - Radius 2px everywhere (buttons, inputs, cells, dialogs). Status dots and avatars may be square too.
 - Borders 1px. Elevation by surface lightness, not shadow. One shadow only for floating layers (menus, dialogs): `0 16px 40px -18px` of ink at 35%.
 - 4-pt spacing scale: 4, 8, 12, 16, 24, 32, 48, 72, 112.
-- Motion: `--ease-out: cubic-bezier(0.16,1,0.3,1)`, 180ms for state, 320ms for sheets. One orchestrated entrance on the landing hero (drawing ink-on). No scroll-reveal on every section. `prefers-reduced-motion` turns everything off.
+- Motion: one scale, `--motion-instant/fast/normal/slow/slower` = 90/140/200/340/520ms; `--ease-emph: cubic-bezier(0.2,0,0,1)` for what enters or travels, `--ease-exit` for what leaves, `--ease-out: cubic-bezier(0.16,1,0.3,1)` for the landing. Enter is longer than exit, press is faster than release; every floating layer (dialog, menu, toast) also leaves with an animation; the active tab, rail entry and segmented choice slide instead of blinking. One orchestrated entrance on the landing hero (drawing ink-on). No scroll-reveal on every section. `prefers-reduced-motion` turns everything off.
 - Focus: 2px outline in `--c-action` (light) / brass (dark), offset 2px, appears instantly.
 
 ## Components

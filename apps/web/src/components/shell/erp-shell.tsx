@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type RefObject } from "react";
 import { Icon } from "@/components/icons/icon";
 import {
   CRM_MODULES,
@@ -26,7 +26,7 @@ import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { getScope, loadScope, setScope, subscribeScope } from "@/lib/project-scope";
 import { usePermissions } from "@/lib/permissions";
 import { RouteWarmup } from "@/components/shell/route-warmup";
-import { Button, Modal, Select, TableFitProvider, TextField } from "@wedom/ui";
+import { Button, Modal, Select, TableFitProvider, TextField, usePresence } from "@wedom/ui";
 import { apiHealthy, apiRevokeOtherSessions } from "@/lib/api-client";
 import { clearActionMessage, clearNotice, useActionMessage, useActionNotice } from "@/lib/action-feedback";
 import { demoOnlyDomains, hydrate, isApiBacked, sliceVersion, subscribeSlice, unloadedDomains } from "@/lib/api-sync";
@@ -79,6 +79,60 @@ const STAT_TONE_CLASS: Record<HeaderStatTone, string> = {
   danger: "text-bad-ink",
   warning: "text-accent-ink",
 };
+
+/**
+ * Общая отметка активного пункта: замеряет пункт с aria-current и пишет его место в --mark-* на самом списке.
+ * Рисует и двигает отметку CSS (workspace.css) одним transform, поэтому скольжение идёт на композиторе и не дёргается,
+ * пока основной поток собирает новую страницу. `data-mark="live"` включает переход со следующего кадра:
+ * первая постановка отметки проходит без анимации.
+ */
+function useSlidingMark(ref: RefObject<HTMLElement | null>, key: string) {
+  useLayoutEffect(() => {
+    const host = ref.current;
+    if (!host) return;
+    let frame = 0;
+    const measure = () => {
+      const active = host.querySelector<HTMLElement>("[aria-current]");
+      if (!active || !active.offsetWidth) {
+        host.removeAttribute("data-mark");
+        return;
+      }
+      host.style.setProperty("--mark-x", `${active.offsetLeft}px`);
+      host.style.setProperty("--mark-y", `${active.offsetTop}px`);
+      host.style.setProperty("--mark-w", String(active.offsetWidth));
+      host.style.setProperty("--mark-h", `${active.offsetHeight}px`);
+      if (host.getAttribute("data-mark") === "live") return;
+      host.setAttribute("data-mark", "");
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => host.setAttribute("data-mark", "live"));
+    };
+    measure();
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
+    observer?.observe(host);
+    for (const child of Array.from(host.children)) observer?.observe(child);
+    return () => {
+      cancelAnimationFrame(frame);
+      observer?.disconnect();
+    };
+  }, [ref, key]);
+}
+
+/** Плашка успеха: поднимается снизу и уходит анимацией. Текст держим до конца ухода — иначе плашка схлопнулась бы пустой. */
+function DoneToast({ text }: { text: string | null }) {
+  const present = usePresence(text !== null, 190);
+  const [shown, setShown] = useState(text);
+  if (text !== null && text !== shown) setShown(text);
+  if (!present || shown === null) return null;
+  return (
+    <div role="status" aria-live="polite" data-state={text !== null ? "open" : "closed"} className="erp-toast print:hidden">
+      <Icon name="check-circle" size={17} aria-hidden />
+      <span className="min-w-0 flex-1">{shown}</span>
+      <button type="button" onClick={clearNotice} aria-label="Скрыть сообщение" className="erp-toast-close">
+        <Icon name="x" size={14} aria-hidden />
+      </button>
+    </div>
+  );
+}
 
 export function ErpShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -154,6 +208,12 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
   const activeHub = hubs.find((hub) => hub.items.some(isHere)) ?? (isHere(twinResolved) ? hubs.find((hub) => hub.id === "sales") : undefined);
   const activeModule = navModules.map(toBase).find(isHere) ?? (isHere(twinResolved) ? TWIN_ITEM : undefined);
   const tabs = activeHub && activeHub.items.length > 1 ? activeHub.items : [];
+  // Отметки активного входа (колонка) и активной вкладки не мигают при переходе, а переезжают.
+  const railNavRef = useRef<HTMLElement>(null);
+  const tabsNavRef = useRef<HTMLElement>(null);
+  const signedIn = Boolean(state.sessionUserId);
+  useSlidingMark(railNavRef, `${signedIn}|${activeHub?.id ?? ""}|${hubs.length}`);
+  useSlidingMark(tabsNavRef, `${signedIn}|${activeHub?.id ?? ""}|${path}|${tabs.length}`);
   // Вход в раздел-группу ведёт туда, где человек был в прошлый раз, а не всегда на первую вкладку.
   const hubHref = (hub: Hub) => {
     if (hub.id === "general") return base;
@@ -419,7 +479,7 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-canvas px-4">
         <form
-          className="w-full max-w-sm border border-line bg-surface p-6"
+          className="auth-in w-full max-w-sm border border-line bg-surface p-6"
           style={{ borderRadius: "var(--r-ctl)", boxShadow: "var(--shadow-popover)" }}
           onSubmit={async (event) => {
             event.preventDefault();
@@ -725,7 +785,7 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
 
         <div className="flex min-w-0 flex-1">
           <div className="erp-rail print:hidden">
-            <nav aria-label="Разделы" className="erp-rail-nav">
+            <nav ref={railNavRef} aria-label="Разделы" className="erp-rail-nav">
               {hubs.map((hub) => {
                 const href = hubHref(hub);
                 return (
@@ -761,8 +821,9 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
 
           <div className="min-w-0 flex-1">
             {tabs.length > 0 && activeHub ? (
-              <div className="erp-subbar print:hidden">
-                <nav aria-label={activeHub.label} className="erp-tabs">
+              // key по входу: у другого набора вкладок отметка ставится заново, а не едет через чужие вкладки.
+              <div key={activeHub.id} className="erp-subbar print:hidden">
+                <nav ref={tabsNavRef} aria-label={activeHub.label} className="erp-tabs">
                   {tabs.map((item) => (
                     <Link
                       key={item.key}
@@ -828,15 +889,7 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
         </div>
       </div>
       {passwordOpen ? <PasswordModal onClose={() => setPasswordOpen(false)} /> : null}
-      {doneNotice ? (
-        <div role="status" aria-live="polite" className="erp-toast print:hidden">
-          <Icon name="check-circle" size={17} aria-hidden />
-          <span className="min-w-0 flex-1">{doneNotice}</span>
-          <button type="button" onClick={clearNotice} aria-label="Скрыть сообщение" className="erp-toast-close">
-            <Icon name="x" size={14} aria-hidden />
-          </button>
-        </div>
-      ) : null}
+      <DoneToast text={doneNotice || null} />
       <SectionPalette
         open={paletteOpen}
         onClose={() => setPaletteOpen(false)}

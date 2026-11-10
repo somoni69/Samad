@@ -59,7 +59,11 @@ Fonts load in `apps/web/src/app/layout.tsx` via `next/font/google`; the CSS vari
 - Borders `1px`; elevation by surface lightness. One shadow for floating layers only:
   `--shadow-popover: 0 16px 40px -18px ink/35 %`.
 - Spacing: 4, 8, 12, 16, 24, 32, 48, 72, 112 px.
-- Motion: `--ease-out: cubic-bezier(0.16,1,0.3,1)`, 120 ms state, 180 ms normal, 320 ms sheets/theme.
+- Motion scale (`globals.css :root`): `--motion-instant` 90 ms press · `--motion-fast` 140 ms colour/hover ·
+  `--motion-normal` 200 ms menus · `--motion-slow` 340 ms dialogs and sliding marks · `--motion-slower` 520 ms sheets.
+  Curves: `--ease-out` (0.16,1,0.3,1 on the landing, 0.2,0,0,1 in the workspace), `--ease-emph` (0.2,0,0,1) for
+  everything that enters or travels, `--ease-exit` (0.4,0,1,1) for leaving. Enter is longer than exit, press is
+  faster than release, only `transform`/`opacity` move, no bounce.
 - Focus: 2px `--c-action` (light) / brass (dark), offset 2px, instant.
 
 ## Unit statuses

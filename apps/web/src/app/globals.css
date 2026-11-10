@@ -62,10 +62,18 @@
 }
 
 :root {
-  --motion-fast: 120ms;
-  --motion-normal: 180ms;
-  --motion-slow: 320ms;
+  /* Движение. Появление длиннее ухода, нажатие быстрее отпускания; двигаются только transform и opacity.
+     instant — нажатие · fast — цвет и наведение · normal — меню и подсказки · slow — окна и отметки · slower — листы. */
+  --motion-instant: 90ms;
+  --motion-fast: 140ms;
+  --motion-normal: 200ms;
+  --motion-slow: 340ms;
+  --motion-slower: 520ms;
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  /* Мягкий старт и долгое оседание — для всего, что появляется и переезжает. */
+  --ease-emph: cubic-bezier(0.2, 0, 0, 1);
+  /* Уход: разгон без оседания, чтобы закрытое не задерживалось на экране. */
+  --ease-exit: cubic-bezier(0.4, 0, 1, 1);
   --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
   --radius-panel: 2px;
@@ -199,7 +207,7 @@ html[data-theme-vt]::view-transition-new(root) { z-index: 2; }
 .theme-toggle-rays {
   transform-box: fill-box;
   transform-origin: center;
-  transition: transform 480ms var(--ease-out), opacity 300ms var(--ease-out);
+  transition: transform 560ms var(--ease-emph), opacity 320ms var(--ease-emph);
 }
 .theme-toggle-cut { transform: translate(9px, -9px); }
 .theme-toggle-rays { transform-box: view-box; transform-origin: 12px 12px; }
@@ -244,29 +252,58 @@ body {
 
 
 .page-enter {
-  animation: wedom-fade var(--motion-fast) var(--ease-out);
+  animation: wedom-fade var(--motion-normal) var(--ease-emph);
 }
 
+/* Окно: фон проявляется ровно, лист поднимается и дотягивается до размера. Непрозрачность приходит раньше движения —
+   текст читается уже на подлёте. Закрытие вдвое короче и без оседания. */
 .wedom-modal[data-state="open"] {
-  animation: wedom-fade var(--motion-normal) var(--ease-out) both;
+  animation: wedom-fade var(--motion-normal) linear both;
 }
 
 .wedom-modal[data-state="open"] .wedom-dialog {
-  animation: wedom-pop var(--motion-slow) var(--ease-out) both;
+  animation: wedom-dialog-in var(--motion-slow) var(--ease-emph) both;
 }
 
 .wedom-modal[data-state="closed"] {
   pointer-events: none;
-  animation: wedom-fade-out 120ms var(--ease-out) both;
+  animation: wedom-fade-out 180ms var(--ease-exit) both;
 }
 
 .wedom-modal[data-state="closed"] .wedom-dialog {
-  animation: wedom-pop-out 120ms var(--ease-out) both;
+  animation: wedom-dialog-out 160ms var(--ease-exit) both;
 }
 
+@keyframes wedom-dialog-in {
+  0% { opacity: 0; transform: translateY(14px) scale(0.965); }
+  55% { opacity: 1; }
+  100% { opacity: 1; transform: none; }
+}
+
+@keyframes wedom-dialog-out {
+  to { opacity: 0; transform: translateY(6px) scale(0.985); }
+}
+
+/* Меню и списки колонок растут из своей кнопки: вниз — от верхнего края, вверх (data-side="top") — от нижнего. */
 .wedom-popover {
+  --pop-shift: -6px;
   transform-origin: top right;
-  animation: wedom-pop var(--motion-normal) var(--ease-out);
+  animation: wedom-pop-in var(--motion-normal) var(--ease-emph) both;
+}
+
+.wedom-popover[data-side="top"] {
+  --pop-shift: 6px;
+  transform-origin: bottom right;
+}
+
+.wedom-popover[data-state="closed"] {
+  pointer-events: none;
+  animation: wedom-pop-out 120ms var(--ease-exit) both;
+}
+
+.wedom-menu-item {
+  animation: wedom-select-item 240ms var(--ease-emph) backwards;
+  animation-delay: calc(var(--i, 0) * 18ms + 20ms);
 }
 
 @keyframes wedom-fade {
@@ -278,45 +315,77 @@ body {
   to { opacity: 0; }
 }
 
-@keyframes wedom-pop {
-  from { opacity: 0; transform: translateY(8px) scale(0.985); }
+@keyframes wedom-pop-in {
+  from { opacity: 0; transform: translateY(var(--pop-shift, -6px)) scale(0.96); }
   to { opacity: 1; transform: none; }
 }
 
 @keyframes wedom-pop-out {
-  to { opacity: 0; transform: translateY(6px) scale(0.99); }
+  to { opacity: 0; transform: translateY(calc(var(--pop-shift, -6px) / 2)) scale(0.98); }
+}
+
+/* Появляющийся блок на месте (панель фильтров): место занято сразу, содержимое мягко проявляется. */
+.wedom-reveal {
+  animation: wedom-reveal var(--motion-normal) var(--ease-emph);
+}
+
+@keyframes wedom-reveal {
+  from { opacity: 0; transform: translateY(-6px); }
+  to { opacity: 1; transform: none; }
 }
 
 /* Слой выделяем только на время анимации: compositor-only (transform/opacity), без постоянного расхода VRAM. */
 .wedom-select-pop[data-state="open"] {
   will-change: transform, opacity;
-  animation: wedom-select-in 170ms var(--ease-out) both;
+  animation: wedom-select-in var(--motion-normal) var(--ease-emph) both;
 }
 
 .wedom-select-pop[data-state="closed"] {
   pointer-events: none;
   will-change: transform, opacity;
-  animation: wedom-select-out 110ms var(--ease-out) both;
+  animation: wedom-select-out 120ms var(--ease-exit) both;
 }
 
 .wedom-select-item {
-  animation: wedom-select-item 200ms var(--ease-out) both;
-  animation-delay: calc(var(--i, 0) * 14ms);
+  animation: wedom-select-item 240ms var(--ease-emph) backwards;
+  animation-delay: calc(var(--i, 0) * 16ms + 20ms);
 }
 
 .wedom-select-check path {
   stroke-dasharray: 22;
-  animation: wedom-select-check 260ms var(--ease-out) 60ms both;
+  animation: wedom-select-check 300ms var(--ease-emph) 80ms both;
 }
 
-/* Скелетоны: пульс через opacity (композитор), без анимации градиентов и размеров. */
+/* Галочка флажка рисуется штрихом; снимается быстрее, чем ставится. */
+.wedom-check-mark path {
+  stroke-dasharray: 22;
+  stroke-dashoffset: 22;
+  transition: stroke-dashoffset 110ms var(--ease-exit);
+}
+
+input:checked ~ .wedom-check-mark path {
+  stroke-dashoffset: 0;
+  transition: stroke-dashoffset 260ms var(--ease-emph) 40ms;
+}
+
+/* Скелетоны: по заготовке проходит блик. Двигается только transform псевдоэлемента — градиент не перерисовывается. */
 .skeleton {
-  animation: wedom-pulse 1.4s var(--ease-in-out) infinite;
+  position: relative;
+  overflow: hidden;
 }
 
-@keyframes wedom-pulse {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.55; }
+.skeleton::after {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, transparent 32%, color-mix(in oklch, var(--c-ink) 5%, transparent) 50%, transparent 68%);
+  content: "";
+  pointer-events: none;
+  transform: translateX(-100%);
+  animation: wedom-shimmer 1.5s var(--ease-in-out) infinite;
+}
+
+@keyframes wedom-shimmer {
+  to { transform: translateX(100%); }
 }
 
 @keyframes wedom-select-in {
@@ -329,9 +398,9 @@ body {
   to { opacity: 0; transform: translateY(calc(var(--select-shift, -6px) / 2)) scale(0.98); }
 }
 
+/* Конечного кадра нет намеренно: строка приходит к своему стилю, и приглушённые (недоступные) пункты остаются приглушёнными. */
 @keyframes wedom-select-item {
-  from { opacity: 0; transform: translateY(-3px); }
-  to { opacity: 1; transform: none; }
+  from { opacity: 0; transform: translateY(-4px); }
 }
 
 @keyframes wedom-select-check {
@@ -349,15 +418,44 @@ body {
     height: 44px;
     border-radius: var(--r-ctl);
     color: var(--color-secondary);
-    transition: transform var(--motion-fast) var(--ease-out);
+    transition: transform var(--motion-normal) var(--ease-emph), background-color var(--motion-fast) var(--ease-out),
+      color var(--motion-fast) var(--ease-out);
   }
   @media (hover: hover) {
     .shell-icon-button:hover { background: var(--c-paper-3); color: var(--color-ink); }
   }
-  .shell-icon-button:active { transform: scale(0.94); }
+  .shell-icon-button:active { transform: scale(0.92); transition-duration: var(--motion-instant); }
   @media (min-width: 768px) {
     .shell-icon-button { width: 32px; height: 32px; }
   }
+
+  /* Кнопки: нажатие отвечает за 90 мс, отпускание возвращается мягче — рука чувствует ответ сразу, глаз видит спокойный возврат.
+     В слое components, чтобы утилиты (disabled:transition-none и т.п.) оставались сильнее. */
+  .wedom-btn {
+    transition: background-color var(--motion-fast) var(--ease-out), border-color var(--motion-fast) var(--ease-out),
+      color var(--motion-fast) var(--ease-out), opacity var(--motion-fast) var(--ease-out),
+      box-shadow var(--motion-fast) var(--ease-out), transform var(--motion-normal) var(--ease-emph);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .wedom-btn:enabled:active {
+      transform: scale(0.97);
+      transition-duration: var(--motion-instant);
+    }
+  }
+
+  /* Переключатель видов: выбранный сегмент не мигает, а переезжает. Ширину держит layout, сдвиг — композитор. */
+  .wedom-seg-thumb {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    border-radius: var(--r-ctl);
+    background: var(--c-paper-3);
+    box-shadow: inset 0 0 0 1px var(--c-rule-2);
+    pointer-events: none;
+    transition: transform var(--motion-slow) var(--ease-emph), width var(--motion-slow) var(--ease-emph);
+  }
+  .wedom-seg[data-thumb] button { position: relative; z-index: 1; }
 }
 
 .skip-link {
@@ -458,9 +556,12 @@ td.num {
   border-radius: 999px;
   background: var(--color-surface);
   box-shadow: 0 1px 3px rgba(11, 13, 18, 0.2);
-  transition: transform var(--motion-fast) var(--ease-out), box-shadow var(--motion-fast) var(--ease-out);
+  transition: transform var(--motion-normal) var(--ease-emph), box-shadow var(--motion-fast) var(--ease-out);
 }
-.wedom-range:active::-webkit-slider-thumb { transform: scale(1.14); }
+@media (hover: hover) {
+  .wedom-range:hover::-webkit-slider-thumb { transform: scale(1.08); }
+}
+.wedom-range:active::-webkit-slider-thumb { transform: scale(1.18); box-shadow: 0 0 0 5px color-mix(in oklch, var(--range-color, var(--color-navy)) 16%, transparent); }
 .wedom-range:focus-visible { outline: none; }
 .wedom-range:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px var(--color-tint-line); }
 .wedom-range::-moz-range-track { height: 4px; border-radius: 999px; background: var(--color-subtle); }
@@ -477,37 +578,43 @@ td.num {
   .wedom-range { height: 24px; }
 }
 
-/* Смена содержимого демо-виджетов: короткий Swap (100ms). Только transform/opacity. */
-.wedom-swap { animation: wedom-swap 100ms var(--ease-out); }
+/* Смена содержимого демо-виджетов: новое подходит снизу и проявляется. Только transform/opacity. */
+.wedom-swap { animation: wedom-swap var(--motion-normal) var(--ease-emph); }
 @keyframes wedom-swap {
-  from { opacity: 0; transform: translateY(3px); }
+  from { opacity: 0; transform: translateY(5px); }
   to { opacity: 1; transform: none; }
 }
 
 /* Клетки шахматки на странице «Шахматка»: дом «строится» снизу вверх — этаж снизу раньше. */
 .wedom-cell {
-  animation: wedom-cell-in 300ms var(--ease-out) both;
+  animation: wedom-cell-in 420ms var(--ease-emph) both;
   animation-delay: calc(var(--cell-floor, 0) * 70ms + var(--cell-ix, 0) * 18ms);
 }
 @keyframes wedom-cell-in {
-  from { opacity: 0; transform: translateY(4px) scale(0.88); }
+  from { opacity: 0; transform: translateY(5px) scale(0.86); }
   to { opacity: 1; transform: none; }
 }
 
-/* Кнопки: сухое нажатие (без пружин). */
+/* Кнопки: сухое нажатие (без пружин) — вниз за 90 мс, обратно мягче. */
 .wedom-press {
-  transition: transform 90ms var(--ease-out), background-color var(--motion-fast) var(--ease-out),
+  transition: transform var(--motion-normal) var(--ease-emph), background-color var(--motion-fast) var(--ease-out),
     border-color var(--motion-fast) var(--ease-out), color var(--motion-fast) var(--ease-out);
 }
-.wedom-press:active { transform: translateY(1px); }
+.wedom-press:active { transform: translateY(1px); transition-duration: var(--motion-instant); }
 
 /* Телефон: копирование одним нажатием. */
 .mct-copy {
-  transition: color var(--motion-fast) var(--ease-out), border-color var(--motion-fast) var(--ease-out);
+  transition: color var(--motion-fast) var(--ease-out), border-color var(--motion-fast) var(--ease-out),
+    transform var(--motion-normal) var(--ease-emph);
 }
+.mct-copy:active { transform: scale(0.94); transition-duration: var(--motion-instant); }
 .mct-copy[data-copied="true"] { color: var(--color-ok-ink); border-color: var(--color-ok); }
 .mct-copy-check {
-  animation: wedom-pop 160ms var(--ease-out);
+  animation: mct-copy-check 300ms var(--ease-emph);
+}
+@keyframes mct-copy-check {
+  from { opacity: 0; transform: scale(0.6) rotate(-12deg); }
+  to { opacity: 1; transform: none; }
 }
 
 /* ===================================================================
@@ -614,16 +721,16 @@ td.num {
     line-height: 1;
     white-space: nowrap;
     transition: background-color var(--motion-normal) var(--ease-out), border-color var(--motion-normal) var(--ease-out),
-      color var(--motion-normal) var(--ease-out);
+      color var(--motion-normal) var(--ease-out), transform var(--motion-normal) var(--ease-emph);
   }
   .mkt-btn-sm { height: 2.5rem; padding-inline: 1rem; font-size: 0.875rem; }
   .mkt-btn-solid { background: var(--c-ink); color: var(--c-paper); }
   .mkt-btn-solid:hover { background: var(--c-accent); }
   .mkt-btn-line { border: 1px solid var(--c-rule-2); color: var(--c-ink); }
   .mkt-btn-line:hover { border-color: var(--c-ink); }
-  .mkt-btn:active { transform: translateY(1px); }
+  .mkt-btn:active { transform: translateY(1px); transition-duration: var(--motion-instant); }
   .mkt-btn svg { flex: none; transition: transform var(--motion-slow) var(--ease-out); }
-  .mkt-btn:hover svg { transform: translateX(3px); }
+  .mkt-btn:hover svg { transform: translateX(4px); }
   .mkt-link {
     display: inline-flex;
     align-items: center;
@@ -680,7 +787,11 @@ td.num {
     content: "";
     height: 1.5px;
     background: currentColor;
+    transition: transform var(--motion-slow) var(--ease-out);
   }
+  /* Наведение: линии расходятся на полпикселя шага — кнопка «дышит», текст не двигается. */
+  .mkt-menu-btn:hover i::before { transform: translateY(-1.5px); }
+  .mkt-menu-btn:hover i::after { transform: translateY(1.5px); }
   /* Лист «Меню»: все страницы сайта, крупно, на сплошном листе. */
   .mkt-sheet {
     position: fixed;
@@ -693,13 +804,30 @@ td.num {
     background: var(--c-paper);
     opacity: 0;
     visibility: hidden;
-    transition: opacity var(--motion-slow) var(--ease-out), visibility 0s var(--motion-slow);
+    transition: opacity var(--motion-normal) var(--ease-exit), visibility 0s var(--motion-normal);
   }
   .mkt-sheet[data-open="true"] {
     opacity: 1;
     visibility: visible;
-    transition-delay: 0s;
+    transition: opacity var(--motion-slow) var(--ease-out), visibility 0s;
   }
+  /* Лист открылся — строки встают одна за другой, как оглавление; закрывается лист целиком и сразу. */
+  .mkt-sheet[data-open="true"] .mkt-sheet-link,
+  .mkt-sheet[data-open="true"] nav > div:not(.mkt-sheet-nav) {
+    animation: mkt-in 700ms var(--ease-out) backwards;
+    animation-delay: calc(var(--i, 0) * 34ms + 60ms);
+  }
+  .mkt-sheet-link:nth-child(2) { --i: 1; }
+  .mkt-sheet-link:nth-child(3) { --i: 2; }
+  .mkt-sheet-link:nth-child(4) { --i: 3; }
+  .mkt-sheet-link:nth-child(5) { --i: 4; }
+  .mkt-sheet-link:nth-child(6) { --i: 5; }
+  .mkt-sheet-link:nth-child(7) { --i: 6; }
+  .mkt-sheet-link:nth-child(8) { --i: 7; }
+  .mkt-sheet-link:nth-child(9) { --i: 8; }
+  .mkt-sheet-link:nth-child(n + 10) { --i: 9; }
+  .mkt-sheet nav > div:not(.mkt-sheet-nav) { --i: 11; }
+  .mkt-sheet nav > div:not(.mkt-sheet-nav) ~ div { --i: 13; }
   .mkt-sheet-nav {
     display: grid;
     column-gap: 3rem;
@@ -734,7 +862,8 @@ td.num {
   }
   .mkt-sheet-link:hover,
   .mkt-sheet-link[aria-current="page"] { color: var(--c-accent); }
-  .mkt-sheet-link svg { flex: none; }
+  .mkt-sheet-link svg { flex: none; transition: transform var(--motion-slow) var(--ease-out); }
+  .mkt-sheet-link:hover svg { transform: translateX(6px); }
 
   /* Первый экран внутренних страниц: заголовок, вводный абзац, действия; справа — живая деталь. */
   .mkt-page-hero {
@@ -1223,7 +1352,7 @@ td.num {
 
   /* Смена страницы при клиентской навигации: короткое проявление, без сдвига. */
   .mkt-page {
-    animation: mkt-page-in 240ms var(--ease-out) both;
+    animation: mkt-page-in var(--motion-slow) var(--ease-emph) both;
   }
   @keyframes mkt-page-in {
     from { opacity: 0; }

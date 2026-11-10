@@ -1,5 +1,5 @@
 import Link from "next/link";
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { TextField } from "@wedom/ui";
 import { Wordmark } from "@/components/brand/wordmark";
 import { Photo } from "@/components/media/photo";
@@ -28,7 +28,7 @@ function AuthFrame({ children }: { children: ReactNode }) {
           name="tower-dusk"
           widths={[800, 1400, 2200]}
           sizes="(min-width: 900px) 46vw, 1px"
-          className="absolute inset-0 h-full w-full object-cover"
+          className="auth-photo absolute inset-0 h-full w-full object-cover"
         />
         <figcaption className="absolute bottom-4 right-4 bg-[oklch(0.16_0.006_70/0.72)] px-2 py-1 text-[11px] leading-4 text-[oklch(0.94_0.008_85)]">
           Фото: Aalo Lens / Unsplash
@@ -55,12 +55,12 @@ export function AuthCard({
   return (
     <AuthFrame>
       <section aria-labelledby="crm-auth-title" className={`w-full ${width === "md" ? "max-w-[440px]" : "max-w-[380px]"}`}>
-        <h1 id="crm-auth-title" className="font-display text-[30px] font-light leading-[1.08] tracking-[-0.04em] text-ink [text-wrap:balance] sm:text-[34px]">
+        <h1 id="crm-auth-title" className="auth-in font-display text-[30px] font-light leading-[1.08] tracking-[-0.04em] text-ink [text-wrap:balance] sm:text-[34px]">
           {title}
         </h1>
-        <div className="mt-3 text-[14px] leading-[1.55] text-secondary">{description}</div>
-        <div className="mt-7">{children}</div>
-        <div className="mt-7 flex flex-wrap items-center justify-between gap-x-4 border-t border-line pt-3 text-[13px] leading-5">
+        <div className="auth-in mt-3 text-[14px] leading-[1.55] text-secondary" style={{ "--i": 1 } as CSSProperties}>{description}</div>
+        <div className="auth-in mt-7" style={{ "--i": 2 } as CSSProperties}>{children}</div>
+        <div className="auth-in mt-7 flex flex-wrap items-center justify-between gap-x-4 border-t border-line pt-3 text-[13px] leading-5" style={{ "--i": 3 } as CSSProperties}>
           {footer ? <div>{footer}</div> : null}
           <Link
             href="/"

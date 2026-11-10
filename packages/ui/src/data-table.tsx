@@ -5,6 +5,7 @@ import { flexRender, getCoreRowModel, getSortedRowModel, useReactTable, type Col
 import { cn } from "./cn";
 import { Checkbox } from "./checkbox";
 import { ActionMenu, type MenuItem } from "./menu";
+import { usePresence } from "./presence";
 import { Select } from "./select";
 import { TableFitContext } from "./table-fit";
 
@@ -193,6 +194,8 @@ export function DataTable<T>({
   const [query, setQuery] = useState(initialQuery ?? "");
   const [hidden, setHidden] = useState<string[]>(() => columns.filter((column) => column.hideByDefault).map((column) => column.id));
   const [pickerOpen, setPickerOpen] = useState(false);
+  // Список колонок уходит анимацией (wedom-pop-out, 120 мс) и только потом снимается.
+  const pickerPresent = usePresence(pickerOpen, 130);
   const [totals, setTotals] = useState(true);
   const [pageSize, setPageSize] = useState(initialPageSize);
   const [page, setPage] = useState(0);
@@ -515,8 +518,8 @@ export function DataTable<T>({
                     <path d="m6 9 6 6 6-6" />
                   </svg>
                 </button>
-                {pickerOpen ? (
-                  <div id={pickerId} role="dialog" aria-label="Видимые колонки" data-state="open" className="wedom-popover absolute right-0 top-full z-20 mt-1.5 max-h-72 w-56 max-w-[calc(100vw-2rem)] origin-top-right overflow-auto overscroll-contain border border-line bg-surface p-1.5 text-[13px]" style={{ borderRadius: "var(--radius-panel, 2px)", boxShadow: "var(--shadow-popover, 0 16px 40px -18px oklch(0.23 0.01 70 / 0.35))" }}>
+                {pickerPresent ? (
+                  <div id={pickerId} role="dialog" aria-label="Видимые колонки" inert={!pickerOpen} data-state={pickerOpen ? "open" : "closed"} className="wedom-popover absolute right-0 top-full z-20 mt-1.5 max-h-72 w-56 max-w-[calc(100vw-2rem)] origin-top-right overflow-auto overscroll-contain border border-line bg-surface p-1.5 text-[13px]" style={{ borderRadius: "var(--radius-panel, 2px)", boxShadow: "var(--shadow-popover, 0 16px 40px -18px oklch(0.23 0.01 70 / 0.35))" }}>
                     <div className="px-2 py-1.5 text-[11px] font-medium text-muted">Видимые колонки</div>
                     {columns.map((column) => {
                       const on = !hidden.includes(column.id);

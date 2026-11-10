@@ -48,7 +48,8 @@ const MAX_HEIGHT = 288;
 const MIN_WIDTH = 148;
 const GAP = 4;
 const MARGIN = 8;
-const CLOSE_MS = 120;
+// Уход списка (wedom-select-out, 120 мс) плюс кадр запаса.
+const CLOSE_MS = 130;
 const ROW_ESTIMATE = 34;
 
 function textOf(node: ReactNode): string {
@@ -97,7 +98,7 @@ function Chevron({ open }: { open: boolean }) {
       strokeLinejoin="round"
       aria-hidden
       className={cn(
-        "shrink-0 text-muted transition-[transform,color] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] group-hover:text-secondary",
+        "shrink-0 text-muted transition-[transform,color] duration-[var(--motion-slow,340ms)] ease-[var(--ease-emph,cubic-bezier(0.2,0,0,1))] group-hover:text-secondary",
         open && "rotate-180 text-navy group-hover:text-navy",
       )}
     >
@@ -444,7 +445,7 @@ export function Select({
                     transform: `translateY(${bar.top}px)`,
                     borderRadius: "var(--r-ctl)",
                     willChange: "transform",
-                    transition: barOn ? "transform 150ms var(--ease-out)" : "none",
+                    transition: barOn ? "transform 160ms var(--ease-emph, var(--ease-out))" : "none",
                   }}
                 />
               ) : null}

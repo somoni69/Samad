@@ -1,8 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 import { createPortal } from "react-dom";
 import { cn } from "./cn";
+import { usePresence } from "./presence";
 
 export interface MenuItem {
   label: string;
@@ -14,6 +15,8 @@ export interface MenuItem {
 
 const GAP = 4;
 const ROW_ESTIMATE = 40;
+// Уход списка (wedom-pop-out, 120 мс) плюс кадр запаса.
+const CLOSE_MS = 130;
 
 /**
  * Кнопка «Ещё» с коротким списком действий: на экране остаются одно-два главных действия,
@@ -26,10 +29,11 @@ export function ActionMenu({ label = "Ещё", items, className }: { label?: str
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const menuId = useId();
+  // Закрытый список ещё CLOSE_MS остаётся в разметке и уходит анимацией; место при этом не сбрасываем.
+  const present = usePresence(open, CLOSE_MS);
 
   const close = useCallback((refocus: boolean) => {
     setOpen(false);
-    setPlace(null);
     if (refocus) triggerRef.current?.focus();
   }, []);
 
@@ -107,18 +111,21 @@ export function ActionMenu({ label = "Ещё", items, className }: { label?: str
           <path d="m6 9 6 6 6-6" />
         </svg>
       </button>
-      {open && place
+      {present && place
         ? createPortal(
             <div
               ref={menuRef}
               id={menuId}
               role="menu"
               aria-label={label}
+              inert={!open}
+              data-state={open ? "open" : "closed"}
+              data-side={place.bottom === undefined ? "bottom" : "top"}
               onKeyDown={onMenuKey}
               className="wedom-popover fixed z-[70] min-w-48 max-w-[calc(100vw-1rem)] border border-line bg-surface p-1 text-[13px]"
               style={{ ...place, borderRadius: "var(--radius-panel, 2px)", boxShadow: "var(--shadow-popover, 0 16px 40px -18px oklch(0.23 0.01 70 / 0.35))" }}
             >
-              {items.map((item) => (
+              {items.map((item, index) => (
                 <button
                   key={item.label}
                   type="button"
@@ -129,9 +136,10 @@ export function ActionMenu({ label = "Ещё", items, className }: { label?: str
                     item.onSelect();
                   }}
                   className={cn(
-                    "flex min-h-11 w-full items-center rounded-ctl px-3 text-left outline-none transition-colors duration-[var(--motion-fast,120ms)] hover:bg-canvas focus-visible:bg-tint disabled:pointer-events-none disabled:opacity-50 md:min-h-8",
+                    "wedom-menu-item flex min-h-11 w-full items-center rounded-ctl px-3 text-left outline-none transition-colors duration-[var(--motion-fast,120ms)] hover:bg-canvas focus-visible:bg-tint disabled:pointer-events-none disabled:opacity-50 md:min-h-8",
                     item.tone === "danger" ? "text-bad-ink" : "text-ink",
                   )}
+                  style={{ "--i": Math.min(index, 8) } as CSSProperties}
                 >
                   {item.label}
                 </button>

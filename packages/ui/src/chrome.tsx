@@ -161,10 +161,15 @@ export function Tabs({
       ref={scrollRef}
       role="group"
       aria-label={label}
+      // data-thumb: выбранный сегмент рисует общая отметка (.wedom-seg-thumb), она переезжает между сегментами.
+      data-thumb={segmented && indicator ? "" : undefined}
       className={cn("mb-4 max-w-full overflow-x-auto overscroll-x-contain", segmented ? "wedom-seg w-fit border border-line bg-surface p-0.5" : "border-b border-line", className)}
       style={segmented ? { borderRadius: "var(--radius-panel, 2px)" } : undefined}
     >
       <div ref={trackRef} className={cn("relative flex w-max", segmented ? "gap-0.5" : "min-w-full gap-1")}>
+        {indicator && segmented ? (
+          <span aria-hidden="true" className="wedom-seg-thumb" style={{ width: indicator.width, transform: `translateX(${indicator.left}px)` }} />
+        ) : null}
         {tabs.map((tab, index) => {
           const active = tab.id === value;
           return (
@@ -182,7 +187,8 @@ export function Tabs({
               className={cn(
                 "inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap px-3 text-[13px] font-medium outline-none transition-colors duration-[var(--motion-fast,120ms)] ease-[var(--ease-out,cubic-bezier(0.23,1,0.32,1))] focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-navy",
                 segmented ? "h-10 rounded-ctl md:h-8" : "h-11 md:h-10",
-                active ? (segmented ? "bg-subtle text-ink shadow-[inset_0_0_0_1px_var(--c-rule-2)]" : "text-ink") : segmented ? "text-secondary hover:bg-canvas hover:text-ink" : "text-secondary hover:text-ink",
+                // До первого замера (серверная разметка) выбранный сегмент красит себя сам, дальше фон отдаёт отметке.
+                active ? (segmented && !indicator ? "bg-subtle text-ink shadow-[inset_0_0_0_1px_var(--c-rule-2)]" : "text-ink") : segmented ? "text-secondary hover:bg-canvas hover:text-ink" : "text-secondary hover:text-ink",
               )}
             >
               {tab.label}
@@ -193,7 +199,7 @@ export function Tabs({
         {indicator && !segmented ? (
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute bottom-0 left-0 h-0.5 w-px origin-left bg-ink transition-transform duration-[var(--motion-normal,180ms)] ease-[var(--ease-out,cubic-bezier(0.23,1,0.32,1))]"
+            className="pointer-events-none absolute bottom-0 left-0 h-0.5 w-px origin-left bg-ink transition-transform duration-[var(--motion-slow,340ms)] ease-[var(--ease-emph,cubic-bezier(0.2,0,0,1))]"
             style={{ transform: `translateX(${indicator.left}px) scaleX(${indicator.width})` }}
           />
         ) : null}
@@ -324,7 +330,7 @@ export function Filters({
           </button>
         ) : null}
       </div>
-      <div id={panelId} hidden={!open} className="mb-4 grid w-full grid-cols-2 gap-3 border border-line bg-surface p-3 md:flex md:flex-wrap md:items-end" style={panelStyle}>
+      <div id={panelId} hidden={!open} className="wedom-reveal mb-4 grid w-full grid-cols-2 gap-3 border border-line bg-surface p-3 md:flex md:flex-wrap md:items-end" style={panelStyle}>
         {children}
       </div>
     </div>
