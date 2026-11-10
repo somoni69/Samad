@@ -4,7 +4,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { daysBetween, formatDate, formatQty, shiftDays, type GanttModel, type WorkStatus } from "@wedom/shared";
 import { cn } from "@wedom/ui";
 
-const ROW_HEIGHT = 56;
+// Строка — название и готовность в одну линию; сроки и связь «после…» живут во всплывающей подсказке и в окне работы.
+const ROW_HEIGHT = 44;
 const HEAD_PRIMARY = 26;
 const HEAD_SECONDARY = 24;
 const HEAD = HEAD_PRIMARY + HEAD_SECONDARY;
@@ -18,6 +19,9 @@ const STATUS_META: Record<WorkStatus, { label: string; color: string }> = {
   ahead: { label: "Впереди", color: "var(--color-strong)" },
   late: { label: "Опаздывает", color: "var(--color-bad)" },
 };
+
+/** «Впереди» — обычное состояние ещё не начатой работы (серая полоса), отдельной метки в обозначениях не требует. */
+const LEGEND_STATUSES: WorkStatus[] = ["done", "run", "late"];
 
 const MONTHS = ["Янв", "Фев", "Мар", "Апр", "Май", "Июн", "Июл", "Авг", "Сен", "Окт", "Ноя", "Дек"];
 const QUARTERS = ["I", "II", "III", "IV"];
@@ -254,45 +258,32 @@ export function GanttChart({
   return (
     <section className="w-full" aria-label="Диаграмма Ганта">
       <div className="overflow-hidden border border-line bg-surface" style={{ borderRadius: "var(--r-ctl)" }}>
-        <div className="flex flex-wrap items-center justify-between gap-x-5 gap-y-2 border-b border-line px-3 py-2">
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] text-secondary">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="shrink-0 text-muted" aria-hidden="true">
-              <rect x="3" y="5" width="18" height="16" rx="2" />
-              <path d="M8 3v4M16 3v4M3 11h18" />
-            </svg>
-            <span className="num font-medium text-ink">{formatDate(model.start)}</span>
-            <span className="text-muted">—</span>
-            <span className="num font-medium text-ink">{formatDate(model.end)}</span>
-            <span className="text-muted">·</span>
-            <span>Работ: <span className="num text-ink">{model.rows.length}</span></span>
-          </div>
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[11px] text-secondary">
-            <span className="inline-flex items-center gap-1.5">
-              <span className="h-2.5 w-5 rounded-ctl border border-line" style={{ background: PLAN_FILL }} aria-hidden="true" />
-              План
+        {/* Только условные обозначения: период и число работ видны по оси и по строкам, повторять их цифрами незачем. */}
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-line px-3 py-2 text-[11px] text-secondary">
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-2.5 w-5 rounded-ctl border border-line" style={{ background: PLAN_FILL }} aria-hidden="true" />
+            План
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-[3px] w-5 rounded-full bg-navy" aria-hidden="true" />
+            Факт
+          </span>
+          <span className="h-3 w-px bg-line" aria-hidden="true" />
+          {LEGEND_STATUSES.map((key) => (
+            <span key={key} className="inline-flex items-center gap-1.5">
+              <span className="h-1.5 w-1.5 rounded-full" style={{ background: STATUS_META[key].color }} aria-hidden="true" />
+              {STATUS_META[key].label}
             </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="h-[3px] w-5 rounded-full bg-navy" aria-hidden="true" />
-              Факт
-            </span>
-            <span className="h-3 w-px bg-line" aria-hidden="true" />
-            {(Object.keys(STATUS_META) as WorkStatus[]).map((key) => (
-              <span key={key} className="inline-flex items-center gap-1.5">
-                <span className="h-1.5 w-1.5 rounded-full" style={{ background: STATUS_META[key].color }} aria-hidden="true" />
-                {STATUS_META[key].label}
+          ))}
+          {todayInRange ? (
+            <>
+              <span className="h-3 w-px bg-line" aria-hidden="true" />
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-1.5 w-1.5 rounded-full bg-terra" aria-hidden="true" />
+                Сегодня
               </span>
-            ))}
-            {todayInRange ? (
-              <>
-                <span className="h-3 w-px bg-line" aria-hidden="true" />
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="h-1.5 w-1.5 rounded-full bg-terra" aria-hidden="true" />
-                  Сегодня
-                  <span className="num hidden text-muted sm:inline">{formatDate(model.today)}</span>
-                </span>
-              </>
-            ) : null}
-          </div>
+            </>
+          ) : null}
         </div>
 
         <div ref={scrollRef} className="overflow-x-auto overscroll-x-contain bg-surface">
@@ -300,7 +291,6 @@ export function GanttChart({
             <div className={cn(GRID, "border-b border-line bg-canvas")} style={{ height: HEAD }}>
               <div className="sticky left-0 z-30 flex items-center justify-between border-r border-line bg-canvas px-3">
                 <span className="text-[10px] font-semibold uppercase tracking-[0.09em] text-secondary">Работа</span>
-                <span className="num text-[11px] text-muted">{String(model.rows.length).padStart(2, "0")}</span>
               </div>
               <div ref={timelineRef} className="relative min-w-0">
                 <div className="flex border-b border-line/70" style={{ height: HEAD_PRIMARY }}>
@@ -380,13 +370,7 @@ export function GanttChart({
                         <span className="min-w-0 truncate text-[13px] font-medium leading-5 text-ink">{row.name}</span>
                         <span className="num shrink-0 text-[11px] leading-4 text-secondary">{formatQty(row.progress)}%</span>
                       </span>
-                      <span className="flex w-full items-center gap-1 overflow-hidden text-[10.5px] leading-4 text-muted">
-                        <span className="num truncate">
-                          {row.start === row.end ? shortDate(row.start) : `${shortDate(row.start)} — ${shortDate(row.end)}`}
-                        </span>
-                        {row.lateDays > 0 ? <span className="num hidden shrink-0 font-medium text-bad-ink md:inline">+{row.lateDays} дн.</span> : null}
-                      </span>
-                      {row.afterName ? <span className="w-full truncate text-[10.5px] leading-4 text-muted">после «{row.afterName}»</span> : null}
+                      {row.lateDays > 0 ? <span className="num w-full truncate text-[11px] leading-4 text-bad-ink">опаздывает на {row.lateDays} дн.</span> : null}
                     </button>
 
                     <div
@@ -408,7 +392,7 @@ export function GanttChart({
                           style={{
                             left: `${row.leftPct}%`,
                             width: `${row.widthPct}%`,
-                            top: 10,
+                            top: 8,
                             height: 15,
                             background: PLAN_FILL,
                             borderColor: row.status === "late" ? "var(--color-bad)" : "var(--color-line)",
@@ -418,7 +402,7 @@ export function GanttChart({
                         {progressWidth > 0 ? (
                           <span
                             className="absolute rounded-ctl"
-                            style={{ left: `${row.leftPct}%`, width: `${progressWidth}%`, top: 10, height: 15, background: status.color }}
+                            style={{ left: `${row.leftPct}%`, width: `${progressWidth}%`, top: 8, height: 15, background: status.color }}
                             aria-hidden="true"
                           />
                         ) : null}
@@ -426,12 +410,12 @@ export function GanttChart({
                           <>
                             <span
                               className="absolute rounded-full"
-                              style={{ left: `${row.factLeftPct}%`, width: `${row.factWidthPct}%`, top: 32, height: 3, background: status.color, opacity: 0.9 }}
+                              style={{ left: `${row.factLeftPct}%`, width: `${row.factWidthPct}%`, top: 29, height: 3, background: status.color, opacity: 0.9 }}
                               aria-hidden="true"
                             />
                             <span
                               className="absolute h-1.5 w-1.5 -translate-x-1/2 rounded-full ring-2 ring-surface"
-                              style={{ left: `${factEndPct}%`, top: 30.5, background: status.color }}
+                              style={{ left: `${factEndPct}%`, top: 27.5, background: status.color }}
                               aria-hidden="true"
                             />
                           </>
@@ -441,8 +425,8 @@ export function GanttChart({
                           style={{
                             left: `${row.leftPct}%`,
                             width: `${row.widthPct}%`,
-                            top: 6,
-                            height: 26,
+                            top: 4,
+                            height: 28,
                             cursor: onMove ? "grab" : "pointer",
                           }}
                           title={onMove ? "Потяните, чтобы сдвинуть план" : undefined}
@@ -476,9 +460,6 @@ export function GanttChart({
           </div>
         </div>
 
-        <div className="border-t border-line bg-canvas px-3 py-2 text-[11px] leading-4 text-muted">
-          {onMove ? "Потяните полосу плана, чтобы сдвинуть срок. Нажмите на строку, чтобы открыть работу." : "Нажмите на строку, чтобы открыть работу."}
-        </div>
       </div>
     </section>
   );

@@ -2,8 +2,6 @@
 
 import { useState, type FormEvent } from "react";
 import {
-  blocksSummary,
-  employeeById,
   formatDate,
   forecastCompletion,
   formatQty,
@@ -11,7 +9,8 @@ import {
   projectById,
   type GanttRow,
 } from "@wedom/shared";
-import { ActionMenu, Button, cn, KpiGrid, NumberField, PageHeader, Panel, Select, SelectField, Switch, Tabs, TextArea, TextField } from "@wedom/ui";
+import { ActionMenu, Button, cn, Modal, NumberField, PageHeader, Panel, Select, SelectField, Switch, Tabs, TextArea, TextField } from "@wedom/ui";
+import { Icon } from "@/components/icons/icon";
 import { run } from "@/lib/action-feedback";
 import { useFindTerm, useJumpApply } from "@/lib/find-param";
 import { useCan } from "@/lib/permissions";
@@ -64,6 +63,19 @@ function draftFromRow(row: GanttRow | null, today: string): WorkDraft {
   };
 }
 
+/** Поля, которые нужны не при каждой правке: сворачиваются под «Дополнительно», значения при этом не теряются. */
+function MoreFields({ children }: { children: React.ReactNode }) {
+  return (
+    <details className="group/more md:col-span-3">
+      <summary className="inline-flex min-h-8 cursor-pointer list-none items-center gap-1.5 text-[13px] font-medium text-navy hover:text-navy-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy [&::-webkit-details-marker]:hidden">
+        <Icon name="caret-right" size={14} className="transition-transform duration-[var(--motion-fast)] group-open/more:rotate-90" aria-hidden />
+        Дополнительно
+      </summary>
+      <div className="mt-3 grid gap-3 md:grid-cols-3">{children}</div>
+    </details>
+  );
+}
+
 export default function SchedulePage() {
   const state = useDemo();
   const actions = useDemoActions();
@@ -77,6 +89,7 @@ export default function SchedulePage() {
   const [draft, setDraft] = useState<WorkDraft>(draftFromRow(null, state.today));
   const [error, setError] = useState("");
   const [full, setFull] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   // Палитра нашла работу по названию. Она живёт в одном блоке, а экран показывает один блок и часто —
   // диаграмму, где термин не фильтрует ничего: переход открывает нужный блок и переключает на «Список».
   const findTerm = useFindTerm();
@@ -88,11 +101,8 @@ export default function SchedulePage() {
   const block = state.blocks.find((item) => item.id === blockId) ?? state.blocks[0] ?? null;
   const model = block ? ganttModel(state, block.id) : null;
   const stage = model?.rows.find((row) => row.id === stageId) ?? null;
-  const foreman = block ? employeeById(state, block.foremanId) : undefined;
   const forecast = block ? forecastCompletion(block) : null;
   const delayed = (block?.delayDays ?? 0) > 0;
-  const lateBlocks = state.blocks.filter((item) => item.delayDays > 0 && item.constructionStatus === "building").length;
-  const onScheduleBlocks = state.blocks.filter((item) => item.delayDays === 0 && item.constructionStatus === "building").length;
 
   function openEditor(row: GanttRow | null) {
     setStageId(row?.id ?? null);
@@ -179,14 +189,15 @@ export default function SchedulePage() {
         {model ? (
           <div className="mx-auto max-w-[1400px]">
             <GanttChart model={model} selectedId={stageId} onSelect={(id) => openEditor(model.rows.find((row) => row.id === id) ?? null)} unit={unit} />
-            <p className="mt-2 text-[12px] text-secondary">
-              Во весь экран открыта только диаграмма. Сводка, список блоков и окно работы — в обычном виде.
-            </p>
           </div>
         ) : null}
       </div>
     );
   }
+
+  const addTypical = async () => {
+    if (block) await run(actions.addTypicalSchedule(block.id));
+  };
 
   return (
     <>
@@ -195,316 +206,272 @@ export default function SchedulePage() {
         <Panel className="px-3 py-8 text-center text-[13px] text-secondary">Блоков пока нет. Их заводят в разделе «Проекты» — там же, где ЖК и квартиры.</Panel>
       ) : (
         <>
-          <Panel className="mb-3 flex flex-wrap items-center gap-x-5 gap-y-1 px-3 py-2 text-[13px]">
-            <span className="text-secondary">
-              Блоков <span className="num font-medium text-ink">{state.blocks.length}</span>
-            </span>
-            <span className="text-secondary">
-              Отстают{" "}
-              <span className={"num font-medium " + (lateBlocks > 0 ? "text-bad-ink" : "text-ink")}>{lateBlocks}</span>
-            </span>
-            <span className="text-secondary">
-              Идут по графику <span className="num font-medium text-ink">{onScheduleBlocks}</span>
-            </span>
-          </Panel>
-
-          <div className="grid items-start gap-3 lg:grid-cols-[280px_minmax(0,1fr)]">
-            <Panel>
-              <div className="border-b border-line px-3 py-2 text-[12px] font-medium text-secondary">Блоки</div>
-              {state.blocks.map((item) => {
-                const active = item.id === block.id;
-                const projectName = projectById(state, item.projectId)?.name ?? "—";
-                const itemForecast = forecastCompletion(item);
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => chooseBlock(item.id)}
-                    className={`w-full border-b border-line px-3 py-2 text-left transition-colors duration-[var(--motion-fast)] last:border-b-0 ${active ? "bg-tint text-navy-hover" : "bg-surface text-ink hover:bg-canvas"}`}
-                    aria-pressed={active}
-                  >
-                    <div className="text-[12px] text-secondary">{projectName}</div>
-                    <div className="mt-0.5 flex items-baseline justify-between gap-2">
-                      <span className={`text-[13px] font-medium ${active ? "text-navy-hover" : "text-ink"}`}>{item.name}</span>
-                      <span className="num text-[13px] text-ink">{formatQty(item.readinessPct)}%</span>
-                    </div>
-                    <div className={`num mt-0.5 text-[12px] ${item.delayDays > 0 ? "text-bad-ink" : "text-muted"}`}>
-                      {item.delayDays > 0 ? `+${item.delayDays} дн.` : "по графику"}
-                      {item.constructionStatus === "commissioned" ? " · сдан" : itemForecast ? ` · до ${formatDate(itemForecast)}` : ""}
-                    </div>
-                    <div className="mt-0.5 truncate text-[12px] text-secondary">Сейчас: {item.currentStage || "этап не указан"}</div>
-                  </button>
-                );
-              })}
-            </Panel>
-
-            <div className="min-w-0">
-              <KpiGrid
+          {/* Строка выбора: что показано (блок и вид) слева, действия справа. Остальное — настройки под «Ещё». */}
+          <div className="mb-3 flex flex-wrap items-end gap-3">
+            <SelectField label="Блок" className="w-full md:w-80" value={block.id} onChange={(event) => chooseBlock(event.target.value)}>
+              {state.blocks.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {projectById(state, item.projectId)?.name ?? "—"} · {item.name}
+                  {item.delayDays > 0 ? ` · +${item.delayDays} дн.` : ""}
+                </option>
+              ))}
+            </SelectField>
+            {model ? (
+              <Tabs
+                className="mb-0"
+                variant="segmented"
+                label="Вид графика"
+                tabs={[
+                  { id: "diagram", label: "Диаграмма" },
+                  { id: "list", label: "Список" },
+                ]}
+                value={mode}
+                onChange={(id) => setMode(id === "list" ? "list" : "diagram")}
+              />
+            ) : null}
+            <div className="ml-auto flex flex-wrap items-center gap-2">
+              {can.edit ? (
+                <Button
+                  variant="primary"
+                  onClick={() => {
+                    if (!model) {
+                      void addTypical();
+                      return;
+                    }
+                    const anchor = stage;
+                    setStageId(null);
+                    setCreating(true);
+                    setDraft({ ...draftFromRow(null, state.today), planStart: anchor?.end ?? state.today, planEnd: anchor?.end ?? state.today, afterId: anchor?.id ?? "" });
+                    setError("");
+                  }}
+                >
+                  {model ? "Новая работа" : "Добавить типовой график"}
+                </Button>
+              ) : null}
+              <ActionMenu
                 items={[
-                  {
-                    label: "ГОТОВНОСТЬ",
-                    value: `${formatQty(block.readinessPct)}%`,
-                    hint: model
-                      ? `готово работ ${model.rows.filter((row) => row.status === "done").length} из ${model.rows.length}`
-                      : block.lastVerifiedAt
-                        ? `проверено ${formatDate(block.lastVerifiedAt)}`
-                        : "ещё не обновлялся",
-                  },
-                  {
-                    label: "СДАЧА",
-                    value: formatDate(block.plannedCompletion),
-                    hint: block.commissionedAt ? `сдан ${formatDate(block.commissionedAt)}` : delayed && forecast ? `прогноз: ${formatDate(forecast)}` : "по графику",
-                  },
-                  { label: "СЕЙЧАС", value: block.currentStage || "этап не указан", hint: foreman ? `отвечает ${foreman.fullName}` : "директор и администратор" },
-                  { label: "ОТСТАВАНИЕ", value: delayed ? `+${block.delayDays} дней` : "идём по графику", hint: block.lastVerifiedAt ? `проверено ${formatDate(block.lastVerifiedAt)}` : "ещё не проверялся" },
+                  ...(can.edit ? [{ label: "Настройки графика", onSelect: () => setSettingsOpen(true) }] : []),
+                  ...(can.edit ? [{ label: "Проверено, без изменений", onSelect: () => void run(actions.verifyBlock(block.id)) }] : []),
+                  { label: "Во весь экран", onSelect: () => setFull(true), disabled: !model },
                 ]}
               />
-              <div className="mb-4 flex flex-wrap items-center gap-3">
-                {can.edit ? (
-                  <label className="mr-auto inline-flex h-11 items-center gap-2 text-[13px] text-secondary md:h-8">
-                    Отвечает за график:
-                    <SelectField
-                      className="min-w-56"
-                      value={block.foremanId}
-                      onChange={async (event) => {
-                        await run(actions.setBlockForeman(block.id, event.target.value || null));
-                      }}
-                    >
-                      <option value="">Директор и администратор</option>
-                      {state.employees
-                        .filter((item) => item.status === "active")
-                        .map((item) => (
-                          <option key={item.id} value={item.id}>
-                            {item.fullName} · {item.position}
-                          </option>
-                        ))}
-                    </SelectField>
-                  </label>
-                ) : null}
-                <div className="ml-auto flex flex-wrap items-center gap-2">
-                  <Switch
-                    className="h-11 md:h-8"
-                    checked={block.showProgressToBuyers}
-                    disabled={!can.edit}
-                    label="Показывать ход стройки покупателям"
-                    onChange={async (value) => {
-                      await run(actions.setShowProgress(block.id, value));
-                    }}
-                  />
-                  {can.edit ? (
-                    <Button
-                      variant="primary"
-                      onClick={() => {
-                        if (!model) {
-                          void run(actions.addTypicalSchedule(block.id));
-                          return;
-                        }
-                        const anchor = stage;
-                        setStageId(null);
-                        setCreating(true);
-                        setDraft({ ...draftFromRow(null, state.today), planStart: anchor?.end ?? state.today, planEnd: anchor?.end ?? state.today, afterId: anchor?.id ?? "" });
-                        setError("");
-                      }}
-                    >
-                      {model ? "Новая работа" : "Добавить типовой график"}
-                    </Button>
-                  ) : null}
-                  <ActionMenu
-                    items={[
-                      ...(can.edit ? [{ label: "Проверено, без изменений", onSelect: () => void run(actions.verifyBlock(block.id)) }] : []),
-                      { label: "Во весь экран", onSelect: () => setFull(true), disabled: !model },
-                    ]}
-                  />
-                </div>
-              </div>
+            </div>
+          </div>
 
-              {model ? (
-                <>
-                  <div className="mb-3 flex flex-col gap-2 md:flex-row md:flex-wrap md:items-center md:justify-between md:gap-x-4 md:gap-y-1">
-                    <Tabs
-                      className="mb-0"
-                      variant="segmented"
-                      label="Вид графика"
-                      tabs={[
-                        { id: "diagram", label: "Диаграмма" },
-                        { id: "list", label: "Список" },
-                      ]}
-                      value={mode}
-                      onChange={(id) => setMode(id === "list" ? "list" : "diagram")}
-                    />
-                    {mode === "diagram" ? (
-                      <div className="flex shrink-0 items-center gap-2 self-start pb-1 text-[12px] text-secondary md:self-auto md:pb-0">
-                        <span className="font-medium">Ось</span>
-                        <div role="group" aria-label="Масштаб оси" className="inline-flex overflow-hidden border border-line bg-surface" style={{ borderRadius: "var(--r-ctl)" }}>
-                          {GANTT_UNITS.map((item) => {
-                            const active = unit === item.id;
-                            return (
-                              <button
-                                key={item.id}
-                                type="button"
-                                aria-pressed={active}
-                                onClick={() => setUnit(item.id)}
-                                className={cn(
-                                  "inline-flex h-11 min-w-16 items-center justify-center border-l border-line px-2.5 text-[12px] font-medium outline-none transition-colors duration-[var(--motion-fast)] first:border-l-0 focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-navy md:h-8",
-                                  active ? "bg-tint text-navy-hover" : "text-secondary hover:bg-canvas hover:text-ink",
-                                )}
-                              >
-                                {item.label}
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    ) : null}
-                  </div>
-                  {mode === "diagram" ? (
-                    <GanttChart
-                      model={model}
-                      selectedId={stageId}
-                      onSelect={(id) => openEditor(model.rows.find((row) => row.id === id) ?? null)}
-                      onMove={can.edit ? (id, deltaDays) => void run(actions.moveWork(id, deltaDays)) : undefined}
-                      unit={unit}
-                    />
-                  ) : (
-                    <StageTable rows={model.rows} onSelect={(row) => openEditor(row)} initialQuery={findTerm} />
-                  )}
-                </>
+          {/* Итог по блоку одной строкой: готовность, срок сдачи, что строится сейчас. Отставание показывается, только если оно есть. */}
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+            <p className="flex flex-wrap items-baseline gap-x-5 gap-y-1 text-[13px] text-secondary">
+              <span>
+                Готовность <span className="num font-semibold text-ink">{formatQty(block.readinessPct)}%</span>
+              </span>
+              {block.commissionedAt ? (
+                <span>
+                  Сдан <span className="num font-semibold text-ink">{formatDate(block.commissionedAt)}</span>
+                </span>
               ) : (
-                <Panel className="px-3 py-8 text-center">
-                  <p className="text-[13px] text-secondary">График пока пуст.</p>
-                  {can.edit ? (
-                    <div className="mt-3">
-                      <Button onClick={async () => await run(actions.addTypicalSchedule(block.id))}>Добавить типовой график</Button>
-                    </div>
+                <span>
+                  Сдача <span className="num font-semibold text-ink">{formatDate(block.plannedCompletion)}</span>
+                  {delayed ? (
+                    <span className="num ml-2 text-bad-ink">
+                      отстаёт на {block.delayDays} дн.{forecast ? ` · прогноз ${formatDate(forecast)}` : ""}
+                    </span>
                   ) : null}
-                </Panel>
+                </span>
               )}
+              {!block.commissionedAt && block.currentStage ? (
+                <span>
+                  Сейчас <span className="font-semibold text-ink">{block.currentStage}</span>
+                </span>
+              ) : null}
+            </p>
+            {model && mode === "diagram" ? (
+              <div role="group" aria-label="Масштаб оси" className="inline-flex overflow-hidden border border-line bg-surface" style={{ borderRadius: "var(--r-ctl)" }}>
+                {GANTT_UNITS.map((item) => {
+                  const active = unit === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => setUnit(item.id)}
+                      className={cn(
+                        "inline-flex h-11 min-w-16 items-center justify-center border-l border-line px-2.5 text-[12px] font-medium outline-none transition-colors duration-[var(--motion-fast)] first:border-l-0 focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-navy md:h-8",
+                        active ? "bg-tint text-navy-hover" : "text-secondary hover:bg-canvas hover:text-ink",
+                      )}
+                    >
+                      {item.label}
+                    </button>
+                  );
+                })}
+              </div>
+            ) : null}
+          </div>
 
-              {stage ? (
-                <Panel className="mt-3 px-3 py-3">
-                  <form key={stage.id} className="grid gap-3 md:grid-cols-3" onSubmit={submitWork}>
-                    <div className="flex flex-wrap items-center justify-between gap-2 md:col-span-3">
-                      <div className="min-w-0">
-                        <div className="text-[13px] font-medium text-ink">{stage.name}</div>
-                        <div className="num text-[12px] text-secondary">
-                          план {formatDate(stage.start)} — {formatDate(stage.end)}
-                          {stage.factStart ? ` · факт с ${formatDate(stage.factStart)}` : ""}
-                        </div>
-                      </div>
-                      {can.edit ? (
-                        confirmDelete ? (
-                          <>
-                            <Button variant="danger" onClick={removeStage}>
-                              Удалить
-                            </Button>
-                            <Button onClick={() => setConfirmDelete(false)}>Нет</Button>
-                          </>
-                        ) : (
-                          <Button variant="danger" onClick={() => setConfirmDelete(true)}>
-                            Удалить работу
-                          </Button>
-                        )
-                      ) : null}
-                    </div>
-                    <TextField label="Работа" value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} disabled={!can.edit} maxLength={120} />
-                    <TextField label="План: начало" type="date" value={draft.planStart} onChange={(event) => setDraft({ ...draft, planStart: event.target.value })} disabled={!can.edit} />
-                    <TextField label="План: окончание" type="date" value={draft.planEnd} onChange={(event) => setDraft({ ...draft, planEnd: event.target.value })} disabled={!can.edit} />
-                    <TextField label="Факт: начало" type="date" value={draft.factStart} onChange={(event) => setDraft({ ...draft, factStart: event.target.value })} disabled={!can.edit} />
-                    <TextField label="Факт: окончание" type="date" value={draft.factEnd} onChange={(event) => setDraft({ ...draft, factEnd: event.target.value })} disabled={!can.edit} />
-                    <NumberField label="Готовность, %" value={draft.pct} onChange={(event) => setDraft({ ...draft, pct: event.target.value })} disabled={!can.edit} maxLength={6} />
-                    <NumberField label="Стоимость, сомони" value={draft.cost} onChange={(event) => setDraft({ ...draft, cost: event.target.value })} disabled={!can.edit} placeholder="Например: 120 000" />
-                    <div className="flex min-w-0 flex-col gap-1.5">
-                      <span className="text-[12px] font-medium leading-4 text-secondary">После работы</span>
-                      <Select
-                        value={draft.afterId}
-                        onChange={(event) => setDraft({ ...draft, afterId: event.target.value })}
-                        className="w-full"
-                      >
-                        <option value="">Связи нет</option>
-                        {(model?.rows ?? [])
-                          .filter((row) => row.id !== stage.id)
-                          .map((row) => (
-                            <option key={row.id} value={row.id}>
-                              {row.name}
-                            </option>
-                          ))}
-                      </Select>
-                      <span className="text-[12px] text-muted">Показывает порядок на диаграмме</span>
-                    </div>
-                    <NumberField
-                      label="Отступ, дней"
-                      hint="Минус — нахлёст: началось до окончания предыдущей"
-                      value={draft.offset}
-                      onChange={(event) => setDraft({ ...draft, offset: event.target.value })}
-                    />
-                    <TextArea
-                      label="Заметка"
-                      className="md:col-span-2"
-                      value={draft.note}
-                      onChange={(event) => setDraft({ ...draft, note: event.target.value })}
-                      disabled={!can.edit}
-                      maxLength={500}
-                      placeholder="Необязательно: что мешает, что ждём"
-                    />
-                    <div className="flex flex-wrap gap-2 md:col-span-3">
-                      {can.edit ? (
-                        <Button type="submit" variant="primary">
-                          Сохранить
+          {model ? (
+            mode === "diagram" ? (
+              <GanttChart
+                model={model}
+                selectedId={stageId}
+                onSelect={(id) => openEditor(model.rows.find((row) => row.id === id) ?? null)}
+                onMove={can.edit ? (id, deltaDays) => void run(actions.moveWork(id, deltaDays)) : undefined}
+                unit={unit}
+              />
+            ) : (
+              <StageTable rows={model.rows} onSelect={(row) => openEditor(row)} initialQuery={findTerm} />
+            )
+          ) : (
+            <Panel className="px-3 py-8 text-center">
+              <p className="text-[13px] text-secondary">График пока пуст.</p>
+              {can.edit ? (
+                <div className="mt-3">
+                  <Button onClick={() => void addTypical()}>Добавить типовой график</Button>
+                </div>
+              ) : null}
+            </Panel>
+          )}
+
+          {stage ? (
+            <Panel className="mt-3 px-3 py-3">
+              <form key={stage.id} className="grid gap-3 md:grid-cols-3" onSubmit={submitWork}>
+                <div className="flex flex-wrap items-center justify-between gap-2 md:col-span-3">
+                  <div className="min-w-0 text-[13px] font-medium text-ink">{stage.name}</div>
+                  {can.edit ? (
+                    confirmDelete ? (
+                      <div className="flex items-center gap-2">
+                        <Button variant="danger" onClick={removeStage}>
+                          Удалить
                         </Button>
-                      ) : null}
-                      <Button onClick={() => openEditor(null)}>Закрыть</Button>
-                      {error ? <p className="w-full text-[12px] text-bad-ink" role="alert">{error}</p> : null}
-                    </div>
-                    <p className="text-[12px] text-secondary md:col-span-3">
-                      Готовность прораб отмечает раз в неделю. 100% или дата фактического окончания — работа готова.
-                    </p>
-                  </form>
-                </Panel>
-              ) : creating ? (
-                <Panel className="mt-3 px-3 py-3">
-                  <form className="grid gap-3 md:grid-cols-3" onSubmit={submitWork}>
-                    <div className="text-[13px] font-medium text-ink md:col-span-3">Новая работа</div>
-                    <TextField
-                      label="Работа"
-                      value={draft.name}
-                      onChange={(event) => setDraft({ ...draft, name: event.target.value })}
-                      placeholder="Например: Каркас 1–5 этажи"
-                      maxLength={120}
-                      autoFocus
-                    />
-                    <TextField label="План: начало" type="date" value={draft.planStart} onChange={(event) => setDraft({ ...draft, planStart: event.target.value })} />
-                    <TextField label="План: окончание" type="date" value={draft.planEnd} onChange={(event) => setDraft({ ...draft, planEnd: event.target.value })} />
-                    <div className="flex min-w-0 flex-col gap-1.5">
-                      <span className="text-[12px] font-medium leading-4 text-secondary">После работы</span>
-                      <Select
-                        value={draft.afterId}
-                        onChange={(event) => setDraft({ ...draft, afterId: event.target.value })}
-                        className="w-full"
-                      >
-                        <option value="">Связи нет</option>
-                        {(model?.rows ?? []).map((row) => (
+                        <Button onClick={() => setConfirmDelete(false)}>Нет</Button>
+                      </div>
+                    ) : (
+                      <Button variant="danger" onClick={() => setConfirmDelete(true)}>
+                        Удалить работу
+                      </Button>
+                    )
+                  ) : null}
+                </div>
+                <TextField label="Работа" value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} disabled={!can.edit} maxLength={120} />
+                <TextField label="План: начало" type="date" value={draft.planStart} onChange={(event) => setDraft({ ...draft, planStart: event.target.value })} disabled={!can.edit} />
+                <TextField label="План: окончание" type="date" value={draft.planEnd} onChange={(event) => setDraft({ ...draft, planEnd: event.target.value })} disabled={!can.edit} />
+                <NumberField label="Готовность, %" value={draft.pct} onChange={(event) => setDraft({ ...draft, pct: event.target.value })} disabled={!can.edit} maxLength={6} />
+                <TextArea
+                  label="Заметка"
+                  className="md:col-span-2"
+                  value={draft.note}
+                  onChange={(event) => setDraft({ ...draft, note: event.target.value })}
+                  disabled={!can.edit}
+                  maxLength={500}
+                  placeholder="Необязательно: что мешает, что ждём"
+                />
+                <MoreFields>
+                  <TextField label="Факт: начало" type="date" value={draft.factStart} onChange={(event) => setDraft({ ...draft, factStart: event.target.value })} disabled={!can.edit} />
+                  <TextField label="Факт: окончание" type="date" value={draft.factEnd} onChange={(event) => setDraft({ ...draft, factEnd: event.target.value })} disabled={!can.edit} />
+                  <NumberField label="Стоимость, сомони" value={draft.cost} onChange={(event) => setDraft({ ...draft, cost: event.target.value })} disabled={!can.edit} placeholder="Например: 120 000" />
+                  <div className="flex min-w-0 flex-col gap-1.5">
+                    <span className="text-[12px] font-medium leading-4 text-secondary">После работы</span>
+                    <Select value={draft.afterId} onChange={(event) => setDraft({ ...draft, afterId: event.target.value })} className="w-full">
+                      <option value="">Связи нет</option>
+                      {(model?.rows ?? [])
+                        .filter((row) => row.id !== stage.id)
+                        .map((row) => (
                           <option key={row.id} value={row.id}>
                             {row.name}
                           </option>
                         ))}
-                      </Select>
-                      <span className="text-[12px] text-muted">Начало посчитается само: окончание выбранной работы + отступ</span>
-                    </div>
-                    <NumberField label="Отступ, дней" hint="Минус — нахлёст: начать до окончания." value={draft.offset} onChange={(event) => setDraft({ ...draft, offset: event.target.value })} />
-                    <NumberField label="Стоимость, сомони" value={draft.cost} onChange={(event) => setDraft({ ...draft, cost: event.target.value })} placeholder="Например: 120 000" />
-                    <TextArea label="Заметка" className="md:col-span-3" value={draft.note} onChange={(event) => setDraft({ ...draft, note: event.target.value })} maxLength={500} placeholder="Необязательно: что мешает, что ждём" />
-                    <div className="flex flex-wrap gap-2 md:col-span-3">
-                      <Button type="submit" variant="primary">
-                        Сохранить
-                      </Button>
-                      <Button onClick={() => setCreating(false)}>Отменить</Button>
-                      {error ? <p className="w-full text-[12px] text-bad-ink" role="alert">{error}</p> : null}
-                    </div>
-                  </form>
-                </Panel>
-              ) : null}
-            </div>
-          </div>
+                    </Select>
+                  </div>
+                  <NumberField label="Отступ, дней" value={draft.offset} onChange={(event) => setDraft({ ...draft, offset: event.target.value })} />
+                </MoreFields>
+                <div className="flex flex-wrap gap-2 md:col-span-3">
+                  {can.edit ? (
+                    <Button type="submit" variant="primary">
+                      Сохранить
+                    </Button>
+                  ) : null}
+                  <Button onClick={() => openEditor(null)}>Закрыть</Button>
+                  {error ? <p className="w-full text-[12px] text-bad-ink" role="alert">{error}</p> : null}
+                </div>
+              </form>
+            </Panel>
+          ) : creating ? (
+            <Panel className="mt-3 px-3 py-3">
+              <form className="grid gap-3 md:grid-cols-3" onSubmit={submitWork}>
+                <div className="text-[13px] font-medium text-ink md:col-span-3">Новая работа</div>
+                <TextField
+                  label="Работа"
+                  value={draft.name}
+                  onChange={(event) => setDraft({ ...draft, name: event.target.value })}
+                  placeholder="Например: Каркас 1–5 этажи"
+                  maxLength={120}
+                  autoFocus
+                />
+                <TextField label="План: начало" type="date" value={draft.planStart} onChange={(event) => setDraft({ ...draft, planStart: event.target.value })} />
+                <TextField label="План: окончание" type="date" value={draft.planEnd} onChange={(event) => setDraft({ ...draft, planEnd: event.target.value })} />
+                <MoreFields>
+                  <div className="flex min-w-0 flex-col gap-1.5">
+                    <span className="text-[12px] font-medium leading-4 text-secondary">После работы</span>
+                    <Select value={draft.afterId} onChange={(event) => setDraft({ ...draft, afterId: event.target.value })} className="w-full">
+                      <option value="">Связи нет</option>
+                      {(model?.rows ?? []).map((row) => (
+                        <option key={row.id} value={row.id}>
+                          {row.name}
+                        </option>
+                      ))}
+                    </Select>
+                  </div>
+                  <NumberField label="Отступ, дней" value={draft.offset} onChange={(event) => setDraft({ ...draft, offset: event.target.value })} />
+                  <NumberField label="Стоимость, сомони" value={draft.cost} onChange={(event) => setDraft({ ...draft, cost: event.target.value })} placeholder="Например: 120 000" />
+                  <TextArea label="Заметка" className="md:col-span-3" value={draft.note} onChange={(event) => setDraft({ ...draft, note: event.target.value })} maxLength={500} placeholder="Необязательно: что мешает, что ждём" />
+                </MoreFields>
+                <div className="flex flex-wrap gap-2 md:col-span-3">
+                  <Button type="submit" variant="primary">
+                    Сохранить
+                  </Button>
+                  <Button onClick={() => setCreating(false)}>Отменить</Button>
+                  {error ? <p className="w-full text-[12px] text-bad-ink" role="alert">{error}</p> : null}
+                </div>
+              </form>
+            </Panel>
+          ) : null}
+
+          {can.edit ? (
+            <Modal
+              open={settingsOpen}
+              title="Настройки графика"
+              onClose={() => setSettingsOpen(false)}
+              footer={
+                <Button variant="primary" onClick={() => setSettingsOpen(false)}>
+                  Готово
+                </Button>
+              }
+            >
+              <div className="grid gap-4">
+                <SelectField
+                  label="Отвечает за график"
+                  value={block.foremanId}
+                  onChange={async (event) => {
+                    await run(actions.setBlockForeman(block.id, event.target.value || null));
+                  }}
+                >
+                  <option value="">Директор и администратор</option>
+                  {state.employees
+                    .filter((item) => item.status === "active")
+                    .map((item) => (
+                      <option key={item.id} value={item.id}>
+                        {item.fullName} · {item.position}
+                      </option>
+                    ))}
+                </SelectField>
+                <Switch
+                  checked={block.showProgressToBuyers}
+                  label="Показывать ход стройки покупателям"
+                  onChange={async (value) => {
+                    await run(actions.setShowProgress(block.id, value));
+                  }}
+                />
+              </div>
+            </Modal>
+          ) : null}
         </>
       )}
     </>

@@ -17,7 +17,6 @@ const COLUMNS: DataColumn<GanttRow>[] = [
     cell: (row) => (
       <div className="min-w-0">
         <div className="truncate">{row.name}</div>
-        {row.afterName ? <div className="truncate text-[11px] text-secondary">после «{row.afterName}»</div> : null}
         {row.note ? <div className="truncate text-[11px] text-secondary">{row.note}</div> : null}
       </div>
     ),
@@ -28,6 +27,8 @@ const COLUMNS: DataColumn<GanttRow>[] = [
   {
     id: "fact",
     header: "Факт",
+    // Редкие колонки скрыты, пока их не включат в «Колонках»; в выгрузку попадают всегда.
+    hideByDefault: true,
     cell: (row) =>
       row.factStart ? (
         <span className="num whitespace-nowrap">
@@ -57,6 +58,7 @@ const COLUMNS: DataColumn<GanttRow>[] = [
   {
     id: "cost",
     header: "Стоимость",
+    hideByDefault: true,
     numeric: true,
     cell: (row) => (row.costTjs !== null ? <span className="num whitespace-nowrap">{formatMoney(row.costTjs, "TJS")}</span> : <span className="text-secondary">—</span>),
     sortValue: (row) => row.costTjs ?? -1,
