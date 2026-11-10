@@ -20,13 +20,17 @@ export function PageHeader({
   description?: string;
   actions?: ReactNode;
 }) {
+  // Действия стоят сразу за заголовком, а не у правого края: рабочая зона не ограничена по ширине, и на широком экране
+  // кнопка уезжала от названия на полторы тысячи пикселей. Не помещаются рядом — переходят строкой ниже целиком.
+  // Телефон: колонка «заголовок, пояснение, действия» (обёртка строки там растворена через `contents`, порядок задают order).
+  // От 768px: строка «заголовок + действия», пояснение отдельной строкой под ней.
   return (
-    <div className="mb-5 flex flex-col gap-y-3 md:flex-row md:flex-wrap md:items-end md:justify-between md:gap-x-6">
-      <div className="min-w-0 md:flex-1">
-        <h1 className="break-words font-display text-[26px] font-normal leading-[1.12] tracking-[-0.035em] text-ink [text-wrap:balance] md:text-[30px]">{title}</h1>
-        {description ? <p className="mt-2 max-w-3xl text-[14px] leading-6 text-secondary">{description}</p> : null}
+    <div className="mb-5 flex flex-col gap-y-3 md:gap-y-2">
+      <div className="contents md:flex md:flex-wrap md:items-center md:gap-x-5 md:gap-y-3">
+        <h1 className="min-w-0 break-words font-display text-[26px] font-normal leading-[1.12] tracking-[-0.035em] text-ink [text-wrap:balance] md:text-[30px]">{title}</h1>
+        {actions ? <div className="order-2 flex max-w-full flex-wrap items-center gap-2 md:order-none">{actions}</div> : null}
       </div>
-      {actions ? <div className="flex max-w-full flex-wrap items-center gap-2">{actions}</div> : null}
+      {description ? <p className="order-1 max-w-3xl text-[14px] leading-6 text-secondary max-md:-mt-1 md:order-none">{description}</p> : null}
     </div>
   );
 }
