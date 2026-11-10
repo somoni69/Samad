@@ -13,7 +13,7 @@ import {
   type Currency,
   type InvoiceSettlement,
 } from "@wedom/shared";
-import { Badge, Button, DataTable, Filters, Modal, PeriodFilter, NumberField, PageHeader, Panel, SelectField, Tabs, TextArea, TextField, type DataColumn } from "@wedom/ui";
+import { ActionMenu, Badge, Button, DataTable, Filters, Modal, PeriodFilter, NumberField, PageHeader, Panel, SelectField, Tabs, TextArea, TextField, type DataColumn } from "@wedom/ui";
 import { formatStatAmount, formatStatInt, usePublishHeaderStats } from "@/lib/header-stats";
 import { useCan } from "@/lib/permissions";
 import { useFindTerm } from "@/lib/find-param";
@@ -228,17 +228,23 @@ export default function InvoicesPage() {
           <div className="flex items-center gap-2">
             <Badge tone={row.status === "posted" ? "sold" : "overdue"}>{row.status === "posted" ? "Проведена" : "Ликвидирована"}</Badge>
             {row.status === "posted" && can.liquidate ? (
-              <Button
-                variant="danger"
-                onClick={(event) => {
-                  event.stopPropagation();
-                  setReason("");
-                  setLiquidateError("");
-                  setLiquidateId(row.id);
-                }}
-              >
-                Ликвидировать
-              </Button>
+              // Ликвидация — редкое действие: красная кнопка в каждой строке уходит в меню. Нажатие по строке выбирает накладную.
+              <span onClick={(event) => event.stopPropagation()}>
+                <ActionMenu
+                  className="h-11 px-2 text-[12px] md:h-7"
+                  items={[
+                    {
+                      label: "Ликвидировать",
+                      tone: "danger",
+                      onSelect: () => {
+                        setReason("");
+                        setLiquidateError("");
+                        setLiquidateId(row.id);
+                      },
+                    },
+                  ]}
+                />
+              </span>
             ) : null}
           </div>
           {row.liquidationReason ? <div className="max-w-[240px] text-[12px] leading-4 text-secondary">{row.liquidationReason}</div> : null}

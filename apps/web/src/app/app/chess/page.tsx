@@ -328,6 +328,8 @@ export default function ChessPage() {
         ))}
       </div>
 
+      {/* Один блок — выбирать нечего: плашка занимала строку над шахматкой, имя блока уходит в строку поиска ниже. */}
+      {blocks.length > 1 ? (
       <div className="chess-bpills" role="group" aria-label="Блок">
         {blocks.map((item) => (
           <button
@@ -347,21 +349,26 @@ export default function ChessPage() {
           </button>
         ))}
       </div>
+      ) : null}
 
       {showFilters ? (
         <>
           <div className="chess-toolbar">
-            <p className="chess-found" role="status" aria-live="polite">
-              {filtered ? (
-                <>
-                  Найдено <b className="num">{matched.length}</b> <span>из</span> <span className="num">{blockUnits.length}</span>
-                </>
-              ) : (
-                <>
-                  Помещений: <b className="num">{blockUnits.length}</b>
-                </>
-              )}
-            </p>
+            {/* Легенда по статусам уже считает помещения (в сумме их всё число), поэтому отдельное «Помещений: N» не нужно:
+                строка поиска и легенда стоят в одном ряду и шахматка начинается на ~50 px выше — десять этажей помещаются на 768 px. */}
+            {filtered || blocks.length <= 1 ? (
+              <p className="chess-found" role="status" aria-live="polite">
+                {filtered ? (
+                  <>
+                    Найдено <b className="num">{matched.length}</b> <span>из</span> <span className="num">{blockUnits.length}</span>
+                  </>
+                ) : (
+                  <>
+                    <b>{block?.name}</b> <span>·</span> <span className="num">{blockUnits.length}</span> <span>помещ.</span>
+                  </>
+                )}
+              </p>
+            ) : null}
             {chips.length > 0 ? (
             <div className="chess-active">
               {chips.map((chip) => (
@@ -377,15 +384,19 @@ export default function ChessPage() {
               </button>
             </div>
             ) : null}
-            <label className="chess-search">
-              <Icon name="magnifying-glass" size={15} />
-              <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Номер или ФИО" aria-label="Поиск по номеру или ФИО" />
-            </label>
-            <Button variant="secondary" aria-expanded={panelOpen} onClick={() => setPanelOpen((value) => !value)}>
-              <Icon name="sliders-horizontal" size={16} />
-              Фильтры
-              {panelCount > 0 ? <span className="chess-filter-dot" aria-label={`Выбрано: ${panelCount}`} /> : null}
-            </Button>
+            <ChessLegend counts={counts} active={statuses} onToggle={toggleStatus} />
+            {/* Поиск и «Фильтры» — одна группа: при переносе строки они уходят вниз вместе, а не кнопка в одиночку. */}
+            <div className="chess-find">
+              <label className="chess-search">
+                <Icon name="magnifying-glass" size={15} />
+                <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Номер или ФИО" aria-label="Поиск по номеру или ФИО" />
+              </label>
+              <Button variant="secondary" aria-expanded={panelOpen} onClick={() => setPanelOpen((value) => !value)}>
+                <Icon name="sliders-horizontal" size={16} />
+                Фильтры
+                {panelCount > 0 ? <span className="chess-filter-dot" aria-label={`Выбрано: ${panelCount}`} /> : null}
+              </Button>
+            </div>
           </div>
           {panelOpen ? (
             <div className="chess-box">
@@ -409,7 +420,6 @@ export default function ChessPage() {
               </div>
             </div>
           ) : null}
-          <ChessLegend counts={counts} active={statuses} onToggle={toggleStatus} />
         </>
       ) : null}
 

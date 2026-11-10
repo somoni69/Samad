@@ -151,6 +151,9 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
   const license = licenseOf(state);
   const unread = unreadCount(state);
   const critical = criticalCount(state);
+  // Красное число — критические непрочитанные, а не все непрочитанные: подпись называет обе цифры, иначе 45 у колокольчика
+  // читалось как «непрочитанных: 45» при 70 на странице уведомлений.
+  const notifyHint = unread === 0 ? "" : critical > 0 ? `критических: ${critical}, непрочитанных: ${unread}` : `непрочитанных: ${unread}`;
   const [email, setEmail] = useState("director@samad.demo");
   const [password, setPassword] = useState("");
   const [loginError, setLoginError] = useState("");
@@ -331,7 +334,7 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
   function renderNavItem(item: ModuleDef) {
     const href = item.href.replace("/app", base);
     const active = path === href || path.startsWith(`${href}/`);
-    const unreadSuffix = item.key === "notifications" && unread > 0 ? `, непрочитанных: ${critical || unread}` : "";
+    const unreadSuffix = item.key === "notifications" && notifyHint ? `, ${notifyHint}` : "";
     return (
       <Link
         key={item.key}
@@ -771,8 +774,8 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
             <Link
               href={`${base}/notifications`}
               prefetch={false}
-              aria-label={`Уведомления${notifyBadge > 0 ? `, непрочитанных: ${notifyBadge}` : ""}`}
-              title="Уведомления"
+              aria-label={`Уведомления${notifyHint ? `, ${notifyHint}` : ""}`}
+              title={notifyHint ? `Уведомления · ${notifyHint}` : "Уведомления"}
               className="shell-icon-button relative"
             >
               <Icon name="bell" size={17} aria-hidden />
@@ -832,7 +835,7 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
                       onMouseEnter={() => router.prefetch(item.href)}
                       onFocus={() => router.prefetch(item.href)}
                       aria-current={isHere(item) ? "page" : undefined}
-                      aria-label={item.key === "notifications" && unread > 0 ? `${item.title}, непрочитанных: ${notifyBadge}` : undefined}
+                      aria-label={item.key === "notifications" && notifyHint ? `${item.title}, ${notifyHint}` : undefined}
                       className="erp-tab"
                     >
                       <span className="erp-steady" data-label={item.title}>{item.title}</span>

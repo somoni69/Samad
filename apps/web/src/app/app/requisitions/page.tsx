@@ -11,7 +11,7 @@ import {
   type RequisitionStatus,
   type RequisitionType,
 } from "@wedom/shared";
-import { Badge, Button, DataTable, Modal, NumberField, PageHeader, Panel, SelectField, Tabs, TextField, type BadgeTone, type DataColumn } from "@wedom/ui";
+import { ActionMenu, Badge, Button, DataTable, Modal, NumberField, PageHeader, Panel, SelectField, Tabs, TextField, type BadgeTone, type DataColumn, type MenuItem } from "@wedom/ui";
 import { escapeHtml, openPrint } from "@/features/print/open-print";
 import { run } from "@/lib/action-feedback";
 import { formatStatAmount, formatStatInt, usePublishHeaderStats } from "@/lib/header-stats";
@@ -95,6 +95,26 @@ export default function RequisitionsPage() {
     );
   }
 
+  function rowMenu(row: (typeof state.requisitions)[number]) {
+    const items: MenuItem[] = [];
+    if (row.status === "open" && can.edit) {
+      items.push({
+        label: "Отменить",
+        onSelect: () => {
+          void run(actions.cancelRequisition(row.id));
+        },
+      });
+    }
+    if (can.export) items.push({ label: "Печать", onSelect: () => printRequisition(row) });
+    if (!items.length) return null;
+    // Нажатие по строке выбирает заявку и открывает её панель; меню выбор не меняет.
+    return (
+      <span onClick={(event) => event.stopPropagation()}>
+        <ActionMenu items={items} className="h-11 px-2 text-[12px] md:h-7" />
+      </span>
+    );
+  }
+
   const columns: DataColumn<(typeof state.requisitions)[number]>[] = [
     {
       id: "number",
@@ -165,36 +185,18 @@ export default function RequisitionsPage() {
       cell: (row) => (
         <div className="flex items-center gap-2">
           <Badge tone={STATUS_TONE[row.status]}>{STATUS_LABEL[row.status]}</Badge>
+          {/* В строке на виду одно действие по делу — «Отпустить»; «Отменить» и «Печать» (она есть и в панели ниже) — в меню. */}
           {row.status === "open" && can.edit ? (
-            <>
-              <Button
-                onClick={async (event) => {
-                  event.stopPropagation();
-                  await run(actions.issueRequisition(row.id));
-                }}
-              >
-                Отпустить
-              </Button>
-              <Button
-                onClick={async (event) => {
-                  event.stopPropagation();
-                  await run(actions.cancelRequisition(row.id));
-                }}
-              >
-                Отменить
-              </Button>
-            </>
-          ) : null}
-          {can.export ? (
             <Button
-              onClick={(event) => {
+              onClick={async (event) => {
                 event.stopPropagation();
-                printRequisition(row);
+                await run(actions.issueRequisition(row.id));
               }}
             >
-              Печать
+              Отпустить
             </Button>
           ) : null}
+          {rowMenu(row)}
         </div>
       ),
       sortValue: (row) => STATUS_LABEL[row.status],

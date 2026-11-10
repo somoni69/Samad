@@ -1092,6 +1092,11 @@ html:has(.erp-theme) {
 @media (min-width: 640px) {
   .chess-search { flex: 0 0 200px; height: 36px; margin-left: auto; }
 }
+.chess-find { display: flex; flex: 1 1 280px; align-items: center; gap: 8px; min-width: 0; }
+@media (min-width: 640px) {
+  .chess-find { flex: 0 0 auto; margin-left: auto; }
+  .chess-find .chess-search { margin-left: 0; }
+}
 .chess-filter-dot { width: 7px; height: 7px; border-radius: 999px; background: var(--c-accent); }
 .chess-box {
   display: grid;
@@ -1126,6 +1131,8 @@ html:has(.erp-theme) {
 }
 .chess-legend-item[aria-pressed="true"] { background: var(--c-paper-2); box-shadow: 0 0 0 1.5px var(--c-action); color: var(--c-ink); font-weight: 600; }
 .chess-legend-count { color: var(--c-ink-3); font-size: 12px; font-weight: 500; }
+/* Легенда в одной строке с поиском и «Фильтрами»: своего нижнего отступа у неё там нет, расстояние задаёт строка. */
+.chess-toolbar .chess-legend { margin-bottom: 0; }
 
 /* Сетка: ось этажей слева, подъезды колонками, клетка — цветной квадрат с одной цифрой. */
 .chess-scroll { position: relative; overflow-x: auto; overscroll-behavior-x: contain; padding-bottom: 8px; background: var(--c-paper); }
