@@ -81,7 +81,10 @@ export function Elevation({ state, ids, className = "" }: { state: DemoState; id
   const hatchId = `elev-hatch-${uid}`;
   const earthId = `elev-earth-${uid}`;
   const towers = towersOf(state, ids);
-  const widthOf = (tower: Tower) =>
+  // Нет ни одной башни (на лендинге под живой сессией CRM в состоянии нет блоков демо): Math.max() пустого
+  // списка даёт -Infinity, и браузер сыплет ошибками про отрицательные размеры SVG.
+  if (towers.length === 0) return null;
+  const widthOf =(tower: Tower) =>
     PX * 2 + tower.entrances.length * tower.per * W + tower.entrances.length * (tower.per - 1) * GX + (tower.entrances.length - 1) * GE;
   const tallest = Math.max(...towers.map((tower) => tower.floors));
   const ground = TOP + tallest * FH + PT;

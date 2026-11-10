@@ -26,20 +26,20 @@ export default function RulesPage() {
 
   return (
     <>
-      <PageHeader title="Правила" description="Уведомления директору по событиям кассы и рассрочки." />
+      {/* Шлюза WhatsApp и Telegram нет: плашки каналов в каждой строке обещали доставку, которой не будет. Честно — одной строкой. */}
+      <PageHeader title="Правила" description="Уведомления директору по событиям кассы и рассрочки. Приходят в приложение; WhatsApp и Telegram — после подключения." />
       {allowed ? (
         <>
           <div className="grid gap-2">
             {state.rules.map((rule) => (
-              <Panel key={rule.id} className="flex flex-wrap items-end justify-between gap-3 p-3">
+              <Panel key={rule.id} className="flex flex-wrap items-center justify-between gap-3 p-3">
                 <div className="min-w-0">
                   <div className="text-[13px] font-medium text-ink">{EVENT_LABEL[rule.eventType]}</div>
-                  <div className="mt-2 flex flex-wrap gap-1">
-                    {rule.notifyInApp ? <Badge>В приложении</Badge> : null}
-                    {rule.notifyWhatsapp ? <Badge>WhatsApp</Badge> : null}
-                    {rule.notifyTelegram ? <Badge>Telegram</Badge> : null}
-                    {can.edit ? null : <Badge tone={rule.active ? "sold" : "neutral"}>{rule.active ? "Включено" : "Выключено"}</Badge>}
-                  </div>
+                  {can.edit ? null : (
+                    <div className="mt-2">
+                      <Badge tone={rule.active ? "sold" : "neutral"}>{rule.active ? "Включено" : "Выключено"}</Badge>
+                    </div>
+                  )}
                 </div>
                 <div className="flex flex-wrap items-end gap-2">
                   {THRESHOLD_EVENTS.has(rule.eventType) ? <ThresholdField id={rule.id} value={rule.thresholdUsd} disabled={!can.edit} /> : null}

@@ -229,7 +229,8 @@ export default function ContractsPage() {
     },
     { id: "project", header: "ЖК и блок", card: "detail", sortValue: (row) => row.projectName, cell: (row) => <span className="whitespace-nowrap">{[row.projectName, row.blockName].filter(Boolean).join(" · ") || "—"}</span> },
     { id: "name", header: "ФИО", pin: true, card: "title", sortValue: (row) => row.clientName, cell: (row) => row.clientName || "—" },
-    moneyColumn("total", "Сумма договора", (row) => row.contract.totalAmount),
+    // «Договора» в заголовке лишнее: весь экран — договоры; короткое имя экономит 45 px на ноутбучной ширине.
+    moneyColumn("total", "Сумма", (row) => row.contract.totalAmount),
     {
       id: "paid",
       header: "Выплачено",

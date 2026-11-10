@@ -35,11 +35,6 @@ function device(agent: string): string {
   return `${browser} · ${os}`;
 }
 
-function short(agent: string): string {
-  const value = agent.trim();
-  return value.length > 60 ? `${value.slice(0, 60)}…` : value;
-}
-
 export default function SessionsPage() {
   const can = useCan("users");
   const [sessions, setSessions] = useState<ApiSession[]>([]);
@@ -108,12 +103,12 @@ export default function SessionsPage() {
     {
       id: "device",
       header: "Устройство",
-      width: "260px",
+      width: "200px",
       sortValue: (row) => device(row.userAgent),
+      // Сырая строка user-agent («Mozilla/5.0 …») ничего не говорит человеку: полная — в подсказке.
       cell: (row) => (
         <span className="block truncate" title={row.userAgent || undefined}>
           {device(row.userAgent)}
-          <span className="block truncate text-[11px] text-muted">{short(row.userAgent)}</span>
         </span>
       ),
     },
@@ -187,7 +182,7 @@ export default function SessionsPage() {
           Активных сессий нет: сейчас в системе никто не работает.
         </Panel>
       ) : (
-        <DataTable rows={rows} columns={columns} getRowId={(row) => row.id} empty="Сессий нет" search={false} />
+        <DataTable rows={rows} columns={columns} getRowId={(row) => row.id} empty="Сессий нет" search={false} columnPicker={false} />
       )}
     </>
   );

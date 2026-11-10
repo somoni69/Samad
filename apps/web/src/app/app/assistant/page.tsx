@@ -33,21 +33,38 @@ export default function AssistantPage() {
       <ol className="grid gap-2">
         {ASSISTANT_STEPS.map((step, index) => {
           const link = STEP_LINKS[index];
+          const marker = (
+            <div
+              aria-label={done[index] ? `Шаг пройден: ${step.title}` : `Шаг ${index + 1}: ${step.title}`}
+              className={`num flex h-7 w-7 shrink-0 items-center justify-center border text-[13px] font-medium ${done[index] ? "border-line bg-ok-bg text-ok-ink" : "border-line bg-subtle text-ink"}`}
+              style={{ borderRadius: "var(--r-ctl)" }}
+            >
+              {done[index] ? <Icon name="check" size={14} aria-hidden /> : index + 1}
+            </div>
+          );
+          // Пройденный шаг сжимается в строку: длинное описание нужно тому, что ещё впереди.
+          if (done[index]) {
+            return (
+              <li key={step.title}>
+                <Panel className="flex items-center gap-3 px-3 py-2">
+                  {marker}
+                  <span className="min-w-0 truncate text-[13px] font-medium text-ink">{step.title}</span>
+                  <span className="text-[11px] font-medium text-ok-ink">сделано</span>
+                  {link ? (
+                    <Link href={appHref(link.href)} className="ml-auto shrink-0 text-[13px] font-medium text-navy">
+                      Открыть
+                    </Link>
+                  ) : null}
+                </Panel>
+              </li>
+            );
+          }
           return (
             <li key={step.title}>
               <Panel className="flex gap-3 p-3">
-                <div
-                  aria-label={done[index] ? `Шаг пройден: ${step.title}` : `Шаг ${index + 1}: ${step.title}`}
-                  className={`num flex h-7 w-7 shrink-0 items-center justify-center border text-[13px] font-medium ${done[index] ? "border-line bg-ok-bg text-ok-ink" : "border-line bg-subtle text-ink"}`}
-                  style={{ borderRadius: "var(--r-ctl)" }}
-                >
-                  {done[index] ? <Icon name="check" size={14} aria-hidden /> : index + 1}
-                </div>
+                {marker}
                 <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-[13px] font-medium text-ink">{step.title}</span>
-                    {done[index] ? <span className="text-[11px] font-medium text-ok-ink">сделано</span> : null}
-                  </div>
+                  <span className="text-[13px] font-medium text-ink">{step.title}</span>
                   <p className="mt-1 text-[13px] leading-5 text-secondary">{step.text}</p>
                   {link ? (
                     <Link href={appHref(link.href)} className="mt-2 inline-flex items-center gap-2 text-[13px] font-medium text-navy">

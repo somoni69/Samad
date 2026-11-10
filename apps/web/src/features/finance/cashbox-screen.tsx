@@ -369,7 +369,12 @@ export function CashboxScreen() {
       header: "№ ордера",
       width: "112px",
       sortValue: (row) => row.number,
-      cell: (row) => <span className="num whitespace-nowrap">{row.number}</span>,
+      // Номер может прийти из старых записей длиннее обычного: без предела он раздувает колонку и уводит «Сумму» за экран.
+      cell: (row) => (
+        <span className="num block max-w-28 truncate whitespace-nowrap" title={row.number}>
+          {row.number}
+        </span>
+      ),
     },
     {
       id: "date",
@@ -404,6 +409,8 @@ export function CashboxScreen() {
     {
       id: "project",
       header: "Объект",
+      // ЖК выбирается сверху; колонка нужна при просмотре всех комплексов, поэтому открывается из «Колонок».
+      hideByDefault: true,
       sortValue: (row) => projectLabel(state, row.projectId),
       cell: (row) => projectLabel(state, row.projectId) || "—",
     },
@@ -439,39 +446,31 @@ export function CashboxScreen() {
     {
       id: "action",
       header: "Действия",
-      width: "220px",
-      cell: (row) =>
-        row.status === "posted" ? (
-          <span className="inline-flex flex-wrap items-center gap-1">
-            {live && can.edit && manualOrder(row) ? (
-              <Button
-                className="h-7 px-2"
-                onClick={(event) => {
-                  event.stopPropagation();
-                  openEdit(row);
-                }}
-              >
-                Изменить
-              </Button>
-            ) : null}
-            {can.liquidate ? (
-              <Button
-                variant="danger"
-                className="h-7 px-2"
-                onClick={(event) => {
-                  event.stopPropagation();
-                  setLiquidateId(row.id);
-                  setReason("");
-                  setLiquidateError("");
-                }}
-              >
-                Ликвидировать
-              </Button>
-            ) : null}
+      width: "96px",
+      cell: (row) => {
+        if (row.status !== "posted") return "—";
+        // Две кнопки в каждой строке занимали 220 px и повторялись по 50 раз на странице: теперь одно меню.
+        const items: MenuItem[] = [];
+        if (live && can.edit && manualOrder(row)) items.push({ label: "Изменить", onSelect: () => openEdit(row) });
+        if (can.liquidate) {
+          items.push({
+            label: "Ликвидировать",
+            tone: "danger",
+            onSelect: () => {
+              setLiquidateId(row.id);
+              setReason("");
+              setLiquidateError("");
+            },
+          });
+        }
+        if (!items.length) return "—";
+        // Нажатие по строке выбирает ордер; меню в строке выбора не меняет.
+        return (
+          <span onClick={(event) => event.stopPropagation()}>
+            <ActionMenu items={items} className="h-11 px-2 text-[12px] md:h-7" />
           </span>
-        ) : (
-          "—"
-        ),
+        );
+      },
     },
   ];
   // № ордера — live only: it is what the printed ПКО/РКО, the audit log and the bank statement quote, and the

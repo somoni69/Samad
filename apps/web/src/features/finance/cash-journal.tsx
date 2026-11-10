@@ -9,7 +9,7 @@ import {
   type CashTransaction,
   type CashType,
 } from "@wedom/shared";
-import { Badge, Button, DataTable, Filters, Modal, NumberField, PageHeader, PeriodFilter, SelectField, Tabs, TextField, type DataColumn } from "@wedom/ui";
+import { ActionMenu, Badge, Button, DataTable, Filters, Modal, NumberField, PageHeader, PeriodFilter, SelectField, Tabs, TextField, type DataColumn, type MenuItem } from "@wedom/ui";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
 import { useDataMode } from "@/lib/data-mode";
 import { useFindTerm, useJumpApply } from "@/lib/find-param";
@@ -191,30 +191,43 @@ export function CashJournal({
     closeLiquidation();
   }
 
+  // Печать и ликвидация — одно меню: две кнопки в каждой строке занимали 230 px и уводили «Сумму» за экран.
+  const canLiquidate = live && cashCan.liquidate;
   const actionColumn: DataColumn<CashTransaction> = {
     id: "action",
-    header: "Ликвидация",
-    width: "150px",
-    cell: (row) =>
-      row.status === "posted" ? (
-        <Button
-          variant="danger"
-          className="h-7 px-2"
-          onClick={() => {
+    header: "Действия",
+    width: "96px",
+    cell: (row) => {
+      const items: MenuItem[] = [];
+      if (can.export) items.push({ label: "Печать", onSelect: () => printOrder(row) });
+      if (canLiquidate && row.status === "posted") {
+        items.push({
+          label: "Ликвидировать",
+          tone: "danger",
+          onSelect: () => {
             setLiquidateId(row.id);
             setReason("");
             setLiquidateError("");
-          }}
-        >
-          Ликвидировать
-        </Button>
-      ) : (
-        "—"
-      ),
+          },
+        });
+      }
+      return items.length ? <ActionMenu items={items} className="h-11 px-2 text-[12px] md:h-7" /> : "—";
+    },
   };
 
   const columns: DataColumn<CashTransaction>[] = [
-    { id: "number", header: kind === "income" ? "№ ПКО" : "№ РКО", width: "96px", sortValue: (row) => row.number, cell: (row) => <span className="num">{row.number}</span> },
+    {
+      id: "number",
+      header: kind === "income" ? "№ ПКО" : "№ РКО",
+      width: "96px",
+      sortValue: (row) => row.number,
+      // Номер из старых записей может быть длиннее обычного: без предела он раздувает колонку и уводит «Сумму» за экран.
+      cell: (row) => (
+        <span className="num block max-w-28 truncate" title={row.number}>
+          {row.number}
+        </span>
+      ),
+    },
     {
       id: "date",
       header: "Дата", card: "value",
@@ -260,6 +273,8 @@ export function CashJournal({
     {
       id: "currency",
       header: "Валюта",
+      // Валюта уже в «Сумме» (знак при числе); отдельная колонка только повторяет её.
+      hideByDefault: true,
       width: "72px",
       sortValue: (row) => row.currency,
       cell: (row) => row.currency,
@@ -290,21 +305,7 @@ export function CashJournal({
         </span>
       ),
     },
-    ...(can.export
-      ? [
-          {
-            id: "print",
-            header: "Печать",
-            width: "96px",
-            cell: (row: CashTransaction) => (
-              <Button className="h-7 px-2" onClick={() => printOrder(row)}>
-                Печать
-              </Button>
-            ),
-          } satisfies DataColumn<CashTransaction>,
-        ]
-      : []),
-    ...(live && cashCan.liquidate ? [actionColumn] : []),
+    ...(can.export || canLiquidate ? [actionColumn] : []),
   ];
 
   function exportCsv() {

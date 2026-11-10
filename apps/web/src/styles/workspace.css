@@ -283,6 +283,18 @@ html:has(.erp-theme) .wedom-table [data-variant="danger"] {
 }
 html:has(.erp-theme) .wedom-table [data-variant="danger"]:hover:enabled { background: var(--c-bad-bg); }
 
+/* Меню «Ещё» в строке: рамка появляется под курсором. Пятьдесят рамок подряд читались как второй столбец данных. */
+html:has(.erp-theme) .wedom-table tbody tr:not(:hover) [aria-haspopup="menu"][aria-expanded="false"]:not(:focus-visible) {
+  border-color: transparent;
+  background: transparent;
+}
+
+/* Ноутбучная ширина: боковой отступ ячейки 12 → 10 px. На восьми колонках это 32 px, которых не хватало,
+   чтобы последний столбец («Остаток», «Принять», «Статус») не уходил за край. */
+@media (min-width: 768px) and (max-width: 1440px) {
+  html:has(.erp-theme) .wedom-table :is(th, td) { padding-inline: 10px; }
+}
+
 html:has(.erp-theme) .shell-icon-button { border-radius: var(--r-ctl); }
 html:has(.erp-theme) .theme-toggle { border-radius: var(--r-ctl); }
 

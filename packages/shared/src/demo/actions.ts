@@ -1246,7 +1246,8 @@ export const demoStore: DemoStore = {
       const rate = rateOn(draft);
       draft.cashTx.unshift({
         id: `cash-payr-${current.id}`,
-        number: `КО-ЗП-${current.employeeId}`,
+        // Тот же ряд КО-NNNN, что у остальных ордеров и у API: номер из id сотрудника повторялся при второй выплате.
+        number: nextCashNumber(draft),
         txDate: draft.today,
         type: "expense",
         accountId: PAYROLL_ACCOUNT_ID,

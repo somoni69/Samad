@@ -17,7 +17,7 @@ import {
   type DocStatus,
   type PaymentType,
 } from "@wedom/shared";
-import { Badge, Button, DataTable, Filters, Modal, NumberField, PageHeader, PeriodFilter, SelectField, Tabs, TextField, type DataColumn } from "@wedom/ui";
+import { ActionMenu, Badge, Button, DataTable, Filters, Modal, NumberField, PageHeader, PeriodFilter, SelectField, Tabs, TextField, type DataColumn } from "@wedom/ui";
 import { useCan } from "@/lib/permissions";
 import { useFindTerm } from "@/lib/find-param";
 import { formatStatAmount, formatStatInt, usePublishHeaderStats } from "@/lib/header-stats";
@@ -177,9 +177,25 @@ export default function IncomePage() {
   const columns: DataColumn<IncomeRow>[] = [
     { id: "n", header: "N", hideByDefault: true, numeric: true, width: "56px", sortValue: (row) => row.n, cell: (row) => row.n },
     { id: "date", header: "Дата", card: "value", numeric: true, sortValue: (row) => row.paidAt, cell: (row) => formatDate(row.paidAt) },
-    { id: "project", header: "ЖК", sortValue: (row) => row.projectName, cell: (row) => row.projectName || "—", footer: () => "Проведённые" },
+    // ЖК и номер помещения — одна колонка: ЖК повторялся в каждой строке отдельным столбцом, и «Статус» уезжал за край ноутбука.
+    {
+      id: "unit",
+      header: "Помещение",
+      card: "sub",
+      sortValue: (row) => `${row.projectName} ${String(row.unitNumber).padStart(6, "0")}`,
+      exportValue: (row) => [row.projectName, row.unitNumber].filter(Boolean).join(" · "),
+      cell: (row) =>
+        row.unitNumber || row.projectName ? (
+          <span className="whitespace-nowrap">
+            {row.projectName ? <span className="text-secondary">{row.projectName} · </span> : null}
+            <span className="num">{row.unitNumber || "—"}</span>
+          </span>
+        ) : (
+          "—"
+        ),
+      footer: () => "Проведённые",
+    },
     { id: "block", header: "Блок", hideByDefault: true, sortValue: (row) => row.blockName, cell: (row) => row.blockName || "—" },
-    { id: "unit", header: "№ помещения", card: "sub", numeric: true, sortValue: (row) => row.unitNumber, cell: (row) => row.unitNumber || "—" },
     { id: "client", header: "ФИО", pin: true, card: "title", sortValue: (row) => row.clientName, cell: (row) => row.clientName || "—" },
     { id: "type", header: "Тип", sortValue: (row) => PAYMENT_LABEL[row.paymentType], cell: (row) => PAYMENT_LABEL[row.paymentType] },
     { id: "currency", header: "Валюта", hideByDefault: true, sortValue: (row) => row.currency, cell: (row) => row.currency },
@@ -225,17 +241,21 @@ export default function IncomePage() {
         <span className="inline-flex items-center gap-2" title={row.reason ?? undefined}>
           <Badge tone={row.status === "liquidated" ? "overdue" : "sold"}>{DOC_LABEL[row.status]}</Badge>
           {row.status === "posted" && can.liquidate ? (
-            <Button
-              variant="danger"
-              className="h-6 px-2 text-[12px]"
-              onClick={() => {
-                setTarget(row);
-                setReason("");
-                setLiquidateError("");
-              }}
-            >
-              Ликвидировать
-            </Button>
+            // Красная кнопка в каждой строке была самой широкой частью колонки: ликвидация — редкое действие, она в меню.
+            <ActionMenu
+              className="h-11 px-2 text-[12px] md:h-7"
+              items={[
+                {
+                  label: "Ликвидировать",
+                  tone: "danger",
+                  onSelect: () => {
+                    setTarget(row);
+                    setReason("");
+                    setLiquidateError("");
+                  },
+                },
+              ]}
+            />
           ) : null}
         </span>
       ),

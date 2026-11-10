@@ -135,12 +135,14 @@ function ProjectReport({ view, rate }: { view: Currency; rate: number }) {
   const columns: DataColumn<ProjectLine>[] = [
     { id: "label", header: "Объект", footer: () => "Итого", cell: (row) => <span className="whitespace-nowrap">{row.label}</span> },
     { id: "fundCount", header: "Фонд, шт", numeric: true, sortValue: (row) => row.fundCount, footer: () => <Count value={model.totals.fundCount} />, cell: (row) => <Count value={row.fundCount} /> },
-    { id: "fundArea", header: "Фонд, м²", numeric: true, sortValue: (row) => row.fundArea, footer: () => <Area value={model.totals.fundArea} />, cell: (row) => <Area value={row.fundArea} /> },
+    // Площади рядом со штуками — второй слой: 12 колонок не помещались на ноутбуке, «Долг» уезжал за край.
+    // Они открываются из «Колонок» и всегда попадают в выгрузку.
+    { id: "fundArea", header: "Фонд, м²", hideByDefault: true, numeric: true, sortValue: (row) => row.fundArea, footer: () => <Area value={model.totals.fundArea} />, cell: (row) => <Area value={row.fundArea} /> },
     { id: "soldCount", header: "Продано, шт", numeric: true, sortValue: (row) => row.soldCount, footer: () => <Count value={model.totals.soldCount} />, cell: (row) => <Count value={row.soldCount} /> },
-    { id: "soldArea", header: "Продано, м²", numeric: true, sortValue: (row) => row.soldArea, footer: () => <Area value={model.totals.soldArea} />, cell: (row) => <Area value={row.soldArea} /> },
+    { id: "soldArea", header: "Продано, м²", hideByDefault: true, numeric: true, sortValue: (row) => row.soldArea, footer: () => <Area value={model.totals.soldArea} />, cell: (row) => <Area value={row.soldArea} /> },
     { id: "soldPercent", header: "Продано, %", numeric: true, sortValue: (row) => row.soldPercent, footer: () => <Percent value={model.totals.soldPercent} />, cell: (row) => <Percent value={row.soldPercent} /> },
     { id: "freeCount", header: "Свободно, шт", numeric: true, sortValue: (row) => row.freeCount, footer: () => <Count value={model.totals.freeCount} />, cell: (row) => <Count value={row.freeCount} /> },
-    { id: "freeArea", header: "Свободно, м²", numeric: true, sortValue: (row) => row.freeArea, footer: () => <Area value={model.totals.freeArea} />, cell: (row) => <Area value={row.freeArea} /> },
+    { id: "freeArea", header: "Свободно, м²", hideByDefault: true, numeric: true, sortValue: (row) => row.freeArea, footer: () => <Area value={model.totals.freeArea} />, cell: (row) => <Area value={row.freeArea} /> },
     { id: "contract", header: `Договоры, ${view}`, numeric: true, sortValue: (row) => row.contractSum, footer: () => <Money value={model.totals.contractSum} currency={view} />, cell: (row) => <Money value={row.contractSum} currency={view} /> },
     { id: "paid", header: `Оплачено, ${view}`, numeric: true, sortValue: (row) => row.paidSum, footer: () => <Money value={model.totals.paidSum} currency={view} />, cell: (row) => <Money value={row.paidSum} currency={view} /> },
     { id: "revenue", header: "Оплата, %", numeric: true, sortValue: (row) => row.revenuePercent, footer: () => <Percent value={model.totals.revenuePercent} />, cell: (row) => <Percent value={row.revenuePercent} /> },
