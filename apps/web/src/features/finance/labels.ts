@@ -38,5 +38,7 @@ export function formatCurrencyTotals(entries: { currency: Currency; amount: numb
     if (!amounts.length) continue;
     parts.push(formatMoney(sum2(amounts), currency));
   }
-  return parts.join(" · ") || "—";
+  // Валюты — столбиком: «1 800,00 $ · 26 140,00 с.» одной строкой растягивал колонку итогов на 70–100 px, и таблица не
+  // помещалась в экран. Строка «Итого» таблицы держит переводы строк (`whitespace-pre` в DataTable).
+  return parts.join("\n") || "—";
 }

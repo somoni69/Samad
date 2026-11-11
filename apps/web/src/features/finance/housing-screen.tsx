@@ -25,11 +25,12 @@ import { parseAmount } from "./convert";
 import { downloadCsv } from "./csv";
 import { Area, Money, PhoneLinks } from "./display";
 import { dash, periodLabel } from "./labels";
-import { ownerName, ownerOfUnit, unitCaption } from "./lookup";
+import { ownerName, ownerOfUnit, unitCaption, unitCaptionShort } from "./lookup";
 
 interface HousingUnitRow {
   id: string;
   title: string;
+  short: string;
   owner: string;
   area: number;
   charged: number;
@@ -108,6 +109,7 @@ export function HousingScreen() {
     return {
       id: unit.id,
       title: unitCaption(state, unit.id),
+      short: unitCaptionShort(state, unit.id),
       owner: ownerName(state, unit.id),
       area: unit.areaSqm,
       charged,
@@ -340,7 +342,8 @@ export function HousingScreen() {
   }
 
   const chargeColumns: DataColumn<HousingUnitRow>[] = [
-    { id: "unit", header: "Квартира", width: "280px", sortValue: (row) => row.title, cell: (row) => <span className="whitespace-nowrap">{row.title}</span> },
+    // Подъезд и этаж в строке лишние: список идёт по подъездам и этажам; полная подпись — в подсказке и в выгрузке.
+    { id: "unit", header: "Квартира", sortValue: (row) => row.title, exportValue: (row) => row.title, cell: (row) => <span className="whitespace-nowrap" title={row.title}>{row.short}</span> },
     { id: "owner", header: "Собственник", card: "value", sortValue: (row) => row.owner, cell: (row) => <span className="whitespace-nowrap">{dash(row.owner)}</span> },
     {
       id: "area",

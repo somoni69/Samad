@@ -253,6 +253,8 @@ export function CashJournal({
     {
       id: "project",
       header: "Объект",
+      // Как в «Кассе»: ЖК выбирается сверху, колонка нужна при просмотре всех комплексов и открывается из «Колонок».
+      hideByDefault: true,
       sortValue: (row) => projectLabel(state, row.projectId),
       cell: (row) => projectLabel(state, row.projectId) || "—",
     },

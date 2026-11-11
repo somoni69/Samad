@@ -526,6 +526,11 @@ td.num {
   white-space: nowrap;
 }
 
+/* Итог по валютам идёт столбиком (`formatCurrencyTotals` разделяет их переводом строки): без этого перенос схлопывается. */
+tfoot td.num {
+  white-space: pre;
+}
+
 @media print {
   aside, .no-print { display: none !important; }
   body { background: #fff; }

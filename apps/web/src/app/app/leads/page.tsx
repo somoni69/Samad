@@ -357,7 +357,8 @@ function LeadCard({
         </span>
       </div>
       <div className="mt-2 flex items-center gap-1.5">
-        <a href={telHref(lead.phone)} className="task-chip num" data-tone="link">
+        {/* Номер не сжимается: на узкой колонке доски цифры телефона обрезались («+992 91 100 28 7…»). */}
+        <a href={telHref(lead.phone)} className="task-chip num shrink-0" data-tone="link">
           <Icon name="phone" size={11} aria-hidden />
           {lead.phone}
         </a>
@@ -365,8 +366,8 @@ function LeadCard({
           <Icon name="whatsapp-logo" size={12} aria-hidden />
         </a>
         {lead.nextFollowupAt ? (
-          <span className="task-chip num ml-auto shrink-0" data-tone={followupDue ? "overdue" : "date"} title={formatDate(lead.nextFollowupAt)}>
-            <Icon name="calendar-blank" size={11} aria-hidden />
+          // Без значка календаря: цвет и так показывает просрочку, а 15 px были нужны телефону.
+          <span className="task-chip num ml-auto shrink-0" data-tone={followupDue ? "overdue" : "date"} title={`Связаться ${formatDate(lead.nextFollowupAt)}`}>
             {formatDate(lead.nextFollowupAt).slice(0, 5)}
           </span>
         ) : null}

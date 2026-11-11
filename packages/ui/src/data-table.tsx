@@ -577,7 +577,7 @@ export function DataTable<T>({
                 .map((column) => (
                   <div key={column.id} className="wedom-card-line">
                     <dt>{column.header}</dt>
-                    <dd className={column.numeric ? "num" : undefined}>{column.footer?.(filtered)}</dd>
+                    <dd className={cn("whitespace-pre-line", column.numeric && "num")}>{column.footer?.(filtered)}</dd>
                   </div>
                 ))}
             </dl>
@@ -650,7 +650,7 @@ export function DataTable<T>({
             <tfoot className="sticky bottom-0 z-10">
               <tr>
                 {shown.map((column, index) => (
-                  <td key={column.id} data-pin={column.id === pinId ? "" : undefined} className={cn("whitespace-nowrap border-t border-line bg-subtle px-3 font-medium text-ink", height, column.numeric && "num text-right")}>
+                  <td key={column.id} data-pin={column.id === pinId ? "" : undefined} className={cn("whitespace-pre border-t border-line bg-subtle px-3 font-medium text-ink", height, column.numeric && "num text-right")}>
                     {column.footer ? column.footer(filtered) : index === 0 ? "Итого" : null}
                   </td>
                 ))}

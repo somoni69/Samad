@@ -13,7 +13,7 @@ import {
   type CashType,
   type Currency,
 } from "@wedom/shared";
-import { ActionMenu, Badge, Button, DataTable, Filters, KpiGrid, Modal, NumberField, PageHeader, PeriodFilter, SelectField, Tabs, TextField, type DataColumn, type MenuItem } from "@wedom/ui";
+import { ActionMenu, Badge, Button, DataTable, Filters, KpiGrid, Modal, NumberField, PageHeader, PeriodFilter, Select, SelectField, Tabs, TextField, type DataColumn, type MenuItem } from "@wedom/ui";
 import { apiPatch, reasonOf } from "@/lib/api-client";
 import { refreshDomains } from "@/lib/api-sync";
 import { useDataMode } from "@/lib/data-mode";
@@ -539,14 +539,18 @@ export function CashboxScreen() {
           setRange({ from: "", to: "" });
         }}
         primary={
-          <SelectField label="Счёт" className="w-full md:w-64" value={accountFilter} onChange={(event) => setAccountFilter(event.currentTarget.value)}>
-            <option value="">Все счета</option>
-            {state.accounts.map((account) => (
-              <option key={account.id} value={account.id}>
-                {account.name}
-              </option>
-            ))}
-          </SelectField>
+          // Без подписи над полем: «Все счета» и так говорит, что это; подпись добавляла 24 px высоты ряду, и на ноутбуке
+          // таблице оставалось шесть строк.
+          <div className="w-full md:w-64">
+            <Select aria-label="Счёт" value={accountFilter} onChange={(event) => setAccountFilter(event.currentTarget.value)}>
+              <option value="">Все счета</option>
+              {state.accounts.map((account) => (
+                <option key={account.id} value={account.id}>
+                  {account.name}
+                </option>
+              ))}
+            </Select>
+          </div>
         }
       >
         <SelectField label="Объект" className="w-full md:w-52" value={projectFilter} onChange={(event) => setProjectFilter(event.currentTarget.value)}>

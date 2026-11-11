@@ -57,6 +57,16 @@ export function unitCaption(state: DemoState, unitId: string) {
   return `${place}${place ? ", " : ""}кв. ${unit.unitNumber}, подъезд ${unit.entrance}, эт. ${unit.floor}`;
 }
 
+/** Для строки таблицы: без подъезда и этажа (список и так идёт по подъездам и этажам), полная подпись — в подсказке. */
+export function unitCaptionShort(state: DemoState, unitId: string) {
+  const unit = unitById(state, unitId);
+  if (!unit) return unitId;
+  const project = projectLabel(state, unit.projectId);
+  const block = blockById(state, unit.blockId)?.name ?? "";
+  const place = [project, block].filter(Boolean).join(" · ");
+  return `${place}${place ? ", " : ""}кв. ${unit.unitNumber}`;
+}
+
 /** Owner comes from the unit's live contract; the demo seed keeps a client under `cl-<unitId>` as a fallback. */
 export function ownerOfUnit(state: DemoState, unitId: string) {
   const contract = state.contracts.find((item) => item.unitId === unitId && item.status !== "terminated");
