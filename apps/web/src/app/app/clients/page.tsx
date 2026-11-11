@@ -2,7 +2,7 @@
 
 import { useMemo, useState, type FormEvent } from "react";
 import { formatDate, textMatches, type Client } from "@wedom/shared";
-import { Button, DataTable, FileField, Modal, PageHeader, TextArea, TextField, type DataColumn } from "@wedom/ui";
+import { Alert, Button, DataTable, FileField, Modal, PageHeader, TextArea, TextField, type DataColumn } from "@wedom/ui";
 import { scanObjectUrl, uploadScan, useRecords } from "@/lib/records";
 import { useDataMode } from "@/lib/data-mode";
 import { useJumpApply } from "@/lib/find-param";
@@ -70,18 +70,16 @@ export default function ClientsPage() {
         return (
           <span className="flex flex-wrap gap-1" onClick={(event) => event.stopPropagation()}>
             {files.map((file, index) => (
-              <button
+              <Button
                 key={file.name}
-                type="button"
-                className="h-11 border border-line px-2 text-[12px] text-navy hover:bg-canvas md:h-7"
-                style={{ borderRadius: "var(--r-ctl)" }}
+                className="h-11 px-2 text-[12px] md:h-7"
                 onClick={async () => {
                   const url = await scanObjectUrl(file.name);
                   if (url) window.open(url, "_blank", "noopener");
                 }}
               >
                 Скан {index + 1}
-              </button>
+              </Button>
             ))}
           </span>
         );
@@ -325,15 +323,9 @@ function ClientModal({ open, client, onClose }: { open: boolean; client: Client 
         existingScanFiles.length > 0 ? (
           <div className="mt-1.5 flex flex-wrap gap-1">
             {existingScanFiles.map((file, index) => (
-              <button
-                key={file.name}
-                type="button"
-                className="h-8 border border-line px-2 text-[12px] text-navy hover:bg-surface"
-                style={{ borderRadius: "var(--r-ctl)" }}
-                onClick={() => void openScan(file.name)}
-              >
+              <Button key={file.name} className="h-8 px-2 text-[12px]" onClick={() => void openScan(file.name)}>
                 Скан {index + 1}
-              </button>
+              </Button>
             ))}
           </div>
         ) : (
@@ -434,9 +426,9 @@ function ClientModal({ open, client, onClose }: { open: boolean; client: Client 
           </>
         ) : null}
         {error ? (
-          <p className="col-span-2 border border-bad bg-bad-bg px-2 py-1.5 text-[13px] text-bad-ink" style={{ borderRadius: "var(--r-ctl)" }} role="alert">
+          <Alert className="col-span-2">
             {error}
-          </p>
+          </Alert>
         ) : null}
       </form>
     </Modal>

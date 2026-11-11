@@ -49,7 +49,7 @@ export default function AssistantPage() {
                 <Panel className="flex items-center gap-3 px-3 py-2">
                   {marker}
                   <span className="min-w-0 truncate text-[13px] font-medium text-ink">{step.title}</span>
-                  <span className="text-[11px] font-medium text-ok-ink">сделано</span>
+                  <span className="text-[12px] font-medium text-ok-ink">сделано</span>
                   {link ? (
                     <Link href={appHref(link.href)} className="ml-auto shrink-0 text-[13px] font-medium text-navy">
                       Открыть

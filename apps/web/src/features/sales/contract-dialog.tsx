@@ -12,7 +12,7 @@ import {
   scheduleStatus,
   unitById,
 } from "@wedom/shared";
-import { Badge, Button, Modal, NumberField, SelectField, TextArea, TextField } from "@wedom/ui";
+import { Alert, Badge, Button, Modal, NumberField, SelectField, TextArea, TextField } from "@wedom/ui";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
 import { useCan } from "@/lib/permissions";
 import { CATEGORY_LABEL, CONTRACT_LABEL, SCHEDULE_LABEL, SCHEDULE_TONE } from "@/features/sales/labels";
@@ -242,9 +242,9 @@ function ContractBody({
           </SelectField>
           <TextField label="Назначение" value={purpose} onChange={(event) => setPurpose(event.target.value)} />
           {error ? (
-            <p className="col-span-2 border border-bad bg-bad-bg px-2 py-1.5 text-[13px] text-bad-ink" style={{ borderRadius: "var(--r-ctl)" }} role="alert">
+            <Alert className="col-span-2">
               {error}
-            </p>
+            </Alert>
           ) : null}
           <div className="col-span-2 flex justify-end">
             <Button variant="primary" type="submit" disabled={saving}>
@@ -275,9 +275,9 @@ function ContractBody({
                 }}
               />
               {terminateError ? (
-                <p className="border border-bad bg-bad-bg px-2 py-1.5 text-[13px] text-bad-ink" style={{ borderRadius: "var(--r-ctl)" }} role="alert">
+                <Alert>
                   {terminateError}
-                </p>
+                </Alert>
               ) : null}
               <div className="flex flex-wrap justify-end gap-2">
                 <Button
@@ -308,9 +308,9 @@ function ContractBody({
 function Mini({ label, value, hint }: { label: string; value: ReactNode; hint?: string }) {
   return (
     <div>
-      <div className="text-[11px] text-secondary">{label}</div>
+      <div className="text-[12px] text-secondary">{label}</div>
       <div className="num text-[13px] text-ink">{value}</div>
-      {hint ? <div className="num text-[11px] text-muted">{hint}</div> : null}
+      {hint ? <div className="num text-[12px] text-muted">{hint}</div> : null}
     </div>
   );
 }

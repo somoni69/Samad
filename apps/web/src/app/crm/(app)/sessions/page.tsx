@@ -96,7 +96,7 @@ export default function SessionsPage() {
       cell: (row) => (
         <span className="block truncate">
           {row.userName ?? row.userEmail ?? "—"}
-          {row.userEmail ? <span className="block truncate text-[11px] text-muted">{row.userEmail}</span> : null}
+          {row.userEmail ? <span className="block truncate text-[12px] text-muted">{row.userEmail}</span> : null}
         </span>
       ),
     },

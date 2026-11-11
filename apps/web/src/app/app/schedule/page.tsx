@@ -9,7 +9,7 @@ import {
   projectById,
   type GanttRow,
 } from "@wedom/shared";
-import { ActionMenu, Button, cn, Modal, NumberField, PageHeader, Panel, Select, SelectField, Switch, Tabs, TextArea, TextField } from "@wedom/ui";
+import { ActionMenu, Button, Modal, NumberField, PageHeader, Panel, Select, SelectField, Switch, Tabs, TextArea, TextField } from "@wedom/ui";
 import { Icon } from "@/components/icons/icon";
 import { run } from "@/lib/action-feedback";
 import { useFindTerm, useJumpApply } from "@/lib/find-param";
@@ -285,25 +285,7 @@ export default function SchedulePage() {
               ) : null}
             </p>
             {model && mode === "diagram" ? (
-              <div role="group" aria-label="Масштаб оси" className="inline-flex overflow-hidden border border-line bg-surface" style={{ borderRadius: "var(--r-ctl)" }}>
-                {GANTT_UNITS.map((item) => {
-                  const active = unit === item.id;
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      aria-pressed={active}
-                      onClick={() => setUnit(item.id)}
-                      className={cn(
-                        "inline-flex h-11 min-w-16 items-center justify-center border-l border-line px-2.5 text-[12px] font-medium outline-none transition-colors duration-[var(--motion-fast)] first:border-l-0 focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-navy md:h-8",
-                        active ? "bg-tint text-navy-hover" : "text-secondary hover:bg-canvas hover:text-ink",
-                      )}
-                    >
-                      {item.label}
-                    </button>
-                  );
-                })}
-              </div>
+              <Tabs variant="segmented" label="Масштаб оси" tabs={GANTT_UNITS} value={unit} onChange={(id) => setUnit(id as GanttUnit)} />
             ) : null}
           </div>
 

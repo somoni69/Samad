@@ -2,8 +2,8 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
-import { clientById, duplicatePhones, formatDateTime } from "@wedom/shared";
-import { Badge, Button, DataTable, Modal, PageHeader, Panel, TextField, type DataColumn } from "@wedom/ui";
+import { clientById, duplicatePhones, formatDateTime, textMatches } from "@wedom/shared";
+import { ActionMenu, Alert, Badge, Button, DataTable, Modal, PageHeader, Panel, Tabs, type DataColumn } from "@wedom/ui";
 import { run } from "@/lib/action-feedback";
 import { useCan } from "@/lib/permissions";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
@@ -18,7 +18,8 @@ export default function ClientPortalPage() {
   const actions = useDemoActions();
   const can = useCan("client-portal");
   const [copied, setCopied] = useState(false);
-  const [query, setQuery] = useState("");
+  // Три таблицы одна под другой — это три вида одного раздела: переключаются вкладками, как везде.
+  const [view, setView] = useState<"buyers" | "sessions" | "duplicates">("buyers");
   const [access, setAccess] = useState<{ name: string; code: string | null } | null>(null);
   const [accessError, setAccessError] = useState("");
   const [issuing, setIssuing] = useState<string | null>(null);
@@ -64,9 +65,7 @@ export default function ClientPortalPage() {
 
   const buyers = useMemo<BuyerRow[]>(() => {
     const lastSeen = new Map(state.portalSessions.map((session) => [session.clientId, session.lastSeen]));
-    const needle = query.trim().toLocaleLowerCase("ru");
     return state.clients
-      .filter((client) => !needle || client.fullName.toLocaleLowerCase("ru").includes(needle) || client.phone.toLocaleLowerCase("ru").includes(needle))
       .map((client) => ({
         id: client.id,
         name: client.fullName,
@@ -75,7 +74,7 @@ export default function ClientPortalPage() {
         lastSeen: lastSeen.get(client.id) ?? null,
       }))
       .sort((a, b) => a.name.localeCompare(b.name, "ru"));
-  }, [state, query]);
+  }, [state]);
 
   const duplicateColumns: DataColumn<DuplicateRow>[] = [
     { id: "phone", header: "Телефон", sortValue: (row) => row.phone, cell: (row) => <PhoneActions phone={row.phone} /> },
@@ -102,27 +101,26 @@ export default function ClientPortalPage() {
     {
       id: "issue",
       header: "",
+      // Одно действие на виду («Открыть доступ» или «Новый код»), закрытие доступа — в меню. Главная кнопка экрана одна,
+      // поэтому в строках — вторичные: пять «главных» подряд спорили друг с другом.
       cell: (row) =>
         can.edit ? (
-          <div className="flex flex-wrap items-center gap-1">
-            <Button
-              variant={row.active ? "secondary" : "primary"}
-              className="h-6 px-2 text-[12px]"
-              disabled={issuing === row.id}
-              onClick={() => issue(row.id, row.name)}
-            >
+          <div className="flex items-center gap-1.5">
+            <Button disabled={issuing === row.id} onClick={() => issue(row.id, row.name)}>
               {issuing === row.id ? "Выпуск…" : row.active ? "Новый код" : "Открыть доступ"}
             </Button>
             {row.active ? (
-              <Button
-                variant="danger"
-                className="h-6 px-2 text-[12px]"
-                onClick={async () => {
-                  await run(actions.closePortalSession(row.id));
-                }}
-              >
-                Закрыть
-              </Button>
+              <ActionMenu
+                items={[
+                  {
+                    label: "Закрыть доступ",
+                    tone: "danger",
+                    onSelect: () => {
+                      void run(actions.closePortalSession(row.id));
+                    },
+                  },
+                ]}
+              />
             ) : null}
           </div>
         ) : null,
@@ -139,15 +137,17 @@ export default function ClientPortalPage() {
       header: "",
       cell: (row) =>
         can.edit ? (
-          <Button
-            variant="danger"
-            className="h-6 px-2 text-[12px]"
-            onClick={async () => {
-              await run(actions.closePortalSession(row.clientId));
-            }}
-          >
-            Закрыть доступ
-          </Button>
+          <ActionMenu
+            items={[
+              {
+                label: "Закрыть доступ",
+                tone: "danger",
+                onSelect: () => {
+                  void run(actions.closePortalSession(row.clientId));
+                },
+              },
+            ]}
+          />
         ) : null,
     },
   ];
@@ -182,7 +182,7 @@ export default function ClientPortalPage() {
           <QRCodeSVG value={portalUrl} size={168} marginSize={4} bgColor="#FFFFFF" fgColor="#111315" level="M" title="QR кабинета покупателя" />
         </Panel>
         <Panel className="p-4">
-          <h2 className="text-[15px] font-semibold text-ink">Публичная ссылка</h2>
+          <h2 className="wedom-block-title">Публичная ссылка</h2>
           <p className="mt-1 max-w-xl text-[13px] leading-5 text-secondary">Напечатайте QR на ресепшен. Покупатель открывает кабинет, вводит свой телефон и код, выданный офисом.</p>
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <a href={portalUrl} className="text-[13px] font-medium text-navy">
@@ -194,31 +194,25 @@ export default function ClientPortalPage() {
           </div>
         </Panel>
       </div>
-      <h2 className="mb-2 text-[15px] font-semibold text-ink">
-        Доступ покупателей <span className="num ml-1 text-[12px] font-normal text-muted">открыт у {state.clients.filter((client) => client.portalActive).length}</span>
-      </h2>
-      <div className="mb-2 max-w-xs">
-        <TextField
-          label="Поиск по имени или телефону"
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          placeholder="ФИО или +992"
-        />
-      </div>
-      {accessError ? (
-        <p role="alert" className="mb-2 border border-bad bg-bad-bg px-2 py-1.5 text-[12px] text-bad-ink">
-          {accessError}
-        </p>
-      ) : null}
-      <DataTable rows={buyers} columns={buyerColumns} getRowId={(row) => row.id} empty="Покупатели не найдены" />
-      <h2 className="mb-2 mt-4 text-[15px] font-semibold text-ink">
-        Дубли телефонов <span className="num ml-1 text-[12px] font-normal text-muted">{duplicates.length}</span>
-      </h2>
-      <DataTable rows={duplicates} columns={duplicateColumns} getRowId={(row) => row.phone} empty="Дублей нет" />
-      <h2 className="mb-2 mt-4 text-[15px] font-semibold text-ink">
-        Сессии кабинета <span className="num ml-1 text-[12px] font-normal text-muted">{sessions.length}</span>
-      </h2>
-      <DataTable rows={sessions} columns={sessionColumns} getRowId={(row) => row.clientId} empty="Нет активных сессий" />
+      <Tabs
+        variant="segmented"
+        label="Вид раздела"
+        tabs={[
+          { id: "buyers", label: "Доступ покупателей", count: buyers.filter((row) => row.active).length },
+          { id: "sessions", label: "Сессии кабинета", count: sessions.length },
+          { id: "duplicates", label: "Дубли телефонов", count: duplicates.length },
+        ]}
+        value={view}
+        onChange={(id) => setView(id as typeof view)}
+      />
+      {accessError ? <Alert className="mb-2">{accessError}</Alert> : null}
+      {view === "buyers" ? (
+        <DataTable rows={buyers} columns={buyerColumns} getRowId={(row) => row.id} empty="Покупатели не найдены" rowMatches={textMatches} />
+      ) : view === "sessions" ? (
+        <DataTable rows={sessions} columns={sessionColumns} getRowId={(row) => row.clientId} empty="Нет активных сессий" rowMatches={textMatches} />
+      ) : (
+        <DataTable rows={duplicates} columns={duplicateColumns} getRowId={(row) => row.phone} empty="Дублей нет" />
+      )}
       <Modal
         open={access !== null}
         title="Код доступа в кабинет"

@@ -23,3 +23,13 @@ The owner rejected the editorial look inside the product. `/crm` and `/app` now 
 - Overrides apply under `html:has(.erp-theme)`, so portaled dialogs and menus get them too. Only `app/app/layout.tsx` and `app/crm/layout.tsx` import the file and set the class.
 - Golos Text for headings and figures (tabular), no Unbounded or Martian Mono. Radius 8px controls, 12px panels, 6px chess cells. Cool neutrals, wordmark blue as the primary action; dark theme is blue graphite.
 - Shared code uses `--r-ctl`, `--r-cell`, `--r-pill`, `--c-primary`, which default to the v2 values in `globals.css`. Never hard-code `2px` or `bg-ink` for workspace controls.
+
+### One system inside the workspace (audit 2026-11-11)
+
+Measured on every `/crm` route (computed styles: font, size, weight, radius, shadow, gradient, uppercase) and in the code. The rules below are what the screens now follow; deviations were fixed, not documented away.
+
+- **Radius scale, nothing else:** `--r-mark` 3px (dots, bar ends, swatches) · `--r-cell` 6px · `--r-ctl` 8px (buttons, inputs, rail entries, tooltips) · `--radius-panel` 12px (panels, board cards, phone table cards) · `--r-pill`. No literal `5px`, `7px`, `9px`, `10px` in `workspace.css`. In TSX use the `rounded-ctl` class instead of `style={{ borderRadius }}`.
+- **Type tiers inside a screen:** page title = `PageHeader` (24/600); block title `.wedom-block-title` (15/600, h2); group title `.wedom-group-title` (13/600, h3 and board column headers); caption 12/500 muted. Minimum text size 12px (a safety net in `workspace.css` lifts any `text-[10px]`/`[11px]` to 12; write `text-[12px]`). Sentence case: no `uppercase` or tracking on labels.
+- **Row actions:** one visible action per table row at most, the rest in `ActionMenu` (quiet until the row is hovered). Row buttons are never `primary`: one primary per screen.
+- **Shared primitives instead of copies:** `Alert` (form/table error, `role="alert"`), `Chip` (toggle choice), `Tabs variant="segmented"` for views and scales (no hand-built segments), `Panel`, `Button` with `className="h-7 px-2 text-[12px]"` for compact buttons. No raw `<button>` styled by hand for these roles.
+- **Search lives in the table toolbar** (`DataTable`), not in a separate field above it; several tables of one section become segmented views, not stacked tables.

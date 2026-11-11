@@ -15,6 +15,8 @@ html:has(.erp-theme) {
   --r-cell: 6px;
   --r-pill: 999px;
   --radius-panel: 12px;
+  /* Шкала радиусов рабочего слоя: метка 3 (точки, полоски) · ячейка 6 · контрол 8 · панель 12 · пилюля. Других значений нет. */
+  --r-mark: 3px;
   --badge-line: transparent;
 
   --c-paper: oklch(0.972 0.004 262);
@@ -209,6 +211,21 @@ html:has(.erp-theme) h1.font-display {
   html:has(.erp-theme) h1.font-display { font-size: 24px; }
 }
 html:has(.erp-theme) h2.font-display { font-size: 16px; line-height: 1.35; letter-spacing: -0.01em; }
+/* Заголовки внутри экрана — два уровня вместо шести (было 12/500, 13/500, 13/600, 15/600, 16 и display):
+   блок (h2) и группа внутри блока (h3). Заголовок страницы — PageHeader, окна — Modal, колонки досок — свои. */
+html:has(.erp-theme) .wedom-block-title {
+  color: var(--c-ink);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+html:has(.erp-theme) .wedom-group-title {
+  color: var(--c-ink);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
 html:has(.erp-theme) .num {
   font-family: var(--ff-body), "Segoe UI", system-ui, sans-serif;
   font-variation-settings: normal;
@@ -340,7 +357,7 @@ html:has(.erp-theme) .theme-toggle { border-radius: var(--r-ctl); }
   right: 0;
   left: 0;
   height: var(--mark-h, 0px);
-  border-radius: 10px;
+  border-radius: var(--r-ctl);
   background: var(--c-wash);
   content: "";
   pointer-events: none;
@@ -367,7 +384,7 @@ html:has(.erp-theme) .theme-toggle { border-radius: var(--r-ctl); }
   gap: 2px;
   width: 100%;
   padding: 7px 2px 6px;
-  border-radius: 10px;
+  border-radius: var(--r-ctl);
   background: var(--c-paper-3);
   color: var(--c-ink-3);
   font-size: 12px;
@@ -395,7 +412,7 @@ a.erp-rail-rate { transition: background-color var(--motion-fast) var(--ease-out
   gap: 5px;
   width: 100%;
   padding: 10px 2px 9px;
-  border-radius: 10px;
+  border-radius: var(--r-ctl);
   color: var(--c-ink-2);
   font-size: 12px;
   font-weight: 500;
@@ -419,7 +436,7 @@ a.erp-rail-rate { transition: background-color var(--motion-fast) var(--ease-out
   flex-shrink: 0;
   min-width: 18px;
   padding-inline: 5px;
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   background: var(--c-bad-bg);
   color: var(--c-bad-ink);
   font-size: 12px;
@@ -434,7 +451,7 @@ a.erp-rail-rate { transition: background-color var(--motion-fast) var(--ease-out
   justify-content: center;
   width: 32px;
   height: 32px;
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   background: var(--c-wash);
   color: var(--c-action);
   font-size: 13px;
@@ -565,7 +582,7 @@ a.erp-rail-rate { transition: background-color var(--motion-fast) var(--ease-out
   .erp-search-kbd {
     display: inline;
     padding: 1px 6px;
-    border-radius: 5px;
+    border-radius: var(--r-cell);
     background: var(--c-paper-2);
     color: var(--c-ink-3);
     font-family: var(--ff-body), system-ui, sans-serif;
@@ -798,7 +815,7 @@ li:last-child > .home-row { border-bottom-left-radius: var(--radius-panel); bord
   height: 22px;
   min-width: 84px;
   padding-inline: 8px;
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   background: var(--c-paper-3);
   color: var(--c-ink-2);
   font-size: 12px;
@@ -820,10 +837,10 @@ li:last-child > .home-row { border-bottom-left-radius: var(--radius-panel); bord
   30% { opacity: 1; }
 }
 .home-bar > span { min-width: 3px; background: var(--seg); }
-.home-bar > span:first-child { border-radius: 4px 0 0 4px; }
-.home-bar > span:last-child { border-radius: 0 4px 4px 0; }
+.home-bar > span:first-child { border-radius: var(--r-mark) 0 0 var(--r-mark); }
+.home-bar > span:last-child { border-radius: 0 var(--r-mark) var(--r-mark) 0; }
 .home-legend { display: flex; align-items: center; gap: 9px; padding: 8px 16px; border-top: 1px solid var(--c-rule); font-size: 13px; color: var(--c-ink-2); }
-.home-legend i { flex-shrink: 0; width: 10px; height: 10px; border-radius: 3px; background: var(--seg); }
+.home-legend i { flex-shrink: 0; width: 10px; height: 10px; border-radius: var(--r-mark); background: var(--seg); }
 .dashboard-arrow { transition: transform var(--motion-normal) var(--ease-emph), color var(--motion-fast) var(--ease-out); }
 .group:hover .dashboard-arrow { transform: translateX(3px); }
 /* Стрелка «открыть» у показателя уходит по своей диагонали. */
@@ -836,7 +853,7 @@ li:last-child > .home-row { border-bottom-left-radius: var(--radius-panel); bord
   overflow: hidden;
   padding: 12px;
   border: 1px solid var(--c-rule);
-  border-radius: 10px;
+  border-radius: var(--radius-panel);
   background: var(--c-paper-2);
   box-shadow: var(--shadow-panel);
   transition: border-color var(--motion-fast) var(--ease-out), box-shadow var(--motion-normal) var(--ease-out), opacity var(--motion-fast) var(--ease-out), transform var(--motion-normal) var(--ease-emph);
@@ -857,7 +874,7 @@ li:last-child > .home-row { border-bottom-left-radius: var(--radius-panel); bord
   min-width: 0;
   height: 22px;
   padding: 0 9px;
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   background: var(--c-paper-3);
   color: var(--c-ink-2);
   font-size: 12px;
@@ -893,7 +910,7 @@ li:last-child > .home-row { border-bottom-left-radius: var(--radius-panel); bord
   height: 18px;
   margin: 1px 0 0;
   border: 1.5px solid var(--c-field);
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   background: var(--c-paper-2) center / 12px no-repeat;
   cursor: pointer;
   transition: background-color var(--motion-fast) var(--ease-out), border-color var(--motion-fast) var(--ease-out), transform var(--motion-normal) var(--ease-emph);
@@ -928,7 +945,7 @@ li:last-child > .home-row { border-bottom-left-radius: var(--radius-panel); bord
   min-height: 40px;
   padding: 0 13px;
   border: 1px solid var(--c-rule-2);
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   background: var(--c-paper-2);
   color: var(--c-ink-2);
   font-size: 13px;
@@ -945,7 +962,7 @@ li:last-child > .home-row { border-bottom-left-radius: var(--radius-panel); bord
 .chess-chip[aria-pressed="true"] { border-color: var(--c-action); background: var(--c-wash); color: var(--c-action); font-weight: 600; }
 .chess-chip-count { color: var(--c-ink-3); font-size: 12px; font-weight: 500; }
 .chess-chip[aria-pressed="true"] .chess-chip-count { color: inherit; }
-.chess-swatch { flex-shrink: 0; width: 12px; height: 12px; border: 1px solid; border-radius: 4px; }
+.chess-swatch { flex-shrink: 0; width: 12px; height: 12px; border: 1px solid; border-radius: var(--r-mark); }
 .chess-panel {
   border: 1px solid var(--c-rule);
   border-radius: var(--radius-panel);
@@ -984,7 +1001,7 @@ html:has(.erp-theme) {
   }
 }
 
-.chess-dot { display: inline-block; flex-shrink: 0; width: 10px; height: 10px; border-radius: 3px; }
+.chess-dot { display: inline-block; flex-shrink: 0; width: 10px; height: 10px; border-radius: var(--r-mark); }
 
 /* Шапка шахматки: вкладки видов, плашки блоков, «найдено + активные фильтры», легенда. */
 .chess-tabs { display: flex; gap: 4px; margin-bottom: 14px; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--c-rule); }
@@ -1022,7 +1039,7 @@ html:has(.erp-theme) {
   height: 40px;
   padding-inline: 16px;
   border: 1px solid var(--c-rule-2);
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   background: var(--c-paper-2);
   color: var(--c-ink);
   font-size: 14px;
@@ -1053,7 +1070,7 @@ html:has(.erp-theme) {
   gap: 4px;
   height: 28px;
   padding: 0 4px 0 10px;
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   background: var(--c-wash);
   color: var(--c-action);
   font-size: 12px;
@@ -1064,7 +1081,7 @@ html:has(.erp-theme) {
 @keyframes chess-pill-in {
   from { opacity: 0; transform: scale(0.9); }
 }
-.chess-pill button { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 999px; transition: background-color var(--motion-fast) var(--ease-out); }
+.chess-pill button { display: grid; place-items: center; width: 22px; height: 22px; border-radius: var(--r-pill); transition: background-color var(--motion-fast) var(--ease-out); }
 @media (hover: hover) {
   .chess-pill button:hover { background: var(--c-wash-line); }
 }
@@ -1097,7 +1114,7 @@ html:has(.erp-theme) {
   .chess-find { flex: 0 0 auto; margin-left: auto; }
   .chess-find .chess-search { margin-left: 0; }
 }
-.chess-filter-dot { width: 7px; height: 7px; border-radius: 999px; background: var(--c-accent); }
+.chess-filter-dot { width: 7px; height: 7px; border-radius: var(--r-pill); background: var(--c-accent); }
 .chess-box {
   display: grid;
   gap: 14px;
@@ -1110,14 +1127,14 @@ html:has(.erp-theme) {
 }
 .chess-box-label { display: block; margin-bottom: 6px; color: var(--c-ink-3); font-size: 12px; font-weight: 500; }
 
-.chess-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 4px; margin-bottom: 12px; padding: 4px; border-radius: 12px; background: var(--c-paper-3); }
+.chess-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 4px; margin-bottom: 12px; padding: 4px; border-radius: var(--radius-panel); background: var(--c-paper-3); }
 .chess-legend-item {
   display: inline-flex;
   align-items: center;
   gap: 8px;
   min-height: 40px;
   padding-inline: 12px;
-  border-radius: 9px;
+  border-radius: var(--r-ctl);
   color: var(--c-ink-2);
   font-size: 13px;
   white-space: nowrap;
@@ -1153,7 +1170,7 @@ html:has(.erp-theme) {
   height: var(--tile);
   margin-bottom: var(--gap);
   padding: 0 6px;
-  border-radius: 7px;
+  border-radius: var(--r-ctl);
   color: var(--c-ink-3);
   font-size: 12px;
   font-weight: 500;
@@ -1172,7 +1189,7 @@ html:has(.erp-theme) {
   justify-content: center;
   width: var(--tile);
   height: var(--tile);
-  border-radius: 8px;
+  border-radius: var(--r-ctl);
   background: var(--tile-bg);
   color: var(--tile-ink);
   font-size: 13px;
@@ -1182,7 +1199,7 @@ html:has(.erp-theme) {
   transition: transform var(--motion-normal) var(--ease-emph), box-shadow var(--motion-normal) var(--ease-out),
     opacity var(--motion-normal) var(--ease-out), z-index 0s linear var(--motion-normal);
 }
-.chess-board[data-size="lg"] .chess-tile { border-radius: 10px; font-size: 17px; }
+.chess-board[data-size="lg"] .chess-tile { border-radius: var(--radius-panel); font-size: 17px; }
 .chess-tile[data-status="available"] { --tile-bg: var(--u-free-bg); --tile-ink: var(--u-free-ink); }
 .chess-tile[data-status="reserved"] { --tile-bg: var(--u-res-bg); --tile-ink: var(--u-res-ink); }
 .chess-tile[data-status="installment"] { --tile-bg: var(--u-ins-bg); --tile-ink: var(--u-ins-ink); }
@@ -1206,7 +1223,7 @@ html:has(.erp-theme) {
   min-width: 156px;
   padding: 10px 12px;
   border: 1px solid var(--c-rule);
-  border-radius: 10px;
+  border-radius: var(--r-ctl);
   background: var(--c-paper-2);
   box-shadow: var(--shadow-popover);
   color: var(--c-ink);
@@ -1264,7 +1281,7 @@ html:has(.erp-theme) [data-scrolled] > .wedom-table [data-pin] { box-shadow: 1px
   justify-content: center;
   width: 26px;
   height: 26px;
-  border-radius: 7px;
+  border-radius: var(--r-ctl);
   background: var(--c-wash);
   color: var(--c-action);
 }
@@ -1274,7 +1291,7 @@ html:has(.erp-theme) [data-scrolled] > .wedom-table [data-pin] { box-shadow: 1px
 
 /* Телефон: строки таблицы становятся карточками. */
 .wedom-cards { display: grid; gap: 8px; margin: 0; padding: 8px; list-style: none; }
-.wedom-card { padding: 12px; border: 1px solid var(--c-rule); border-radius: 10px; background: var(--c-paper); }
+.wedom-card { padding: 12px; border: 1px solid var(--c-rule); border-radius: var(--radius-panel); background: var(--c-paper); }
 .wedom-card[data-clickable] { cursor: pointer; }
 .wedom-card-title { color: var(--c-ink); font-size: 15px; font-weight: 600; line-height: 20px; overflow-wrap: anywhere; }
 .wedom-card-sub { margin-top: 2px; color: var(--c-ink-3); font-size: 13px; line-height: 18px; }
@@ -1285,7 +1302,7 @@ html:has(.erp-theme) [data-scrolled] > .wedom-table [data-pin] { box-shadow: 1px
 .wedom-card-more { padding-top: 8px; border-top: 1px solid var(--c-rule); }
 .wedom-card-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
 .wedom-card-toggle { min-height: 40px; margin-left: auto; padding-inline: 8px; color: var(--c-action); font-size: 13px; font-weight: 500; }
-.wedom-card-totals { margin: 0 8px 8px; padding: 10px 12px; border-radius: 10px; background: var(--c-paper-3); }
+.wedom-card-totals { margin: 0 8px 8px; padding: 10px 12px; border-radius: var(--r-ctl); background: var(--c-paper-3); }
 
 /* Телефон: всё нажимаемое не меньше 40px. */
 @media (max-width: 767px) {
@@ -1295,7 +1312,7 @@ html:has(.erp-theme) [data-scrolled] > .wedom-table [data-pin] { box-shadow: 1px
   html:has(.erp-theme) .kpi-ledger::-webkit-scrollbar { display: none; }
   html:has(.erp-theme) .kpi-ledger > * { flex: 0 0 min(76%, 260px); }
   .wedom-phone { display: inline-flex; align-items: center; min-height: 40px; }
-  .wedom-wa { width: 40px; height: 40px; border-radius: 10px; }
+  .wedom-wa { width: 40px; height: 40px; border-radius: var(--r-ctl); }
   .task-chip[data-tone="link"] { height: 40px; padding-inline: 12px; font-size: 13px; }
   .task-check { width: 24px; height: 24px; background-size: 15px; }
   .task-card label:has(.task-check) { margin: -8px; padding: 8px; }

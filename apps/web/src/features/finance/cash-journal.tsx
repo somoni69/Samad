@@ -9,7 +9,7 @@ import {
   type CashTransaction,
   type CashType,
 } from "@wedom/shared";
-import { ActionMenu, Badge, Button, DataTable, Filters, Modal, NumberField, PageHeader, PeriodFilter, SelectField, Tabs, TextField, type DataColumn, type MenuItem } from "@wedom/ui";
+import { Alert, ActionMenu, Badge, Button, DataTable, Filters, Modal, NumberField, PageHeader, PeriodFilter, SelectField, Tabs, TextField, type DataColumn, type MenuItem } from "@wedom/ui";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
 import { useDataMode } from "@/lib/data-mode";
 import { useFindTerm, useJumpApply } from "@/lib/find-param";
@@ -446,9 +446,9 @@ export function CashJournal({
               Ликвидация возвращает сумму на счёт и оставляет ордер в журнале. Ордер, созданный документом, сторнируется вместе с ним.
             </p>
             {liquidateError ? (
-              <p className="border border-bad bg-bad-bg px-2 py-1.5 text-[13px] text-bad-ink" style={{ borderRadius: "var(--r-ctl)" }} role="alert">
+              <Alert>
                 {liquidateError}
-              </p>
+              </Alert>
             ) : null}
           </div>
         ) : null}
@@ -517,9 +517,9 @@ export function CashJournal({
             </p>
           ) : null}
           {formError ? (
-            <p className="border border-bad bg-bad-bg px-2 py-1.5 text-[13px] text-bad-ink sm:col-span-2" style={{ borderRadius: "var(--r-ctl)" }} role="alert">
+            <Alert className="sm:col-span-2">
               {formError}
-            </p>
+            </Alert>
           ) : null}
         </form>
       </Modal>

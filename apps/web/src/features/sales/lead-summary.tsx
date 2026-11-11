@@ -69,8 +69,8 @@ export function LeadSummary({ onShowOverdue, onOpenLead }: { onShowOverdue: () =
       <div className="grid gap-3 lg:grid-cols-2">
         <Panel className="p-4 lg:col-span-2">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <h3 className="text-[13px] font-medium text-ink">Воронка</h3>
-            <span className="text-[11px] text-muted">Доля — от всех лидов.</span>
+            <h3 className="wedom-block-title">Воронка</h3>
+            <span className="text-[12px] text-muted">Доля — от всех лидов.</span>
           </div>
           <div className="mt-3 flex h-2 overflow-hidden border border-line bg-canvas" aria-hidden>
             {LEAD_STAGES.map((stage) =>
@@ -85,7 +85,7 @@ export function LeadSummary({ onShowOverdue, onOpenLead }: { onShowOverdue: () =
             )}
           </div>
           <div className="mt-3 grid gap-1">
-            <div className="grid grid-cols-[minmax(0,1fr)_2.5rem_3.5rem] items-center gap-2 text-[10px] leading-4 text-muted">
+            <div className="grid grid-cols-[minmax(0,1fr)_2.5rem_3.5rem] items-center gap-2 text-[12px] leading-4 text-muted">
               <span>Этап</span>
               <span className="text-right">Лидов</span>
               <span className="text-right">Доля</span>
@@ -107,10 +107,10 @@ export function LeadSummary({ onShowOverdue, onOpenLead }: { onShowOverdue: () =
         </Panel>
 
         <Panel className="p-4">
-          <h3 className="text-[13px] font-medium text-ink">Источники</h3>
-          <p className="mt-1 text-[11px] text-muted">Лиды источника и доля на этапе «Договор».</p>
+          <h3 className="wedom-block-title">Источники</h3>
+          <p className="mt-1 text-[12px] text-muted">Лиды источника и доля на этапе «Договор».</p>
           <div className="mt-3 grid gap-1.5">
-            <div className="grid grid-cols-[minmax(0,1fr)_2.5rem_3.5rem] items-center gap-2 text-[10px] leading-4 text-muted">
+            <div className="grid grid-cols-[minmax(0,1fr)_2.5rem_3.5rem] items-center gap-2 text-[12px] leading-4 text-muted">
               <span>Источник</span>
               <span className="text-right">Лидов</span>
               <span className="text-right">Договор</span>
@@ -128,10 +128,10 @@ export function LeadSummary({ onShowOverdue, onOpenLead }: { onShowOverdue: () =
         </Panel>
 
         <Panel className="p-4">
-          <h3 className="text-[13px] font-medium text-ink">Менеджеры</h3>
-          <p className="mt-1 text-[11px] text-muted">Активные лиды, просроченные контакты и лиды на договоре.</p>
+          <h3 className="wedom-block-title">Менеджеры</h3>
+          <p className="mt-1 text-[12px] text-muted">Активные лиды, просроченные контакты и лиды на договоре.</p>
           <div className="mt-3 grid gap-1.5">
-            <div className="grid grid-cols-[minmax(0,1fr)_2.5rem_2.5rem_2.5rem] items-center gap-2 text-[10px] leading-4 text-muted">
+            <div className="grid grid-cols-[minmax(0,1fr)_2.5rem_2.5rem_2.5rem] items-center gap-2 text-[12px] leading-4 text-muted">
               <span>Менеджер</span>
               <span className="text-right">В работе</span>
               <span className="text-right">Просроч.</span>
@@ -151,8 +151,8 @@ export function LeadSummary({ onShowOverdue, onOpenLead }: { onShowOverdue: () =
         <Panel className="p-4 lg:col-span-2">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <div>
-              <h3 className="text-[13px] font-medium text-ink">Просроченные контакты</h3>
-              <p className="mt-1 text-[11px] text-muted">Следующий контакт был раньше сегодняшнего дня.</p>
+              <h3 className="wedom-block-title">Просроченные контакты</h3>
+              <p className="mt-1 text-[12px] text-muted">Следующий контакт был раньше сегодняшнего дня.</p>
             </div>
             {overdue.length > 0 ? (
               <Button variant="secondary" onClick={onShowOverdue}>

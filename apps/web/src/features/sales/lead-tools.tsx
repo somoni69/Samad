@@ -255,7 +255,7 @@ export function LinksPanel() {
       <p className="num mb-1 break-all border border-line bg-canvas px-2 py-1.5 text-[12px] text-secondary" style={{ borderRadius: "var(--r-ctl)" }}>
         {url}
       </p>
-      {live ? <p className="mb-3 text-[11px] leading-4 text-muted">Короткая ссылка для выдачи появится в таблице сразу после сохранения — по ней и считается переход.</p> : null}
+      {live ? <p className="mb-3 text-[12px] leading-4 text-muted">Короткая ссылка для выдачи появится в таблице сразу после сохранения — по ней и считается переход.</p> : null}
       {linkError ? <p className="mb-3 text-[12px] text-bad-ink" role="alert">{linkError}</p> : null}
       <DataTable exportName="links" rows={[...records.items].reverse()} columns={columns} getRowId={(row) => row.key} empty="Ссылок пока нет" />
     </Panel>

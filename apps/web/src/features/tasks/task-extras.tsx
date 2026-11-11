@@ -91,7 +91,7 @@ export function TaskExtras({
               style={{ transform: `scaleX(${percent / 100})` }}
             />
           </div>
-          <span className="num w-9 text-right text-[11px] text-secondary">{percent}%</span>
+          <span className="num w-9 text-right text-[12px] text-secondary">{percent}%</span>
         </div>
       ) : null}
       <div className="flex flex-wrap gap-1.5">
@@ -128,25 +128,19 @@ export function TaskExtras({
             confirmDelete ? (
               <span className="flex items-center gap-1.5">
                 <span className="min-w-0 flex-1">Удалить задачу?</span>
-                <button
-                  type="button"
-                  className="h-7 border border-bad bg-bad-bg px-1.5 text-[11px] font-medium text-bad-ink"
-                  style={{ borderRadius: "var(--r-ctl)" }}
+                <Button
+                  variant="danger"
+                  className="h-7 px-2 text-[12px]"
                   onClick={async () => {
                     const result = await run(actions.removeTask(task.id));
                     if (result.ok) await reload?.();
                   }}
                 >
                   Удалить
-                </button>
-                <button
-                  type="button"
-                  className="h-7 border border-line px-1.5 text-[11px] text-secondary hover:bg-canvas"
-                  style={{ borderRadius: "var(--r-ctl)" }}
-                  onClick={() => setConfirmDelete(false)}
-                >
+                </Button>
+                <Button className="h-7 px-2 text-[12px]" onClick={() => setConfirmDelete(false)}>
                   Нет
-                </button>
+                </Button>
               </span>
             ) : (
               <span className="flex items-center gap-1.5">

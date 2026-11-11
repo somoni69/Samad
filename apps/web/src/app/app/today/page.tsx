@@ -170,7 +170,7 @@ export default function TodayPage() {
                 <Panel className={`min-w-[216px] p-2 transition-colors duration-[120ms] ${overBucket === bucket && dragId ? "!border-navy !bg-tint" : ""}`}>
                   <div className="mb-2 h-0.5" style={{ background: BUCKET_MARK[bucket] }} />
                   <div className="mb-2 flex items-center justify-between gap-2">
-                    <h2 className="min-w-0 flex-1 truncate text-[13px] font-medium text-ink">{TASK_BUCKET_LABEL[bucket]}</h2>
+                    <h2 className="min-w-0 flex-1 truncate wedom-group-title">{TASK_BUCKET_LABEL[bucket]}</h2>
                     <span className="num text-[12px] text-secondary">{items.length}</span>
                     {can.create ? (
                       <button

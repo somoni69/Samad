@@ -23,7 +23,7 @@ export function FloorPlan({ units, floor, onSelect }: { units: Unit[]; floor: nu
         const total = cells.reduce((sum, unit) => sum + unit.areaSqm, 0);
         return (
           <section key={entrance}>
-            <h3 className="mb-1 text-[13px] font-medium text-ink">
+            <h3 className="mb-1 wedom-group-title">
               Подъезд <span className="num">{entrance}</span> · этаж <span className="num">{floor}</span>
             </h3>
             <div className="flex gap-1 overflow-x-auto border border-strong bg-surface p-1" style={{ borderRadius: "var(--r-cell)" }}>

@@ -16,6 +16,7 @@ import {
 } from "@wedom/shared";
 import {
   ActionMenu,
+  Alert,
   Badge,
   Button,
   DataTable,
@@ -482,7 +483,7 @@ export default function ProjectsPage() {
           return (
             <section key={group.project.id} className="mb-5">
               <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1">
-                <h2 className="text-[15px] font-semibold text-ink">{group.project.name}</h2>
+                <h2 className="wedom-block-title">{group.project.name}</h2>
                 <span className="text-[13px] text-secondary">{group.project.address}</span>
                 {group.project.status === "active" ? null : <Badge tone="neutral">Архив</Badge>}
                 {single ? (
@@ -578,9 +579,9 @@ export default function ProjectsPage() {
             помещениям станет доступно начисление квартплаты. Вернуть блок в стройку нельзя.
           </p>
           {commissionError ? (
-            <p className="mt-2 border border-bad bg-bad-bg px-2 py-1.5 text-[13px] text-bad-ink" style={{ borderRadius: "var(--r-ctl)" }} role="alert">
+            <Alert className="mt-2">
               {commissionError}
-            </p>
+            </Alert>
           ) : null}
         </Modal>
       ) : null}

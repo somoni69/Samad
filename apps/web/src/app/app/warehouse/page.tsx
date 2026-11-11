@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { formatMoney, formatQty, mul2, projectById, stockValue, toCsv, type DemoState } from "@wedom/shared";
-import { Button, DataTable, Modal, NumberField, PageHeader, SelectField, TextField, type DataColumn } from "@wedom/ui";
+import { Alert, Button, DataTable, Modal, NumberField, PageHeader, SelectField, TextField, type DataColumn } from "@wedom/ui";
 import { useCan } from "@/lib/permissions";
 import { useFindTerm } from "@/lib/find-param";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
@@ -308,9 +308,9 @@ function StockModal({ open, stock, onClose }: { open: boolean; stock: Stock | nu
           Остаток можно поправить вручную или приходовать накладной. Удаление запрещено, пока на материал есть открытая заявка.
         </p>
         {error ? (
-          <p className="col-span-2 border border-bad bg-bad-bg px-2 py-1.5 text-[13px] text-bad-ink" style={{ borderRadius: "var(--r-ctl)" }} role="alert">
+          <Alert className="col-span-2">
             {error}
-          </p>
+          </Alert>
         ) : null}
       </form>
     </Modal>

@@ -17,7 +17,7 @@ import {
   type DocStatus,
   type PaymentType,
 } from "@wedom/shared";
-import { ActionMenu, Badge, Button, DataTable, Filters, Modal, NumberField, PageHeader, PeriodFilter, SelectField, Tabs, TextField, type DataColumn } from "@wedom/ui";
+import { Alert, ActionMenu, Badge, Button, DataTable, Filters, Modal, NumberField, PageHeader, PeriodFilter, SelectField, Tabs, TextField, type DataColumn } from "@wedom/ui";
 import { useCan } from "@/lib/permissions";
 import { useFindTerm } from "@/lib/find-param";
 import { formatStatAmount, formatStatInt, usePublishHeaderStats } from "@/lib/header-stats";
@@ -379,9 +379,9 @@ export default function IncomePage() {
             </p>
             <TextField label="Причина" value={reason} onChange={(event) => setReason(event.target.value)} autoFocus />
             {liquidateError ? (
-              <p className="border border-bad bg-bad-bg px-2 py-1.5 text-[13px] text-bad-ink" style={{ borderRadius: "var(--r-ctl)" }} role="alert">
+              <Alert>
                 {liquidateError}
-              </p>
+              </Alert>
             ) : null}
           </form>
         ) : null}
@@ -437,9 +437,9 @@ export default function IncomePage() {
             Платёж зачисляется в договор и проводится приходным кассовым ордером на счёт в валюте договора.
           </p>
           {payError ? (
-            <p className="border border-bad bg-bad-bg px-2 py-1.5 text-[13px] text-bad-ink sm:col-span-2" style={{ borderRadius: "var(--r-ctl)" }} role="alert">
+            <Alert className="sm:col-span-2">
               {payError}
-            </p>
+            </Alert>
           ) : null}
         </form>
       </Modal>

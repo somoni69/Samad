@@ -440,7 +440,7 @@ export default function ChessPage() {
       ) : mode === "facade" && block ? (
         <section className="chess-panel">
           <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
-            <h2 className="text-[15px] font-semibold text-ink">
+            <h2 className="wedom-block-title">
               {project?.name} · {block.name}
             </h2>
             <p className="text-[12px] text-secondary">
@@ -507,7 +507,7 @@ export default function ChessPage() {
               {fitOpen ? (
                 <div className="grid gap-3">
                   <div className="flex flex-wrap items-baseline justify-between gap-2">
-                    <h3 className="text-[13px] font-semibold text-ink">Разметка этажей</h3>
+                    <h3 className="wedom-group-title">Разметка этажей</h3>
                     <p className="text-[12px] text-secondary">
                       <span className="num">{block.floors}</span> эт. · линии делят кадр равномерно
                     </p>
@@ -623,7 +623,7 @@ export default function ChessPage() {
         <div className="fixed inset-0 z-40 overflow-auto bg-canvas" role="region" aria-label="Показ шахматки">
           <div className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-line bg-surface px-4 py-3">
             <div>
-              <h2 className="text-[15px] font-semibold text-ink">Шахматка · показ</h2>
+              <h2 className="wedom-block-title">Шахматка · показ</h2>
               <p className="text-[12px] text-secondary">
                 {title}
                 {floor != null ? (

@@ -352,7 +352,7 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
           <span className="truncate">{item.title}</span>
         </span>
         {item.key === "notifications" && unread > 0 ? (
-          <span className="num rounded-ctl bg-bad-bg px-1.5 text-[11px] font-medium leading-5 text-bad-ink">{critical || unread}</span>
+          <span className="num rounded-ctl bg-bad-bg px-1.5 text-[12px] font-medium leading-5 text-bad-ink">{critical || unread}</span>
         ) : null}
       </Link>
     );
@@ -562,14 +562,14 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
         <div id={menuId} inert={!profileOpen} data-open={profileOpen} data-place={place} className={`erp-profile-pop absolute z-40 w-[248px] rounded-ctl border border-line bg-surface p-2 ${rail ? "" : "right-0 top-full mt-2"}`} style={{ boxShadow: "var(--shadow-popover)" }}>
           <div className="border-b border-line px-1 pb-2">
             <p className="truncate text-[13px] text-ink">{userEmail}</p>
-            <p className="truncate text-[11px] text-muted">{ROLE_LABEL[state.role]} · {state.tenant.name}</p>
+            <p className="truncate text-[12px] text-muted">{ROLE_LABEL[state.role]} · {state.tenant.name}</p>
           </div>
-          <div className="flex items-center justify-between gap-2 border-b border-line px-1 py-2 text-[11px] leading-4 text-secondary">
+          <div className="flex items-center justify-between gap-2 border-b border-line px-1 py-2 text-[12px] leading-4 text-secondary">
             <span>Лицензия · {license.activeUnits} кв.</span>
             <span className="num font-medium text-ink">{license.annual.toLocaleString("ru-RU")} с.</span>
           </div>
           {apiBacked || live ? null : (
-            <label className="mt-2 flex flex-col gap-1 px-1 text-[11px] text-secondary">
+            <label className="mt-2 flex flex-col gap-1 px-1 text-[12px] text-secondary">
               Роль демо
               <Select value={state.role} onChange={(event) => actions.setRole(event.target.value as Role)}>
                 {ROLES.map((role) => (
@@ -614,7 +614,7 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
               >
                 Завершить другие входы
               </button>
-              {sessionsNote ? <p className="mt-1 px-1 text-[11px] text-secondary">{sessionsNote}</p> : null}
+              {sessionsNote ? <p className="mt-1 px-1 text-[12px] text-secondary">{sessionsNote}</p> : null}
             </>
           ) : null}
           {apiBacked || live ? null : (
@@ -652,9 +652,9 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
             <button ref={closeMenuRef} type="button" onClick={() => setMenuOpen(false)} aria-label="Закрыть меню" className="shell-icon-button"><Icon name="x" size={18} aria-hidden /></button>
           </div>
           <div className="mt-4">
-            <div className="flex items-center justify-between gap-2 text-[11px] font-medium leading-4 text-secondary">
+            <div className="flex items-center justify-between gap-2 text-[12px] font-medium leading-4 text-secondary">
               <label htmlFor="workspace-project-mobile">Жилой комплекс</label>
-              <span className="num text-[11px] font-normal text-ink" title="Курс USD / TJS">{rateText}</span>
+              <span className="num text-[12px] font-normal text-ink" title="Курс USD / TJS">{rateText}</span>
             </div>
             <Select id="workspace-project-mobile" className="mt-1.5" value={project} onChange={onProjectChange}>
               {projectOptions}
@@ -712,7 +712,7 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
                     {collapsed && activeGroup ? <span className="h-1 w-1 shrink-0 bg-accent" aria-hidden /> : null}
                   </span>
                   <span className="flex shrink-0 items-center gap-2">
-                    {!needle ? <span className="num text-[11px] font-normal text-muted" aria-hidden>{group.items.length}</span> : null}
+                    {!needle ? <span className="num text-[12px] font-normal text-muted" aria-hidden>{group.items.length}</span> : null}
                     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" aria-hidden className={`transition-transform duration-200 ease-out ${collapsed ? "-rotate-90" : ""}`}><path d="M6 9l6 6 6-6" /></svg>
                   </span>
                 </button>
@@ -779,7 +779,7 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
               className="shell-icon-button relative"
             >
               <Icon name="bell" size={17} aria-hidden />
-              {notifyBadge > 0 ? <span className="num absolute -right-0.5 -top-0.5 min-w-4 rounded-ctl bg-bad-bg px-1 text-center text-[10px] font-semibold leading-4 text-bad-ink">{notifyBadge > 99 ? "99+" : notifyBadge}</span> : null}
+              {notifyBadge > 0 ? <span className="num absolute -right-0.5 -top-0.5 min-w-4 rounded-ctl bg-bad-bg px-1 text-center text-[12px] font-semibold leading-4 text-bad-ink">{notifyBadge > 99 ? "99+" : notifyBadge}</span> : null}
             </Link>
           ) : null}
           <ThemeToggle />

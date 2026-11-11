@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { API_URL } from "@/lib/api-client";
 import { accountById, counterpartyById, currentRate, DEFAULT_USD_TO_TJS, formatDate, formatMoney, payableRows, round2, sum2 } from "@wedom/shared";
-import { ActionMenu, Button, DataTable, KpiGrid, Modal, NumberField, PageHeader, SelectField, TextField, type DataColumn } from "@wedom/ui";
+import { Alert, ActionMenu, Button, DataTable, KpiGrid, Modal, NumberField, PageHeader, SelectField, TextField, type DataColumn } from "@wedom/ui";
 import { formatStatAmount, formatStatInt, usePublishHeaderStats } from "@/lib/header-stats";
 import { useDataMode } from "@/lib/data-mode";
 import { useCan } from "@/lib/permissions";
@@ -318,9 +318,9 @@ export function PayablesScreen() {
               </p>
             ) : null}
             {payError ? (
-              <p className="border border-bad bg-bad-bg px-2 py-1.5 text-[13px] text-bad-ink sm:col-span-2" style={{ borderRadius: "var(--r-ctl)" }} role="alert">
+              <Alert className="sm:col-span-2">
                 {payError}
-              </p>
+              </Alert>
             ) : null}
           </form>
         ) : null}

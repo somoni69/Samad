@@ -14,7 +14,7 @@ import {
   unitTotal,
   type Unit,
 } from "@wedom/shared";
-import { Badge, Button, Modal, NumberField, SelectField, TextField } from "@wedom/ui";
+import { Alert, Badge, Button, Modal, NumberField, SelectField, TextField } from "@wedom/ui";
 import { run } from "@/lib/action-feedback";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
 import { useCan } from "@/lib/permissions";
@@ -232,9 +232,9 @@ function AvailableActions({ unit }: { unit: Unit }) {
           ))}
         </SelectField>
         {error ? (
-          <p className="col-span-2 border border-bad bg-bad-bg px-2 py-1.5 text-[13px] text-bad-ink" style={{ borderRadius: "var(--r-ctl)" }} role="alert">
+          <Alert className="col-span-2">
             {error}
-          </p>
+          </Alert>
         ) : null}
         <div className="col-span-2 flex justify-end">
           <Button variant="primary" type="submit" disabled={pending}>
@@ -252,7 +252,7 @@ function AvailableActions({ unit }: { unit: Unit }) {
 function Fact({ label, value, num = false }: { label: string; value: ReactNode; num?: boolean }) {
   return (
     <div className="border-b border-line py-1.5">
-      <div className="text-[11px] text-secondary">{label}</div>
+      <div className="text-[12px] text-secondary">{label}</div>
       <div className={num ? "num text-[13px] text-ink" : "text-[13px] text-ink"}>{value}</div>
     </div>
   );

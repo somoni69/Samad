@@ -259,7 +259,7 @@ export function GanttChart({
     <section className="w-full" aria-label="Диаграмма Ганта">
       <div className="overflow-hidden border border-line bg-surface" style={{ borderRadius: "var(--r-ctl)" }}>
         {/* Только условные обозначения: период и число работ видны по оси и по строкам, повторять их цифрами незачем. */}
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-line px-3 py-2 text-[11px] text-secondary">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-line px-3 py-2 text-[12px] text-secondary">
           <span className="inline-flex items-center gap-1.5">
             <span className="h-2.5 w-5 rounded-ctl border border-line" style={{ background: PLAN_FILL }} aria-hidden="true" />
             План
@@ -290,7 +290,7 @@ export function GanttChart({
           <div style={{ width: contentWidth, minWidth }}>
             <div className={cn(GRID, "border-b border-line bg-canvas")} style={{ height: HEAD }}>
               <div className="sticky left-0 z-30 flex items-center justify-between border-r border-line bg-canvas px-3">
-                <span className="text-[10px] font-semibold uppercase tracking-[0.09em] text-secondary">Работа</span>
+                <span className="text-[12px] font-semibold text-secondary">Работа</span>
               </div>
               <div ref={timelineRef} className="relative min-w-0">
                 <div className="flex border-b border-line/70" style={{ height: HEAD_PRIMARY }}>
@@ -302,7 +302,7 @@ export function GanttChart({
                       title={`${formatDate(span.from)} — ${formatDate(span.to)}`}
                     >
                       {showsPrimary(span) ? (
-                        <span className="truncate text-[10px] font-semibold uppercase tracking-[0.04em] text-secondary">{span.label}</span>
+                        <span className="truncate text-[12px] font-semibold capitalize text-secondary">{span.label}</span>
                       ) : null}
                     </div>
                   ))}
@@ -316,7 +316,7 @@ export function GanttChart({
                       title={`${formatDate(span.from)} — ${formatDate(span.to)}`}
                     >
                       {showsSecondary(span, index) ? (
-                        <span className="num whitespace-nowrap text-[10px] leading-4 text-muted">{span.label}</span>
+                        <span className="num whitespace-nowrap text-[12px] leading-4 text-muted">{span.label}</span>
                       ) : null}
                     </div>
                   ))}
@@ -368,9 +368,9 @@ export function GanttChart({
                     >
                       <span className="flex w-full items-baseline justify-between gap-2">
                         <span className="min-w-0 truncate text-[13px] font-medium leading-5 text-ink">{row.name}</span>
-                        <span className="num shrink-0 text-[11px] leading-4 text-secondary">{formatQty(row.progress)}%</span>
+                        <span className="num shrink-0 text-[12px] leading-4 text-secondary">{formatQty(row.progress)}%</span>
                       </span>
-                      {row.lateDays > 0 ? <span className="num w-full truncate text-[11px] leading-4 text-bad-ink">опаздывает на {row.lateDays} дн.</span> : null}
+                      {row.lateDays > 0 ? <span className="num w-full truncate text-[12px] leading-4 text-bad-ink">опаздывает на {row.lateDays} дн.</span> : null}
                     </button>
 
                     <div

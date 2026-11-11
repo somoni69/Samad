@@ -197,7 +197,7 @@ export function SectionPalette({
       title="Найти раздел или запись"
       onClose={onClose}
       footer={
-        <div className="mr-auto flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted">
+        <div className="mr-auto flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-muted">
           <span>↑ ↓ выбрать</span>
           <span>Enter открыть</span>
           <span>Esc закрыть</span>
@@ -246,7 +246,7 @@ export function SectionPalette({
         </div>
 
         {search && needle.length >= MIN_TERM ? (
-          <div className="mt-2 flex items-center gap-2 px-2 text-[11px] text-muted" aria-live="polite">
+          <div className="mt-2 flex items-center gap-2 px-2 text-[12px] text-muted" aria-live="polite">
             {searching ? (
               <span>Ищу записи…</span>
             ) : searchFailed ? (
@@ -265,10 +265,10 @@ export function SectionPalette({
         <div id="section-palette-list" role="listbox" aria-label="Разделы и записи" className="mt-2 max-h-[min(52vh,440px)] overflow-y-auto overscroll-contain bg-surface">
           {groupedHits.map((group) => (
             <div key={`hits-${group.label}`} role="group" className="py-1">
-              <div className="sticky top-0 z-10 flex items-center justify-between gap-2 bg-surface px-2 pb-1 pt-1.5 text-[11px] font-semibold text-muted">
+              <div className="sticky top-0 z-10 flex items-center justify-between gap-2 bg-surface px-2 pb-1 pt-1.5 text-[12px] font-semibold text-muted">
                 <span>{group.label}</span>
                 {group.truncated ? (
-                  <span className="text-[10px] font-normal" title={`Показаны первые ${group.rows.length} — в разделе есть и другие`}>
+                  <span className="text-[12px] font-normal" title={`Показаны первые ${group.rows.length} — в разделе есть и другие`}>
                     ещё
                   </span>
                 ) : null}
@@ -292,7 +292,7 @@ export function SectionPalette({
                       <NavIcon name={row.module} size={18} />
                     </span>
                     <span className="min-w-0 truncate font-medium">{row.title}</span>
-                    <span className="min-w-0 flex-1 truncate text-[11px] text-muted">{row.subtitle}</span>
+                    <span className="min-w-0 flex-1 truncate text-[12px] text-muted">{row.subtitle}</span>
                     {isActive ? <Icon name="arrow-elbow-down-left" size={14} className="shrink-0 text-muted" aria-hidden /> : null}
                   </button>
                 );
@@ -309,7 +309,7 @@ export function SectionPalette({
               <div key={group.id} role="group" aria-labelledby={`palette-group-${group.id}`} className="py-1">
                 <div
                   id={`palette-group-${group.id}`}
-                  className="sticky top-0 z-10 flex items-center justify-between gap-2 bg-surface px-2 pb-1 pt-1.5 text-[11px] font-semibold text-muted"
+                  className="sticky top-0 z-10 flex items-center justify-between gap-2 bg-surface px-2 pb-1 pt-1.5 text-[12px] font-semibold text-muted"
                 >
                   <span className="flex min-w-0 items-center gap-2">
                     <span className="text-navy">
@@ -317,7 +317,7 @@ export function SectionPalette({
                     </span>
                     <span className="truncate">{group.title}</span>
                   </span>
-                  {needle ? null : <span className="num text-[10px] font-normal" aria-hidden>{group.items.length}</span>}
+                  {needle ? null : <span className="num text-[12px] font-normal" aria-hidden>{group.items.length}</span>}
                 </div>
                 {group.items.map((item) => {
                   const rowId = `section-${item.key}`;
@@ -342,7 +342,7 @@ export function SectionPalette({
                       </span>
                       <span className="min-w-0 flex-1 truncate">{item.title}</span>
                       {isCurrent ? (
-                        <span className="shrink-0 text-[10px] text-muted">сейчас</span>
+                        <span className="shrink-0 text-[12px] text-muted">сейчас</span>
                       ) : isActive ? (
                         <Icon name="arrow-elbow-down-left" size={14} className="shrink-0 text-muted" aria-hidden />
                       ) : null}

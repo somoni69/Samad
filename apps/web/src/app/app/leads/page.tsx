@@ -16,7 +16,7 @@ import {
   type LeadSource,
   type LeadStage,
 } from "@wedom/shared";
-import { ActionMenu, Button, DataTable, Modal, NumberField, PageHeader, Panel, Select, SelectField, Switch, Tabs, TextArea, TextField, type DataColumn } from "@wedom/ui";
+import { Alert, ActionMenu, Button, Chip, DataTable, Modal, NumberField, PageHeader, Panel, Select, SelectField, Switch, Tabs, TextArea, TextField, type DataColumn } from "@wedom/ui";
 import { run } from "@/lib/action-feedback";
 import { addLeadContactNote } from "@/lib/api-sync";
 import { useDataMode } from "@/lib/data-mode";
@@ -197,7 +197,7 @@ export default function LeadsPage() {
                     <Panel className={`min-w-[216px] p-2 transition-colors duration-[120ms] ${overStage === stage && dragId ? "!border-navy !bg-tint" : ""}`}>
                       <div className="mb-2 h-0.5" style={{ background: STAGE_MARK[stage] }} />
                       <div className="mb-2 flex items-center justify-between gap-2">
-                        <h2 className="min-w-0 flex-1 truncate text-[13px] font-medium text-ink">{STAGE_LABEL[stage]}</h2>
+                        <h2 className="min-w-0 flex-1 truncate wedom-group-title">{STAGE_LABEL[stage]}</h2>
                         <span className="num text-[12px] text-secondary">{items.length}</span>
                         {can.create ? (
                           <button
@@ -376,20 +376,19 @@ function LeadCard({
         {canEdit && confirmDelete ? (
           <>
             <span className="min-w-0 flex-1 text-[12px] text-ink">Удалить лид?</span>
-            <button
-              type="button"
-              className="h-7 border border-bad bg-bad-bg px-2 text-[12px] font-medium text-bad-ink"
-              style={{ borderRadius: "var(--r-ctl)" }}
+            <Button
+              variant="danger"
+              className="h-7 px-2 text-[12px]"
               onClick={() => {
                 setConfirmDelete(false);
                 onDelete();
               }}
             >
               Удалить
-            </button>
-            <button type="button" className="h-7 border border-line px-2 text-[12px] text-secondary hover:bg-canvas" style={{ borderRadius: "var(--r-ctl)" }} onClick={() => setConfirmDelete(false)}>
+            </Button>
+            <Button className="h-7 px-2 text-[12px]" onClick={() => setConfirmDelete(false)}>
               Нет
-            </button>
+            </Button>
           </>
         ) : (
           <>
@@ -641,16 +640,16 @@ function LeadModal({
             ))}
         </SelectField>
         {error ? (
-          <p className="col-span-2 border border-bad bg-bad-bg px-2 py-1.5 text-[13px] text-bad-ink" style={{ borderRadius: "var(--r-ctl)" }} role="alert">
+          <Alert className="col-span-2">
             {error}
-          </p>
+          </Alert>
         ) : null}
       </form>
       {live && lead ? (
         <section className="mt-5 border-t border-line pt-4">
           <div className="flex items-baseline justify-between gap-2">
-            <h3 className="text-[13px] font-semibold text-ink">История контактов</h3>
-            <span className="num text-[11px] text-muted">{lead.notes.length}</span>
+            <h3 className="wedom-group-title">История контактов</h3>
+            <span className="num text-[12px] text-muted">{lead.notes.length}</span>
           </div>
           <p className="mt-1 text-[12px] leading-4 text-secondary">
             Следующий контакт: {lead.nextFollowupAt ? formatDate(lead.nextFollowupAt) : "не назначен"}
@@ -662,7 +661,7 @@ function LeadModal({
             ) : (
               lead.notes.map((note, index) => (
                 <div key={`${note.at}-${index}`} className="border-b border-line px-1 py-2 last:border-b-0">
-                  <div className="flex items-center justify-between gap-2 text-[11px] leading-4 text-muted">
+                  <div className="flex items-center justify-between gap-2 text-[12px] leading-4 text-muted">
                     <span className="truncate">{note.author}</span>
                     <span className="num shrink-0">{formatDateTime(note.at)}</span>
                   </div>
@@ -684,24 +683,13 @@ function LeadModal({
               <TextField className="w-44" type="date" label="Следующий контакт" value={nextFollowup} onChange={(event) => setNextFollowup(event.target.value)} />
               <div className="flex flex-wrap gap-1.5 pb-1.5">
                 {followupChoices.map((choice) => (
-                  <button
-                    key={choice.label}
-                    type="button"
-                    onClick={() => setNextFollowup(choice.value)}
-                    className={`h-7 border px-2 text-[11px] ${nextFollowup === choice.value ? "border-navy bg-tint text-ink" : "border-line text-secondary hover:bg-canvas"}`}
-                    style={{ borderRadius: "var(--r-ctl)" }}
-                  >
+                  <Chip key={choice.label} pressed={nextFollowup === choice.value} onClick={() => setNextFollowup(choice.value)}>
                     {choice.label}
-                  </button>
+                  </Chip>
                 ))}
-                <button
-                  type="button"
-                  onClick={() => setNextFollowup("")}
-                  className={`h-7 border px-2 text-[11px] ${!nextFollowup ? "border-navy bg-tint text-ink" : "border-line text-secondary hover:bg-canvas"}`}
-                  style={{ borderRadius: "var(--r-ctl)" }}
-                >
+                <Chip pressed={!nextFollowup} onClick={() => setNextFollowup("")}>
                   Без даты
-                </button>
+                </Chip>
               </div>
             </div>
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -714,9 +702,9 @@ function LeadModal({
               </Button>
             </div>
             {noteError ? (
-              <p className="border border-bad bg-bad-bg px-2 py-1.5 text-[12px] text-bad-ink" style={{ borderRadius: "var(--r-ctl)" }} role="alert">
+              <Alert>
                 {noteError}
-              </p>
+              </Alert>
             ) : null}
           </div>
         </section>

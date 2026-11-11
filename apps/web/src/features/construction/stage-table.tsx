@@ -17,7 +17,7 @@ const COLUMNS: DataColumn<GanttRow>[] = [
     cell: (row) => (
       <div className="min-w-0">
         <div className="truncate">{row.name}</div>
-        {row.note ? <div className="truncate text-[11px] text-secondary">{row.note}</div> : null}
+        {row.note ? <div className="truncate text-[12px] text-secondary">{row.note}</div> : null}
       </div>
     ),
     sortValue: (row) => row.name,

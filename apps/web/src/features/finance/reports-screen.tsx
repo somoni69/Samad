@@ -219,9 +219,9 @@ function SettlementReport({ view, rate }: { view: Currency; rate: number }) {
           { label: "Дебиторка минус кредиторка", value: formatMoney(model.delta, view) },
         ]}
       />
-      <h2 className="mb-2 text-[13px] font-medium text-ink">Дебиторка по типам</h2>
+      <h2 className="mb-2 wedom-block-title">Дебиторка по типам</h2>
       <DataTable rows={model.kinds} columns={kindColumns} getRowId={(row) => row.id} empty="Нет долгов" />
-      <h2 className="mb-2 mt-4 text-[13px] font-medium text-ink">Кредиторка</h2>
+      <h2 className="mb-2 mt-4 wedom-block-title">Кредиторка</h2>
       <DataTable rows={model.payables} columns={payableColumns} getRowId={(row) => row.id} empty="Нет накладных в долг" />
     </>
   );
@@ -264,9 +264,9 @@ function StockReport({ view, rate }: { view: Currency; rate: number }) {
           { label: "Склад + имущество", value: formatMoney(model.combined, view), hint: "учётная цена склада и балансовая стоимость" },
         ]}
       />
-      <h2 className="mb-2 text-[13px] font-medium text-ink">Склад</h2>
+      <h2 className="mb-2 wedom-block-title">Склад</h2>
       <DataTable rows={model.stocks} columns={stockColumns} getRowId={(row) => row.id} empty="Нет остатков" />
-      <h2 className="mb-2 mt-4 text-[13px] font-medium text-ink">Имущество</h2>
+      <h2 className="mb-2 mt-4 wedom-block-title">Имущество</h2>
       <DataTable rows={model.assets} columns={assetColumns} getRowId={(row) => row.id} empty="Нет имущества" />
     </>
   );

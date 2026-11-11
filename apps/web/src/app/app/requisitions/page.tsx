@@ -11,7 +11,7 @@ import {
   type RequisitionStatus,
   type RequisitionType,
 } from "@wedom/shared";
-import { ActionMenu, Badge, Button, DataTable, Modal, NumberField, PageHeader, Panel, SelectField, Tabs, TextField, type BadgeTone, type DataColumn, type MenuItem } from "@wedom/ui";
+import { Alert, ActionMenu, Badge, Button, DataTable, Modal, NumberField, PageHeader, Panel, SelectField, Tabs, TextField, type BadgeTone, type DataColumn, type MenuItem } from "@wedom/ui";
 import { escapeHtml, openPrint } from "@/features/print/open-print";
 import { run } from "@/lib/action-feedback";
 import { formatStatAmount, formatStatInt, usePublishHeaderStats } from "@/lib/header-stats";
@@ -344,9 +344,9 @@ export default function RequisitionsPage() {
             </div>
           </div>
           {panelError ? (
-            <p className="mt-2 border border-bad bg-bad-bg px-2 py-1.5 text-[13px] text-bad-ink" style={{ borderRadius: "var(--r-ctl)" }} role="alert">
+            <Alert className="mt-2">
               {panelError}
-            </p>
+            </Alert>
           ) : null}
           <ul className="mt-2 flex flex-col gap-1">
             {selected.lines.map((line, index) => (

@@ -103,7 +103,7 @@ export default function HomePage() {
           {showTasks ? (
             <section aria-label="Ближайшие дела" className="home-card">
               <div className="home-card-head">
-                <h2 className="font-display text-ink">{mineOpen.length ? "Мои ближайшие дела" : "Ближайшие дела"}</h2>
+                <h2 className="wedom-block-title">{mineOpen.length ? "Мои ближайшие дела" : "Ближайшие дела"}</h2>
                 <Link href={appHref("/app/today")} className="text-[13px] font-medium text-navy hover:text-navy-hover">Все дела</Link>
               </div>
               <ul>
@@ -125,7 +125,7 @@ export default function HomePage() {
           {showSales ? (
             <section aria-label="Продажи по статусам" className="home-card">
               <div className="home-card-head">
-                <h2 className="font-display text-ink">Квартиры по статусам</h2>
+                <h2 className="wedom-block-title">Квартиры по статусам</h2>
                 <Link href={appHref("/app/chess")} className="text-[13px] font-medium text-navy hover:text-navy-hover">Шахматка</Link>
               </div>
               <div className="home-bar" aria-hidden>
@@ -161,7 +161,7 @@ export default function HomePage() {
             .map(({ group, items }) => (
               <section key={group.id} aria-label={group.title} className="mb-5 break-inside-avoid">
                 <div className="flex items-baseline justify-between pb-1.5">
-                  <h3 className="text-[13px] font-semibold text-ink">{group.title}</h3>
+                  <h3 className="wedom-group-title">{group.title}</h3>
                   <span className="num text-[12px] text-muted">{items.length}</span>
                 </div>
                 <div>

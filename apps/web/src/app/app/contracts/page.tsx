@@ -15,7 +15,7 @@ import {
   type Contract,
   type ContractFacts,
 } from "@wedom/shared";
-import { Badge, Button, DataTable, Filters, Modal, PageHeader, SelectField, Tabs, TextField, type BadgeTone, type DataColumn } from "@wedom/ui";
+import { Alert, Badge, Button, DataTable, Filters, Modal, PageHeader, SelectField, Tabs, TextField, type BadgeTone, type DataColumn } from "@wedom/ui";
 import { useCan } from "@/lib/permissions";
 import { useJumpApply } from "@/lib/find-param";
 import { formatStatAmount, formatStatInt, usePublishHeaderStats } from "@/lib/header-stats";
@@ -363,9 +363,9 @@ export default function ContractsPage() {
         <p className="mb-2 text-[12px] text-muted">Заметка появится в задачах как напоминание на сегодня.</p>
         <TextField label="Текст заметки" value={noteText} onChange={(event) => setNoteText(event.target.value)} autoFocus />
         {noteError ? (
-          <p className="mt-2 border border-bad bg-bad-bg px-2 py-1.5 text-[13px] text-bad-ink" style={{ borderRadius: "var(--r-ctl)" }} role="alert">
+          <Alert className="mt-2">
             {noteError}
-          </p>
+          </Alert>
         ) : null}
       </Modal>
       <ContractDialog

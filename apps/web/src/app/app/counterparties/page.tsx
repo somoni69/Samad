@@ -2,7 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { telHref, textMatches, type Counterparty } from "@wedom/shared";
-import { Button, DataTable, Modal, PageHeader, TextField, type DataColumn } from "@wedom/ui";
+import { Alert, Button, DataTable, Modal, PageHeader, TextField, type DataColumn } from "@wedom/ui";
 import { useCan } from "@/lib/permissions";
 import { useFindTerm } from "@/lib/find-param";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
@@ -210,9 +210,9 @@ function CounterpartyModal({
           Удалить контрагента можно, пока на него нет накладных и платежей — иначе история закупок сохраняется.
         </p>
         {error ? (
-          <p className="border border-bad bg-bad-bg px-2 py-1.5 text-[13px] text-bad-ink" style={{ borderRadius: "var(--r-ctl)" }} role="alert">
+          <Alert>
             {error}
-          </p>
+          </Alert>
         ) : null}
       </form>
     </Modal>

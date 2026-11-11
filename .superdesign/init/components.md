@@ -55,6 +55,8 @@ the column picker for >5 columns.
 - `FilterBar` — flat filter row on surface, hairline border.
 - `PeriodFilter` — from/to plus reset (`text-navy`).
 - `Panel` — hairline-bordered section on surface; never a card inside a card.
+- `Alert` — form/table error banner (`role="alert"`, bad border and tint, `rounded-ctl`); the only way to show an inline error.
+- `Chip` — toggle choice (`pressed`, `onClick`), 28px on desktop, 44px on touch; for short choices like follow-up dates.
 
 ### index.ts
 `Button`, `TextField`, `NumberField`, `TextArea`, `SelectField`, `FileField`, `Select`, `Checkbox`, `Switch`,

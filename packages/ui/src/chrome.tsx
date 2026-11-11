@@ -402,6 +402,33 @@ export function PeriodFilter({
   );
 }
 
+/** Переключаемая плашка для короткого выбора («Сегодня», «Через неделю», «Без даты»): нажата — рамка и заливка действия. */
+export function Chip({ pressed, onClick, children, className }: { pressed: boolean; onClick: () => void; children: ReactNode; className?: string }) {
+  return (
+    <button
+      type="button"
+      aria-pressed={pressed}
+      onClick={onClick}
+      className={cn(
+        "inline-flex h-11 items-center rounded-ctl border px-2.5 text-[12px] font-medium outline-none transition-colors duration-[var(--motion-fast,140ms)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy md:h-7",
+        pressed ? "border-navy bg-tint text-navy-hover" : "border-line bg-surface text-secondary hover:bg-canvas hover:text-ink",
+        className,
+      )}
+    >
+      {children}
+    </button>
+  );
+}
+
+/** Плашка ошибки внутри формы или под таблицей: одна на весь продукт вместо копий с разными отступами. */
+export function Alert({ children, className }: { children: ReactNode; className?: string }) {
+  return (
+    <p role="alert" className={cn("rounded-ctl border border-bad bg-bad-bg px-3 py-2 text-[13px] leading-5 text-bad-ink", className)}>
+      {children}
+    </p>
+  );
+}
+
 export function Panel({ children, className }: { children: ReactNode; className?: string }) {
   return (
     <section className={cn("border border-line bg-surface", className)} style={panelStyle}>
