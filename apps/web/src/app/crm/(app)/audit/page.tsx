@@ -1,8 +1,9 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { formatDateTime, type AuditEntry } from "@wedom/shared";
+import { formatDateTime, type AuditEntry, type DemoState } from "@wedom/shared";
 import { DataTable, Filters, PageHeader, Panel, SelectField, TextField, type DataColumn } from "@wedom/ui";
+import { auditActionLabel, auditEntityLabel, auditEntityName, shortId } from "@/lib/audit-labels";
 import { useCan } from "@/lib/permissions";
 import { useDemo } from "@/lib/use-demo";
 
@@ -30,50 +31,71 @@ function newestFirst(row: AuditEntry): number {
   return Number.isFinite(stamp) ? -stamp : 0;
 }
 
-const COLUMNS: DataColumn<AuditEntry>[] = [
-  {
-    id: "actor",
-    header: "Кто",
-    width: "180px",
-    sortValue: (row) => row.actor,
-    cell: (row) => row.actor,
-  },
-  {
-    id: "action",
-    header: "Действие",
-    width: "200px",
-    sortValue: (row) => row.action,
-    cell: (row) => row.action,
-  },
-  {
-    id: "entity",
-    header: "Объект",
-    width: "220px",
-    sortValue: (row) => `${row.entity} ${row.entityId}`,
-    cell: (row) => (
-      <span className="whitespace-nowrap">
-        {row.entity}
-        <span className="ml-2 text-secondary">{row.entityId}</span>
-      </span>
-    ),
-  },
-  {
-    id: "reason",
-    header: "Детали",
-    wrap: true,
-    sortValue: (row) => row.reason ?? "",
-    cell: (row) => row.reason ?? "—",
-  },
-  {
-    id: "at",
-    header: "Когда",
-    numeric: true,
-    width: "168px",
-    sortValue: newestFirst,
-    exportValue: (row) => formatDateTime(row.at),
-    cell: (row) => formatDateTime(row.at),
-  },
-];
+/** Объект записи словами: «Пользователь · Рахимов Зафар», а не `user usr-dir`; id — в подсказке и в выгрузке. */
+function entityText(state: DemoState, row: AuditEntry): { kind: string; name: string } {
+  return {
+    kind: auditEntityLabel(row.entity),
+    name: auditEntityName(state, row.entity, row.entityId) ?? shortId(row.entityId),
+  };
+}
+
+function columnsFor(state: DemoState): DataColumn<AuditEntry>[] {
+  return [
+    {
+      id: "actor",
+      header: "Кто",
+      width: "180px",
+      sortValue: (row) => row.actor,
+      cell: (row) => row.actor,
+    },
+    {
+      id: "action",
+      header: "Действие",
+      width: "220px",
+      sortValue: (row) => auditActionLabel(row.action),
+      exportValue: (row) => auditActionLabel(row.action),
+      cell: (row) => <span className="whitespace-nowrap" title={row.action}>{auditActionLabel(row.action)}</span>,
+    },
+    {
+      id: "entity",
+      header: "Объект",
+      width: "260px",
+      sortValue: (row) => {
+        const { kind, name } = entityText(state, row);
+        return `${kind} ${name}`;
+      },
+      exportValue: (row) => {
+        const { kind, name } = entityText(state, row);
+        return `${kind} ${name} (${row.entityId})`;
+      },
+      cell: (row) => {
+        const { kind, name } = entityText(state, row);
+        return (
+          <span className="whitespace-nowrap" title={`${row.entity} ${row.entityId}`}>
+            {kind}
+            <span className="ml-2 text-secondary">{name}</span>
+          </span>
+        );
+      },
+    },
+    {
+      id: "reason",
+      header: "Детали",
+      wrap: true,
+      sortValue: (row) => row.reason ?? "",
+      cell: (row) => row.reason ?? "—",
+    },
+    {
+      id: "at",
+      header: "Когда",
+      numeric: true,
+      width: "168px",
+      sortValue: newestFirst,
+      exportValue: (row) => formatDateTime(row.at),
+      cell: (row) => formatDateTime(row.at),
+    },
+  ];
+}
 
 export default function AuditPage() {
   const state = useDemo();
@@ -85,7 +107,9 @@ export default function AuditPage() {
 
   const entries = state.audit;
   const actors = useMemo(() => unique(entries.map((row) => row.actor)), [entries]);
-  const actions = useMemo(() => unique(entries.map((row) => row.action)), [entries]);
+  // Список действий — по подписи, а не по ключу: так «Вход» и «Выход» стоят рядом с похожими по смыслу, а не в порядке `add_…`, `delete_…`.
+  const actions = useMemo(() => unique(entries.map((row) => row.action)).sort((a, b) => auditActionLabel(a).localeCompare(auditActionLabel(b), "ru")), [entries]);
+  const columns = useMemo(() => columnsFor(state), [state]);
 
   const rows = useMemo(() => {
     const needle = query.trim().toLowerCase();
@@ -98,9 +122,14 @@ export default function AuditPage() {
         const day = row.at.slice(0, 10);
         return (!from || day >= from) && (!to || day <= to);
       })
-      .filter((row) => !needle || `${row.entity} ${row.entityId} ${row.reason ?? ""}`.toLowerCase().includes(needle))
+      .filter((row) => {
+        if (!needle) return true;
+        // Ищем и по тому, что человек видит (подписи, имя записи), и по ключам с id: старые ссылки и заметки ссылались на них.
+        const { kind, name } = entityText(state, row);
+        return `${auditActionLabel(row.action)} ${kind} ${name} ${row.entity} ${row.entityId} ${row.reason ?? ""}`.toLowerCase().includes(needle);
+      })
       .sort((a, b) => newestFirst(a) - newestFirst(b));
-  }, [entries, actor, action, period, query, state.today]);
+  }, [entries, actor, action, period, query, state]);
 
   const filtered = Boolean(actor || action || query || period !== "week");
   const reset = () => {
@@ -144,7 +173,7 @@ export default function AuditPage() {
           <option value="">Все</option>
           {actions.map((item) => (
             <option key={item} value={item}>
-              {item}
+              {auditActionLabel(item)}
             </option>
           ))}
         </SelectField>
@@ -166,7 +195,7 @@ export default function AuditPage() {
         <DataTable
           compactTools
           rows={rows}
-          columns={COLUMNS}
+          columns={columns}
           getRowId={(row) => row.id}
           empty="Нет записей"
           exportName="audit"

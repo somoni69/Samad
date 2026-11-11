@@ -22,6 +22,7 @@ import {
   Modal,
   NumberField,
   PageHeader,
+  Select,
   SelectField,
   STATUS_LABEL,
   TextArea,
@@ -394,40 +395,43 @@ export default function ProjectsPage() {
           ) : null
         }
       />
-      <div className="mb-4 flex flex-wrap items-end gap-3">
-        <SelectField
-          label="ЖК"
-          className="w-full md:w-64"
-          value={projectId}
-          onChange={(event) => {
-            const next = event.target.value;
-            setProjectId(next);
-            setBlockId("");
-          }}
-        >
-          <option value="">Все</option>
-          {state.projects.map((project) => (
-            <option key={project.id} value={project.id}>
-              {project.name}
-            </option>
-          ))}
-        </SelectField>
-        {blockOptions.length > 1 ? (
-          <SelectField
-            label="Блок"
-            className="w-full md:w-64"
-            value={activeBlockId}
+      {/* Подписи «ЖК» и «Блок» над полями убраны: «Все ЖК» и название блока говорят то же, а подписи отнимали 24 px высоты. */}
+      <div className="mb-3 flex flex-wrap items-center gap-3">
+        <div className="w-full md:w-64">
+          <Select
+            aria-label="ЖК"
+            value={projectId}
             onChange={(event) => {
-              setBlockId(event.target.value);
-              setImportHint(false);
+              const next = event.target.value;
+              setProjectId(next);
+              setBlockId("");
             }}
           >
-            {blockOptions.map((block) => (
-              <option key={block.id} value={block.id}>
-                {projectId ? block.name : `${block.name} · ${projectById(state, block.projectId)?.name ?? ""}`}
+            <option value="">Все ЖК</option>
+            {state.projects.map((project) => (
+              <option key={project.id} value={project.id}>
+                {project.name}
               </option>
             ))}
-          </SelectField>
+          </Select>
+        </div>
+        {blockOptions.length > 1 ? (
+          <div className="w-full md:w-64">
+            <Select
+              aria-label="Блок"
+              value={activeBlockId}
+              onChange={(event) => {
+                setBlockId(event.target.value);
+                setImportHint(false);
+              }}
+            >
+              {blockOptions.map((block) => (
+                <option key={block.id} value={block.id}>
+                  {projectId ? block.name : `${block.name} · ${projectById(state, block.projectId)?.name ?? ""}`}
+                </option>
+              ))}
+            </Select>
+          </div>
         ) : null}
         {importHint && !activeBlockId ? <p className="w-full text-[12px] text-bad-ink">Сначала создайте блок, затем импортируйте CSV.</p> : null}
       </div>
@@ -436,71 +440,79 @@ export default function ProjectsPage() {
           Нет объектов по фильтру
         </div>
       ) : (
-        visibleGroups.map((group) => (
-          <section key={group.project.id} className="mb-5">
-            <div className="mb-2 flex flex-wrap items-center gap-2">
-              <h2 className="text-[15px] font-semibold text-ink">{group.project.name}</h2>
-              <span className="text-[13px] text-secondary">{group.project.address}</span>
-              {group.project.status === "active" ? null : <Badge tone="neutral">Архив</Badge>}
-              {live && can.edit && group.blocks.length === 0 ? (
+        visibleGroups.map((group) => {
+          // Один блок: имя ЖК и сведения о блоке — одна строка, а не две; шахматке-таблице остаётся на ~25 px больше.
+          const single = group.blocks.length === 1 ? group.blocks[0] : null;
+          const blockMeta = (block: (typeof group.blocks)[number]["block"]) => (
+            <>
+              <span className="font-medium text-ink">{block.name}</span>
+              <Badge tone={block.constructionStatus === "commissioned" ? "sold" : "installment"}>
+                {block.constructionStatus === "commissioned" ? "Сдан" : "Строится"}
+              </Badge>
+              {block.delayDays > 0 ? (
+                <Badge tone="overdue">
+                  <span className="num">+{block.delayDays} дн.</span>
+                </Badge>
+              ) : null}
+              <span>
+                <span className="num">{block.floors}</span> эт. · <span className="num">{block.entrances}</span> под. ·{" "}
+                {block.commissionedAt ? (
+                  <>
+                    сдан <span className="num">{formatDate(block.commissionedAt)}</span>
+                  </>
+                ) : (
+                  <>
+                    сдача <span className="num">{formatDate(block.plannedCompletion)}</span> · готовность <span className="num">{block.readinessPct}%</span>
+                  </>
+                )}
+              </span>
+              {live && can.edit ? (
                 <span className="ml-auto">
-                  <ActionMenu items={[{ label: "Изменить объект", onSelect: () => setEditProject(group.project) }]} />
+                  <ActionMenu
+                    items={[
+                      { label: "Изменить блок", onSelect: () => setEditBlock(block) },
+                      ...(block.constructionStatus === "building" ? [{ label: "Сдать блок", onSelect: () => setCommissionTarget(block) }] : []),
+                      { label: "Изменить объект", onSelect: () => setEditProject(group.project) },
+                    ]}
+                  />
                 </span>
               ) : null}
-            </div>
-            {group.blocks.length === 0 ? (
-              <p className="text-[13px] text-secondary">Нет блоков</p>
-            ) : (
-              group.blocks.map(({ block, units }) => (
-                <div key={block.id} className="mb-3">
-                  <div className="mb-1 flex flex-wrap items-center gap-2 text-[13px] text-secondary">
-                    <span className="font-medium text-ink">
-                      {block.name}
-                    </span>
-                    <Badge tone={block.constructionStatus === "commissioned" ? "sold" : "installment"}>
-                      {block.constructionStatus === "commissioned" ? "Сдан" : "Строится"}
-                    </Badge>
-                    {block.delayDays > 0 ? (
-                      <Badge tone="overdue">
-                        <span className="num">+{block.delayDays} дн.</span>
-                      </Badge>
-                    ) : null}
-                    <span>
-                      <span className="num">{block.floors}</span> эт. · <span className="num">{block.entrances}</span> под. ·{" "}
-                      {block.commissionedAt ? (
-                        <>
-                          сдан <span className="num">{formatDate(block.commissionedAt)}</span>
-                        </>
-                      ) : (
-                        <>
-                          сдача <span className="num">{formatDate(block.plannedCompletion)}</span> · готовность <span className="num">{block.readinessPct}%</span>
-                        </>
-                      )}
-                    </span>
-                    {live && can.edit ? (
-                      <span className="ml-auto">
-                        <ActionMenu
-                          items={[
-                            { label: "Изменить блок", onSelect: () => setEditBlock(block) },
-                            ...(block.constructionStatus === "building" ? [{ label: "Сдать блок", onSelect: () => setCommissionTarget(block) }] : []),
-                            { label: "Изменить объект", onSelect: () => setEditProject(group.project) },
-                          ]}
-                        />
-                      </span>
-                    ) : null}
+            </>
+          );
+          return (
+            <section key={group.project.id} className="mb-5">
+              <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+                <h2 className="text-[15px] font-semibold text-ink">{group.project.name}</h2>
+                <span className="text-[13px] text-secondary">{group.project.address}</span>
+                {group.project.status === "active" ? null : <Badge tone="neutral">Архив</Badge>}
+                {single ? (
+                  <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2 text-[13px] text-secondary md:border-l md:border-line md:pl-3">{blockMeta(single.block)}</div>
+                ) : null}
+                {live && can.edit && group.blocks.length === 0 ? (
+                  <span className="ml-auto">
+                    <ActionMenu items={[{ label: "Изменить объект", onSelect: () => setEditProject(group.project) }]} />
+                  </span>
+                ) : null}
+              </div>
+              {group.blocks.length === 0 ? (
+                <p className="text-[13px] text-secondary">Нет блоков</p>
+              ) : (
+                group.blocks.map(({ block, units }) => (
+                  <div key={block.id} className="mb-3">
+                    {single ? null : <div className="mb-1 flex flex-wrap items-center gap-2 text-[13px] text-secondary">{blockMeta(block)}</div>}
+                    <DataTable
+                      rows={units}
+                      columns={UNIT_COLUMNS}
+                      getRowId={(row) => row.id}
+                      empty="Нет помещений"
+                      onRowClick={live && can.edit ? (row) => setEditUnit(row) : undefined}
+                    />
                   </div>
-                  <DataTable
-                    rows={units}
-                    columns={UNIT_COLUMNS}
-                    getRowId={(row) => row.id}
-                    empty="Нет помещений"
-                    onRowClick={live && can.edit ? (row) => setEditUnit(row) : undefined}
-                  />
-                </div>
-              ))
-            )}
-          </section>
-        ))
+                ))
+              )}
+            </section>
+          );
+        })
       )}
       {modal === "project" ? <ProjectModal project={null} onClose={() => setModal(null)} /> : null}
       {modal === "block" ? <BlockModal block={null} unitCount={0} projects={state.projects} presetProjectId={projectId} onClose={() => setModal(null)} /> : null}
