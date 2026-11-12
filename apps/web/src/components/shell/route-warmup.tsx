@@ -9,6 +9,9 @@ export function RouteWarmup({ hrefs }: { hrefs: readonly string[] }) {
   useEffect(() => {
     // In dev every prefetch compiles the route on demand and saturates the main thread.
     if (process.env.NODE_ENV !== "production") return;
+    // Каждый экран теперь отдельный маршрут со своим кодом: на «экономии трафика» и медленной сети не тянем ~200 КБ впрок.
+    const link = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
+    if (link?.saveData || link?.effectiveType === "slow-2g" || link?.effectiveType === "2g") return;
     let index = 0;
     let handle = 0;
     const hasIdle = "requestIdleCallback" in window;

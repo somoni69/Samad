@@ -11,7 +11,7 @@ Next.js App Router (static export; deep links may arrive as `/route.html`). Upda
 - `/crm/login` — phone/email + password; email-code and Google entry points
 - `/crm/register` — company registration
 - `/crm` — home brief
-- `/crm/<slug>` — 32 screens, served by `crm/(app)/[...slug]/page.tsx`:
+- `/crm/<slug>` — 32 screens, each its own route `crm/(app)/<slug>/page.tsx` (reuses `app/app/<slug>/page.tsx`):
   `accounts`, `assets`, `assistant`, `cashbox`, `categories`, `chess`, `client-portal`, `clients`,
   `contracts`, `counterparties`, `debts`, `employees`, `exchangerates`, `expenses`, `housing`, `income`,
   `invoices`, `leads`, `modules`, `notifications`, `payables`, `payroll`, `projects`, `receipts`, `reports`,

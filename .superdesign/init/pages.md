@@ -15,10 +15,10 @@ real payment schedule next to an arched photo and a ПКО receipt; module index
 No full-viewport centred hero, no eyebrow labels, no gradient text.
 
 ## `/crm` — live CRM
-Entry: `apps/web/src/app/crm/(app)/page.tsx` (home brief) and `[...slug]/page.tsx` (screen registry).
+Entry: `apps/web/src/app/crm/(app)/page.tsx` (home brief) and one `<slug>/page.tsx` per screen (each wraps the `/app` screen in `CrmScreenGuard`); `[...slug]/page.tsx` stays only to 404 unknown paths inside the CRM shell (the static export needs it).
 - `crm/layout.tsx` → `LiveSession` + `ErpShell`
 - `crm/login`, `crm/register` → `features/crm/auth/*` in `AuthFrame`
-- `[...slug]` maps 32 keys (`today`, `chess`, `contracts`, `cashbox`, …) to the same page components as `/app`
+- `crm/(app)/<slug>/page.tsx` (33 files: `today`, `chess`, `contracts`, `cashbox`, …) reuse the same page components as `/app`, one route each so the browser loads only that screen's code
 - The base path inside links is derived in `ErpShell`; the CRM writes only through the API (no mock fallback).
 
 ## `/app` — demo contour

@@ -11,7 +11,7 @@ import {
   type HousingCharge,
   type HousingRequest,
 } from "@wedom/shared";
-import { ActionMenu, Badge, Button, DataTable, KpiGrid, Modal, NumberField, PageHeader, SelectField, Tabs, TextField, type DataColumn } from "@wedom/ui";
+import { ActionMenu, Badge, Button, DataTable, KpiGrid, Modal, NumberField, PageHeader, SelectField, Tabs, TextField, type DataColumn, type MenuItem } from "@wedom/ui";
 import { apiDelete, apiPatch, reasonOf } from "@/lib/api-client";
 import { refreshDomains } from "@/lib/api-sync";
 import { useDataMode } from "@/lib/data-mode";
@@ -429,25 +429,24 @@ export function HousingScreen() {
     header: "Действия",
     width: "90px",
     card: "actions",
-    cell: (row) =>
-      live && can.edit ? (
-        <ActionMenu
-          className="h-11 px-2 text-[12px] md:h-7"
-          items={[
-            { label: "Изменить", onSelect: () => openEditRequest(row) },
-            {
-              label: "Удалить",
-              tone: "danger",
-              onSelect: () => {
-                setRequestEditError("");
-                setDeleteRequest(row);
-              },
-            },
-          ]}
-        />
-      ) : (
-        "—"
-      ),
+    // «Закрыть заявку» жила кнопкой в колонке статуса и растягивала её до 213 px: теперь пункт меню вместе с правкой.
+    cell: (row) => {
+      if (!can.edit) return "—";
+      const items: MenuItem[] = [];
+      if (row.status === "open") items.push({ label: "Закрыть заявку", onSelect: () => void run(actions.closeHousingRequest(row.id)) });
+      if (live) {
+        items.push({ label: "Изменить", onSelect: () => openEditRequest(row) });
+        items.push({
+          label: "Удалить",
+          tone: "danger",
+          onSelect: () => {
+            setRequestEditError("");
+            setDeleteRequest(row);
+          },
+        });
+      }
+      return items.length ? <ActionMenu className="h-11 px-2 text-[12px] md:h-7" items={items} /> : "—";
+    },
   };
 
   const requestColumns: DataColumn<HousingRequest>[] = [
@@ -462,7 +461,8 @@ export function HousingScreen() {
       id: "unit",
       header: "Квартира",
       sortValue: (row) => unitCaption(state, row.unitId),
-      cell: (row) => unitCaption(state, row.unitId),
+      exportValue: (row) => unitCaption(state, row.unitId),
+      cell: (row) => <span className="whitespace-nowrap" title={unitCaption(state, row.unitId)}>{unitCaptionShort(state, row.unitId)}</span>,
     },
     { id: "author", header: "Автор", sortValue: (row) => row.author, cell: (row) => row.author },
     { id: "phone", header: "Телефон", width: "170px", sortValue: (row) => row.phone, cell: (row) => <PhoneLinks phone={row.phone} /> },
@@ -479,20 +479,10 @@ export function HousingScreen() {
     {
       id: "status",
       header: "Статус",
-      width: "220px",
       sortValue: (row) => row.status,
-      cell: (row) => (
-        <span className="inline-flex items-center gap-2 whitespace-nowrap">
-          {row.status === "open" ? <Badge tone="neutral">Открыта</Badge> : <Badge tone="sold">Закрыта</Badge>}
-          {row.status === "open" && can.edit ? (
-            <Button className="h-7 px-2" onClick={() => void run(actions.closeHousingRequest(row.id))}>
-              Закрыть заявку
-            </Button>
-          ) : null}
-        </span>
-      ),
+      cell: (row) => (row.status === "open" ? <Badge tone="neutral">Открыта</Badge> : <Badge tone="sold">Закрыта</Badge>),
     },
-    ...(live ? [requestActionColumn] : []),
+    requestActionColumn,
   ];
 
   const chargeListColumns: DataColumn<HousingCharge>[] = [

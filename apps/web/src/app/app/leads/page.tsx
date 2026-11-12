@@ -445,10 +445,12 @@ function ReminderTable({
     {
       id: "project",
       header: "ЖК",
+      // ЖК и комнаты — второй слой: в списке напоминаний на ноутбуке они выталкивали «Этап» за край (+200 px).
+      hideByDefault: true,
       sortValue: (lead) => projectById(state, lead.projectId)?.name ?? "",
       cell: (lead) => projectById(state, lead.projectId)?.name ?? "—",
     },
-    { id: "rooms", header: "Комнаты", sortValue: (lead) => lead.roomsLabel, cell: (lead) => lead.roomsLabel },
+    { id: "rooms", header: "Комнаты", hideByDefault: true, sortValue: (lead) => lead.roomsLabel, cell: (lead) => lead.roomsLabel },
     {
       id: "budget",
       header: "Бюджет",
