@@ -1,6 +1,7 @@
-import { Injectable, NotFoundException } from "@nestjs/common";
+import { ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
 import { prisma } from "@wedom/db";
-import { MODULES } from "@wedom/shared";
+import { MODULES, moduleLicensed } from "@wedom/shared";
+import { loadLicence, packageTitle } from "../common/licence";
 import { newId } from "../common/ids";
 import { writeAudit } from "../common/ledger";
 import { toPlain } from "../common/plain";
@@ -98,6 +99,9 @@ export class SettingsService {
   /** demoStore.toggleModule */
   async toggleModule(tenantId: string, key: string, enabled: boolean, actor: string): Promise<unknown> {
     if (!MODULES.some((item) => item.key === key)) throw new NotFoundException("Модуль не найден");
+    if (enabled && !moduleLicensed(await loadLicence(tenantId), key)) {
+      throw new ForbiddenException(`Пакет «${packageTitle(key)}» не подключён в лицензии компании. Его подключает Samad.`);
+    }
     await prisma.$transaction(async (tx) => {
       await tx.tenantModule.upsert({
         where: { tenantId_moduleKey: { tenantId, moduleKey: key } },

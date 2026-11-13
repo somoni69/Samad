@@ -4,6 +4,7 @@ import { MIN_PASSWORD, type Role } from "@wedom/shared";
 import { CODE_TTL_MS, devCodeFor, generateAuthCode, hashAuthCode } from "../auth/codes";
 import { newId } from "../common/ids";
 import { sendAuthCode } from "../common/mailer";
+import { assertSeatAvailable } from "../common/licence";
 import { hashPassword } from "../common/password";
 import { toPlain } from "../common/plain";
 import { writeAudit } from "../common/ledger";
@@ -45,6 +46,7 @@ export class UsersService {
       return await prisma.$transaction(async (tx) => {
         const duplicate = await tx.user.findUnique({ where: { email }, select: { id: true } });
         if (duplicate) throw new ConflictException("Такая почта уже есть");
+        await assertSeatAvailable(tx, tenantId);
 
         const employee = await tx.employee.create({
           data: {
@@ -105,6 +107,8 @@ export class UsersService {
           throw new ConflictException("Нельзя менять роль или доступ собственного аккаунта");
         }
         await this.guardLastDirector(tx, tenantId, user, role, active);
+        // Switching a disabled account back on takes a seat like a new one.
+        if (active && !user.active) await assertSeatAvailable(tx, tenantId);
 
         const row = await tx.user.update({ where: { id }, data: { email, phone, role, active }, select: PUBLIC_USER });
         // The sign-in phone and the staff card must not drift apart, exactly as on creation.

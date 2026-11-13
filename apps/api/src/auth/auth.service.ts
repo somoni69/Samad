@@ -8,11 +8,12 @@ import {
   UnauthorizedException,
 } from "@nestjs/common";
 import { prisma, Prisma } from "@wedom/db";
-import { DEFAULT_USD_TO_TJS, MIN_PASSWORD, MODULES, round4, type Role } from "@wedom/shared";
+import { DEFAULT_USD_TO_TJS, MIN_PASSWORD, MODULES, moduleLicensed, round4, TRIAL_LICENCE, type Role } from "@wedom/shared";
 import { recordFailure, clearAttempts, tooMany } from "../common/auth-throttle";
 import { newId } from "../common/ids";
 import { writeAudit } from "../common/ledger";
 import { sendAuthCode } from "../common/mailer";
+import { BLOCKED_MESSAGE, BLOCKED_STATUS, isPlatformAdmin, loadLicence, saveLicence, seatsUsed } from "../common/licence";
 import { hashPassword, verifyPassword } from "../common/password";
 import { allowedActions, may } from "../common/permissions";
 import { createStaffSession, hashSessionToken, listLiveStaffSessions, listTenantStaffSessions, type SessionMeta } from "../common/session";
@@ -105,6 +106,11 @@ function localTimestamp(date: Date): string {
 interface SessionResult {
   token: string;
   body: unknown;
+}
+
+/** A blocked company is refused at every sign-in door; Samad's own staff still reach the admin panel. */
+function assertTenantOpen(user: { email: string; tenant: { status: string } }): void {
+  if (user.tenant.status === BLOCKED_STATUS && !isPlatformAdmin(user.email)) throw new UnauthorizedException(BLOCKED_MESSAGE);
 }
 
 @Injectable()
@@ -300,6 +306,8 @@ export class AuthService {
         await tx.tenantModule.createMany({
           data: MODULES.map((module) => ({ tenantId, moduleKey: module.key, isEnabled: true })),
         });
+        // Self-registration starts on the trial licence; Samad sets the bought packages and seats in the admin panel.
+        await saveLicence(tx, tenantId, TRIAL_LICENCE, pending.name);
 
         await tx.account.createMany({
           data: [
@@ -359,6 +367,7 @@ export class AuthService {
     }
 
     await clearAttempts(throttleKey);
+    assertTenantOpen(user);
     await writeAudit(prisma, user.tenantId, user.employee.fullName, "sign_in", "user", user.id, null);
     const token = await createStaffSession(user.id, meta);
     return {
@@ -461,6 +470,7 @@ export class AuthService {
       include: { employee: true, tenant: true },
     });
     if (!user || !user.active || !user.emailVerified) throw genericCodeError();
+    assertTenantOpen(user);
 
     await writeAudit(prisma, user.tenantId, user.employee.fullName, "sign_in_code", "user", user.id, null);
     const token = await createStaffSession(user.id, meta);
@@ -535,6 +545,7 @@ export class AuthService {
       await recordFailure(throttleKey, WINDOW_MS);
       throw genericCodeError();
     }
+    assertTenantOpen(user);
 
     await prisma.user.update({
       where: { id: user.id },
@@ -675,7 +686,10 @@ export class AuthService {
     ]);
     if (!tenant || !employee) throw new UnauthorizedException("Сессия недействительна. Войдите снова.");
 
-    const modules = Object.fromEntries(moduleRows.map((row) => [row.moduleKey, row.isEnabled])) as Record<string, boolean>;
+    const licence = await loadLicence(user.tenantId);
+    // A module outside the licence is reported as switched off, so the menu hides it exactly like a disabled one.
+    const modules: Record<string, boolean> = Object.fromEntries(moduleRows.map((row) => [row.moduleKey, row.isEnabled]));
+    for (const module of MODULES) if (!moduleLicensed(licence, module.key)) modules[module.key] = false;
 
     return {
       id: user.id,
@@ -691,6 +705,8 @@ export class AuthService {
         phone: employee.phone,
       },
       modules,
+      licence: { ...licence, seatsUsed: await seatsUsed(prisma, user.tenantId) },
+      platformAdmin: isPlatformAdmin(user.email),
     };
   }
 

@@ -1,8 +1,10 @@
 "use client";
 
-import { canSee, MODULES, NAV_GROUPS } from "@wedom/shared";
+import { canSee, moduleLicensed, MODULES, NAV_GROUPS } from "@wedom/shared";
 import { Badge, PageHeader, Panel, Switch } from "@wedom/ui";
 import { run } from "@/lib/action-feedback";
+import { useDataMode } from "@/lib/data-mode";
+import { useLicence } from "@/lib/licence";
 import { useCan } from "@/lib/permissions";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
 
@@ -11,6 +13,10 @@ export default function ModulesPage() {
   const actions = useDemoActions();
   const can = useCan("modules");
   const allowed = canSee(state.role, "modules");
+  const live = useDataMode() === "live";
+  const { licence } = useLicence();
+  // В демо лицензии нет; в CRM раздел вне купленных пакетов включает только Samad.
+  const bought = (key: string) => !live || moduleLicensed(licence, key);
 
   return (
     <>
@@ -30,7 +36,9 @@ export default function ModulesPage() {
                       <Panel key={item.key} className={item.toggleable ? "p-3" : "bg-subtle p-3"}>
                         <div className="flex items-center justify-between gap-2">
                           <div className="min-w-0 text-[13px] font-medium leading-6 text-ink">{item.title}</div>
-                          {item.toggleable ? (
+                          {!bought(item.key) ? (
+                            <Badge>Не подключён</Badge>
+                          ) : item.toggleable ? (
                             can.edit ? (
                               <Switch
                                 checked={on}

@@ -8,7 +8,8 @@ export class AuditLogController {
   constructor(private readonly service: AuditLogService) {}
 
   @Get()
-  @RequirePermission("reports", "view")
+  // Rights of «Аналитика», but the journal itself is a system screen: it stays open without the finance package.
+  @RequirePermission("reports", "view", { licence: "audit" })
   list(@CurrentUser() user: AuthUser) {
     return this.service.list(user.tenantId);
   }

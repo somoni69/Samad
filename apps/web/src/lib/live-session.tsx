@@ -7,6 +7,7 @@ import { Wordmark } from "@/components/brand/wordmark";
 import { apiMe, hasSession, isSessionError, reasonOf } from "@/lib/api-client";
 import { activeSlice, hydrate, setLiveBase } from "@/lib/api-sync";
 import { DataModeProvider } from "@/lib/data-mode";
+import { setProfileLicence } from "@/lib/licence";
 import { createLiveBase } from "@/lib/live-state";
 import { getScope, setScope } from "@/lib/project-scope";
 
@@ -30,6 +31,7 @@ export function LiveSession({ children }: { children: ReactNode }) {
     setMessage("");
     try {
       const profile = await apiMe();
+      setProfileLicence(profile);
       setLiveBase(createLiveBase(profile));
       await hydrate(true, profile);
       if (!hasSession()) {

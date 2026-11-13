@@ -1,0 +1,365 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { formatDate, formatDateTime, PACKAGES, type PackageId } from "@wedom/shared";
+import {
+  Alert,
+  Badge,
+  Button,
+  Checkbox,
+  DataTable,
+  focusFirstInvalid,
+  Modal,
+  NumberField,
+  PageHeader,
+  Panel,
+  Switch,
+  TextField,
+  type DataColumn,
+} from "@wedom/ui";
+import { Wordmark } from "@/components/brand/wordmark";
+import { ApiError, apiGet, apiPatch, reasonOf } from "@/lib/api-client";
+import { parseDecimal } from "@/features/directories/parse";
+
+interface TenantRow {
+  id: string;
+  name: string;
+  inn: string;
+  city: string;
+  status: string;
+  tariffPerUnit: number;
+  minAnnualFee: number;
+  packages: PackageId[];
+  seatLimit: number | null;
+  licenceSet: boolean;
+  seatsUsed: number;
+  users: number;
+  employees: number;
+  projects: number;
+  units: number;
+  director: string | null;
+  registeredAt: string | null;
+  lastSeenAt: string | null;
+}
+
+type Load = { state: "loading" } | { state: "denied" } | { state: "error"; message: string } | { state: "ready"; rows: TenantRow[] };
+
+const blocked = (row: TenantRow) => row.status === "blocked";
+
+function seatsText(row: TenantRow): string {
+  return row.seatLimit === null ? `${row.seatsUsed} · без лимита` : `${row.seatsUsed} из ${row.seatLimit}`;
+}
+
+/**
+ * Admin panel of Samad: every customer company with its packages, seats, status and prices.
+ * Open to Samad's own staff only (PLATFORM_ADMINS on the API); for anybody else the API answers 404.
+ */
+export default function AdminPage() {
+  const router = useRouter();
+  const [load, setLoad] = useState<Load>({ state: "loading" });
+  const [query, setQuery] = useState("");
+  const [editing, setEditing] = useState<TenantRow | null>(null);
+  const [note, setNote] = useState("");
+
+  const fetchRows = useCallback(async () => {
+    try {
+      setLoad({ state: "ready", rows: await apiGet<TenantRow[]>("/admin/tenants") });
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) {
+        router.replace(`/crm/login?next=${encodeURIComponent("/crm/admin")}`);
+        return;
+      }
+      if (error instanceof ApiError && error.status === 404) {
+        setLoad({ state: "denied" });
+        return;
+      }
+      setLoad({ state: "error", message: reasonOf(error) });
+    }
+  }, [router]);
+
+  useEffect(() => {
+    void fetchRows();
+  }, [fetchRows]);
+
+  const rows = useMemo(() => {
+    if (load.state !== "ready") return [];
+    const needle = query.trim().toLocaleLowerCase("ru");
+    if (!needle) return load.rows;
+    return load.rows.filter((row) => `${row.name} ${row.inn} ${row.city} ${row.director ?? ""}`.toLocaleLowerCase("ru").includes(needle));
+  }, [load, query]);
+
+  const columns: DataColumn<TenantRow>[] = [
+    {
+      id: "name",
+      header: "Компания",
+      pin: true,
+      sortValue: (row) => row.name,
+      cell: (row) => (
+        <span className="flex min-w-0 flex-col">
+          <span className="truncate font-medium text-ink">{row.name}</span>
+          <span className="truncate text-[12px] text-muted">{row.director ?? "нет директора"}</span>
+        </span>
+      ),
+      exportValue: (row) => row.name,
+    },
+    {
+      id: "status",
+      header: "Доступ",
+      sortValue: (row) => row.status,
+      cell: (row) => (blocked(row) ? <Badge tone="overdue">Приостановлен</Badge> : row.licenceSet ? <Badge tone="sold">Открыт</Badge> : <Badge>Без лицензии</Badge>),
+      exportValue: (row) => (blocked(row) ? "Приостановлен" : row.licenceSet ? "Открыт" : "Без лицензии"),
+    },
+    {
+      id: "packages",
+      header: "Пакеты",
+      wrap: true,
+      sortValue: (row) => row.packages.length,
+      cell: (row) => (
+        <span className="flex flex-wrap gap-1">
+          {row.packages.length === 0 ? <span className="text-muted">только база</span> : null}
+          {PACKAGES.filter((item) => row.packages.includes(item.id)).map((item) => (
+            <Badge key={item.id} tone="installment">
+              {item.title}
+            </Badge>
+          ))}
+        </span>
+      ),
+      exportValue: (row) => PACKAGES.filter((item) => row.packages.includes(item.id)).map((item) => item.title).join(", ") || "только база",
+    },
+    {
+      id: "seats",
+      header: "Места",
+      numeric: true,
+      sortValue: (row) => row.seatsUsed,
+      cell: (row) => (
+        <span className={row.seatLimit !== null && row.seatsUsed > row.seatLimit ? "text-bad-ink" : undefined} title="Активные учётные записи из разрешённых">
+          {seatsText(row)}
+        </span>
+      ),
+      exportValue: seatsText,
+    },
+    { id: "projects", header: "ЖК", numeric: true, sortValue: (row) => row.projects, cell: (row) => row.projects, hideByDefault: true },
+    { id: "units", header: "Помещений", numeric: true, sortValue: (row) => row.units, cell: (row) => row.units },
+    {
+      id: "lastSeen",
+      header: "Последний вход",
+      numeric: true,
+      sortValue: (row) => (row.lastSeenAt ? -Date.parse(row.lastSeenAt) : 0),
+      cell: (row) => (row.lastSeenAt ? formatDateTime(row.lastSeenAt) : "—"),
+    },
+    {
+      id: "registered",
+      header: "С нами с",
+      numeric: true,
+      hideByDefault: true,
+      sortValue: (row) => row.registeredAt ?? "",
+      cell: (row) => (row.registeredAt ? formatDate(row.registeredAt.slice(0, 10)) : "—"),
+    },
+    {
+      id: "actions",
+      header: "",
+      cell: (row) => (
+        <Button className="h-11 px-2 text-[12px] md:h-7" onClick={() => setEditing(row)}>
+          Изменить
+        </Button>
+      ),
+    },
+  ];
+
+  return (
+    <div className="min-h-screen bg-canvas">
+      <header className="flex h-14 items-center justify-between gap-3 border-b border-line bg-surface px-4 md:px-8">
+        <div className="flex items-center gap-3">
+          <Wordmark size={22} />
+          <span className="text-[13px] font-medium text-secondary">Админ-панель</span>
+        </div>
+        <Link href="/crm" className="text-[13px] text-secondary underline-offset-2 hover:text-ink hover:underline">
+          В CRM
+        </Link>
+      </header>
+      <main id="workspace" className="mx-auto w-full max-w-[1400px] px-4 py-6 md:px-8">
+        <PageHeader title="Компании и лицензии" />
+        {load.state === "loading" ? <p className="text-[13px] text-secondary" role="status">Загружаю компании…</p> : null}
+        {load.state === "denied" ? (
+          <Panel className="px-4 py-6 text-[13px] text-secondary">
+            Эта страница — для сотрудников Samad. Ваш вход в список администраторов не включён.
+          </Panel>
+        ) : null}
+        {load.state === "error" ? (
+          <div className="grid max-w-xl gap-3">
+            <Alert>{load.message}</Alert>
+            <Button onClick={() => void fetchRows()} className="w-fit">
+              Повторить
+            </Button>
+          </div>
+        ) : null}
+        {load.state === "ready" ? (
+          <>
+            {note ? (
+              <p className="mb-3 text-[13px] text-secondary" role="status">
+                {note}
+              </p>
+            ) : null}
+            <DataTable
+              label="Компании"
+              rows={rows}
+              columns={columns}
+              getRowId={(row) => row.id}
+              empty="Компаний нет"
+              search={false}
+              exportName="samad-companies"
+              compactTools
+              toolbar={<TextField className="w-full md:w-80" aria-label="Поиск компании" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="название, ИНН, город или почта директора" />}
+            />
+          </>
+        ) : null}
+      </main>
+      {editing ? (
+        <LicenceModal
+          row={editing}
+          onClose={() => setEditing(null)}
+          onSaved={(saved) => {
+            setLoad((current) => (current.state === "ready" ? { state: "ready", rows: current.rows.map((row) => (row.id === saved.id ? saved : row)) } : current));
+            setNote(`Сохранено: ${saved.name}. Сервер применяет сразу; меню у сотрудников компании обновится при следующем открытии CRM.`);
+            setEditing(null);
+          }}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+function LicenceModal({ row, onClose, onSaved }: { row: TenantRow; onClose: () => void; onSaved: (row: TenantRow) => void }) {
+  const [packages, setPackages] = useState<PackageId[]>(row.packages);
+  const [unlimited, setUnlimited] = useState(row.seatLimit === null);
+  const [seats, setSeats] = useState(row.seatLimit === null ? String(Math.max(row.seatsUsed, 1)) : String(row.seatLimit));
+  const [open, setOpen] = useState(!blocked(row));
+  const [tariff, setTariff] = useState(String(row.tariffPerUnit));
+  const [minFee, setMinFee] = useState(String(row.minAnnualFee));
+  const [errors, setErrors] = useState<{ seats?: string; tariff?: string; minFee?: string }>({});
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  const seatValue = Number(seats);
+  const overLimit = !unlimited && Number.isInteger(seatValue) && seatValue < row.seatsUsed;
+
+  async function save() {
+    if (saving) return;
+    const found: typeof errors = {};
+    if (!unlimited && (!Number.isInteger(seatValue) || seatValue < 1)) found.seats = "Целое число, не меньше 1";
+    const tariffValue = parseDecimal(tariff);
+    const feeValue = parseDecimal(minFee);
+    if (tariffValue === null || tariffValue < 0) found.tariff = "Число, ноль или больше";
+    if (feeValue === null || feeValue < 0) found.minFee = "Число, ноль или больше";
+    setErrors(found);
+    if (Object.keys(found).length) {
+      focusFirstInvalid();
+      return;
+    }
+    setSaving(true);
+    setError("");
+    try {
+      const saved = await apiPatch<TenantRow>(`/admin/tenants/${encodeURIComponent(row.id)}`, {
+        packages,
+        seatLimit: unlimited ? null : seatValue,
+        status: open ? "active" : "blocked",
+        tariffPerUnit: tariffValue,
+        minAnnualFee: feeValue,
+      });
+      onSaved(saved);
+    } catch (reason) {
+      setError(reasonOf(reason));
+      setSaving(false);
+    }
+  }
+
+  const toggle = (id: PackageId, on: boolean) => setPackages((current) => (on ? [...current, id] : current.filter((item) => item !== id)));
+
+  return (
+    <Modal
+      open
+      title={row.name}
+      onClose={onClose}
+      footer={
+        <>
+          <Button onClick={onClose} disabled={saving}>
+            Отмена
+          </Button>
+          <Button variant="primary" onClick={() => void save()} disabled={saving}>
+            {saving ? "Сохраняю…" : "Сохранить"}
+          </Button>
+        </>
+      }
+    >
+      <div className="grid gap-4">
+        <section>
+          <h3 className="wedom-group-title">Пакеты</h3>
+          <p className="mt-1 text-[12px] leading-4 text-secondary">Главная, справочники и система входят всегда.</p>
+          <div className="mt-2 grid gap-2">
+            {PACKAGES.map((item) => (
+              <Checkbox
+                key={item.id}
+                checked={packages.includes(item.id)}
+                onChange={(on) => toggle(item.id, on)}
+                label={
+                  <span className="flex flex-col">
+                    <span className="font-medium">{item.title}</span>
+                    <span className="text-[12px] text-muted">{item.summary}</span>
+                  </span>
+                }
+              />
+            ))}
+          </div>
+        </section>
+        <section className="grid gap-2">
+          <h3 className="wedom-group-title">Сотрудники</h3>
+          <Switch checked={unlimited} onChange={setUnlimited} label="Без ограничения" />
+          {unlimited ? null : (
+            <NumberField
+              label="Мест (активных учётных записей)"
+              value={seats}
+              error={errors.seats}
+              onChange={(event) => {
+                setSeats(event.target.value);
+                setErrors((prev) => ({ ...prev, seats: undefined }));
+              }}
+              hint={`Сейчас занято: ${row.seatsUsed}`}
+            />
+          )}
+          {overLimit ? (
+            <p className="text-[12px] leading-4 text-secondary">
+              Занято больше, чем новый лимит: никого не отключим, но новых сотрудников компания добавить не сможет.
+            </p>
+          ) : null}
+        </section>
+        <section className="grid gap-2">
+          <h3 className="wedom-group-title">Доступ</h3>
+          <Switch checked={open} onChange={setOpen} label={open ? "Открыт" : "Приостановлен — никто из компании не войдёт"} />
+        </section>
+        <section className="grid gap-2 sm:grid-cols-2">
+          <NumberField
+            label="Тариф за квартиру в год, TJS"
+            value={tariff}
+            error={errors.tariff}
+            onChange={(event) => {
+              setTariff(event.target.value);
+              setErrors((prev) => ({ ...prev, tariff: undefined }));
+            }}
+          />
+          <NumberField
+            label="Минимальный пакет в год, TJS"
+            value={minFee}
+            error={errors.minFee}
+            onChange={(event) => {
+              setMinFee(event.target.value);
+              setErrors((prev) => ({ ...prev, minFee: undefined }));
+            }}
+          />
+        </section>
+        {error ? <Alert>{error}</Alert> : null}
+      </div>
+    </Modal>
+  );
+}

@@ -29,6 +29,14 @@ import {
   reasonOf,
   type PermissionMap,
 } from "@/lib/api-client";
+import { setProfileLicence } from "@/lib/licence";
+import type { ApiProfile } from "@/lib/api-client";
+
+/** Every fresh /auth/me also refreshes the licence, so «Обновить данные» picks up a change made in the admin panel. */
+function rememberProfile(profile: ApiProfile): ApiProfile {
+  setProfileLicence(profile);
+  return profile;
+}
 
 type DomainKey =
   | "clients" | "leads" | "notifications" | "cash" | "payments" | "structure" | "contracts" | "warehouse"
@@ -491,7 +499,7 @@ export async function hydrate(healthChecked = false, knownProfile?: { permission
     permissions = knownProfile.permissions ?? null;
   } else {
     try {
-      permissions = (await apiMe()).permissions ?? null;
+      permissions = rememberProfile(await apiMe()).permissions ?? null;
     } catch {
       permissions = null;
     }
@@ -560,7 +568,7 @@ async function hydrateDomains(domains: DomainKey[]): Promise<void> {
   slice = { ...(slice ?? {}), ...updates };
   if (wanted.includes("people") || wanted.includes("settings")) {
     try {
-      permissions = (await apiMe()).permissions ?? null;
+      permissions = rememberProfile(await apiMe()).permissions ?? null;
     } catch {
       // Keep the current rights; the next full refresh will reconcile them.
     }
@@ -580,7 +588,7 @@ const inflight = new Set<string>();
 export async function refreshPermissions(): Promise<void> {
   if (!hasSession()) return;
   try {
-    permissions = (await apiMe()).permissions ?? null;
+    permissions = rememberProfile(await apiMe()).permissions ?? null;
   } catch {
     permissions = null;
   }

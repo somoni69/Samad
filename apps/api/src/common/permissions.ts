@@ -1,5 +1,6 @@
 import { prisma } from "@wedom/db";
-import { MODULES, permissionCell, resolvePermissions, type PermissionAction, type PermissionMatrix, type Role } from "@wedom/shared";
+import { MODULES, moduleLicensed, permissionCell, resolvePermissions, type PermissionAction, type PermissionMatrix, type Role } from "@wedom/shared";
+import { loadLicence } from "./licence";
 
 const MODULE_KEYS = MODULES.map((module) => module.key);
 
@@ -30,10 +31,16 @@ export function invalidateMatrix(tenantId: string): void {
   matrixCache.delete(tenantId);
 }
 
+/** Rights of a role, minus every module whose package the company has not bought: the web hides and skips those. */
 export async function allowedActions(tenantId: string, role: Role): Promise<Record<string, PermissionAction[]>> {
-  return resolvePermissions(await loadMatrix(tenantId), role, MODULE_KEYS);
+  const [matrix, licence] = await Promise.all([loadMatrix(tenantId), loadLicence(tenantId)]);
+  const actions = resolvePermissions(matrix, role, MODULE_KEYS);
+  for (const key of Object.keys(actions)) if (!moduleLicensed(licence, key)) actions[key] = [];
+  return actions;
 }
 
+/** A right counts only inside the licence: a role cell cannot open a package the company did not buy. */
 export async function may(tenantId: string, role: Role, moduleKey: string, action: PermissionAction): Promise<boolean> {
+  if (!moduleLicensed(await loadLicence(tenantId), moduleKey)) return false;
   return permissionCell(await loadMatrix(tenantId), role, moduleKey, action);
 }

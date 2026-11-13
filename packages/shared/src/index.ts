@@ -5,6 +5,7 @@ export * from "./money-words";
 export * from "./dates";
 export * from "./schedule";
 export * from "./modules";
+export * from "./licence";
 export * from "./nav-target";
 export * from "./permissions";
 export * from "./text-search";

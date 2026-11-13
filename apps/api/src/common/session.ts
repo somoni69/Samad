@@ -49,7 +49,9 @@ export interface SessionMeta {
   userAgent?: string;
 }
 
-type StaffSessionWithUser = Prisma.StaffSessionGetPayload<{ include: { user: { include: { employee: true } } } }>;
+type StaffSessionWithUser = Prisma.StaffSessionGetPayload<{
+  include: { user: { include: { employee: true; tenant: { select: { status: true } } } } };
+}>;
 
 export async function createStaffSession(userId: string, meta: SessionMeta): Promise<string> {
   const token = newSessionToken();
@@ -73,7 +75,7 @@ export async function createStaffSession(userId: string, meta: SessionMeta): Pro
 export async function resolveStaffSession(token: string): Promise<StaffSessionWithUser | null> {
   const session = await prisma.staffSession.findUnique({
     where: { tokenHash: hashSessionToken(token) },
-    include: { user: { include: { employee: true } } },
+    include: { user: { include: { employee: true, tenant: { select: { status: true } } } } },
   });
   if (!session || session.revokedAt || !session.user.active) return null;
 

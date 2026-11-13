@@ -1,29 +1,24 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Button, NumberField, PageHeader, Panel, TextField } from "@wedom/ui";
+import { PACKAGES } from "@wedom/shared";
+import { Badge, Button, PageHeader, Panel, TextField } from "@wedom/ui";
 import { apiMe, apiUpdateTenant, reasonOf } from "@/lib/api-client";
 import { setLiveBase } from "@/lib/api-sync";
 import { createLiveBase } from "@/lib/live-state";
-import { parseDecimal } from "@/features/directories/parse";
+import { useLicence } from "@/lib/licence";
 import { useCan } from "@/lib/permissions";
 import { useDemo } from "@/lib/use-demo";
-
-function amount(value: string): number | null {
-  if (value.trim() === "") return 0;
-  return parseDecimal(value);
-}
 
 export default function CompanyPage() {
   const state = useDemo();
   const can = useCan("users");
   const tenant = state.tenant;
+  const { licence } = useLicence();
 
   const [name, setName] = useState(tenant.name);
   const [inn, setInn] = useState(tenant.inn);
   const [city, setCity] = useState(tenant.city);
-  const [tariff, setTariff] = useState(tenant.tariffPerUnit ? String(tenant.tariffPerUnit) : "");
-  const [minFee, setMinFee] = useState(tenant.minAnnualFee ? String(tenant.minAnnualFee) : "");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [note, setNote] = useState("");
@@ -33,14 +28,12 @@ export default function CompanyPage() {
     setName(tenant.name);
     setInn(tenant.inn);
     setCity(tenant.city);
-    setTariff(tenant.tariffPerUnit ? String(tenant.tariffPerUnit) : "");
-    setMinFee(tenant.minAnnualFee ? String(tenant.minAnnualFee) : "");
   }, [tenant]);
 
   if (!can.view) {
     return (
       <>
-        <PageHeader title="Компания" description="Название, ИНН и тарифы, по которым считаются платежи." />
+        <PageHeader title="Компания" description="Название, ИНН и город компании; лицензия Samad — ниже." />
         <Panel className="px-4 py-6 text-[13px] text-secondary">
           Нет прав на этот раздел. Их выдаёт директор во вкладке «Права ролей».
         </Panel>
@@ -54,16 +47,6 @@ export default function CompanyPage() {
       setError("Укажите название компании.");
       return;
     }
-    const tariffValue = amount(tariff);
-    if (tariffValue === null) {
-      setError("Тариф за квартиру — число в сомони. Проверьте значение.");
-      return;
-    }
-    const feeValue = amount(minFee);
-    if (feeValue === null) {
-      setError("Минимальный годовой пакет — число в сомони. Проверьте значение.");
-      return;
-    }
     setSaving(true);
     setError("");
     setNote("");
@@ -72,8 +55,6 @@ export default function CompanyPage() {
         name: name.trim(),
         inn: inn.trim(),
         city: city.trim(),
-        tariffPerUnit: tariffValue,
-        minAnnualFee: feeValue,
       });
       const profile = await apiMe();
       setLiveBase(createLiveBase(profile));
@@ -89,7 +70,7 @@ export default function CompanyPage() {
     <>
       <PageHeader
         title="Компания"
-        description="Название, ИНН и тарифы, по которым считаются платежи."
+        description="Название, ИНН и город компании; лицензия Samad — ниже."
         actions={
           can.edit ? (
             <Button variant="primary" onClick={() => void save()} disabled={saving}>
@@ -121,20 +102,6 @@ export default function CompanyPage() {
             onChange={(event) => setCity(event.target.value)}
             placeholder="Душанбе"
           />
-          <NumberField
-            label="Тариф за квартиру в год, TJS"
-            value={tariff}
-            disabled={!can.edit}
-            onChange={(event) => setTariff(event.target.value)}
-            hint="Базовый тариф — 70 TJS в год за квартиру в строящемся блоке."
-          />
-          <NumberField
-            label="Минимальный годовой пакет, TJS"
-            value={minFee}
-            disabled={!can.edit}
-            onChange={(event) => setMinFee(event.target.value)}
-            hint="Минимальный годовой пакет — 9 900 TJS в год с компании."
-          />
         </div>
         {note ? (
           <p className="mt-4 border-t border-line pt-3 text-[12px] text-secondary" role="status">
@@ -146,6 +113,38 @@ export default function CompanyPage() {
             {error}
           </p>
         ) : null}
+      </Panel>
+      <Panel className="mt-4 p-4">
+        <h2 className="wedom-block-title">Лицензия Samad</h2>
+        <p className="mt-1 text-[12px] leading-4 text-secondary">
+          Пакеты, места и тариф задаёт Samad. Чтобы расширить лицензию, напишите своему менеджеру Samad.
+        </p>
+        <dl className="mt-3 grid gap-3 text-[13px] md:grid-cols-3">
+          <div>
+            <dt className="text-[12px] text-muted">Пакеты</dt>
+            <dd className="mt-1 flex flex-wrap gap-1">
+              {licence && licence.packages.length === 0 ? <span className="text-secondary">только база</span> : null}
+              {PACKAGES.filter((item) => !licence || licence.packages.includes(item.id)).map((item) => (
+                <Badge key={item.id} tone="installment">
+                  {item.title}
+                </Badge>
+              ))}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-[12px] text-muted">Сотрудники с доступом</dt>
+            <dd className="num mt-1 text-ink">
+              {licence ? (licence.seatLimit === null ? `${licence.seatsUsed}, без ограничения` : `${licence.seatsUsed} из ${licence.seatLimit}`) : "—"}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-[12px] text-muted">Тариф</dt>
+            <dd className="num mt-1 text-ink">
+              {tenant.tariffPerUnit ? `${tenant.tariffPerUnit} TJS за квартиру в год` : "—"}
+              {tenant.minAnnualFee ? `, не меньше ${tenant.minAnnualFee} TJS в год` : ""}
+            </dd>
+          </div>
+        </dl>
       </Panel>
     </>
   );

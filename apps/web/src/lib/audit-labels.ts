@@ -15,6 +15,7 @@ const ACTION_LABEL: Record<string, string> = {
   reset_password: "Сброс пароля",
   register_company: "Регистрация компании",
   update_tenant: "Изменение данных компании",
+  update_licence: "Изменение лицензии",
   invite_user: "Приглашение сотрудника",
   invite_accept: "Принятие приглашения",
   add_user: "Новый пользователь",

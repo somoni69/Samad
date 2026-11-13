@@ -1,6 +1,6 @@
 \set ON_ERROR_STOP on
 BEGIN;
-CREATE TEMP TABLE t ON COMMIT DROP AS SELECT id FROM "Tenant" WHERE name LIKE 'QA-SEC-_-%';
+CREATE TEMP TABLE t ON COMMIT DROP AS SELECT id FROM "Tenant" WHERE name LIKE 'QA-SEC-%';
 SELECT 'tenants to remove: ' || count(*) FROM t;
 -- Only the scan files the test uploaded; printed so they can be removed from disk.
 SELECT 'file: ' || key FROM "AppRecord" WHERE kind = 'file_owner' AND "tenantId" IN (SELECT id FROM t);

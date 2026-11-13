@@ -84,7 +84,8 @@ export interface ApiTenant {
   secondaryCurrency: "USD";
   tariffPerUnit: number;
   minAnnualFee: number;
-  status: "active";
+  /** "blocked" never reaches a signed-in screen: the API refuses the session first. */
+  status: "active" | "blocked";
 }
 
 export interface ApiUser {
@@ -99,6 +100,10 @@ export interface ApiProfile extends ApiUser {
   tenant?: ApiTenant;
   employee?: { id: string; position: string; department: string; phone: string };
   modules?: Record<string, boolean>;
+  /** Packages and seats Samad sold to this company, with the seats already taken. */
+  licence?: { packages: import("@wedom/shared").PackageId[]; seatLimit: number | null; seatsUsed: number };
+  /** True for Samad's own staff: the profile menu then links to the admin panel. */
+  platformAdmin?: boolean;
 }
 
 export interface AuthResult {

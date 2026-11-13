@@ -74,20 +74,6 @@ export class TenantsService {
           changed.push("city");
         }
       }
-      if (body.tariffPerUnit != null) {
-        const tariff = body.tariffPerUnit;
-        if (tariff !== Number(current.tariffPerUnit)) {
-          data.tariffPerUnit = tariff;
-          changed.push("tariffPerUnit");
-        }
-      }
-      if (body.minAnnualFee != null) {
-        const fee = body.minAnnualFee;
-        if (fee !== Number(current.minAnnualFee)) {
-          data.minAnnualFee = fee;
-          changed.push("minAnnualFee");
-        }
-      }
 
       // Nothing moved: the card is already as asked, so no row is touched and no audit line is written.
       if (changed.length === 0) return { ok: true as const, tenant: tenantProfile(current) };
