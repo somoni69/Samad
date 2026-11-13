@@ -129,8 +129,17 @@ function nodeText(node: ReactNode): string {
   return "";
 }
 
+/**
+ * Excel выполняет ячейку, которая начинается с `=`, `+`, `-` или `@`, как формулу. Имя лида или назначение платежа
+ * вводят люди (а лид может прийти и с сайта), поэтому такой текст получает апостроф впереди и остаётся текстом.
+ * Числа со знаком («-1 250,00», «+992 90…») формулами не являются и идут как есть.
+ */
+const FORMULA_START = /^[=+\-@]/;
+const SIGNED_NUMBER = /^[+-]?[\d\s.,]+(?:\s?[%$€₽a-zа-яё.]{0,6})?$/i;
+
 function csvCell(value: string) {
-  const text = value.replace(/\s+/g, " ").trim();
+  const flat = value.replace(/\s+/g, " ").trim();
+  const text = FORMULA_START.test(flat) && !SIGNED_NUMBER.test(flat) ? `'${flat}` : flat;
   return /[";\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 }
 

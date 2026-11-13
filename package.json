@@ -13,6 +13,10 @@
     "node": ">=20"
   },
   "pnpm": {
-    "onlyBuiltDependencies": ["@prisma/client", "@prisma/engines", "prisma", "esbuild"]
+    "onlyBuiltDependencies": ["@prisma/client", "@prisma/engines", "prisma", "esbuild"],
+    "overrides": {
+      "body-parser@>=2.0.0 <2.4.0": ">=2.4.0",
+      "multer@>=2.0.0 <2.5.0": ">=2.5.0"
+    }
   }
 }

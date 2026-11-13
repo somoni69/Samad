@@ -24,7 +24,10 @@ export class PortalService {
   async login(phone: string, codeRaw?: string): Promise<unknown> {
     const needle = phoneDigits(phone);
     if (needle.length < 9) throw new UnauthorizedException("Телефон или код доступа неверны");
+    // Only open cabinets are read: this endpoint is public, and loading every buyer of every company on each
+    // attempt would grow with the customer base.
     const clients = await prisma.client.findMany({
+      where: { portalActive: true },
       select: { id: true, tenantId: true, fullName: true, phone: true, portalActive: true },
     });
     const matches = clients.filter((client) => client.portalActive && phoneDigits(client.phone) === needle);

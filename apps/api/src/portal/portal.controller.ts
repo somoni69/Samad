@@ -3,10 +3,15 @@ import { phoneDigits } from "@wedom/shared";
 import { CurrentUser, type AuthUser } from "../auth/auth-user";
 import { Public } from "../auth/public.decorator";
 import { RequirePermission } from "../auth/require-permission.decorator";
+import { clearAttempts, recordFailure as recordPhoneFailure, tooMany } from "../common/auth-throttle";
 import { clearFailures, recordFailure, throttled } from "../common/login-throttle";
 import { PortalLoginDto } from "./portal.dto";
 import { PortalGuard, type PortalBuyer } from "./portal.guard";
 import { PortalService } from "./portal.service";
+
+/** Wrong codes per phone per window, from any address. Twenty tries against a million codes is no way in. */
+const PORTAL_PHONE_LIMIT = 20;
+const PORTAL_WINDOW_MS = 15 * 60 * 1000;
 
 @Controller("portal")
 export class PortalController {
@@ -21,13 +26,20 @@ export class PortalController {
   @HttpCode(HttpStatus.OK)
   async login(@Body() body: PortalLoginDto, @Ip() ip: string) {
     const key = `portal:${ip}:${phoneDigits(body.phone)}`;
-    if (throttled(key)) throw new HttpException("Слишком много попыток входа. Повторите через 15 минут.", HttpStatus.TOO_MANY_REQUESTS);
+    // The access code is six digits and does not expire, so the per-address counter alone is not enough: a script
+    // that changes addresses would walk all codes. This one counts wrong codes per phone, in the database.
+    const phoneKey = `portal:phone:${phoneDigits(body.phone)}`;
+    if (throttled(key) || (await tooMany(phoneKey, PORTAL_PHONE_LIMIT))) {
+      throw new HttpException("Слишком много попыток входа. Повторите через 15 минут.", HttpStatus.TOO_MANY_REQUESTS);
+    }
     try {
       const result = await this.portal.login(body.phone, body.code);
       clearFailures(key);
+      await clearAttempts(phoneKey);
       return result;
     } catch (error) {
       recordFailure(key);
+      await recordPhoneFailure(phoneKey, PORTAL_WINDOW_MS);
       throw error;
     }
   }

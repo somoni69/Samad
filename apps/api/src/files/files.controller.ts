@@ -3,8 +3,10 @@ import { IsIn, IsOptional, IsString } from "class-validator";
 import type { Response } from "express";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
+import { prisma } from "@wedom/db";
 import { Public } from "../auth/public.decorator";
 import { CurrentUser, type AuthUser } from "../auth/auth-user";
+import { newSeqId } from "../common/ids";
 import { may } from "../common/permissions";
 import { FACADE_NAME, facadeDir, MIME } from "./facade-storage";
 import { SCAN_MIME, SCAN_NAME, saveScan, scanDir, TASK_SCAN_NAME } from "./scan-storage";
@@ -16,6 +18,28 @@ class ScanDto {
   @IsOptional()
   @IsIn(["client", "task"])
   scope?: "client" | "task";
+}
+
+/**
+ * Whose file this is. The name is unguessable, but a name can leak (a forwarded link, a former employee who now
+ * works for another customer), so a passport scan must also belong to the caller's company. The owner is written
+ * at upload as an AppRecord the records API cannot touch (`file_owner` is not in its list of kinds).
+ */
+const FILE_OWNER_KIND = "file_owner";
+
+/** Files uploaded before owners were recorded: the company that references the name in its own records owns it. */
+async function referencedBy(tenantId: string, name: string): Promise<boolean> {
+  const rows = await prisma.$queryRaw<{ found: number }[]>`
+    SELECT 1 AS found FROM "AppRecord"
+    WHERE "tenantId" = ${tenantId} AND kind IN ('client_scan', 'task_meta') AND data::text LIKE ${`%${name}%`}
+    LIMIT 1`;
+  return rows.length > 0;
+}
+
+async function ownsScan(tenantId: string, name: string): Promise<boolean> {
+  const owner = await prisma.appRecord.findFirst({ where: { kind: FILE_OWNER_KIND, key: name }, select: { tenantId: true } });
+  if (owner) return owner.tenantId === tenantId;
+  return referencedBy(tenantId, name);
 }
 
 @Controller("files")
@@ -36,6 +60,9 @@ export class FilesController {
     if (!allowed) throw new ForbiddenException(asTask ? "Недостаточно прав на вложение к задаче" : "Недостаточно прав на загрузку скана");
     const name = await saveScan(body.dataUrl, asTask);
     if (!name) throw new BadRequestException("Формат не подходит: нужны PNG, JPEG, WebP или PDF до 1,5 МБ");
+    await prisma.appRecord.create({
+      data: { id: newSeqId("ar"), tenantId: user.tenantId, kind: FILE_OWNER_KIND, key: name, data: { scope: asTask ? "task" : "client" }, createdBy: user.name },
+    });
     return { name, url: `/files/scans/${name}` };
   }
 
@@ -49,6 +76,8 @@ export class FilesController {
     if (!taskFile && !SCAN_NAME.test(name)) throw new NotFoundException();
     const allowed = taskFile ? await may(user.tenantId, user.role, "today", "view") : await may(user.tenantId, user.role, "clients", "view");
     if (!allowed) throw new ForbiddenException("Файл недоступен");
+    // Another company's file is answered exactly like a missing one.
+    if (!(await ownsScan(user.tenantId, name))) throw new NotFoundException();
     const file = join(scanDir(), name);
     if (!existsSync(file)) throw new NotFoundException();
     res.setHeader("Content-Type", SCAN_MIME[name.split(".")[1]]);
