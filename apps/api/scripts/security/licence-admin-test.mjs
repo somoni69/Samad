@@ -1,6 +1,7 @@
 // Licence enforcement through the admin panel API, on two throwaway companies (names QA-SEC-*).
-// Start the API with MAIL_MODE=console, not in production, and PLATFORM_ADMINS=qa-sec-admin-<stamp>@example.test
-// where <stamp> is the first argument. Usage: node licence-admin-test.mjs <stamp> [api]
+// Start the API with MAIL_MODE=console, not in production, and a throwaway admin account in its environment:
+//   ADMIN_EMAIL=qa-admin@example.test ADMIN_PASSWORD_HASH=<hash of QA_ADMIN_PASSWORD from scripts/admin-password.mjs>
+// Usage: QA_ADMIN_PASSWORD=<password> node licence-admin-test.mjs <stamp> [api]
 // Remove the companies afterwards with cleanup.sql.
 const stamp = process.argv[2];
 const API = process.argv[3] ?? "http://localhost:4100/api";
@@ -17,7 +18,8 @@ function client() {
     });
     for (const line of res.headers.getSetCookie?.() ?? []) {
       const pair = line.split(";")[0];
-      if (pair.includes("session=") && !pair.endsWith("=")) cookie = pair;
+      // Staff session or admin cookie; an emptied cookie (logout) clears it.
+      if (pair.includes("session=") || pair.includes("samad_admin=")) cookie = pair.endsWith("=") ? "" : pair;
     }
     const text = await res.text();
     let json;
@@ -47,17 +49,20 @@ function expect(label, actual, wanted) {
   results.push(`${ok ? "ok  " : "FAIL"} ${label}: ${JSON.stringify(actual)}${ok ? "" : ` (ждали ${JSON.stringify(wanted)})`}`);
 }
 
-const admin = await register("ADMIN", `qa-sec-admin-${stamp}@example.test`);
 const shop = await register("SHOP", `qa-sec-shop-${stamp}@example.test`);
+const admin = { call: client() };
+expect("admin wrong password", (await admin.call("POST", "/admin/auth/login", { email: "qa-admin@example.test", password: "wrong-password-123" })).status, 401);
+expect("admin login", (await admin.call("POST", "/admin/auth/login", { email: "qa-admin@example.test", password: process.env.QA_ADMIN_PASSWORD })).status, 200);
+expect("admin cookie does not open customer routes", (await admin.call("GET", "/leads")).status, 401);
 
 // 1. A new company starts on the trial licence; it cannot reach the admin panel.
 const me0 = (await shop.call("GET", "/auth/me")).json;
 expect("trial: packages", me0.licence.packages.join(","), "sales,warehouse,construction,finance");
 expect("trial: seat limit", me0.licence.seatLimit, 3);
 expect("trial: seats used", me0.licence.seatsUsed, 1);
-expect("customer is not admin", me0.platformAdmin, false);
-expect("customer GET /admin/tenants", (await shop.call("GET", "/admin/tenants")).status, 404);
-expect("customer PATCH own licence", (await shop.call("PATCH", `/admin/tenants/${shop.tenantId}`, { seatLimit: 999 })).status, 404);
+expect("customer GET /admin/tenants", (await shop.call("GET", "/admin/tenants")).status, 401);
+expect("customer PATCH own licence", (await shop.call("PATCH", `/admin/tenants/${shop.tenantId}`, { seatLimit: 999 })).status, 401);
+expect("forged admin cookie", (await fetch(API + "/admin/tenants", { headers: { cookie: "samad_admin=eyJ0eXAiOiJhZG1pbiJ9.AAAA" } })).status, 401);
 expect("customer writes licence via records API", (await shop.call("PUT", "/records/licence/current", { data: { packages: ["sales"], seatLimit: 999 } })).status, 400);
 expect("customer sets own tariff (field ignored)", (await shop.call("PATCH", "/tenants/me", { tariffPerUnit: 1 })).json?.tenant?.tariffPerUnit, 0);
 expect("anonymous GET /admin/tenants", (await client()("GET", "/admin/tenants")).status, 401);
@@ -123,6 +128,9 @@ expect("director session back", (await shop.call("GET", "/leads")).status, 200);
 const journal = JSON.stringify((await shop.call("GET", "/audit-log")).json);
 expect("journal has licence changes", journal.includes("update_licence"), true);
 
+expect("admin logout", (await admin.call("POST", "/admin/auth/logout", {})).status, 200);
+expect("after logout", (await admin.call("GET", "/admin/tenants")).status, 401);
+
 console.log(results.join("\n"));
-console.log(`\n${results.length - failed} ok, ${failed} failed. Tenants: ${admin.tenantId}, ${shop.tenantId}`);
+console.log(`\n${results.length - failed} ok, ${failed} failed. Tenant: ${shop.tenantId}`);
 process.exitCode = failed ? 1 : 0;

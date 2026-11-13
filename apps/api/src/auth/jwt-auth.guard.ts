@@ -3,7 +3,7 @@ import { Reflector } from "@nestjs/core";
 import type { Role } from "@wedom/shared";
 import type { AuthUser } from "./auth-user";
 import { IS_PUBLIC_KEY } from "./public.decorator";
-import { BLOCKED_MESSAGE, BLOCKED_STATUS, isPlatformAdmin } from "../common/licence";
+import { BLOCKED_MESSAGE, BLOCKED_STATUS } from "../common/licence";
 import { resolveStaffSession, sessionTokenFromCookie } from "../common/session";
 
 interface RequestWithSession {
@@ -30,8 +30,8 @@ export class JwtAuthGuard implements CanActivate {
 
     const session = await resolveStaffSession(token);
     if (!session) throw new UnauthorizedException("Сессия недействительна или истекла. Войдите снова.");
-    // A blocked company stops at once, not at the next sign-in. Samad's own staff keep the admin panel.
-    if (session.user.tenant.status === BLOCKED_STATUS && !isPlatformAdmin(session.user.email)) {
+    // A blocked company stops at once, not at the next sign-in.
+    if (session.user.tenant.status === BLOCKED_STATUS) {
       throw new UnauthorizedException(BLOCKED_MESSAGE);
     }
 

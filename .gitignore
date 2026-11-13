@@ -35,3 +35,6 @@ apps/web/.next-preview
 
 # Developer renders (copyrighted, prototype only) - never commit
 apps/web/public/twin-private/
+
+# Local secrets handed to the owner (admin password) - never commit
+*.local.txt

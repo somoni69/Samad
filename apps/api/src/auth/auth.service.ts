@@ -13,7 +13,7 @@ import { recordFailure, clearAttempts, tooMany } from "../common/auth-throttle";
 import { newId } from "../common/ids";
 import { writeAudit } from "../common/ledger";
 import { sendAuthCode } from "../common/mailer";
-import { BLOCKED_MESSAGE, BLOCKED_STATUS, isPlatformAdmin, loadLicence, saveLicence, seatsUsed } from "../common/licence";
+import { BLOCKED_MESSAGE, BLOCKED_STATUS, loadLicence, saveLicence, seatsUsed } from "../common/licence";
 import { hashPassword, verifyPassword } from "../common/password";
 import { allowedActions, may } from "../common/permissions";
 import { createStaffSession, hashSessionToken, listLiveStaffSessions, listTenantStaffSessions, type SessionMeta } from "../common/session";
@@ -108,9 +108,9 @@ interface SessionResult {
   body: unknown;
 }
 
-/** A blocked company is refused at every sign-in door; Samad's own staff still reach the admin panel. */
-function assertTenantOpen(user: { email: string; tenant: { status: string } }): void {
-  if (user.tenant.status === BLOCKED_STATUS && !isPlatformAdmin(user.email)) throw new UnauthorizedException(BLOCKED_MESSAGE);
+/** A blocked company is refused at every sign-in door. */
+function assertTenantOpen(user: { tenant: { status: string } }): void {
+  if (user.tenant.status === BLOCKED_STATUS) throw new UnauthorizedException(BLOCKED_MESSAGE);
 }
 
 @Injectable()
@@ -706,7 +706,6 @@ export class AuthService {
       },
       modules,
       licence: { ...licence, seatsUsed: await seatsUsed(prisma, user.tenantId) },
-      platformAdmin: isPlatformAdmin(user.email),
     };
   }
 

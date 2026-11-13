@@ -34,7 +34,6 @@ import { apiSearch } from "@/lib/search";
 import { MODULE_HINTS } from "@/lib/module-hints";
 import { defaultHeaderStats, useCustomHeaderStats, useStatsVisible, type HeaderStatTone } from "@/lib/header-stats";
 import { useDataMode } from "@/lib/data-mode";
-import { useLicence } from "@/lib/licence";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
 
 const ROLES = Object.keys(ROLE_LABEL) as Role[];
@@ -143,7 +142,6 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
   const state = useDemo();
   const actions = useDemoActions();
   const live = useDataMode() === "live";
-  const { platformAdmin } = useLicence();
   const base = path.startsWith("/crm") ? "/crm" : path.startsWith("/demo") ? "/demo" : "/app";
   const isCrm = base === "/crm";
   // Живая CRM знает ещё три служебных раздела; демо-зона /app их не видит.
@@ -595,11 +593,6 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
           <button type="button" onClick={() => { setProfileOpen(false); void refresh(); }} className="mt-1 flex h-10 w-full items-center rounded-ctl px-2 text-left text-[13px] text-ink transition-colors duration-100 hover:bg-subtle">
             Обновить данные
           </button>
-          {live && platformAdmin ? (
-            <Link href="/crm/admin" onClick={() => setProfileOpen(false)} className="mt-1 flex h-10 w-full items-center rounded-ctl px-2 text-left text-[13px] text-ink transition-colors duration-100 hover:bg-subtle">
-              Админ-панель Samad
-            </Link>
-          ) : null}
           <button type="button" onClick={() => setPasswordOpen(true)} className="mt-2 h-11 w-full border border-line text-[13px] text-ink transition-colors duration-100 hover:bg-canvas md:h-8" style={{ borderRadius: "var(--r-ctl)" }}>
             Сменить пароль
           </button>

@@ -102,8 +102,6 @@ export interface ApiProfile extends ApiUser {
   modules?: Record<string, boolean>;
   /** Packages and seats Samad sold to this company, with the seats already taken. */
   licence?: { packages: import("@wedom/shared").PackageId[]; seatLimit: number | null; seatsUsed: number };
-  /** True for Samad's own staff: the profile menu then links to the admin panel. */
-  platformAdmin?: boolean;
 }
 
 export interface AuthResult {

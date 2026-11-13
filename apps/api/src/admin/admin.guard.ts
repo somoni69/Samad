@@ -1,16 +1,22 @@
-import { CanActivate, ExecutionContext, Injectable, NotFoundException } from "@nestjs/common";
-import type { AuthUser } from "../auth/auth-user";
-import { isPlatformAdmin } from "../common/licence";
+import { CanActivate, ExecutionContext, Injectable, UnauthorizedException } from "@nestjs/common";
+import { adminTokenFromCookie, verifyAdminToken } from "./admin-auth";
+
+export interface AdminRequest {
+  headers: { cookie?: string };
+  adminEmail?: string;
+}
 
 /**
- * The admin panel sees every company, so it opens only to Samad's own staff: a signed-in account whose email is listed
- * in PLATFORM_ADMINS. Anyone else gets the same answer as for an address that does not exist.
+ * The admin panel sees every company, so it opens only with the admin cookie issued by POST /admin/auth/login.
+ * A customer's staff session is not enough: the admin routes are @Public for the staff guard and checked here instead.
  */
 @Injectable()
 export class PlatformAdminGuard implements CanActivate {
   canActivate(context: ExecutionContext): boolean {
-    const user = context.switchToHttp().getRequest<{ user?: AuthUser }>().user;
-    if (!user || !isPlatformAdmin(user.email)) throw new NotFoundException();
+    const request = context.switchToHttp().getRequest<AdminRequest>();
+    const email = verifyAdminToken(adminTokenFromCookie(request.headers.cookie));
+    if (!email) throw new UnauthorizedException("Войдите как администратор Samad");
+    request.adminEmail = email;
     return true;
   }
 }

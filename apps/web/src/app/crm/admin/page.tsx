@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { formatDate, formatDateTime, PACKAGES, type PackageId } from "@wedom/shared";
 import {
@@ -14,13 +13,12 @@ import {
   Modal,
   NumberField,
   PageHeader,
-  Panel,
   Switch,
   TextField,
   type DataColumn,
 } from "@wedom/ui";
 import { Wordmark } from "@/components/brand/wordmark";
-import { ApiError, apiGet, apiPatch, reasonOf } from "@/lib/api-client";
+import { ApiError, apiGet, apiPatch, apiPost, reasonOf } from "@/lib/api-client";
 import { parseDecimal } from "@/features/directories/parse";
 
 interface TenantRow {
@@ -44,7 +42,7 @@ interface TenantRow {
   lastSeenAt: string | null;
 }
 
-type Load = { state: "loading" } | { state: "denied" } | { state: "error"; message: string } | { state: "ready"; rows: TenantRow[] };
+type Load = { state: "loading" } | { state: "error"; message: string } | { state: "ready"; rows: TenantRow[] };
 
 const blocked = (row: TenantRow) => row.status === "blocked";
 
@@ -54,7 +52,7 @@ function seatsText(row: TenantRow): string {
 
 /**
  * Admin panel of Samad: every customer company with its packages, seats, status and prices.
- * Open to Samad's own staff only (PLATFORM_ADMINS on the API); for anybody else the API answers 404.
+ * It has its own entrance (/crm/admin/login, ADMIN_EMAIL on the API): a customer's CRM session does not open it.
  */
 export default function AdminPage() {
   const router = useRouter();
@@ -68,11 +66,7 @@ export default function AdminPage() {
       setLoad({ state: "ready", rows: await apiGet<TenantRow[]>("/admin/tenants") });
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) {
-        router.replace(`/crm/login?next=${encodeURIComponent("/crm/admin")}`);
-        return;
-      }
-      if (error instanceof ApiError && error.status === 404) {
-        setLoad({ state: "denied" });
+        router.replace("/crm/admin/login");
         return;
       }
       setLoad({ state: "error", message: reasonOf(error) });
@@ -175,18 +169,18 @@ export default function AdminPage() {
           <Wordmark size={22} />
           <span className="text-[13px] font-medium text-secondary">Админ-панель</span>
         </div>
-        <Link href="/crm" className="text-[13px] text-secondary underline-offset-2 hover:text-ink hover:underline">
-          В CRM
-        </Link>
+        <Button
+          className="h-9 px-3 text-[13px]"
+          onClick={() => {
+            void apiPost("/admin/auth/logout", {}).finally(() => router.replace("/crm/admin/login"));
+          }}
+        >
+          Выйти
+        </Button>
       </header>
       <main id="workspace" className="mx-auto w-full max-w-[1400px] px-4 py-6 md:px-8">
         <PageHeader title="Компании и лицензии" />
         {load.state === "loading" ? <p className="text-[13px] text-secondary" role="status">Загружаю компании…</p> : null}
-        {load.state === "denied" ? (
-          <Panel className="px-4 py-6 text-[13px] text-secondary">
-            Эта страница — для сотрудников Samad. Ваш вход в список администраторов не включён.
-          </Panel>
-        ) : null}
         {load.state === "error" ? (
           <div className="grid max-w-xl gap-3">
             <Alert>{load.message}</Alert>

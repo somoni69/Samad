@@ -5,8 +5,8 @@ import type { Licence } from "@wedom/shared";
 import type { ApiProfile } from "@/lib/api-client";
 
 /**
- * The company licence and the Samad-staff flag, as /auth/me returned them. They live outside DemoState: the demo area
- * has no licence, and the CRM only reads them (the licence is written in the admin panel).
+ * The company licence as /auth/me returned it. It lives outside DemoState: the demo area has no licence,
+ * and the CRM only reads it (the licence is written in Samad's admin panel).
  */
 export interface LicenceView extends Licence {
   seatsUsed: number;
@@ -14,14 +14,13 @@ export interface LicenceView extends Licence {
 
 interface Snapshot {
   licence: LicenceView | null;
-  platformAdmin: boolean;
 }
 
-let snapshot: Snapshot = { licence: null, platformAdmin: false };
+let snapshot: Snapshot = { licence: null };
 const listeners = new Set<() => void>();
 
-export function setProfileLicence(profile: Pick<ApiProfile, "licence" | "platformAdmin"> | null): void {
-  snapshot = { licence: profile?.licence ?? null, platformAdmin: Boolean(profile?.platformAdmin) };
+export function setProfileLicence(profile: Pick<ApiProfile, "licence"> | null): void {
+  snapshot = { licence: profile?.licence ?? null };
   listeners.forEach((listener) => listener());
 }
 
@@ -30,7 +29,7 @@ function subscribe(listener: () => void) {
   return () => listeners.delete(listener);
 }
 
-const empty: Snapshot = { licence: null, platformAdmin: false };
+const empty: Snapshot = { licence: null };
 
 export function useLicence(): Snapshot {
   return useSyncExternalStore(subscribe, () => snapshot, () => empty);

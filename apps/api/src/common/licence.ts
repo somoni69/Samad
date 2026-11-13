@@ -68,13 +68,3 @@ export async function assertSeatAvailable(db: Prisma.TransactionClient, tenantId
 /** A blocked company: nobody of it signs in, live sessions stop on the next request. */
 export const BLOCKED_STATUS = "blocked";
 export const BLOCKED_MESSAGE = "Доступ компании к Samad приостановлен. Свяжитесь с Samad.";
-
-/** Vendor staff who may open the admin panel: emails in PLATFORM_ADMINS, comma-separated. Empty means nobody. */
-export function isPlatformAdmin(email: string | null | undefined): boolean {
-  if (!email) return false;
-  const list = (process.env.PLATFORM_ADMINS ?? "")
-    .split(",")
-    .map((item) => item.trim().toLowerCase())
-    .filter(Boolean);
-  return list.includes(email.trim().toLowerCase());
-}
