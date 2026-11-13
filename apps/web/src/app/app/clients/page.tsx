@@ -2,7 +2,7 @@
 
 import { useMemo, useState, type FormEvent } from "react";
 import { formatDate, textMatches, type Client } from "@wedom/shared";
-import { Alert, Button, DataTable, FileField, Modal, PageHeader, TextArea, TextField, type DataColumn } from "@wedom/ui";
+import { Alert, Button, DataTable, FileField, Modal, PageHeader, TextArea, TextField, focusFirstInvalid, type DataColumn } from "@wedom/ui";
 import { scanObjectUrl, uploadScan, useRecords } from "@/lib/records";
 import { useDataMode } from "@/lib/data-mode";
 import { useJumpApply } from "@/lib/find-param";
@@ -172,6 +172,7 @@ function ClientModal({ open, client, onClose }: { open: boolean; client: Client 
   const [address, setAddress] = useState(client?.address ?? "");
   const [note, setNote] = useState(client?.note ?? "");
   const [error, setError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<{ fullName?: string; phone?: string }>({});
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -196,12 +197,14 @@ function ClientModal({ open, client, onClose }: { open: boolean; client: Client 
     if (found.phone) setPhone(found.phone);
     if (found.passport) setPassportSeries(found.passport);
     if (found.inn) setInn(found.inn);
+    if (found.name || found.phone) setFieldErrors({});
     const filled = [found.name && "ФИО", found.phone && "телефон", found.passport && "паспорт", found.inn && "ИНН"].filter(Boolean);
     setParseNote(filled.length ? `Заполнено по тексту: ${filled.join(", ")}. Проверьте поля.` : "В тексте ничего не найдено. Введите поля вручную.");
   }
 
   function close() {
     setError("");
+    setFieldErrors({});
     onClose();
   }
 
@@ -217,11 +220,18 @@ function ClientModal({ open, client, onClose }: { open: boolean; client: Client 
     onClose();
   }
 
-  async function submit(event: FormEvent) {
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (saving || deleting) return;
-    if (!fullName.trim() || !phone.trim()) {
-      setError("Укажите ФИО и телефон");
+    const form = event.currentTarget;
+    // Окно длинное (паспорт, сканы): ошибка стоит у своего поля, а не плашкой внизу, откуда её не видно.
+    const found: typeof fieldErrors = {};
+    if (!fullName.trim()) found.fullName = "Укажите ФИО";
+    if (!phone.trim()) found.phone = "Укажите телефон";
+    setFieldErrors(found);
+    if (found.fullName || found.phone) {
+      setError("");
+      focusFirstInvalid(form);
       return;
     }
     setSaving(true);
@@ -408,8 +418,8 @@ function ClientModal({ open, client, onClose }: { open: boolean; client: Client 
       }
     >
       <form id="add-client" className="grid grid-cols-2 gap-2" onSubmit={submit}>
-        <TextField className="col-span-2" label="ФИО" value={fullName} onChange={(event) => setFullName(event.target.value)} />
-        <TextField className="col-span-2" label="Телефон" value={phone} onChange={(event) => setPhone(event.target.value)} placeholder="+992 90 000 00 00" />
+        <TextField className="col-span-2" label="ФИО" value={fullName} error={fieldErrors.fullName} onChange={(event) => { setFullName(event.target.value); setFieldErrors((prev) => (prev.fullName ? { ...prev, fullName: undefined } : prev)); }} />
+        <TextField className="col-span-2" label="Телефон" value={phone} error={fieldErrors.phone} onChange={(event) => { setPhone(event.target.value); setFieldErrors((prev) => (prev.phone ? { ...prev, phone: undefined } : prev)); }} placeholder="+992 90 000 00 00" />
         <TextField label="Паспорт" value={passportSeries} onChange={(event) => setPassportSeries(event.target.value)} />
         <TextField label="ИНН" value={inn} onChange={(event) => setInn(event.target.value)} />
         <TextField label="Дата рождения" type="date" value={birthDate} onChange={(event) => setBirthDate(event.target.value)} />

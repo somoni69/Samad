@@ -306,6 +306,17 @@ html:has(.erp-theme) .wedom-table tbody tr:not(:hover) [aria-haspopup="menu"][ar
   background: transparent;
 }
 
+/* Значок «можно сортировать»: у несортированного столбца он виден только под курсором или фокусом. Постоянные ↕ на
+   каждом заголовке шумят, а при контрасте 1,5:1 (как было) их всё равно никто не видел. Без мыши (телефон) значок
+   остаётся на виду — наведения там нет. */
+@media (hover: hover) {
+  html:has(.erp-theme) .wedom-table th button .wedom-sort[data-sort="none"] {
+    opacity: 0;
+    transition: opacity var(--motion-fast, 120ms) var(--ease-out, ease-out);
+  }
+  html:has(.erp-theme) .wedom-table th button:is(:hover, :focus-visible) .wedom-sort[data-sort="none"] { opacity: 1; }
+}
+
 /* Ноутбучная ширина: боковой отступ ячейки 12 → 10 px. На восьми колонках это 32 px, которых не хватало,
    чтобы последний столбец («Остаток», «Принять», «Статус») не уходил за край. */
 @media (min-width: 768px) and (max-width: 1440px) {

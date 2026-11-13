@@ -12,7 +12,7 @@ import {
   scheduleStatus,
   unitById,
 } from "@wedom/shared";
-import { Alert, Badge, Button, Modal, NumberField, SelectField, TextArea, TextField } from "@wedom/ui";
+import { Alert, Badge, Button, Modal, NumberField, SelectField, TextArea, TextField, focusFirstInvalid } from "@wedom/ui";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
 import { useCan } from "@/lib/permissions";
 import { CATEGORY_LABEL, CONTRACT_LABEL, SCHEDULE_LABEL, SCHEDULE_TONE } from "@/features/sales/labels";
@@ -59,6 +59,7 @@ function ContractBody({
   const [accountId, setAccountId] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<{ amount?: string; paidAt?: string }>({});
   const [terminateOpen, setTerminateOpen] = useState(false);
   const [terminateReason, setTerminateReason] = useState("");
   const [terminateError, setTerminateError] = useState("");
@@ -81,12 +82,20 @@ function ContractBody({
   const contractStatus =
     contract.status === "terminated" ? CONTRACT_LABEL.terminated : contract.status === "completed" ? CONTRACT_LABEL.completed : facts.overdue > 0 ? "Просрочен" : CONTRACT_LABEL.active;
 
-  async function submit(event: FormEvent) {
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (saving) return;
+    const form = event.currentTarget;
     const value = Number(amount.trim().replace(/\s/g, "").replace(",", "."));
-    if (!Number.isFinite(value) || value <= 0 || !paidAt) {
-      setError("Укажите сумму и дату платежа");
+    // Платёж лежит посреди длинного окна договора: ошибка встаёт у поля, плашка в конце формы могла быть вне экрана.
+    const found: typeof fieldErrors = {};
+    if (amount.trim() === "") found.amount = "Укажите сумму";
+    else if (!Number.isFinite(value) || value <= 0) found.amount = "Сумма — число больше нуля";
+    if (!paidAt) found.paidAt = "Укажите дату платежа";
+    setFieldErrors(found);
+    if (found.amount || found.paidAt) {
+      setError("");
+      focusFirstInvalid(form);
       return;
     }
     if (cashAccounts.length === 0) {
@@ -196,7 +205,7 @@ function ContractBody({
       </dl>
       {schedule.length ? (
         <div className="overflow-x-auto border border-line" style={{ borderRadius: "var(--r-ctl)" }}>
-          <table className="w-full min-w-[430px] text-left text-[13px]">
+          <table aria-label="График платежей" className="w-full min-w-[430px] text-left text-[13px]">
             <thead>
               <tr className="bg-subtle text-[12px] font-medium text-secondary">
                 <th className="px-2 py-1.5 font-medium">№</th>
@@ -230,8 +239,8 @@ function ContractBody({
       {contract.status === "active" ? (
         can.create ? (
           <form className="grid grid-cols-2 gap-2 border-t border-line pt-3" onSubmit={submit}>
-          <NumberField label="Сумма" value={amount} onChange={(event) => setAmount(event.target.value)} />
-          <TextField label="Дата" type="date" value={paidAt} onChange={(event) => setPaidAt(event.target.value)} />
+          <NumberField label="Сумма" value={amount} error={fieldErrors.amount} onChange={(event) => { setAmount(event.target.value); setFieldErrors((prev) => (prev.amount ? { ...prev, amount: undefined } : prev)); }} />
+          <TextField label="Дата" type="date" value={paidAt} error={fieldErrors.paidAt} onChange={(event) => { setPaidAt(event.target.value); setFieldErrors((prev) => (prev.paidAt ? { ...prev, paidAt: undefined } : prev)); }} />
           <SelectField label="Касса" value={accountId || defaultAccountId} onChange={(event) => setAccountId(event.target.value)}>
             {cashAccounts.length !== 1 ? <option value="">Выберите кассу</option> : null}
             {cashAccounts.map((item) => (

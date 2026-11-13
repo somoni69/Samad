@@ -1,4 +1,6 @@
-import type { InputHTMLAttributes, TextareaHTMLAttributes } from "react";
+"use client";
+
+import { useId, type InputHTMLAttributes, type TextareaHTMLAttributes } from "react";
 import { cn } from "./cn";
 import { Select, type SelectProps } from "./select";
 
@@ -6,55 +8,100 @@ const control =
   "min-w-0 w-full border border-field bg-surface pl-2.5 pr-2 text-[13px] leading-5 text-ink outline-none transition-[border-color,background-color,color] duration-[var(--motion-fast,120ms)] ease-[var(--ease-out,cubic-bezier(0.23,1,0.32,1))] placeholder:text-muted enabled:[&:read-write]:hover:border-secondary focus:border-navy focus:ring-[3px] focus:ring-tint-line enabled:read-only:bg-canvas enabled:read-only:text-secondary disabled:cursor-not-allowed disabled:border-line disabled:bg-canvas disabled:text-muted disabled:opacity-100 disabled:transition-none";
 const fieldLabel = "flex min-w-0 flex-col gap-1.5 text-[12px] leading-4 text-secondary";
 
+/** Текст ошибки под полем: тот же цвет и кегль, что у общей плашки `Alert`, только короче и привязан к своему полю. */
+function FieldError({ id, children }: { id: string; children: string }) {
+  return (
+    <span id={id} className="text-bad-ink">
+      {children}
+    </span>
+  );
+}
+
+/**
+ * Фокус на первое поле с ошибкой. Зовите после `setErrors`, когда проверка не прошла: поле с `error`
+ * получает `aria-invalid` после перерисовки, поэтому ждём её. Без аргумента ищет в верхнем открытом окне
+ * (формы-окна без своего <form>), иначе в переданном корне.
+ */
+export function focusFirstInvalid(root?: ParentNode | null): void {
+  if (typeof window === "undefined") return;
+  // Таймер, а не requestAnimationFrame: в фоновой вкладке кадры не идут, и фокус не дождался бы пользователя.
+  window.setTimeout(() => {
+    const dialogs = document.querySelectorAll<HTMLElement>('[role="dialog"]');
+    const scope: ParentNode = root ?? dialogs[dialogs.length - 1] ?? document;
+    const field = scope.querySelector<HTMLElement>('[aria-invalid="true"]');
+    if (!field) return;
+    field.focus({ preventScroll: true });
+    field.scrollIntoView({ block: "nearest", behavior: "auto" });
+  }, 30);
+}
+
 /** Даты и месяцы набираются цифрами и стоят в столбцах таблиц — машинный начертание обязано. */
 const isDateLike = (type?: string) => type === "date" || type === "month" || type === "time";
 
 export function TextField({
   label,
   hint,
+  error,
   className,
   ...props
-}: InputHTMLAttributes<HTMLInputElement> & { label?: string; hint?: string }) {
+}: InputHTMLAttributes<HTMLInputElement> & { label?: string; hint?: string; error?: string }) {
+  const errorId = useId();
   return (
     <label className={cn(fieldLabel, className)}>
       {label ? <span className="font-medium">{label}</span> : null}
       <input
         {...props}
+        aria-invalid={error ? true : props["aria-invalid"]}
+        aria-describedby={error ? errorId : props["aria-describedby"]}
         className={cn(control, "h-11 md:h-9", isDateLike(props.type) && "wedom-date num")}
         style={{ borderRadius: "var(--r-ctl)" }}
       />
-      {hint ? <span className="text-muted">{hint}</span> : null}
+      {error ? <FieldError id={errorId}>{error}</FieldError> : hint ? <span className="text-muted">{hint}</span> : null}
     </label>
   );
 }
 
-export function NumberField(props: InputHTMLAttributes<HTMLInputElement> & { label?: string; hint?: string }) {
+export function NumberField(props: InputHTMLAttributes<HTMLInputElement> & { label?: string; hint?: string; error?: string }) {
   return <TextField {...props} inputMode="decimal" className={cn("num", props.className)} />;
 }
 
 export function TextArea({
   label,
+  error,
   className,
   ...props
-}: TextareaHTMLAttributes<HTMLTextAreaElement> & { label?: string }) {
+}: TextareaHTMLAttributes<HTMLTextAreaElement> & { label?: string; error?: string }) {
+  const errorId = useId();
   return (
     <label className={cn(fieldLabel, className)}>
       {label ? <span className="font-medium">{label}</span> : null}
-      <textarea {...props} className={cn(control, "min-h-20 resize-y py-2")} style={{ borderRadius: "var(--r-ctl)" }} />
+      <textarea
+        {...props}
+        aria-invalid={error ? true : props["aria-invalid"]}
+        aria-describedby={error ? errorId : props["aria-describedby"]}
+        className={cn(control, "min-h-20 resize-y py-2")}
+        style={{ borderRadius: "var(--r-ctl)" }}
+      />
+      {error ? <FieldError id={errorId}>{error}</FieldError> : null}
     </label>
   );
 }
 
 export function SelectField({
   label,
+  error,
   children,
   className,
   ...props
-}: SelectProps & { label?: string }) {
+}: SelectProps & { label?: string; error?: string }) {
+  const errorId = useId();
   return (
     <label className={cn(fieldLabel, className)}>
       {label ? <span className="font-medium">{label}</span> : null}
-      <Select {...props}>{children}</Select>
+      <Select {...props} aria-invalid={error ? true : props["aria-invalid"]} aria-describedby={error ? errorId : props["aria-describedby"]}>
+        {children}
+      </Select>
+      {error ? <FieldError id={errorId}>{error}</FieldError> : null}
     </label>
   );
 }

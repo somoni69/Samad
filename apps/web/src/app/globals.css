@@ -1368,3 +1368,13 @@ tfoot td.num {
   .mkt { --range-color: var(--c-accent); }
   .mkt .wedom-range:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px var(--c-focus); }
 }
+
+/* Поле с ошибкой (`error` у TextField / SelectField / TextArea): красная рамка поверх рамки по умолчанию, наведения и фокуса.
+   Правило вне @layer, чтобы перебить утилиты Tailwind без !important. Кольцо фокуса остаётся, рамка не меняет цвет. */
+:is(input, textarea, button[role="combobox"])[aria-invalid="true"] {
+  border-color: var(--c-bad);
+}
+:is(input, textarea, button[role="combobox"])[aria-invalid="true"]:focus-visible,
+:is(input, textarea)[aria-invalid="true"]:focus {
+  box-shadow: 0 0 0 3px var(--c-bad-bg);
+}

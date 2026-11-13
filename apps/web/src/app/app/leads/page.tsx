@@ -16,7 +16,7 @@ import {
   type LeadSource,
   type LeadStage,
 } from "@wedom/shared";
-import { Alert, ActionMenu, Button, Chip, DataTable, Modal, NumberField, PageHeader, Panel, Select, SelectField, Switch, Tabs, TextArea, TextField, type DataColumn } from "@wedom/ui";
+import { Alert, ActionMenu, Button, Chip, DataTable, Modal, NumberField, PageHeader, Panel, Select, SelectField, Switch, Tabs, TextArea, TextField, focusFirstInvalid, type DataColumn } from "@wedom/ui";
 import { run } from "@/lib/action-feedback";
 import { addLeadContactNote } from "@/lib/api-sync";
 import { useDataMode } from "@/lib/data-mode";
@@ -523,6 +523,8 @@ function LeadModal({
   );
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<Partial<Record<"name" | "phone" | "projectId" | "budget" | "managerId", string>>>({});
+  const clearField = (key: keyof typeof fieldErrors) => setFieldErrors((prev) => (prev[key] ? { ...prev, [key]: undefined } : prev));
   const [nextFollowup, setNextFollowup] = useState(lead?.nextFollowupAt?.slice(0, 10) ?? "");
   const [waiting, setWaiting] = useState(lead?.waiting ?? true);
   const [noteText, setNoteText] = useState("");
@@ -531,15 +533,27 @@ function LeadModal({
 
   function close() {
     setError("");
+    setFieldErrors({});
     onClose();
   }
 
-  async function submit(event: FormEvent) {
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (saving) return;
+    const form = event.currentTarget;
     const amount = Number(budget.trim().replace(/\s/g, "").replace(",", "."));
-    if (!name.trim() || !phone.trim() || !projectId || !managerId || budget.trim() === "" || !Number.isFinite(amount) || amount < 0) {
-      setError("Заполните имя, телефон, ЖК, бюджет и менеджера");
+    // Каждая ошибка стоит у своего поля, а курсор встаёт на первое из них: плашка внизу окна могла остаться за краем экрана.
+    const found: typeof fieldErrors = {};
+    if (!name.trim()) found.name = "Укажите ФИО";
+    if (!phone.trim()) found.phone = "Укажите телефон";
+    if (!projectId) found.projectId = "Выберите ЖК";
+    if (budget.trim() === "") found.budget = "Укажите бюджет";
+    else if (!Number.isFinite(amount) || amount < 0) found.budget = "Бюджет — число, ноль или больше";
+    if (!managerId) found.managerId = "Выберите менеджера";
+    setFieldErrors(found);
+    if (Object.keys(found).length > 0) {
+      setError("");
+      focusFirstInvalid(form);
       return;
     }
     setSaving(true);
@@ -608,8 +622,8 @@ function LeadModal({
       }
     >
       <form id="add-lead" className="grid grid-cols-2 gap-2" onSubmit={submit}>
-        <TextField className="col-span-2" label="ФИО" value={name} onChange={(event) => setName(event.target.value)} />
-        <TextField className="col-span-2" label="Телефон" value={phone} onChange={(event) => setPhone(event.target.value)} placeholder="+992 90 000 00 00" />
+        <TextField className="col-span-2" label="ФИО" value={name} error={fieldErrors.name} onChange={(event) => { setName(event.target.value); clearField("name"); }} />
+        <TextField className="col-span-2" label="Телефон" value={phone} error={fieldErrors.phone} onChange={(event) => { setPhone(event.target.value); clearField("phone"); }} placeholder="+992 90 000 00 00" />
         <SelectField label="Источник" value={source} onChange={(event) => setSource(event.target.value as LeadSource)}>
           {(Object.keys(SOURCE_LABEL) as LeadSource[]).map((item) => (
             <option key={item} value={item}>
@@ -617,7 +631,7 @@ function LeadModal({
             </option>
           ))}
         </SelectField>
-        <SelectField label="ЖК" value={projectId} onChange={(event) => setProjectId(event.target.value)}>
+        <SelectField label="ЖК" value={projectId} error={fieldErrors.projectId} onChange={(event) => { setProjectId(event.target.value); clearField("projectId"); }}>
           {state.projects.map((project) => (
             <option key={project.id} value={project.id}>
               {project.name}
@@ -631,8 +645,8 @@ function LeadModal({
             </option>
           ))}
         </SelectField>
-        <NumberField label="Бюджет, USD" value={budget} onChange={(event) => setBudget(event.target.value)} />
-        <SelectField className="col-span-2" label="Менеджер" value={managerId} onChange={(event) => setManagerId(event.target.value)}>
+        <NumberField label="Бюджет, USD" value={budget} error={fieldErrors.budget} onChange={(event) => { setBudget(event.target.value); clearField("budget"); }} />
+        <SelectField className="col-span-2" label="Менеджер" value={managerId} error={fieldErrors.managerId} onChange={(event) => { setManagerId(event.target.value); clearField("managerId"); }}>
           {state.employees
             .filter((employee) => employee.status === "active")
             .map((employee) => (

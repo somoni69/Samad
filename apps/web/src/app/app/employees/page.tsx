@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { formatMoney, sum2, telHref, textMatches, type Employee } from "@wedom/shared";
-import { Badge, Button, DataTable, Modal, NumberField, PageHeader, SelectField, Tabs, TextField, type DataColumn } from "@wedom/ui";
+import { Badge, Button, DataTable, Modal, NumberField, PageHeader, SelectField, Tabs, TextField, focusFirstInvalid, type DataColumn } from "@wedom/ui";
 import { parseDecimal } from "@/features/directories/parse";
 import { apiDelete, apiPatch, reasonOf } from "@/lib/api-client";
 import { refreshDomains } from "@/lib/api-sync";
@@ -158,17 +158,28 @@ function EmployeeModal({ employee, onClose }: { employee: Employee | null; onClo
   const [deleting, setDeleting] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [error, setError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<Partial<Record<"fullName" | "position" | "department" | "phone" | "salary", string>>>({});
+  const clearField = (key: keyof typeof fieldErrors) => setFieldErrors((prev) => (prev[key] ? { ...prev, [key]: undefined } : prev));
 
   function close() {
     setError("");
+    setFieldErrors({});
     onClose();
   }
 
   async function submit() {
     if (saving || deleting) return;
     const salaryTjs = parseDecimal(salary);
-    if (!fullName.trim() || !position.trim() || !department.trim() || !phone.trim() || salaryTjs == null) {
-      setError("Укажите ФИО, должность, отдел, телефон и оклад.");
+    const found: typeof fieldErrors = {};
+    if (!fullName.trim()) found.fullName = "Укажите ФИО";
+    if (!position.trim()) found.position = "Укажите должность";
+    if (!department.trim()) found.department = "Укажите отдел";
+    if (!phone.trim()) found.phone = "Укажите телефон";
+    if (salaryTjs == null) found.salary = salary.trim() === "" ? "Укажите оклад" : "Оклад — число";
+    setFieldErrors(found);
+    if (Object.keys(found).length > 0 || salaryTjs == null) {
+      setError("");
+      focusFirstInvalid();
       return;
     }
     setSaving(true);
@@ -256,14 +267,14 @@ function EmployeeModal({ employee, onClose }: { employee: Employee | null; onClo
       }
     >
       <div className="grid gap-3">
-        <TextField label="ФИО" value={fullName} onChange={(event) => setFullName(event.target.value)} autoFocus />
+        <TextField label="ФИО" value={fullName} error={fieldErrors.fullName} onChange={(event) => { setFullName(event.target.value); clearField("fullName"); }} autoFocus />
         <div className="grid gap-3 sm:grid-cols-2">
-          <TextField label="Должность" value={position} onChange={(event) => setPosition(event.target.value)} />
-          <TextField label="Отдел" value={department} onChange={(event) => setDepartment(event.target.value)} />
+          <TextField label="Должность" value={position} error={fieldErrors.position} onChange={(event) => { setPosition(event.target.value); clearField("position"); }} />
+          <TextField label="Отдел" value={department} error={fieldErrors.department} onChange={(event) => { setDepartment(event.target.value); clearField("department"); }} />
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
-          <TextField label="Телефон" className="num" value={phone} onChange={(event) => setPhone(event.target.value)} placeholder="+992" />
-          <NumberField label="Оклад, TJS" value={salary} onChange={(event) => setSalary(event.target.value)} />
+          <TextField label="Телефон" className="num" value={phone} error={fieldErrors.phone} onChange={(event) => { setPhone(event.target.value); clearField("phone"); }} placeholder="+992" />
+          <NumberField label="Оклад, TJS" value={salary} error={fieldErrors.salary} onChange={(event) => { setSalary(event.target.value); clearField("salary"); }} />
         </div>
         {employee ? (
           <>

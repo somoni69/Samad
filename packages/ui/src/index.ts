@@ -1,7 +1,7 @@
 "use client";
 
 export { Button } from "./button";
-export { TextField, NumberField, TextArea, SelectField, FileField } from "./fields";
+export { TextField, NumberField, TextArea, SelectField, FileField, focusFirstInvalid } from "./fields";
 export { Select, type SelectProps, type SelectChangeEvent } from "./select";
 export { Checkbox, Switch } from "./checkbox";
 export { Badge, STATUS_LABEL, type BadgeTone } from "./badge";

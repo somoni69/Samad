@@ -14,7 +14,7 @@ import {
   unitTotal,
   type Unit,
 } from "@wedom/shared";
-import { Alert, Badge, Button, Modal, NumberField, SelectField, TextField } from "@wedom/ui";
+import { Alert, Badge, Button, Modal, NumberField, SelectField, TextField, focusFirstInvalid } from "@wedom/ui";
 import { run } from "@/lib/action-feedback";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
 import { useCan } from "@/lib/permissions";
@@ -126,6 +126,8 @@ function AvailableActions({ unit }: { unit: Unit }) {
   const [firstDue, setFirstDue] = useState(state.today);
   const [accountId, setAccountId] = useState("");
   const [error, setError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<Partial<Record<"clientId" | "down" | "count" | "firstDue" | "accountId", string>>>({});
+  const clearField = (key: keyof typeof fieldErrors) => setFieldErrors((prev) => (prev[key] ? { ...prev, [key]: undefined } : prev));
   const [pending, setPending] = useState(false);
   const cashAccounts = state.accounts.filter((account) => account.type === "cash" && account.currency === unit.currency);
   const defaultAccountId = cashAccounts.length === 1 ? cashAccounts[0].id : "";
@@ -152,28 +154,32 @@ function AvailableActions({ unit }: { unit: Unit }) {
     await run(actions.bookUnit(unit.id), setError);
   }
 
-  async function submit(event: FormEvent) {
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (pending) return;
+    const form = event.currentTarget;
     const amount = Number(down.trim().replace(/\s/g, "").replace(",", "."));
     const installmentCount = Number(count);
-    if (!clientId || !managerId || !firstDue || down.trim() === "" || !Number.isFinite(amount) || amount < 0) {
-      setError("Укажите клиента, взнос, число платежей и дату первого платежа");
-      return;
-    }
-    if (!Number.isFinite(installmentCount) || installmentCount < 0) {
-      setError("Число платежей должно быть нулём или больше");
-      return;
-    }
     const cashAccountId = amount > 0 ? accountId || defaultAccountId : undefined;
+    // Окно помещения длинное (карточка, фото, форма): ошибка стоит у своего поля, а не плашкой внизу.
+    const found: typeof fieldErrors = {};
+    if (!clientId) found.clientId = "Выберите клиента";
+    if (down.trim() === "") found.down = "Укажите взнос, 0 — если без него";
+    else if (!Number.isFinite(amount) || amount < 0) found.down = "Взнос — число, ноль или больше";
+    if (!Number.isFinite(installmentCount) || installmentCount < 0 || count.trim() === "") found.count = "Число платежей — ноль или больше";
+    if (!firstDue) found.firstDue = "Укажите дату первого платежа";
+    if (amount > 0 && cashAccounts.length > 0 && !cashAccountId) found.accountId = "Выберите кассу для взноса";
+    setFieldErrors(found);
+    if (Object.keys(found).length > 0 || !managerId) {
+      setError(!managerId && Object.keys(found).length === 0 ? "Нет активного менеджера: добавьте сотрудника в справочнике." : "");
+      if (Object.keys(found).length > 0) focusFirstInvalid(form);
+      return;
+    }
     if (amount > 0 && cashAccounts.length === 0) {
       setError(`Нет кассового счёта в ${unit.currency}. Добавьте его в справочнике «Счета».`);
       return;
     }
-    if (amount > 0 && !cashAccountId) {
-      setError("Выберите кассу для первоначального взноса");
-      return;
-    }
+    setError("");
     setPending(true);
     const result = await actions.createContract({
       unitId: unit.id,
@@ -203,7 +209,7 @@ function AvailableActions({ unit }: { unit: Unit }) {
       {canContract ? (
         <form className="grid grid-cols-2 gap-2" onSubmit={submit}>
         <TextField className="col-span-2" label="Поиск клиента" value={clientQuery} onChange={(event) => setClientQuery(event.target.value)} placeholder="ФИО или телефон" />
-        <SelectField className="col-span-2" label="Клиент" value={clientId} onChange={(event) => setClientId(event.target.value)}>
+        <SelectField className="col-span-2" label="Клиент" value={clientId} error={fieldErrors.clientId} onChange={(event) => { setClientId(event.target.value); clearField("clientId"); }}>
           <option value="">Выберите клиента</option>
           {visible.map((client) => (
             <option key={client.id} value={client.id}>
@@ -211,11 +217,11 @@ function AvailableActions({ unit }: { unit: Unit }) {
             </option>
           ))}
         </SelectField>
-        <NumberField label="Первоначальный взнос" value={down} onChange={(event) => setDown(event.target.value)} />
-        <NumberField label="Число платежей" value={count} onChange={(event) => setCount(event.target.value)} min={0} />
-        <TextField label="Первый платёж" type="date" value={firstDue} onChange={(event) => setFirstDue(event.target.value)} />
+        <NumberField label="Первоначальный взнос" value={down} error={fieldErrors.down} onChange={(event) => { setDown(event.target.value); clearField("down"); clearField("accountId"); }} />
+        <NumberField label="Число платежей" value={count} error={fieldErrors.count} onChange={(event) => { setCount(event.target.value); clearField("count"); }} min={0} />
+        <TextField label="Первый платёж" type="date" value={firstDue} error={fieldErrors.firstDue} onChange={(event) => { setFirstDue(event.target.value); clearField("firstDue"); }} />
         {downValue > 0 ? (
-          <SelectField label="Касса для взноса" value={accountId || defaultAccountId} onChange={(event) => setAccountId(event.target.value)}>
+          <SelectField label="Касса для взноса" value={accountId || defaultAccountId} error={fieldErrors.accountId} onChange={(event) => { setAccountId(event.target.value); clearField("accountId"); }}>
             {cashAccounts.length !== 1 ? <option value="">Выберите кассу</option> : null}
             {cashAccounts.map((account) => (
               <option key={account.id} value={account.id}>

@@ -165,7 +165,10 @@ export function DataTable<T>({
   toolbar,
   compactTools = false,
   moreItems,
+  label,
 }: {
+  /** Имя таблицы для скринридера. Без него таблица называется по заголовку страницы (`#wedom-page-title`). */
+  label?: string;
   rows: T[];
   columns: DataColumn<T>[];
   getRowId: (row: T) => string;
@@ -603,7 +606,7 @@ export function DataTable<T>({
           !showPagination && "rounded-b-card",
         )}
       >
-        <table data-dense={dense ? "" : undefined} className="wedom-table w-full border-separate border-spacing-0 text-left text-[13px] leading-5">
+        <table aria-label={label} aria-labelledby={label ? undefined : "wedom-page-title"} data-dense={dense ? "" : undefined} className="wedom-table w-full border-separate border-spacing-0 text-left text-[13px] leading-5">
           <thead className="sticky top-0 z-10">
             {table.getHeaderGroups().map((group) => (
               <tr key={group.id}>
@@ -613,6 +616,7 @@ export function DataTable<T>({
                   return (
                     <th
                       key={header.id}
+                      scope="col"
                       style={{ width: source?.width }}
                       aria-sort={dir === "asc" ? "ascending" : dir === "desc" ? "descending" : undefined}
                       data-pin={source?.id === pinId ? "" : undefined}
@@ -622,7 +626,8 @@ export function DataTable<T>({
                       {header.column.getCanSort() ? (
                         <button type="button" className={cn("inline-flex h-full w-full items-center gap-1.5 rounded-ctl text-left hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-navy", dense ? "min-h-7" : "min-h-[34px]", source?.numeric && "justify-end")} onClick={header.column.getToggleSortingHandler()}>
                           {flexRender(header.column.columnDef.header, header.getContext())}
-                          <span aria-hidden className={cn("text-[10px] leading-none", dir ? "text-navy" : "text-strong")}>
+                          {/* Не отсортировано: значок виден (4,5:1), но на экранах с мышью показывается только под курсором (workspace.css). */}
+                          <span aria-hidden data-sort={dir || "none"} className={cn("wedom-sort text-[12px] leading-none", dir ? "text-navy" : "text-muted")}>
                             {dir === "asc" ? "▲" : dir === "desc" ? "▼" : "↕"}
                           </span>
                         </button>

@@ -23,7 +23,7 @@ export function PageHeader({
   return (
     <div className="mb-5 flex flex-col gap-y-3 md:flex-row md:flex-wrap md:items-end md:justify-between md:gap-x-6">
       <div className="min-w-0 md:flex-1">
-        <h1 className="break-words font-display text-[26px] font-normal leading-[1.12] tracking-[-0.035em] text-ink [text-wrap:balance] md:text-[30px]">{title}</h1>
+        <h1 id="wedom-page-title" className="break-words font-display text-[26px] font-normal leading-[1.12] tracking-[-0.035em] text-ink [text-wrap:balance] md:text-[30px]">{title}</h1>
         {description ? <p className="mt-2 max-w-3xl text-[14px] leading-6 text-secondary">{description}</p> : null}
       </div>
       {actions ? <div className="flex max-w-full flex-wrap items-center gap-2">{actions}</div> : null}
