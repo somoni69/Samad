@@ -24,13 +24,65 @@ export interface Licence {
   packages: PackageId[];
   /** Active user accounts the company may have; null means no limit. */
   seatLimit: number | null;
+  /** Last paid day, `YYYY-MM-DD`, inclusive; null means no end date. After it nobody of the company signs in. */
+  paidUntil: string | null;
 }
 
 /** A company with no licence record (registered before licences existed) keeps everything, without a limit. */
-export const UNRESTRICTED_LICENCE: Licence = { packages: [...PACKAGE_IDS], seatLimit: null };
+export const UNRESTRICTED_LICENCE: Licence = { packages: [...PACKAGE_IDS], seatLimit: null, paidUntil: null };
+
+/** Length of the trial a self-registered company gets, and how early the customer is warned about the end. */
+export const TRIAL_DAYS = 14;
+export const LICENCE_WARN_DAYS = 7;
+
+/** Licence days are counted in Dushanbe time (UTC+5, no daylight saving), wherever the server runs. */
+const LICENCE_UTC_OFFSET_MS = 5 * 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+const ISO_DAY = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+function dayNumber(day: string): number | null {
+  const match = ISO_DAY.exec(day);
+  if (!match) return null;
+  const ms = Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+  // Date.UTC rolls 2026-02-31 over to March: such a string is not a day.
+  return new Date(ms).toISOString().slice(0, 10) === day ? ms / DAY_MS : null;
+}
+
+/** Today's date for licence purposes, `YYYY-MM-DD`. */
+export function licenceToday(now: Date = new Date()): string {
+  return new Date(now.getTime() + LICENCE_UTC_OFFSET_MS).toISOString().slice(0, 10);
+}
+
+export function addLicenceDays(day: string, days: number): string {
+  const base = dayNumber(day) ?? dayNumber(licenceToday())!;
+  return new Date((base + days) * DAY_MS).toISOString().slice(0, 10);
+}
+
+/** Same day of a later month, clamped to the month's end (31 Jan + 1 month = 28 Feb). */
+export function addLicenceMonths(day: string, months: number): string {
+  const match = (dayNumber(day) !== null ? ISO_DAY.exec(day) : null) ?? ISO_DAY.exec(licenceToday())!;
+  const first = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1 + months, 1));
+  const lastDay = new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 0)).getUTCDate();
+  first.setUTCDate(Math.min(Number(match[3]), lastDay));
+  return first.toISOString().slice(0, 10);
+}
+
+/** Whole days left after today: 0 on the last paid day, negative once expired, null without an end date. */
+export function licenceDaysLeft(licence: Pick<Licence, "paidUntil"> | null | undefined, now: Date = new Date()): number | null {
+  const until = licence?.paidUntil ? dayNumber(licence.paidUntil) : null;
+  if (until === null) return null;
+  return until - dayNumber(licenceToday(now))!;
+}
+
+export function licenceExpired(licence: Pick<Licence, "paidUntil"> | null | undefined, now: Date = new Date()): boolean {
+  const left = licenceDaysLeft(licence, now);
+  return left !== null && left < 0;
+}
 
 /** What a company gets right after self-registration, until the vendor sets its real licence. */
-export const TRIAL_LICENCE: Licence = { packages: [...PACKAGE_IDS], seatLimit: 3 };
+export function trialLicence(now: Date = new Date()): Licence {
+  return { packages: [...PACKAGE_IDS], seatLimit: 3, paidUntil: addLicenceDays(licenceToday(now), TRIAL_DAYS) };
+}
 
 const ALL_MODULES = [...MODULES, ...CRM_MODULES];
 
@@ -49,11 +101,12 @@ export function moduleLicensed(licence: Licence | null | undefined, moduleKey: s
   return (licence ?? UNRESTRICTED_LICENCE).packages.includes(pkg);
 }
 
-/** Cleans a licence read from storage or a request: known packages only, a whole non-negative seat count or null. */
+/** Cleans a licence read from storage or a request: known packages only, a whole non-negative seat count or null, a real calendar day or null. */
 export function normalizeLicence(value: unknown): Licence {
-  const raw = (value ?? {}) as { packages?: unknown; seatLimit?: unknown };
+  const raw = (value ?? {}) as { packages?: unknown; seatLimit?: unknown; paidUntil?: unknown };
   const packages = Array.isArray(raw.packages) ? PACKAGE_IDS.filter((id) => (raw.packages as unknown[]).includes(id)) : [...PACKAGE_IDS];
   const seats = raw.seatLimit;
   const seatLimit = typeof seats === "number" && Number.isFinite(seats) && seats >= 0 ? Math.floor(seats) : null;
-  return { packages, seatLimit };
+  const paidUntil = typeof raw.paidUntil === "string" && dayNumber(raw.paidUntil) !== null ? raw.paidUntil : null;
+  return { packages, seatLimit, paidUntil };
 }

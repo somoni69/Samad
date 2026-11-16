@@ -124,6 +124,28 @@ expect("sign-in message", relogin.json.message, "Доступ компании �
 expect("admin unblocks", (await admin.call("PATCH", `/admin/tenants/${shop.tenantId}`, { status: "active" })).json.status, "active");
 expect("director session back", (await shop.call("GET", "/leads")).status, 200);
 
+// 5a. The paid period: the trial has an end date, a past date closes the company like a block, a new date reopens it.
+const day = (shift) => new Date(Date.now() + 5 * 3600 * 1000 + shift * 86400 * 1000).toISOString().slice(0, 10);
+expect("trial: paid until today + 14 days", me0.licence.paidUntil, day(14));
+expect("customer writes own paid date", (await shop.call("PATCH", `/admin/tenants/${shop.tenantId}`, { paidUntil: "2099-01-01" })).status, 401);
+expect("paid date of a wrong shape", (await admin.call("PATCH", `/admin/tenants/${shop.tenantId}`, { paidUntil: "01.01.2030" })).status, 400);
+expect("paid date not in the calendar", (await admin.call("PATCH", `/admin/tenants/${shop.tenantId}`, { paidUntil: "2030-02-31" })).status, 400);
+expect("paid until today: saved", (await admin.call("PATCH", `/admin/tenants/${shop.tenantId}`, { paidUntil: day(0) })).json.paidUntil, day(0));
+expect("last paid day: still open", (await shop.call("GET", "/leads")).status, 200);
+expect("paid until yesterday: saved", (await admin.call("PATCH", `/admin/tenants/${shop.tenantId}`, { paidUntil: day(-1) })).json.paidUntil, day(-1));
+expect("expired: status stays active", (await admin.call("GET", "/admin/tenants")).json.find((row) => row.id === shop.tenantId).status, "active");
+expect("expired: live director session", (await shop.call("GET", "/leads")).status, 401);
+expect("expired: live employee session", (await worker("GET", "/auth/me")).status, 401);
+const expiredLogin = await client()("POST", "/auth/login", { email: shop.email, password: shop.password });
+expect("expired: sign-in", expiredLogin.status, 401);
+expect("expired: sign-in message", expiredLogin.json.message, "Срок лицензии Samad истёк. Чтобы продлить доступ, свяжитесь с Samad.");
+expect("extended by a year: saved", (await admin.call("PATCH", `/admin/tenants/${shop.tenantId}`, { paidUntil: day(365) })).json.paidUntil, day(365));
+expect("extended: director session back", (await shop.call("GET", "/leads")).status, 200);
+expect("extended: /auth/me shows the date", (await shop.call("GET", "/auth/me")).json.licence.paidUntil, day(365));
+expect("other fields keep the date", (await admin.call("PATCH", `/admin/tenants/${shop.tenantId}`, { seatLimit: 5 })).json.paidUntil, day(365));
+expect("no end date: saved", (await admin.call("PATCH", `/admin/tenants/${shop.tenantId}`, { paidUntil: null })).json.paidUntil, null);
+expect("no end date: open", (await shop.call("GET", "/leads")).status, 200);
+
 // 6. The customer's journal shows what Samad changed.
 const journal = JSON.stringify((await shop.call("GET", "/audit-log")).json);
 expect("journal has licence changes", journal.includes("update_licence"), true);

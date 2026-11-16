@@ -1,6 +1,6 @@
 import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
 import { prisma } from "@wedom/db";
-import { PACKAGES, PACKAGE_IDS, type Licence } from "@wedom/shared";
+import { formatDate, normalizeLicence, PACKAGES, PACKAGE_IDS, type Licence } from "@wedom/shared";
 import { writeAudit } from "../common/ledger";
 import { BLOCKED_STATUS, invalidateLicence, LICENCE_KIND, loadLicence, saveLicence } from "../common/licence";
 import type { UpdateLicenceDto } from "./admin.dto";
@@ -18,6 +18,7 @@ export interface AdminTenantRow {
   minAnnualFee: number;
   packages: string[];
   seatLimit: number | null;
+  paidUntil: string | null;
   /** False for a company registered before licences: it runs without limits until a licence is saved. */
   licenceSet: boolean;
   seatsUsed: number;
@@ -80,6 +81,7 @@ export class AdminService {
         minAnnualFee: Number(tenant.minAnnualFee),
         packages: licence.packages,
         seatLimit: licence.seatLimit,
+        paidUntil: licence.paidUntil,
         licenceSet: licences.some((row) => row.tenantId === tenant.id),
         seatsUsed: count(activeUsers, tenant.id),
         users: count(allUsers, tenant.id),
@@ -104,18 +106,25 @@ export class AdminService {
     if (!tenant) throw new NotFoundException("Компания не найдена");
     if (body.packages && body.packages.some((pkg) => !PACKAGE_IDS.includes(pkg))) throw new BadRequestException("Неизвестный пакет");
 
+    // A string of the right shape that is not a day (2026-02-31) would be dropped silently on read: refuse it here.
+    if (body.paidUntil && normalizeLicence({ paidUntil: body.paidUntil }).paidUntil === null) {
+      throw new BadRequestException("Такой даты «оплачено до» нет в календаре");
+    }
+
     await prisma.$transaction(async (tx) => {
       const current = await loadLicence(id, tx);
       const next: Licence = {
         packages: body.packages ? PACKAGE_IDS.filter((pkg) => body.packages!.includes(pkg)) : current.packages,
         seatLimit: body.seatLimit === undefined ? current.seatLimit : body.seatLimit,
+        paidUntil: body.paidUntil === undefined ? current.paidUntil : body.paidUntil,
       };
       const notes: string[] = [];
       const hasRecord = await tx.appRecord.count({ where: { tenantId: id, kind: LICENCE_KIND } });
-      if (body.packages !== undefined || body.seatLimit !== undefined || !hasRecord) {
+      if (body.packages !== undefined || body.seatLimit !== undefined || body.paidUntil !== undefined || !hasRecord) {
         await saveLicence(tx, id, next, admin);
         if (next.packages.join() !== current.packages.join()) notes.push(`пакеты: ${packageTitles(next.packages)}`);
         if (next.seatLimit !== current.seatLimit) notes.push(`мест: ${next.seatLimit ?? "без ограничения"}`);
+        if (next.paidUntil !== current.paidUntil) notes.push(`оплачено до: ${next.paidUntil ? formatDate(next.paidUntil) : "без срока"}`);
       }
       const data: { status?: string; tariffPerUnit?: number; minAnnualFee?: number } = {};
       if (body.status && body.status !== tenant.status) {

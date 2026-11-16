@@ -34,6 +34,7 @@ import { apiSearch } from "@/lib/search";
 import { MODULE_HINTS } from "@/lib/module-hints";
 import { defaultHeaderStats, useCustomHeaderStats, useStatsVisible, type HeaderStatTone } from "@/lib/header-stats";
 import { useDataMode } from "@/lib/data-mode";
+import { LicenceNotice } from "@/components/shell/licence-notice";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
 
 const ROLES = Object.keys(ROLE_LABEL) as Role[];
@@ -886,6 +887,7 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
               </Modal>
             ) : null}
             <main id="workspace" tabIndex={-1} className="px-4 py-5 outline-none md:px-7 md:py-6">
+              {live ? <LicenceNotice /> : null}
               <TableFitProvider>{children}</TableFitProvider>
             </main>
           </div>

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { formatDate, formatDateTime, PACKAGES, type PackageId } from "@wedom/shared";
+import { addLicenceDays, addLicenceMonths, formatDate, formatDateTime, licenceDaysLeft, licenceToday, PACKAGES, type PackageId } from "@wedom/shared";
 import {
   Alert,
   Badge,
@@ -31,6 +31,7 @@ interface TenantRow {
   minAnnualFee: number;
   packages: PackageId[];
   seatLimit: number | null;
+  paidUntil: string | null;
   licenceSet: boolean;
   seatsUsed: number;
   users: number;
@@ -45,6 +46,17 @@ interface TenantRow {
 type Load = { state: "loading" } | { state: "error"; message: string } | { state: "ready"; rows: TenantRow[] };
 
 const blocked = (row: TenantRow) => row.status === "blocked";
+const expired = (row: TenantRow) => (licenceDaysLeft(row) ?? 0) < 0;
+
+function accessText(row: TenantRow): string {
+  if (blocked(row)) return "Приостановлен";
+  if (expired(row)) return "Срок истёк";
+  return row.licenceSet ? "Открыт" : "Без лицензии";
+}
+
+function paidText(row: TenantRow): string {
+  return row.paidUntil ? formatDate(row.paidUntil) : "без срока";
+}
 
 function seatsText(row: TenantRow): string {
   return row.seatLimit === null ? `${row.seatsUsed} · без лимита` : `${row.seatsUsed} из ${row.seatLimit}`;
@@ -102,8 +114,24 @@ export default function AdminPage() {
       id: "status",
       header: "Доступ",
       sortValue: (row) => row.status,
-      cell: (row) => (blocked(row) ? <Badge tone="overdue">Приостановлен</Badge> : row.licenceSet ? <Badge tone="sold">Открыт</Badge> : <Badge>Без лицензии</Badge>),
-      exportValue: (row) => (blocked(row) ? "Приостановлен" : row.licenceSet ? "Открыт" : "Без лицензии"),
+      cell: (row) => <Badge tone={blocked(row) || expired(row) ? "overdue" : row.licenceSet ? "sold" : undefined}>{accessText(row)}</Badge>,
+      exportValue: accessText,
+    },
+    {
+      id: "paidUntil",
+      header: "Оплачено до",
+      numeric: true,
+      // Companies without an end date go last: the ones about to run out are what the admin looks for.
+      sortValue: (row) => row.paidUntil ?? "9999-12-31",
+      cell: (row) => {
+        const left = licenceDaysLeft(row);
+        return (
+          <span className={left !== null && left <= 7 ? "text-bad-ink" : row.paidUntil ? undefined : "text-muted"} title={left !== null && left >= 0 ? `Осталось дней: ${left}` : undefined}>
+            {paidText(row)}
+          </span>
+        );
+      },
+      exportValue: paidText,
     },
     {
       id: "packages",
@@ -230,6 +258,7 @@ function LicenceModal({ row, onClose, onSaved }: { row: TenantRow; onClose: () =
   const [unlimited, setUnlimited] = useState(row.seatLimit === null);
   const [seats, setSeats] = useState(row.seatLimit === null ? String(Math.max(row.seatsUsed, 1)) : String(row.seatLimit));
   const [open, setOpen] = useState(!blocked(row));
+  const [paidUntil, setPaidUntil] = useState(row.paidUntil ?? "");
   const [tariff, setTariff] = useState(String(row.tariffPerUnit));
   const [minFee, setMinFee] = useState(String(row.minAnnualFee));
   const [errors, setErrors] = useState<{ seats?: string; tariff?: string; minFee?: string }>({});
@@ -258,6 +287,7 @@ function LicenceModal({ row, onClose, onSaved }: { row: TenantRow; onClose: () =
       const saved = await apiPatch<TenantRow>(`/admin/tenants/${encodeURIComponent(row.id)}`, {
         packages,
         seatLimit: unlimited ? null : seatValue,
+        paidUntil: paidUntil || null,
         status: open ? "active" : "blocked",
         tariffPerUnit: tariffValue,
         minAnnualFee: feeValue,
@@ -268,6 +298,11 @@ function LicenceModal({ row, onClose, onSaved }: { row: TenantRow; onClose: () =
       setSaving(false);
     }
   }
+
+  // Extending counts from the paid date while it is still ahead, and from today once it has passed.
+  const today = licenceToday();
+  const extendFrom = paidUntil && paidUntil > today ? paidUntil : today;
+  const paidLeft = licenceDaysLeft({ paidUntil: paidUntil || null });
 
   const toggle = (id: PackageId, on: boolean) => setPackages((current) => (on ? [...current, id] : current.filter((item) => item !== id)));
 
@@ -327,6 +362,36 @@ function LicenceModal({ row, onClose, onSaved }: { row: TenantRow; onClose: () =
               Занято больше, чем новый лимит: никого не отключим, но новых сотрудников компания добавить не сможет.
             </p>
           ) : null}
+        </section>
+        <section className="grid gap-2">
+          <h3 className="wedom-group-title">Срок</h3>
+          <TextField
+            type="date"
+            label="Оплачено до (включительно)"
+            value={paidUntil}
+            onChange={(event) => setPaidUntil(event.target.value)}
+            hint={
+              paidLeft === null
+                ? "Без срока: доступ не закроется сам"
+                : paidLeft < 0
+                  ? "Срок истёк: никто из компании не войдёт"
+                  : `Осталось дней: ${paidLeft}. На следующий день вход закроется сам`
+            }
+          />
+          <div className="flex flex-wrap gap-2">
+            <Button className="h-11 px-2 text-[12px] md:h-7" onClick={() => setPaidUntil(addLicenceDays(extendFrom, 14))}>
+              +14 дней
+            </Button>
+            <Button className="h-11 px-2 text-[12px] md:h-7" onClick={() => setPaidUntil(addLicenceMonths(extendFrom, 1))}>
+              +1 месяц
+            </Button>
+            <Button className="h-11 px-2 text-[12px] md:h-7" onClick={() => setPaidUntil(addLicenceMonths(extendFrom, 12))}>
+              +1 год
+            </Button>
+            <Button className="h-11 px-2 text-[12px] md:h-7" onClick={() => setPaidUntil("")} disabled={!paidUntil}>
+              Без срока
+            </Button>
+          </div>
         </section>
         <section className="grid gap-2">
           <h3 className="wedom-group-title">Доступ</h3>

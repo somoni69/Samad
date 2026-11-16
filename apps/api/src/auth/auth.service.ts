@@ -8,12 +8,12 @@ import {
   UnauthorizedException,
 } from "@nestjs/common";
 import { prisma, Prisma } from "@wedom/db";
-import { DEFAULT_USD_TO_TJS, MIN_PASSWORD, MODULES, moduleLicensed, round4, TRIAL_LICENCE, type Role } from "@wedom/shared";
+import { DEFAULT_USD_TO_TJS, MIN_PASSWORD, MODULES, moduleLicensed, round4, trialLicence, type Role } from "@wedom/shared";
 import { recordFailure, clearAttempts, tooMany } from "../common/auth-throttle";
 import { newId } from "../common/ids";
 import { writeAudit } from "../common/ledger";
 import { sendAuthCode } from "../common/mailer";
-import { BLOCKED_MESSAGE, BLOCKED_STATUS, loadLicence, saveLicence, seatsUsed } from "../common/licence";
+import { assertTenantOpen, loadLicence, saveLicence, seatsUsed } from "../common/licence";
 import { hashPassword, verifyPassword } from "../common/password";
 import { allowedActions, may } from "../common/permissions";
 import { createStaffSession, hashSessionToken, listLiveStaffSessions, listTenantStaffSessions, type SessionMeta } from "../common/session";
@@ -106,11 +106,6 @@ function localTimestamp(date: Date): string {
 interface SessionResult {
   token: string;
   body: unknown;
-}
-
-/** A blocked company is refused at every sign-in door. */
-function assertTenantOpen(user: { tenant: { status: string } }): void {
-  if (user.tenant.status === BLOCKED_STATUS) throw new UnauthorizedException(BLOCKED_MESSAGE);
 }
 
 @Injectable()
@@ -306,8 +301,9 @@ export class AuthService {
         await tx.tenantModule.createMany({
           data: MODULES.map((module) => ({ tenantId, moduleKey: module.key, isEnabled: true })),
         });
-        // Self-registration starts on the trial licence; Samad sets the bought packages and seats in the admin panel.
-        await saveLicence(tx, tenantId, TRIAL_LICENCE, pending.name);
+        // Self-registration starts on the trial licence (all packages, 3 seats, TRIAL_DAYS days); Samad sets the
+        // bought packages, seats and paid period in the admin panel.
+        await saveLicence(tx, tenantId, trialLicence(), pending.name);
 
         await tx.account.createMany({
           data: [
@@ -367,7 +363,7 @@ export class AuthService {
     }
 
     await clearAttempts(throttleKey);
-    assertTenantOpen(user);
+    await assertTenantOpen(user.tenant);
     await writeAudit(prisma, user.tenantId, user.employee.fullName, "sign_in", "user", user.id, null);
     const token = await createStaffSession(user.id, meta);
     return {
@@ -470,7 +466,7 @@ export class AuthService {
       include: { employee: true, tenant: true },
     });
     if (!user || !user.active || !user.emailVerified) throw genericCodeError();
-    assertTenantOpen(user);
+    await assertTenantOpen(user.tenant);
 
     await writeAudit(prisma, user.tenantId, user.employee.fullName, "sign_in_code", "user", user.id, null);
     const token = await createStaffSession(user.id, meta);
@@ -545,7 +541,7 @@ export class AuthService {
       await recordFailure(throttleKey, WINDOW_MS);
       throw genericCodeError();
     }
-    assertTenantOpen(user);
+    await assertTenantOpen(user.tenant);
 
     await prisma.user.update({
       where: { id: user.id },

@@ -100,8 +100,8 @@ export interface ApiProfile extends ApiUser {
   tenant?: ApiTenant;
   employee?: { id: string; position: string; department: string; phone: string };
   modules?: Record<string, boolean>;
-  /** Packages and seats Samad sold to this company, with the seats already taken. */
-  licence?: { packages: import("@wedom/shared").PackageId[]; seatLimit: number | null; seatsUsed: number };
+  /** Packages, seats and the paid period Samad sold to this company, with the seats already taken. */
+  licence?: import("@wedom/shared").Licence & { seatsUsed: number };
 }
 
 export interface AuthResult {

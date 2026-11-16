@@ -1,4 +1,4 @@
-import { ArrayUnique, IsArray, IsIn, IsInt, IsNumber, IsOptional, Max, Min, ValidateIf } from "class-validator";
+import { ArrayUnique, IsArray, IsIn, IsInt, IsNumber, IsOptional, Matches, Max, Min, ValidateIf } from "class-validator";
 import { PACKAGE_IDS, type PackageId } from "@wedom/shared";
 
 /** What Samad's staff may change about a customer company. Every field is optional: send only what changes. */
@@ -16,6 +16,12 @@ export class UpdateLicenceDto {
   @Min(1, { message: "Нужно хотя бы одно место: директору" })
   @Max(10_000)
   seatLimit?: number | null;
+
+  /** Last paid day, `YYYY-MM-DD`; null removes the end date. */
+  @IsOptional()
+  @ValidateIf((_object, value) => value !== null)
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: "Дата «оплачено до» — в виде ГГГГ-ММ-ДД" })
+  paidUntil?: string | null;
 
   @IsOptional()
   @IsIn(["active", "blocked"])

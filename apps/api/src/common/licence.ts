@@ -1,6 +1,6 @@
-import { ForbiddenException } from "@nestjs/common";
+import { ForbiddenException, UnauthorizedException } from "@nestjs/common";
 import { prisma, type Prisma } from "@wedom/db";
-import { normalizeLicence, PACKAGES, packageOf, UNRESTRICTED_LICENCE, type Licence } from "@wedom/shared";
+import { licenceExpired, normalizeLicence, PACKAGES, packageOf, UNRESTRICTED_LICENCE, type Licence } from "@wedom/shared";
 import { newSeqId } from "./ids";
 
 /**
@@ -35,7 +35,7 @@ export function invalidateLicence(tenantId: string): void {
 }
 
 export async function saveLicence(db: Prisma.TransactionClient, tenantId: string, licence: Licence, actor: string): Promise<void> {
-  const data = { packages: licence.packages, seatLimit: licence.seatLimit } as Prisma.InputJsonValue;
+  const data = { packages: licence.packages, seatLimit: licence.seatLimit, paidUntil: licence.paidUntil } as Prisma.InputJsonValue;
   await db.appRecord.upsert({
     where: { tenantId_kind_key: { tenantId, kind: LICENCE_KIND, key: LICENCE_KEY } },
     update: { data },
@@ -68,3 +68,12 @@ export async function assertSeatAvailable(db: Prisma.TransactionClient, tenantId
 /** A blocked company: nobody of it signs in, live sessions stop on the next request. */
 export const BLOCKED_STATUS = "blocked";
 export const BLOCKED_MESSAGE = "Доступ компании к Samad приостановлен. Свяжитесь с Samad.";
+
+/** The paid period is over: the company is closed exactly like a blocked one until Samad extends the date. */
+export const EXPIRED_MESSAGE = "Срок лицензии Samad истёк. Чтобы продлить доступ, свяжитесь с Samad.";
+
+/** Refuses a company blocked by hand or past its paid period. Every sign-in door and every request goes through it. */
+export async function assertTenantOpen(tenant: { id: string; status: string }): Promise<void> {
+  if (tenant.status === BLOCKED_STATUS) throw new UnauthorizedException(BLOCKED_MESSAGE);
+  if (licenceExpired(await loadLicence(tenant.id))) throw new UnauthorizedException(EXPIRED_MESSAGE);
+}

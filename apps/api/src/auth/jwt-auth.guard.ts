@@ -3,7 +3,7 @@ import { Reflector } from "@nestjs/core";
 import type { Role } from "@wedom/shared";
 import type { AuthUser } from "./auth-user";
 import { IS_PUBLIC_KEY } from "./public.decorator";
-import { BLOCKED_MESSAGE, BLOCKED_STATUS } from "../common/licence";
+import { assertTenantOpen } from "../common/licence";
 import { resolveStaffSession, sessionTokenFromCookie } from "../common/session";
 
 interface RequestWithSession {
@@ -30,10 +30,8 @@ export class JwtAuthGuard implements CanActivate {
 
     const session = await resolveStaffSession(token);
     if (!session) throw new UnauthorizedException("Сессия недействительна или истекла. Войдите снова.");
-    // A blocked company stops at once, not at the next sign-in.
-    if (session.user.tenant.status === BLOCKED_STATUS) {
-      throw new UnauthorizedException(BLOCKED_MESSAGE);
-    }
+    // A blocked company, or one whose paid period ended, stops at once, not at the next sign-in.
+    await assertTenantOpen({ id: session.user.tenantId, status: session.user.tenant.status });
 
     request.user = {
       id: session.user.id,
