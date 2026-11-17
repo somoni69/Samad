@@ -44,3 +44,4 @@ export const ASSISTANT_STEPS = [
   { title: "Правила директора", text: "Включите уведомления на ликвидацию платежа, крупный расход и просрочку рассрочки." },
   { title: "Кабинет покупателя", text: "Напечатайте QR на ресепшен. Покупатель входит по телефону и видит график и ход стройки." },
 ] as const;
+export { AUDIT_LIST_LIMIT, NOTIFICATIONS_LIST_LIMIT } from "./limits";

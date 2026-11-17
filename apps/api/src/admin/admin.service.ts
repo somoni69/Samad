@@ -45,7 +45,8 @@ export class AdminService {
       prisma.user.groupBy({ by: ["tenantId"], _count: { _all: true } }),
       prisma.employee.groupBy({ by: ["tenantId"], where: { status: "active" }, _count: { _all: true } }),
       prisma.project.groupBy({ by: ["tenantId"], _count: { _all: true } }),
-      prisma.unit.findMany({ select: { block: { select: { project: { select: { tenantId: true } } } } } }),
+      // Counted per block in the database: reading every unit of every company just to count them does not scale.
+      prisma.block.findMany({ select: { project: { select: { tenantId: true } }, _count: { select: { units: true } } } }),
       prisma.user.findMany({ where: { role: "director", active: true }, orderBy: { createdAt: "asc" }, select: { tenantId: true, email: true } }),
       prisma.user.groupBy({ by: ["tenantId"], _min: { createdAt: true } }),
       prisma.staffSession.findMany({
@@ -57,9 +58,9 @@ export class AdminService {
     ]);
     const count = (rows: { tenantId: string; _count: { _all: number } }[], id: string) => rows.find((row) => row.tenantId === id)?._count._all ?? 0;
     const unitCount = new Map<string, number>();
-    for (const unit of units) {
-      const tenantId = unit.block.project.tenantId;
-      unitCount.set(tenantId, (unitCount.get(tenantId) ?? 0) + 1);
+    for (const block of units) {
+      const tenantId = block.project.tenantId;
+      unitCount.set(tenantId, (unitCount.get(tenantId) ?? 0) + block._count.units);
     }
     const lastSeen = new Map<string, Date>();
     for (const session of sessions) {

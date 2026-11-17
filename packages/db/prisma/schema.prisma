@@ -64,6 +64,8 @@ model Employee {
   status       String
   tenant       Tenant   @relation(fields: [tenantId], references: [id])
   user         User?
+
+  @@index([tenantId])
 }
 
 model User {
@@ -80,6 +82,8 @@ model User {
   tenant        Tenant   @relation(fields: [tenantId], references: [id])
   employee      Employee @relation(fields: [employeeId], references: [id])
   sessions      StaffSession[]
+
+  @@index([tenantId])
 }
 
 model StaffSession {
@@ -158,6 +162,8 @@ model Project {
   status   String
   tenant   Tenant  @relation(fields: [tenantId], references: [id])
   blocks   Block[]
+
+  @@index([tenantId])
 }
 
 model Block {
@@ -180,6 +186,8 @@ model Block {
   project              Project  @relation(fields: [projectId], references: [id])
   units                Unit[]
   construction         ConstructionTask[]
+
+  @@index([projectId])
 }
 
 model Unit {
@@ -196,6 +204,9 @@ model Unit {
   currency    String
   status      String
   block       Block   @relation(fields: [blockId], references: [id])
+
+  @@index([blockId])
+  @@index([projectId])
 }
 
 model Client {
@@ -214,6 +225,8 @@ model Client {
   tenant            Tenant   @relation(fields: [tenantId], references: [id])
   contracts         Contract[]
   portalSession     PortalSession?
+
+  @@index([tenantId])
 }
 
 model Lead {
@@ -232,6 +245,8 @@ model Lead {
   waiting        Boolean
   tenant         Tenant  @relation(fields: [tenantId], references: [id])
   notes          LeadNote[]
+
+  @@index([tenantId])
 }
 
 model LeadNote {
@@ -241,6 +256,8 @@ model LeadNote {
   author  String
   text    String
   lead    Lead   @relation(fields: [leadId], references: [id])
+
+  @@index([leadId])
 }
 
 model Contract {
@@ -260,6 +277,10 @@ model Contract {
   client       Client   @relation(fields: [clientId], references: [id])
   schedule     PaymentScheduleItem[]
   payments     ClientPayment[]
+
+  @@index([tenantId])
+  @@index([clientId])
+  @@index([unitId])
 }
 
 model PaymentScheduleItem {
@@ -270,6 +291,8 @@ model PaymentScheduleItem {
   plannedAmount      Decimal  @db.Decimal(18, 2)
   paidAmount         Decimal  @db.Decimal(18, 2)
   contract           Contract @relation(fields: [contractId], references: [id])
+
+  @@index([contractId])
 }
 
 model ClientPayment {
@@ -292,6 +315,10 @@ model ClientPayment {
   liquidatedAt       String?
   tenant             Tenant   @relation(fields: [tenantId], references: [id])
   contract           Contract? @relation(fields: [contractId], references: [id])
+
+  @@index([tenantId, paidAt])
+  @@index([contractId])
+  @@index([clientId])
 }
 
 model Account {
@@ -302,6 +329,8 @@ model Account {
   currency   String
   balance    Decimal @db.Decimal(18, 2)
   tenant     Tenant  @relation(fields: [tenantId], references: [id])
+
+  @@index([tenantId])
 }
 
 model CashCategory {
@@ -311,6 +340,8 @@ model CashCategory {
   name     String
   parentId String?
   tenant   Tenant  @relation(fields: [tenantId], references: [id])
+
+  @@index([tenantId])
 }
 
 model Counterparty {
@@ -322,6 +353,8 @@ model Counterparty {
   phone     String
   specialty String
   tenant    Tenant @relation(fields: [tenantId], references: [id])
+
+  @@index([tenantId])
 }
 
 model CashTransaction {
@@ -348,6 +381,10 @@ model CashTransaction {
   liquidatedBy      String?
   paymentId         String?
   tenant            Tenant   @relation(fields: [tenantId], references: [id])
+
+  @@index([tenantId, txDate])
+  @@index([tenantId, counterpartyId])
+  @@index([paymentId])
 }
 
 model ExchangeRate {
@@ -358,6 +395,8 @@ model ExchangeRate {
   sellTjsToUsd  Decimal  @db.Decimal(12, 4)
   createdBy     String
   tenant        Tenant   @relation(fields: [tenantId], references: [id])
+
+  @@index([tenantId, effectiveFrom])
 }
 
 model WarehouseStock {
@@ -370,6 +409,8 @@ model WarehouseStock {
   avgPriceUsd Decimal @db.Decimal(18, 4)
   avgPriceTjs Decimal @db.Decimal(18, 4)
   tenant      Tenant  @relation(fields: [tenantId], references: [id])
+
+  @@index([tenantId])
 }
 
 model SupplierInvoice {
@@ -391,6 +432,8 @@ model SupplierInvoice {
   liquidationReason String?
   tenant            Tenant  @relation(fields: [tenantId], references: [id])
   lines             SupplierInvoiceLine[]
+
+  @@index([tenantId, date])
 }
 
 model SupplierInvoiceLine {
@@ -402,6 +445,8 @@ model SupplierInvoiceLine {
   price      Decimal         @db.Decimal(18, 2)
   currency   String
   invoice    SupplierInvoice @relation(fields: [invoiceId], references: [id])
+
+  @@index([invoiceId])
 }
 
 model Requisition {
@@ -419,6 +464,8 @@ model Requisition {
   status        String
   tenant        Tenant  @relation(fields: [tenantId], references: [id])
   lines         RequisitionLine[]
+
+  @@index([tenantId, date])
 }
 
 model RequisitionLine {
@@ -428,6 +475,8 @@ model RequisitionLine {
   unit          String
   quantity      Decimal     @db.Decimal(14, 3)
   requisition   Requisition @relation(fields: [requisitionId], references: [id])
+
+  @@index([requisitionId])
 }
 
 model WorkTask {
@@ -444,6 +493,8 @@ model WorkTask {
   assigneeId String
   mine       Boolean
   tenant     Tenant  @relation(fields: [tenantId], references: [id])
+
+  @@index([tenantId])
 }
 
 /// Small JSON documents the UI keeps per tenant: role permissions, online payments to review, campaigns, links, task extras, scan metadata.
@@ -477,6 +528,8 @@ model Notification {
   dedupeKey String?   @unique
   reads     NotificationRead[]
   tenant   Tenant  @relation(fields: [tenantId], references: [id])
+
+  @@index([tenantId, at])
 }
 
 model NotificationRead {
@@ -505,6 +558,8 @@ model ConstructionTask {
   note          String?
   costTjs       Decimal? @db.Decimal(18, 2)
   block         Block    @relation(fields: [blockId], references: [id])
+
+  @@index([blockId])
 }
 
 model Asset {
@@ -518,6 +573,8 @@ model Asset {
   bookValueTjs    Decimal @db.Decimal(18, 2)
   depreciationTjs Decimal @db.Decimal(18, 2)
   tenant          Tenant  @relation(fields: [tenantId], references: [id])
+
+  @@index([tenantId])
 }
 
 model PayrollItem {
@@ -531,6 +588,8 @@ model PayrollItem {
   deduction  Decimal @db.Decimal(18, 2)
   paid       Boolean
   tenant     Tenant  @relation(fields: [tenantId], references: [id])
+
+  @@index([tenantId, period])
 }
 
 model HousingCharge {
@@ -541,6 +600,8 @@ model HousingCharge {
   tariffPerSqm Decimal @db.Decimal(18, 2)
   charged      Decimal @db.Decimal(18, 2)
   paid         Decimal @db.Decimal(18, 2)
+
+  @@index([unitId])
 }
 
 model HousingRequest {
@@ -551,6 +612,8 @@ model HousingRequest {
   phone  String
   text   String
   status String
+
+  @@index([unitId])
 }
 
 model AlertRule {
@@ -563,6 +626,8 @@ model AlertRule {
   notifyTelegram Boolean
   active         Boolean
   tenant         Tenant   @relation(fields: [tenantId], references: [id])
+
+  @@index([tenantId])
 }
 
 model SmsTemplate {
@@ -572,6 +637,8 @@ model SmsTemplate {
   channel  String
   body     String
   tenant   Tenant @relation(fields: [tenantId], references: [id])
+
+  @@index([tenantId])
 }
 
 model AuditLog {
@@ -584,6 +651,8 @@ model AuditLog {
   entityId String
   reason   String?
   tenant   Tenant  @relation(fields: [tenantId], references: [id])
+
+  @@index([tenantId, at])
 }
 
 model PortalSession {

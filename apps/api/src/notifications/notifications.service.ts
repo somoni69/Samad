@@ -1,5 +1,6 @@
 import { Injectable, NotFoundException } from "@nestjs/common";
 import { prisma } from "@wedom/db";
+import { NOTIFICATIONS_LIST_LIMIT } from "@wedom/shared";
 import { todayIso } from "../common/clock";
 import type { AuthUser } from "../auth/auth-user";
 import { ruleActive } from "../common/ledger";
@@ -21,14 +22,20 @@ export class NotificationsService {
       where: visibleTo(user),
       orderBy: [{ at: "desc" }, { id: "desc" }],
       include: { reads: { where: { userId: user.id }, select: { userId: true } } },
+      take: NOTIFICATIONS_LIST_LIMIT,
     });
     return toPlain(rows.map(({ reads, ...row }) => ({ ...row, read: row.read || reads.length > 0 })));
   }
 
   async unreadCount(user: AuthUser): Promise<{ unread: number; critical: number }> {
-    const rows = (await this.list(user)) as { read: boolean; critical: boolean }[];
-    const unread = rows.filter((row) => !row.read);
-    return { unread: unread.length, critical: unread.filter((row) => row.critical).length };
+    // Counted in the database: the bell asks for this often and must not load the whole list for two numbers.
+    // No personal read mark at all also means "not hidden", so visibleTo's own `reads` condition is covered.
+    const where = { ...visibleTo(user), read: false, reads: { none: { userId: user.id } } };
+    const [unread, critical] = await Promise.all([
+      prisma.notification.count({ where }),
+      prisma.notification.count({ where: { ...where, critical: true } }),
+    ]);
+    return { unread, critical };
   }
 
   async markRead(id: string, user: AuthUser): Promise<unknown> {

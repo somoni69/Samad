@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { formatDateTime, type AuditEntry, type DemoState } from "@wedom/shared";
+import { AUDIT_LIST_LIMIT, formatDateTime, type AuditEntry, type DemoState } from "@wedom/shared";
 import { DataTable, Filters, PageHeader, Panel, SelectField, TextField, type DataColumn } from "@wedom/ui";
 import { auditActionLabel, auditEntityLabel, auditEntityName, shortId } from "@/lib/audit-labels";
 import { useCan } from "@/lib/permissions";
@@ -154,7 +154,11 @@ export default function AuditPage() {
     <>
       <PageHeader
         title="Журнал действий"
-        description="Кто, что и когда менял в данных компании: входы, правки документов и ликвидации."
+        description={
+          entries.length >= AUDIT_LIST_LIMIT
+            ? `Кто, что и когда менял в данных компании. Показаны последние ${AUDIT_LIST_LIMIT} шагов; более ранние хранятся в базе.`
+            : "Кто, что и когда менял в данных компании: входы, правки документов и ликвидации."
+        }
       />
       <Filters
         activeCount={(actor ? 1 : 0) + (action ? 1 : 0) + (period !== "week" ? 1 : 0)}
