@@ -8,6 +8,8 @@
     "dev:api": "pnpm --filter @wedom/shared build && pnpm --filter @wedom/db build && pnpm --filter @wedom/api dev",
     "build": "pnpm --filter @wedom/shared build && pnpm --filter @wedom/db build && pnpm --filter @wedom/web build && pnpm --filter @wedom/api build",
     "lint": "pnpm -r --if-present lint",
+    "test": "pnpm --filter @wedom/shared build && pnpm --filter @wedom/db build && pnpm --filter @wedom/api build && node --env-file-if-exists=.env scripts/test.mjs",
+    "test:unit": "pnpm --filter @wedom/shared build && pnpm --filter @wedom/api build && node scripts/test.mjs --unit",
     "backup": "node --env-file=.env scripts/backup.mjs",
     "backup:check": "node --env-file=.env scripts/restore-check.mjs"
   },

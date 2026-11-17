@@ -251,3 +251,5 @@ console.log(`\nrequests: ${log.length}, findings: ${findings.length}`);
 for (const f of findings) console.log("FINDING", JSON.stringify(f));
 console.log(JSON.stringify({ tenantB: b.tenantId, tenantC: c.tenantId, emails: [b.email, c.email] }));
 void beforeC;
+// A leak fails the run, so `pnpm test` and CI stop on it.
+process.exitCode = findings.length ? 1 : 0;
