@@ -13,8 +13,18 @@ const MAX_PER_PAGE = 5;
 /** Browser noise that is not a defect of the application. */
 const IGNORED = [/ResizeObserver loop/i, /^Script error\.?$/i, /Load failed/i, /Failed to fetch/i, /NetworkError/i, /AbortError/i, /ChunkLoadError/i, /Loading chunk/i];
 
+/**
+ * The public demo is a static export built without a real API address, so API_URL is the developer default.
+ * A visitor's browser must not send anything to its own localhost: on such a page there is nobody to report to.
+ */
+function hasReachableApi(): boolean {
+  const apiHost = new URL(API_URL, window.location.href).hostname;
+  const local = (host: string) => host === "localhost" || host === "127.0.0.1" || host === "[::1]";
+  return !local(apiHost) || local(window.location.hostname);
+}
+
 export function reportError(error: unknown, where?: string): Promise<string | null> {
-  if (typeof window === "undefined") return Promise.resolve(null);
+  if (typeof window === "undefined" || !hasReachableApi()) return Promise.resolve(null);
   const failure = error instanceof Error ? error : new Error(typeof error === "string" ? error : "Неизвестная ошибка");
   const message = `${failure.name}: ${failure.message}`.slice(0, 1900);
   if (IGNORED.some((pattern) => pattern.test(failure.message))) return Promise.resolve(null);
