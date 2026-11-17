@@ -9,12 +9,10 @@ import {
   formatRate,
   mul2,
   projectById,
-  sum2,
   type Currency,
   type InvoiceSettlement,
 } from "@wedom/shared";
 import { ActionMenu, Badge, Button, DataTable, Filters, Modal, PeriodFilter, NumberField, PageHeader, Panel, SelectField, Tabs, TextArea, TextField, type DataColumn } from "@wedom/ui";
-import { formatStatAmount, formatStatInt, usePublishHeaderStats } from "@/lib/header-stats";
 import { useCan } from "@/lib/permissions";
 import { useFindTerm } from "@/lib/find-param";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
@@ -97,18 +95,7 @@ export default function InvoicesPage() {
   const opened = state.invoices.find((row) => row.id === openedId) ?? null;
   const liquidateTarget = state.invoices.find((row) => row.id === liquidateId) ?? null;
   const metaTarget = state.invoices.find((row) => row.id === metaId) ?? null;
-  const visibleInvoices = (tab === "all" ? state.invoices : state.invoices.filter((row) => (tab === "posted") === (row.status === "posted"))).filter(inRange);
-  // A liquidated invoice unwound its stock and its payment, so its sum leaves the register totals in every tab.
-  const postedInvoices = visibleInvoices.filter((row) => row.status === "posted");
 
-  usePublishHeaderStats(
-    [
-      { label: "Кол-во", value: formatStatInt(visibleInvoices.length) },
-      { label: "USD", value: formatStatAmount(sum2(postedInvoices.map((row) => row.amountUsd))), tone: "success" },
-      { label: "TJS", value: formatStatAmount(sum2(postedInvoices.map((row) => row.amountTjs))), tone: "info" },
-    ],
-    "invoices",
-  );
   const paidAccounts = state.accounts.filter((account) => account.currency === draft.currency);
   const paidAccountId = draft.accountId || (paidAccounts.find((account) => account.type === "cash") ?? paidAccounts[0])?.id || "";
 

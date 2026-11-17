@@ -13,7 +13,6 @@ import { Alert, ActionMenu, Badge, Button, DataTable, Filters, Modal, NumberFiel
 import { useDemo, useDemoActions } from "@/lib/use-demo";
 import { useDataMode } from "@/lib/data-mode";
 import { useFindTerm, useJumpApply } from "@/lib/find-param";
-import { formatStatAmount, formatStatInt, usePublishHeaderStats } from "@/lib/header-stats";
 import { useCan } from "@/lib/permissions";
 import { escapeHtml, openPrint } from "@/features/print/open-print";
 import { cashOrderHtml, cashOrderTitle } from "./cash-order";
@@ -88,18 +87,7 @@ export function CashJournal({
   const posted = filtered.filter((tx) => tx.status === "posted");
   const liquidated = filtered.filter((tx) => tx.status === "liquidated");
   const exported = tab === "posted" ? posted : tab === "liquidated" ? liquidated : filtered;
-  // The header always shows the money the journal actually moved; liquidated orders count nowhere, in any tab.
-  const exportedUsd = sum2(posted.map((tx) => tx.amountUsd));
-  const exportedTjs = sum2(posted.map((tx) => tx.amountTjs));
 
-  usePublishHeaderStats(
-    [
-      { label: "Кол-во", value: formatStatInt(exported.length) },
-      { label: "USD", value: formatStatAmount(exportedUsd), tone: "success" },
-      { label: "TJS", value: formatStatAmount(exportedTjs), tone: "info" },
-    ],
-    kind === "income" ? "receipts" : "expenses",
-  );
 
   const [creating, setCreating] = useState(false);
   const [draft, setDraft] = useState<OrderDraft>(EMPTY_ORDER);

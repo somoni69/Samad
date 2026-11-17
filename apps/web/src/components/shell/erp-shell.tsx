@@ -32,7 +32,6 @@ import { clearActionMessage, clearNotice, useActionMessage, useActionNotice } fr
 import { demoOnlyDomains, hydrate, isApiBacked, sliceVersion, subscribeSlice, unloadedDomains } from "@/lib/api-sync";
 import { apiSearch } from "@/lib/search";
 import { MODULE_HINTS } from "@/lib/module-hints";
-import { defaultHeaderStats, useCustomHeaderStats, useStatsVisible, type HeaderStatTone } from "@/lib/header-stats";
 import { useDataMode } from "@/lib/data-mode";
 import { LicenceNotice } from "@/components/shell/licence-notice";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
@@ -72,14 +71,6 @@ interface Hub {
   icon: string;
   items: ModuleDef[];
 }
-
-const STAT_TONE_CLASS: Record<HeaderStatTone, string> = {
-  default: "text-ink",
-  success: "text-ok-ink",
-  info: "text-navy",
-  danger: "text-bad-ink",
-  warning: "text-accent-ink",
-};
 
 /**
  * Общая отметка активного пункта: замеряет пункт с aria-current и пишет его место в --mark-* на самом списке.
@@ -255,24 +246,6 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
   const unloaded = unloadedDomains();
   const moduleKey = path.split("/")[2] ?? "";
   const hint = MODULE_HINTS[moduleKey];
-  // Права раздела берём по его permissionKey: иначе служебные экраны CRM выглядели бы закрытыми для всех.
-  const moduleDef = navModules.find((item) => item.key === moduleKey);
-  const permissionKey = moduleDef?.permissionKey ?? moduleKey;
-  const [statsVisible, toggleStats] = useStatsVisible();
-  const customStats = useCustomHeaderStats(moduleKey);
-  const canUnits = perms.can(state.role, "chess", "view") || perms.can(state.role, "projects", "view");
-  const canCash = perms.can(state.role, "cashbox", "view");
-  const stats = useMemo(
-    () =>
-      customStats && customStats.length > 0
-        ? customStats
-        : defaultHeaderStats(moduleKey, state, isCrm ? { units: canUnits, cash: canCash } : undefined),
-    [customStats, moduleKey, state, isCrm, canUnits, canCash],
-  );
-  // A denied section shows the access panel; its tallies must not leak above it.
-  const moduleAllowed = !isCrm || moduleKey === "" || perms.can(state.role, permissionKey, "view");
-  // На самой «Главной» итоги не нужны: те же цифры стоят крупно в её собственной сводке.
-  const hasStats = stats.length > 0 && moduleAllowed && moduleKey !== "";
   const userEmail = state.users.find((user) => user.id === state.sessionUserId)?.email ?? "—";
 
   useEffect(() => {
@@ -581,11 +554,6 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
               </Select>
             </label>
           )}
-          {hasStats ? (
-            <button type="button" onClick={() => { setProfileOpen(false); toggleStats(); }} className="mt-1 flex h-10 w-full items-center rounded-ctl px-2 text-left text-[13px] text-ink transition-colors duration-100 hover:bg-subtle">
-              {statsVisible ? "Скрыть итоги" : "Показать итоги"}
-            </button>
-          ) : null}
           {hint ? (
             <button type="button" onClick={() => { setProfileOpen(false); setHintOpen(true); }} className="mt-1 flex h-10 w-full items-center rounded-ctl px-2 text-left text-[13px] text-ink transition-colors duration-100 hover:bg-subtle">
               Памятка по разделу
@@ -844,16 +812,6 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
                     </Link>
                   ))}
                 </nav>
-              </div>
-            ) : null}
-            {hasStats && statsVisible ? (
-              <div role="region" aria-label="Итоги раздела" className="erp-stats header-stats print:hidden">
-                {stats.map((item, index) => (
-                  <p key={`${item.label}-${index}`} className="flex items-baseline gap-1.5 whitespace-nowrap">
-                    <span className="text-[12px] text-muted">{item.label}</span>
-                    <span className={`num text-[13px] font-semibold ${STAT_TONE_CLASS[item.tone ?? "default"]}`}>{item.value}</span>
-                  </p>
-                ))}
               </div>
             ) : null}
             {live && unloaded.length > 0 ? (

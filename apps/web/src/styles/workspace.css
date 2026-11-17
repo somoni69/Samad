@@ -541,21 +541,6 @@ a.erp-rail-rate { transition: background-color var(--motion-fast) var(--ease-out
 .erp-tab[aria-current="page"] { color: var(--c-action); font-weight: 600; }
 .erp-tab[aria-current="page"]::after { background: var(--c-action); }
 
-/* Итоги раздела: тихая строка над страницей. */
-.erp-stats {
-  display: flex;
-  align-items: center;
-  gap: 4px 24px;
-  padding: 10px 16px 0;
-  overflow-x: auto;
-}
-@media (min-width: 768px) {
-  .erp-stats { padding: 14px 28px 0; }
-}
-.header-stats { scrollbar-width: none; -ms-overflow-style: none; }
-.header-stats::-webkit-scrollbar { display: none; }
-.header-stats > * { flex: 0 0 auto; }
-
 /* Поиск в шапке: открывает палитру Ctrl+K. */
 .erp-search {
   display: inline-flex;

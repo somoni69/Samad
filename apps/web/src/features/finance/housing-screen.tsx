@@ -11,14 +11,13 @@ import {
   type HousingCharge,
   type HousingRequest,
 } from "@wedom/shared";
-import { ActionMenu, Badge, Button, DataTable, KpiGrid, Modal, NumberField, PageHeader, SelectField, Tabs, TextField, type DataColumn, type MenuItem } from "@wedom/ui";
+import { ActionMenu, Badge, Button, DataTable, Modal, NumberField, PageHeader, SelectField, Tabs, TextField, type DataColumn, type MenuItem } from "@wedom/ui";
 import { apiDelete, apiPatch, reasonOf } from "@/lib/api-client";
 import { refreshDomains } from "@/lib/api-sync";
 import { useDataMode } from "@/lib/data-mode";
 import { useJumpApply } from "@/lib/find-param";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
 import { useCan } from "@/lib/permissions";
-import { formatStatAmount, formatStatInt, usePublishHeaderStats } from "@/lib/header-stats";
 import { run } from "@/lib/action-feedback";
 import { escapeHtml, openPrint } from "@/features/print/open-print";
 import { parseAmount } from "./convert";
@@ -126,15 +125,6 @@ export function HousingScreen() {
 
   // The header answers "what does the house owe us in total", so it uses every period: the period picker
   // belongs to the accrual form and must not silently narrow the numbers shown next to the table footer.
-  usePublishHeaderStats(
-    [
-      { label: "Лицевых счетов", value: formatStatInt(rows.length) },
-      { label: "Начислено", value: formatStatAmount(summary.charged), tone: "info" },
-      { label: "Оплачено", value: formatStatAmount(summary.collected), tone: "success" },
-      { label: "Долг жильцов", value: formatStatAmount(summary.debt), tone: summary.debt > 0 ? "danger" : "default" },
-    ],
-    "housing",
-  );
   const paying = state.housingCharges.find((row) => row.id === payId);
   const payingDebt = paying ? sub2(paying.charged, paying.paid) : 0;
   const payAccounts = state.accounts.filter((account) => account.currency === "TJS");
@@ -630,13 +620,11 @@ export function HousingScreen() {
           ) : null
         }
       />
-      <KpiGrid
-        items={[
-          { label: "Начислено", value: formatMoney(summary.charged, "TJS") },
-          { label: "Собрано", value: formatMoney(summary.collected, "TJS") },
-          { label: "Потрачено", value: formatMoney(summary.spent, "TJS"), hint: houseTracked ? undefined : "статья «Обслуживание дома» не заведена" },
-        ]}
-      />
+      {/* «Начислено» и «Собрано» — в строке «Итого» таблицы; здесь только то, чего в таблице нет: расход на дом. */}
+      <p className="mb-3 text-[13px] text-secondary">
+        Потрачено на обслуживание дома:{" "}
+        {houseTracked ? <span className="num font-medium text-ink">{formatMoney(summary.spent, "TJS")}</span> : "статья «Обслуживание дома» не заведена"}
+      </p>
       <Tabs
         variant="segmented"
         label="Вид квартплаты"

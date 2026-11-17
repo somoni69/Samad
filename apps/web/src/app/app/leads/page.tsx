@@ -22,7 +22,6 @@ import { addLeadContactNote } from "@/lib/api-sync";
 import { useDataMode } from "@/lib/data-mode";
 import { useFindTerm } from "@/lib/find-param";
 import { useCan } from "@/lib/permissions";
-import { formatStatInt, usePublishHeaderStats } from "@/lib/header-stats";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
 import { useStickyList } from "@/lib/use-sticky-list";
 import { LEAD_STAGES, SOURCE_LABEL, SOURCE_TONE, STAGE_LABEL, STAGE_MARK } from "@/features/sales/labels";
@@ -68,22 +67,9 @@ export default function LeadsPage() {
     void run(actions.moveLead(lead.id, wanted.stage));
   }, [state.leads, actions]);
   const countOf = (value: LeadFilter) => state.leads.filter((lead) => matchLead(lead, value, state.today, mineId)).length;
-  const mineName = employeeById(state, mineId)?.fullName;
   const editingLead = editing ? state.leads.find((row) => row.id === editing.id) ?? editing : null;
 
-  const visibleNew = visible.filter((lead) => lead.stage === "new").length;
-  const visibleWaiting = visible.filter((lead) => lead.waiting).length;
-  const visibleActive = visible.filter((lead) => lead.stage !== "contract" && lead.stage !== "lost").length;
 
-  usePublishHeaderStats(
-    [
-      { label: "В выборке", value: formatStatInt(visible.length) },
-      { label: "Новых", value: formatStatInt(visibleNew) },
-      { label: "В работе", value: formatStatInt(visibleActive), tone: "info" },
-      { label: "Ждут ответа", value: formatStatInt(visibleWaiting), tone: visibleWaiting > 0 ? "warning" : "default" },
-    ],
-    "leads",
-  );
 
   // «Клиенты» здесь не нужны: это отдельный раздел, он уже стоит вкладкой над страницей.
   const tabs = [

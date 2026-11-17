@@ -6,7 +6,6 @@ import { Alert, Button, DataTable, Modal, NumberField, PageHeader, SelectField, 
 import { useCan } from "@/lib/permissions";
 import { useFindTerm } from "@/lib/find-param";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
-import { formatStatAmount, formatStatInt, usePublishHeaderStats } from "@/lib/header-stats";
 
 type Stock = DemoState["stocks"][number];
 
@@ -73,14 +72,6 @@ export default function WarehousePage() {
     };
   }, [query, rows, state]);
 
-  usePublishHeaderStats(
-    [
-      { label: "Позиций", value: formatStatInt(rows.length) },
-      { label: "Общая ст-ть, USD", value: formatStatAmount(totals.usd), tone: "success" },
-      { label: "Общая ст-ть, TJS", value: formatStatAmount(totals.tjs), tone: "info" },
-    ],
-    "warehouse",
-  );
 
   const columns = useMemo<DataColumn<StockRow>[]>(
     () => [

@@ -1,10 +1,9 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { debtRows, formatDate, formatMoney, sum2, type DebtRow } from "@wedom/shared";
+import { debtRows, formatDate, formatMoney, type DebtRow } from "@wedom/shared";
 import { Alert, Badge, Button, DataTable, Filters, Modal, NumberField, PageHeader, PeriodFilter, SelectField, Tabs, TextField, type DataColumn } from "@wedom/ui";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
-import { formatStatAmount, formatStatInt, usePublishHeaderStats } from "@/lib/header-stats";
 import { useCan } from "@/lib/permissions";
 import { downloadCsv } from "./csv";
 import { parseAmount } from "./convert";
@@ -39,19 +38,7 @@ export function DebtsScreen() {
     if (project !== "all" && row.projectName !== project) return false;
     return true;
   });
-  const overdue = rows.filter((row) => row.status === "overdue").length;
-  const remainingUsd = sum2(rows.filter((row) => row.currency === "USD").map((row) => row.remaining));
-  const remainingTjs = sum2(rows.filter((row) => row.currency === "TJS").map((row) => row.remaining));
 
-  usePublishHeaderStats(
-    [
-      { label: "Всего задолженностей", value: formatStatInt(rows.length) },
-      { label: "Просрочено", value: formatStatInt(overdue), tone: overdue > 0 ? "danger" : "default" },
-      { label: "USD", value: formatStatAmount(remainingUsd), tone: "success" },
-      { label: "TJS", value: formatStatAmount(remainingTjs), tone: "info" },
-    ],
-    "debts",
-  );
   const actions = useDemoActions();
   const canPay = useCan("income").create;
   const [payTarget, setPayTarget] = useState<DebtRow | null>(null);

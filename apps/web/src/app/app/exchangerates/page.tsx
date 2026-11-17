@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { currentRate, formatDateTime, formatRate, type ExchangeRate } from "@wedom/shared";
-import { Button, DataTable, Filters, KpiGrid, Modal, NumberField, PageHeader, PeriodFilter, Tabs, type DataColumn } from "@wedom/ui";
+import { Button, DataTable, Filters, Modal, NumberField, PageHeader, PeriodFilter, Tabs, type DataColumn } from "@wedom/ui";
 import { parseDecimal } from "@/features/directories/parse";
 import { apiDelete, apiPatch, reasonOf } from "@/lib/api-client";
 import { refreshDomains } from "@/lib/api-sync";
@@ -78,12 +78,6 @@ export default function ExchangeRatesPage() {
             </Button>
           ) : null
         }
-      />
-      <KpiGrid
-        items={[
-          { label: "Покупка USD→TJS", value: latest ? formatRate(latest.buyUsdToTjs) : "—" },
-          { label: "Продажа TJS→USD", value: latest ? formatRate(latest.sellTjsToUsd) : "—" },
-        ]}
       />
       <div className="page-controls">
       <Tabs

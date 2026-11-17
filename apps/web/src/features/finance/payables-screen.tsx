@@ -2,9 +2,8 @@
 
 import { useState } from "react";
 import { API_URL } from "@/lib/api-client";
-import { accountById, counterpartyById, currentRate, DEFAULT_USD_TO_TJS, formatDate, formatMoney, payableRows, round2, sum2 } from "@wedom/shared";
-import { Alert, ActionMenu, Button, DataTable, KpiGrid, Modal, NumberField, PageHeader, SelectField, TextField, type DataColumn } from "@wedom/ui";
-import { formatStatAmount, formatStatInt, usePublishHeaderStats } from "@/lib/header-stats";
+import { accountById, counterpartyById, formatDate, formatMoney, payableRows } from "@wedom/shared";
+import { Alert, ActionMenu, Button, DataTable, Modal, NumberField, PageHeader, SelectField, TextField, type DataColumn } from "@wedom/ui";
 import { useDataMode } from "@/lib/data-mode";
 import { useCan } from "@/lib/permissions";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
@@ -47,8 +46,6 @@ export function PayablesScreen() {
   const [actError, setActError] = useState("");
   const actMonth = month ?? state.today.slice(0, 7);
   const rows = payableRows(state).filter((row) => !month || row.date.startsWith(month)).slice().sort((a, b) => b.date.localeCompare(a.date) || a.supplier.localeCompare(b.supplier, "ru"));
-  const rate = currentRate(state)?.buyUsdToTjs ?? 10.85;
-  const toTjs = (amount: number, currency: "USD" | "TJS") => (currency === "TJS" ? amount : round2(amount * rate));
   const actions = useDemoActions();
   const canPay = useCan("cashbox").create;
   const live = useDataMode() === "live";
@@ -111,26 +108,6 @@ export function PayablesScreen() {
     }
     setPayTarget(null);
   }
-
-  usePublishHeaderStats(
-    [
-      { label: "Кол-во", value: formatStatInt(rows.length) },
-      { label: "Начислено", value: formatStatAmount(sum2(rows.map((row) => toTjs(row.amount, row.currency)))), tone: "info" },
-      { label: "Оплачено", value: formatStatAmount(sum2(rows.map((row) => toTjs(row.paid, row.currency)))), tone: "success" },
-      {
-        label: "Мы должны",
-        value: formatStatAmount(sum2(rows.map((row) => toTjs(row.remaining, row.currency)))),
-        tone: sum2(rows.map((row) => toTjs(row.remaining, row.currency))) > 0 ? "danger" : "default",
-      },
-    ],
-    "payables",
-  );
-  const kpi = (["USD", "TJS"] as const)
-    .filter((currency) => rows.some((row) => row.currency === currency))
-    .map((currency) => ({
-      label: `К оплате, ${currency}`,
-      value: formatMoney(sum2(rows.filter((row) => row.currency === currency).map((row) => row.remaining)), currency),
-    }));
 
   const columns: DataColumn<Payable>[] = [
     { id: "supplier", header: "Поставщик", pin: true, card: "title", sortValue: (row) => row.supplier, cell: (row) => row.supplier || "—" },
@@ -254,9 +231,6 @@ export function PayablesScreen() {
         </Button>
       </div>
       {actError ? <p className="mb-2 text-[12px] text-bad-ink" role="alert">{actError}</p> : null}
-      {rows.length > 0 ? (
-        <KpiGrid items={kpi} />
-      ) : null}
       {noInvoices ? (
         <p className="mb-2 text-[12px] text-secondary" role="status">
           Долг считается по накладным склада, а раздел «Склад» вам не открыт. Начислений здесь не будет —

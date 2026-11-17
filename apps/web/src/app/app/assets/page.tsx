@@ -12,7 +12,6 @@ import { refreshDomains } from "@/lib/api-sync";
 import { useDataMode } from "@/lib/data-mode";
 import { useCan } from "@/lib/permissions";
 import { useFindTerm } from "@/lib/find-param";
-import { formatStatAmount, formatStatInt, usePublishHeaderStats } from "@/lib/header-stats";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
 
 interface AssetLine extends Asset {
@@ -62,16 +61,7 @@ export default function AssetsPage() {
     .map((asset) => ({ ...asset, residual: sub2(asset.bookValueTjs, asset.depreciationTjs) }))
     .sort((a, b) => a.inventoryNo.localeCompare(b.inventoryNo, "ru", { numeric: true }));
 
-  const residualTotal = sum2(rows.map((row) => row.residual));
 
-  usePublishHeaderStats(
-    [
-      { label: "Позиций", value: formatStatInt(rows.length) },
-      { label: "Баланс", value: formatStatAmount(sum2(rows.map((row) => row.bookValueTjs))), tone: "info" },
-      { label: "Остаток", value: formatStatAmount(residualTotal), tone: "success" },
-    ],
-    "assets",
-  );
 
   const bookPreview = draft.bookValueTjs.trim() ? parseDecimal(draft.bookValueTjs) : null;
   const wearPreview = draft.depreciationTjs.trim() ? parseDecimal(draft.depreciationTjs) : null;

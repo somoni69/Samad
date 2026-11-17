@@ -6,7 +6,6 @@ import {
   formatMoney,
   formatQty,
   projectById,
-  sum2,
   type DemoState,
   type RequisitionStatus,
   type RequisitionType,
@@ -14,7 +13,6 @@ import {
 import { Alert, ActionMenu, Badge, Button, DataTable, Modal, NumberField, PageHeader, Panel, SelectField, Tabs, TextField, type BadgeTone, type DataColumn, type MenuItem } from "@wedom/ui";
 import { escapeHtml, openPrint } from "@/features/print/open-print";
 import { run } from "@/lib/action-feedback";
-import { formatStatAmount, formatStatInt, usePublishHeaderStats } from "@/lib/header-stats";
 import { useCan } from "@/lib/permissions";
 import { useFindTerm } from "@/lib/find-param";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
@@ -67,18 +65,7 @@ export default function RequisitionsPage() {
   const [quantity, setQuantity] = useState("");
 
   const selected = state.requisitions.find((row) => row.id === selectedId) ?? state.requisitions[0] ?? null;
-  const visibleRequisitions = tab === "all" ? state.requisitions : state.requisitions.filter((row) => row.status === tab);
-  // A cancelled request never left the shelf, so its priced amount stays out of the register totals.
-  const activeRequisitions = visibleRequisitions.filter((row) => row.status !== "cancelled");
 
-  usePublishHeaderStats(
-    [
-      { label: "Кол-во", value: formatStatInt(visibleRequisitions.length) },
-      { label: "USD", value: formatStatAmount(sum2(activeRequisitions.map((row) => row.amountUsd))), tone: "success" },
-      { label: "TJS", value: formatStatAmount(sum2(activeRequisitions.map((row) => row.amountTjs))), tone: "info" },
-    ],
-    "requisitions",
-  );
 
   function printRequisition(row: (typeof state.requisitions)[number]) {
     const fromName = projectById(state, row.fromProjectId)?.name ?? "—";

@@ -20,7 +20,6 @@ import {
 import { Alert, ActionMenu, Badge, Button, DataTable, Filters, Modal, NumberField, PageHeader, PeriodFilter, SelectField, Tabs, TextField, type DataColumn } from "@wedom/ui";
 import { useCan } from "@/lib/permissions";
 import { useFindTerm } from "@/lib/find-param";
-import { formatStatAmount, formatStatInt, usePublishHeaderStats } from "@/lib/header-stats";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
 import { Money } from "@/features/finance/display";
 import { parseAmount } from "@/features/finance/convert";
@@ -160,19 +159,7 @@ export default function IncomePage() {
   }, [journal, search, status, paymentType, range]);
 
   const liquidated = journal.filter((row) => row.status === "liquidated").length;
-  // A liquidated payment moved no money, so it is never added to the register's totals, whatever tab is open.
-  const filteredPosted = rows.filter((row) => row.status === "posted");
-  const filteredUsd = sum2(filteredPosted.map((row) => row.amountUsd));
-  const filteredTjs = sum2(filteredPosted.map((row) => row.amountTjs));
 
-  usePublishHeaderStats(
-    [
-      { label: "Кол-во", value: formatStatInt(rows.length) },
-      { label: "USD", value: formatStatAmount(filteredUsd), tone: "success" },
-      { label: "TJS", value: formatStatAmount(filteredTjs), tone: "info" },
-    ],
-    "income",
-  );
 
   const columns: DataColumn<IncomeRow>[] = [
     { id: "n", header: "N", hideByDefault: true, numeric: true, width: "56px", sortValue: (row) => row.n, cell: (row) => row.n },

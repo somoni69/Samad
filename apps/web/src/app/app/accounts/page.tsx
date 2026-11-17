@@ -1,14 +1,15 @@
 "use client";
 
 import { useMemo, useState, type FormEvent } from "react";
-import { employeeById, formatMoney, sum2, type Account, type AccountType, type Currency } from "@wedom/shared";
-import { Button, DataTable, KpiGrid, Modal, PageHeader, SelectField, TextField, type DataColumn } from "@wedom/ui";
+import { employeeById, formatMoney, type Account, type AccountType, type Currency } from "@wedom/shared";
+import { Button, DataTable, Modal, PageHeader, SelectField, TextField, type DataColumn } from "@wedom/ui";
 import { apiDelete, apiPatch, reasonOf } from "@/lib/api-client";
 import { refreshDomains } from "@/lib/api-sync";
 import { useDataMode } from "@/lib/data-mode";
 import { useCan } from "@/lib/permissions";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
 import { Money } from "@/features/finance/display";
+import { formatCurrencyTotals } from "@/features/finance/labels";
 
 const TYPE_LABEL: Record<AccountType, string> = {
   cash: "Касса",
@@ -53,6 +54,8 @@ export default function AccountsPage() {
         numeric: true,
         sortValue: (row) => row.balance,
         cell: (row) => <Money value={row.balance} currency={row.currency} />,
+        // The total of all accounts lives here, one sum per currency, instead of tiles above the table.
+        footer: (rows) => formatCurrencyTotals(rows.map((row) => ({ currency: row.currency, amount: row.balance }))),
       },
       {
         id: "cashiers",
@@ -66,9 +69,6 @@ export default function AccountsPage() {
     [state],
   );
 
-  const usd = sum2(state.accounts.filter((row) => row.currency === "USD").map((row) => row.balance));
-  const tjs = sum2(state.accounts.filter((row) => row.currency === "TJS").map((row) => row.balance));
-
   return (
     <>
       <PageHeader
@@ -80,12 +80,6 @@ export default function AccountsPage() {
             </Button>
           ) : null
         }
-      />
-      <KpiGrid
-        items={[
-          { label: "Остаток USD", value: formatMoney(usd, "USD") },
-          { label: "Остаток TJS", value: formatMoney(tjs, "TJS") },
-        ]}
       />
       <DataTable
         compactTools
