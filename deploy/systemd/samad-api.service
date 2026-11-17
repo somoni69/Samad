@@ -1,0 +1,22 @@
+[Unit]
+Description=Samad API (NestJS, port 4000)
+After=network.target postgresql.service
+Wants=postgresql.service
+
+[Service]
+Type=simple
+User=samad
+Group=samad
+WorkingDirectory=/opt/samad
+# .env is read by node itself, the same way as on a developer's machine.
+ExecStart=/usr/bin/node --env-file=/opt/samad/.env apps/api/dist/main.js
+Restart=always
+RestartSec=3
+# The process needs to write only uploaded files and backups.
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target

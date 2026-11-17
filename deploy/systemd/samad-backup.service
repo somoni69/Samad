@@ -1,0 +1,11 @@
+[Unit]
+Description=Samad backup: database and uploaded files
+After=postgresql.service
+
+[Service]
+Type=oneshot
+User=samad
+Group=samad
+WorkingDirectory=/opt/samad
+ExecStart=/usr/bin/node --env-file=/opt/samad/.env scripts/backup.mjs
+# A failed run shows in `systemctl --failed` and in `journalctl -u samad-backup`.

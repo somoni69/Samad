@@ -1,0 +1,11 @@
+[Unit]
+Description=Samad backup every night
+
+[Timer]
+# 03:00 by the server clock (set the server to Asia/Dushanbe: timedatectl set-timezone Asia/Dushanbe).
+OnCalendar=*-*-* 03:00:00
+# A server that was off at 03:00 makes the missed backup right after it starts.
+Persistent=true
+
+[Install]
+WantedBy=timers.target
