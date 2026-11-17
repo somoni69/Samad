@@ -181,6 +181,31 @@ expect("no end date: open", (await shop.call("GET", "/leads")).status, 200);
 const journal = JSON.stringify((await shop.call("GET", "/audit-log")).json);
 expect("journal has licence changes", journal.includes("update_licence"), true);
 
+// 6a. Failures: a screen reports its crash, the same crash is counted, only the admin reads the list.
+const crash = { message: `TypeError: QA ${stamp} cannot read properties of undefined`, stack: "TypeError: x\n    at CashboxScreen (chunk-abc.js:1:1)", url: "https://example.test/crm/cashbox?q=secret#frag" };
+const reported = await shop.call("POST", "/errors/client", crash);
+expect("screen reports a crash", reported.status, 202);
+expect("crash gets a reference", typeof reported.json.reference === "string" && reported.json.reference.startsWith("err-"), true);
+expect("same crash again: same reference", (await shop.call("POST", "/errors/client", crash)).json.reference, reported.json.reference);
+expect("anonymous screen can report too", (await client()("POST", "/errors/client", { message: `Error: QA ${stamp} anonymous` })).status, 202);
+expect("report without a message", (await shop.call("POST", "/errors/client", { stack: "x" })).status, 400);
+expect("oversized report", (await shop.call("POST", "/errors/client", { message: "x".repeat(2001) })).status, 400);
+expect("customer cannot read failures", (await shop.call("GET", "/admin/errors")).status, 401);
+const seen = (await admin.call("GET", "/admin/errors")).json;
+const mine = seen.rows.find((row) => row.id === reported.json.reference);
+expect("admin sees the crash once, counted twice", `${mine?.source} x${mine?.count}`, "web x2");
+expect("crash carries company and user from the session", `${mine?.tenant} ${mine?.userEmail}`, `QA-SEC-SHOP-${stamp} ${shop.email}`);
+expect("crash path has no query string", mine?.path, "/crm/cashbox");
+expect("anonymous crash has no user", seen.rows.find((row) => row.message.includes(`QA ${stamp} anonymous`))?.userEmail, null);
+expect("customer cannot close failures", (await shop.call("POST", `/admin/errors/${reported.json.reference}/resolve`, {})).status, 401);
+expect("admin closes the crash", (await admin.call("POST", `/admin/errors/${reported.json.reference}/resolve`, {})).json.resolved, 1);
+expect("closed crash leaves the list", (await admin.call("GET", "/admin/errors")).json.rows.some((row) => row.id === reported.json.reference), false);
+expect("closing it twice", (await admin.call("POST", `/admin/errors/${reported.json.reference}/resolve`, {})).status, 404);
+expect("the crash happening again reopens the row", (await shop.call("POST", "/errors/client", crash)).json.reference, reported.json.reference);
+expect("reopened with the counter kept", (await admin.call("GET", "/admin/errors")).json.rows.find((row) => row.id === reported.json.reference)?.count, 3);
+expect("admin closes all", (await admin.call("POST", "/admin/errors/resolve-all", {})).json.resolved >= 2, true);
+expect("no open failures left", (await admin.call("GET", "/admin/errors")).json.open, 0);
+
 // 7. Several administrators: only the owner manages them; a second one changes licences but not accounts.
 const mateEmail = `qa-sec-admin-${stamp}@example.test`;
 expect("customer GET /admin/admins", (await shop.call("GET", "/admin/admins")).status, 401);

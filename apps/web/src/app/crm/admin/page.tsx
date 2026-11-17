@@ -21,6 +21,7 @@ import { Wordmark } from "@/components/brand/wordmark";
 import { ApiError, apiGet, apiPatch, apiPost, reasonOf } from "@/lib/api-client";
 import { parseDecimal } from "@/features/directories/parse";
 import { AdminsModal, MyAccessModal, type AdminMe } from "./accounts";
+import { ErrorsModal, type AdminErrors } from "./errors";
 
 interface TenantRow {
   id: string;
@@ -75,11 +76,15 @@ export default function AdminPage() {
   const [editing, setEditing] = useState<TenantRow | null>(null);
   const [note, setNote] = useState("");
   const [me, setMe] = useState<AdminMe | null>(null);
-  const [panel, setPanel] = useState<"admins" | "access" | null>(null);
+  const [panel, setPanel] = useState<"admins" | "access" | "errors" | null>(null);
+  const [openErrors, setOpenErrors] = useState(0);
 
   useEffect(() => {
     apiGet<AdminMe>("/admin/auth/me")
       .then(setMe)
+      .catch(() => undefined);
+    apiGet<AdminErrors>("/admin/errors")
+      .then((errors) => setOpenErrors(errors.open))
       .catch(() => undefined);
   }, []);
 
@@ -208,6 +213,11 @@ export default function AdminPage() {
           <span className="text-[13px] font-medium text-secondary">Админ-панель</span>
         </div>
         <div className="flex items-center gap-2">
+          {me ? (
+            <Button className="h-9 px-3 text-[13px]" onClick={() => setPanel("errors")}>
+              Ошибки{openErrors > 0 ? <span className="num ml-1 text-bad-ink">{openErrors}</span> : null}
+            </Button>
+          ) : null}
           {me?.owner ? (
             <Button className="h-9 px-3 text-[13px]" onClick={() => setPanel("admins")}>
               Администраторы
@@ -260,6 +270,7 @@ export default function AdminPage() {
           </>
         ) : null}
       </main>
+      {panel === "errors" ? <ErrorsModal onClose={() => setPanel(null)} onCount={setOpenErrors} /> : null}
       {panel === "admins" ? <AdminsModal onClose={() => setPanel(null)} /> : null}
       {panel === "access" && me ? <MyAccessModal me={me} onClose={() => setPanel(null)} onSignedOut={() => router.replace("/crm/admin/login")} /> : null}
       {editing ? (

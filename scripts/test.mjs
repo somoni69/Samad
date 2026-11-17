@@ -51,6 +51,37 @@ if (!unitOnly) await integration();
 console.log(`\n${summary.join("\n")}\n\n${failed ? "ЕСТЬ ОШИБКИ" : "Все проверки прошли"}`);
 process.exit(failed ? 1 : 0);
 
+/**
+ * A real failure, possible only because the database is disposable: a table is dropped under the running API.
+ * The request must get a plain sentence with a reference, never the database's own message, and the failure must be
+ * stored once however many times it repeats.
+ */
+async function serverFailure(scratchUrl) {
+  const email = `qa-sec-fail-${Date.now().toString(36)}@example.test`;
+  const headers = { "content-type": "application/json", origin: "http://localhost:3100" };
+  const post = (path, body, cookie) => fetch(`${API}${path}`, { method: "POST", headers: { ...headers, ...(cookie ? { cookie } : {}) }, body: JSON.stringify(body) });
+  const start = await (await post("/auth/register/start", { name: "QA Fail", company: "QA-SEC-FAIL", email, password: "Qa-fail-password-1" })).json();
+  const verify = await post("/auth/register/verify", { email, code: start.devCode });
+  const cookie = (verify.headers.getSetCookie?.() ?? []).map((line) => line.split(";")[0]).find((pair) => pair.includes("session="));
+  sql(scratchUrl, 'DROP TABLE "LeadNote", "Lead" CASCADE');
+  const answers = [];
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const response = await fetch(`${API}/leads`, { headers: { cookie } });
+    answers.push({ status: response.status, body: await response.json().catch(() => null) });
+  }
+  const text = JSON.stringify(answers);
+  const leaked = /prisma|relation|does not exist|Lead"|at\s+\w+.*\.js/i.test(text);
+  const rows = sql(scratchUrl, `SELECT source || '|' || count || '|' || path || '|' || coalesce("userEmail", '') || '|' || id FROM "ErrorReport" WHERE source = 'api'`).split(/\r?\n/).filter(Boolean);
+  const [source, count, path, user, id] = (rows[0] ?? "").split("|");
+  step("сбой сервера: клиент получает 500 с понятным текстом", answers.every((answer) => answer.status === 500 && typeof answer.body?.message === "string" && answer.body.message.startsWith("Ошибка на сервере")), "");
+  step("сбой сервера: текст базы наружу не уходит", !leaked, leaked ? text.slice(0, 300) : "");
+  const stored = rows.length === 1 && source === "api" && count === "3" && path === "GET /api/leads" && user === email;
+  step("сбой сервера: записан один раз со счётчиком", stored, stored ? "" : rows.join(" ; ").slice(0, 300));
+  step("сбой сервера: номер в ответе совпадает с записью", answers[0].body?.reference === id, answers[0].body?.reference === id ? "" : `${answers[0].body?.reference} / ${id}`);
+  const other = await fetch(`${API}/projects`, { headers: { cookie } });
+  step("после сбоя API продолжает отвечать", other.status === 200, other.status === 200 ? "" : String(other.status));
+}
+
 async function integration() {
   if (process.env.NODE_ENV === "production") {
     step("проверки API", false, "NODE_ENV=production: на боевом сервере тесты не запускаются");
@@ -113,6 +144,8 @@ async function integration() {
 
     const errors = apiLog.split("\n").filter((line) => /\bERROR\b/.test(line));
     step("в журнале API нет ошибок сервера", errors.length === 0, errors.slice(0, 3).join(" | ").slice(0, 400));
+
+    await serverFailure(scratchUrl);
   } catch (error) {
     step("проверки API", false, error instanceof Error ? error.message : String(error));
   } finally {

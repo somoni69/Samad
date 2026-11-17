@@ -148,6 +148,29 @@ model PlatformAdmin {
   lastLoginAt    DateTime?
 }
 
+/// A failure of the API (an unexpected 500) or of a screen in the browser, for Samad's own staff to read in the
+/// admin panel. The same failure repeats as one row with a counter, not as thousands of rows.
+model ErrorReport {
+  id          String    @id
+  /// "api" or "web"
+  source      String
+  /// Hash of source, message and the top stack frame: what makes two failures "the same".
+  fingerprint String    @unique
+  message     String
+  stack       String    @default("")
+  /// Route of the API or path of the page, without the query string.
+  path        String    @default("")
+  tenantId    String?
+  userEmail   String?
+  userAgent   String    @default("")
+  count       Int       @default(1)
+  firstSeenAt DateTime  @default(now())
+  lastSeenAt  DateTime  @default(now())
+  resolvedAt  DateTime?
+
+  @@index([lastSeenAt])
+}
+
 model AuthAttempt {
   key     String   @id
   count   Int      @default(0)

@@ -32,10 +32,12 @@ import { WarehouseModule } from "./warehouse/warehouse.module";
 import { TenantsModule } from "./tenants/tenants.module";
 import { SearchModule } from "./search/search.module";
 import { AdminModule } from "./admin/admin.module";
+import { ErrorsModule } from "./errors/errors.module";
 
 @Module({
   imports: [
     PrismaModule,
+    ErrorsModule,
     AuthModule,
     ProjectsModule,
     ContractsModule,

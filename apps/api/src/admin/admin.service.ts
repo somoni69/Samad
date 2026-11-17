@@ -34,8 +34,55 @@ export interface AdminTenantRow {
 const packageTitles = (ids: string[]) =>
   ids.length ? PACKAGES.filter((item) => ids.includes(item.id)).map((item) => item.title).join(", ") : "только база";
 
+export interface AdminErrorRow {
+  id: string;
+  source: string;
+  message: string;
+  stack: string;
+  path: string;
+  tenant: string | null;
+  userEmail: string | null;
+  userAgent: string;
+  count: number;
+  firstSeenAt: string;
+  lastSeenAt: string;
+}
+
 @Injectable()
 export class AdminService {
+  /** Open failures of the API and of the screens, the most recent first. */
+  async errors(): Promise<{ open: number; rows: AdminErrorRow[] }> {
+    const [open, rows] = await Promise.all([
+      prisma.errorReport.count({ where: { resolvedAt: null } }),
+      prisma.errorReport.findMany({ where: { resolvedAt: null }, orderBy: { lastSeenAt: "desc" }, take: 200 }),
+    ]);
+    const tenantIds = [...new Set(rows.map((row) => row.tenantId).filter((id): id is string => Boolean(id)))];
+    const tenants = tenantIds.length ? await prisma.tenant.findMany({ where: { id: { in: tenantIds } }, select: { id: true, name: true } }) : [];
+    return {
+      open,
+      rows: rows.map((row) => ({
+        id: row.id,
+        source: row.source,
+        message: row.message,
+        stack: row.stack,
+        path: row.path,
+        tenant: tenants.find((tenant) => tenant.id === row.tenantId)?.name ?? null,
+        userEmail: row.userEmail,
+        userAgent: row.userAgent,
+        count: row.count,
+        firstSeenAt: row.firstSeenAt.toISOString(),
+        lastSeenAt: row.lastSeenAt.toISOString(),
+      })),
+    };
+  }
+
+  /** Marks one failure, or every open one, as dealt with. The same failure happening again reopens its row. */
+  async resolveErrors(id: string | null): Promise<{ resolved: number }> {
+    const result = await prisma.errorReport.updateMany({ where: { resolvedAt: null, ...(id ? { id } : {}) }, data: { resolvedAt: new Date() } });
+    if (id && result.count === 0) throw new NotFoundException("Ошибка не найдена или уже закрыта");
+    return { resolved: result.count };
+  }
+
   async list(): Promise<AdminTenantRow[]> {
     const tenants = await prisma.tenant.findMany({ orderBy: { name: "asc" } });
     const ids = tenants.map((row) => row.id);

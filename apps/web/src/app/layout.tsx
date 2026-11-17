@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Golos_Text, Martian_Mono, Unbounded } from "next/font/google";
+import { ErrorListener } from "@/components/shell/error-listener";
 import { THEME_SCRIPT } from "@/lib/theme-script";
 import "./globals.css";
 
@@ -40,6 +41,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       </head>
       <body className="antialiased">
         {children}
+        <ErrorListener />
         <script
           dangerouslySetInnerHTML={{
             // Static hosts serve exact paths, so a deep link such as /pricing only resolves

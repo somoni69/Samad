@@ -136,6 +136,26 @@ export class AdminController {
     return this.accounts.update(id, body, request.admin!);
   }
 
+  @Get("errors")
+  @UseGuards(PlatformAdminGuard)
+  errors() {
+    return this.admin.errors();
+  }
+
+  @Post("errors/resolve-all")
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(PlatformAdminGuard)
+  resolveAllErrors() {
+    return this.admin.resolveErrors(null);
+  }
+
+  @Post("errors/:id/resolve")
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(PlatformAdminGuard)
+  resolveError(@Param("id") id: string) {
+    return this.admin.resolveErrors(id);
+  }
+
   @Get("tenants")
   @UseGuards(PlatformAdminGuard)
   list() {
