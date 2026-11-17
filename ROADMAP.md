@@ -159,10 +159,8 @@ Postgres, API и web сами не стартуют после перезагр�
 Перед разрушительными шагами (сид стирает базу) — `pnpm backup`: дамп базы и загруженные файлы (`apps/api/storage`) в
 `backups/` (см. «Резервные копии и развёртывание»).
 
-`pnpm` стоит в `%APPDATA%
-pm`, но не в PATH инструмента Bash: из PowerShell — `$env:PATH = "$env:APPDATA
-pm;$env:PATH"`. Рабочие
-обходы без установки: web — `node apps/web/node_modules/next/dist/bin/next dev apps/web --port 3000`; типы —
+`pnpm` стоит в `%APPDATA%\npm`, но не в PATH инструмента Bash: из PowerShell — `$env:PATH = "$env:APPDATA\npm;$env:PATH"`.
+Рабочие обходы без установки: web — `node apps/web/node_modules/next/dist/bin/next dev apps/web --port 3000`; типы —
 `node apps/web/node_modules/typescript/bin/tsc --noEmit -p apps/web/tsconfig.json` (и `tsc --noEmit` в
 `packages/ui`). Файл `apps/web/tsconfig.json` Next переписывает при запуске (формат и `include` под каталог `.next-qa`): в коммиты
 его случайно не брать.
