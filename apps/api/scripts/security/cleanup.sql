@@ -8,6 +8,8 @@ CREATE TEMP TABLE u ON COMMIT DROP AS SELECT id FROM "Unit" WHERE "blockId" IN (
 DELETE FROM "NotificationRead" WHERE "userId" IN (SELECT id FROM "User" WHERE "tenantId" IN (SELECT id FROM t));
 DELETE FROM "Notification" WHERE "tenantId" IN (SELECT id FROM t);
 DELETE FROM "StaffSession" WHERE "userId" IN (SELECT id FROM "User" WHERE "tenantId" IN (SELECT id FROM t));
+DELETE FROM "PlatformAdmin" WHERE email LIKE 'qa-sec-%@example.test' OR email = 'qa-admin@example.test';
+DELETE FROM "AuthAttempt" WHERE key LIKE 'admin:account:qa-%@example.test';
 DELETE FROM "LoginCode" WHERE email LIKE 'qa-sec-%@example.test';
 DELETE FROM "PendingRegistration" WHERE email LIKE 'qa-sec-%@example.test';
 DELETE FROM "AuthAttempt" WHERE key LIKE '%qa-sec-%@example.test' OR key = 'portal:phone:992901112233';

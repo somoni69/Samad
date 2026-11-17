@@ -20,6 +20,7 @@ import {
 import { Wordmark } from "@/components/brand/wordmark";
 import { ApiError, apiGet, apiPatch, apiPost, reasonOf } from "@/lib/api-client";
 import { parseDecimal } from "@/features/directories/parse";
+import { AdminsModal, MyAccessModal, type AdminMe } from "./accounts";
 
 interface TenantRow {
   id: string;
@@ -64,7 +65,8 @@ function seatsText(row: TenantRow): string {
 
 /**
  * Admin panel of Samad: every customer company with its packages, seats, status and prices.
- * It has its own entrance (/crm/admin/login, ADMIN_EMAIL on the API): a customer's CRM session does not open it.
+ * It has its own entrance (/crm/admin/login: password and an authenticator code): a customer's CRM session does not open it.
+ * The owner (ADMIN_EMAIL on the API) also manages Samad's other administrators here.
  */
 export default function AdminPage() {
   const router = useRouter();
@@ -72,6 +74,14 @@ export default function AdminPage() {
   const [query, setQuery] = useState("");
   const [editing, setEditing] = useState<TenantRow | null>(null);
   const [note, setNote] = useState("");
+  const [me, setMe] = useState<AdminMe | null>(null);
+  const [panel, setPanel] = useState<"admins" | "access" | null>(null);
+
+  useEffect(() => {
+    apiGet<AdminMe>("/admin/auth/me")
+      .then(setMe)
+      .catch(() => undefined);
+  }, []);
 
   const fetchRows = useCallback(async () => {
     try {
@@ -197,14 +207,26 @@ export default function AdminPage() {
           <Wordmark size={22} />
           <span className="text-[13px] font-medium text-secondary">Админ-панель</span>
         </div>
-        <Button
-          className="h-9 px-3 text-[13px]"
-          onClick={() => {
-            void apiPost("/admin/auth/logout", {}).finally(() => router.replace("/crm/admin/login"));
-          }}
-        >
-          Выйти
-        </Button>
+        <div className="flex items-center gap-2">
+          {me?.owner ? (
+            <Button className="h-9 px-3 text-[13px]" onClick={() => setPanel("admins")}>
+              Администраторы
+            </Button>
+          ) : null}
+          {me ? (
+            <Button className="h-9 px-3 text-[13px]" onClick={() => setPanel("access")} title={me.email}>
+              Мой вход
+            </Button>
+          ) : null}
+          <Button
+            className="h-9 px-3 text-[13px]"
+            onClick={() => {
+              void apiPost("/admin/auth/logout", {}).finally(() => router.replace("/crm/admin/login"));
+            }}
+          >
+            Выйти
+          </Button>
+        </div>
       </header>
       <main id="workspace" className="mx-auto w-full max-w-[1400px] px-4 py-6 md:px-8">
         <PageHeader title="Компании и лицензии" />
@@ -238,6 +260,8 @@ export default function AdminPage() {
           </>
         ) : null}
       </main>
+      {panel === "admins" ? <AdminsModal onClose={() => setPanel(null)} /> : null}
+      {panel === "access" && me ? <MyAccessModal me={me} onClose={() => setPanel(null)} onSignedOut={() => router.replace("/crm/admin/login")} /> : null}
       {editing ? (
         <LicenceModal
           row={editing}

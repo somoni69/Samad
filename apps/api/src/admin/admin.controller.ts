@@ -1,12 +1,11 @@
-import { Body, Controller, ForbiddenException, Get, HttpCode, HttpException, HttpStatus, Ip, Param, Patch, Post, Req, Res, UnauthorizedException, UseGuards } from "@nestjs/common";
-import { IsNotEmpty, IsString } from "class-validator";
+import { Body, Controller, Get, HttpCode, HttpStatus, Ip, Param, Patch, Post, Req, Res, UseGuards } from "@nestjs/common";
+import { IsBoolean, IsEmail, IsNotEmpty, IsOptional, IsString, Matches, MaxLength, MinLength } from "class-validator";
 import type { Response } from "express";
 import { Public } from "../auth/public.decorator";
-import { clearAttempts, recordFailure, tooMany } from "../common/auth-throttle";
-import { verifyPassword } from "../common/password";
-import { adminAccount, clearAdminCookie, issueAdminToken, setAdminCookie } from "./admin-auth";
+import { AdminAccountsService, MIN_ADMIN_PASSWORD } from "./admin-accounts.service";
+import { clearAdminCookie, setAdminCookie } from "./admin-auth";
 import { UpdateLicenceDto } from "./admin.dto";
-import { PlatformAdminGuard, type AdminRequest } from "./admin.guard";
+import { PlatformAdminGuard, PlatformOwnerGuard, type AdminRequest } from "./admin.guard";
 import { AdminService } from "./admin.service";
 
 class AdminLoginDto {
@@ -17,45 +16,76 @@ class AdminLoginDto {
   @IsString()
   @IsNotEmpty()
   password!: string;
+
+  /** Six digits from the authenticator app; absent on the first step. */
+  @IsOptional()
+  @Matches(/^\s*\d{3}\s?\d{3}\s*$/, { message: "Код — шесть цифр из приложения" })
+  code?: string;
 }
 
-const WINDOW_MS = 15 * 60 * 1000;
-/** Wrong admin passwords per address and in total per window. The admin is one person: the limits are tight. */
-const IP_LIMIT = 5;
-const ACCOUNT_LIMIT = 20;
-const WRONG = "Неверная почта или пароль";
+class CreateAdminDto {
+  @IsEmail({}, { message: "Укажите почту" })
+  @MaxLength(200)
+  email!: string;
+
+  @IsString()
+  @MaxLength(120)
+  name!: string;
+}
+
+class UpdateAdminDto {
+  @IsOptional()
+  @IsBoolean()
+  active?: boolean;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  name?: string;
+
+  @IsOptional()
+  @IsBoolean()
+  resetPassword?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  resetTwoFactor?: boolean;
+}
+
+class ChangePasswordDto {
+  @IsString()
+  @IsNotEmpty()
+  current!: string;
+
+  @IsString()
+  @MinLength(MIN_ADMIN_PASSWORD, { message: `Пароль администратора — не короче ${MIN_ADMIN_PASSWORD} символов` })
+  @MaxLength(200)
+  next!: string;
+}
 
 /**
- * Samad's admin panel: every customer company, its packages, seats, status and prices.
+ * Samad's admin panel: every customer company, its packages, seats, status and prices, and Samad's own administrators.
  * @Public: the staff session guard does not apply here; the admin cookie is checked by PlatformAdminGuard.
  */
 @Public()
 @Controller("admin")
 export class AdminController {
-  constructor(private readonly admin: AdminService) {}
+  constructor(
+    private readonly admin: AdminService,
+    private readonly accounts: AdminAccountsService,
+  ) {}
 
+  /**
+   * Two steps on one route. Password alone answers `{ step: "code" }` (or `"setup"` with the secret on the first
+   * sign-in) and sets no cookie; password with the code answers `{ step: "done" }` and opens the session.
+   */
   @Post("auth/login")
   @HttpCode(HttpStatus.OK)
   async login(@Body() body: AdminLoginDto, @Ip() ip: string, @Res({ passthrough: true }) response: Response) {
-    const account = adminAccount();
-    if (!account) throw new ForbiddenException("Вход администратора не настроен на этом сервере");
-    const ipKey = `admin:ip:${ip}`;
-    const accountKey = "admin:account";
-    if ((await tooMany(ipKey, IP_LIMIT)) || (await tooMany(accountKey, ACCOUNT_LIMIT))) {
-      throw new HttpException("Слишком много попыток. Повторите через 15 минут.", HttpStatus.TOO_MANY_REQUESTS);
-    }
-    const email = body.email.trim().toLowerCase();
-    // The hash is checked even for a wrong address, so the answer takes the same time either way.
-    const passwordOk = verifyPassword(body.password, account.passwordHash);
-    if (email !== account.email || !passwordOk) {
-      await recordFailure(ipKey, WINDOW_MS);
-      await recordFailure(accountKey, WINDOW_MS);
-      throw new UnauthorizedException(WRONG);
-    }
-    await clearAttempts(ipKey);
-    await clearAttempts(accountKey);
-    setAdminCookie(response, issueAdminToken(account));
-    return { ok: true, email: account.email };
+    const result = await this.accounts.login(body.email, body.password, body.code, ip);
+    if (result.step !== "done") return result;
+    setAdminCookie(response, result.token);
+    return { step: "done", ok: true, email: result.email };
   }
 
   @Post("auth/logout")
@@ -68,7 +98,42 @@ export class AdminController {
   @Get("auth/me")
   @UseGuards(PlatformAdminGuard)
   me(@Req() request: AdminRequest) {
-    return { email: request.adminEmail };
+    return { email: request.admin!.email, name: request.admin!.name, owner: request.admin!.owner };
+  }
+
+  @Post("auth/password")
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(PlatformAdminGuard)
+  async changePassword(@Body() body: ChangePasswordDto, @Req() request: AdminRequest, @Res({ passthrough: true }) response: Response) {
+    setAdminCookie(response, await this.accounts.changeOwnPassword(request.admin!, body.current, body.next));
+    return { ok: true };
+  }
+
+  @Post("auth/two-factor/reset")
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(PlatformAdminGuard)
+  async resetTwoFactor(@Req() request: AdminRequest, @Res({ passthrough: true }) response: Response) {
+    await this.accounts.resetOwnTwoFactor(request.admin!);
+    clearAdminCookie(response);
+    return { ok: true };
+  }
+
+  @Get("admins")
+  @UseGuards(PlatformOwnerGuard)
+  admins() {
+    return this.accounts.list();
+  }
+
+  @Post("admins")
+  @UseGuards(PlatformOwnerGuard)
+  createAdmin(@Body() body: CreateAdminDto, @Req() request: AdminRequest) {
+    return this.accounts.create(body.email, body.name, request.admin!);
+  }
+
+  @Patch("admins/:id")
+  @UseGuards(PlatformOwnerGuard)
+  updateAdmin(@Param("id") id: string, @Body() body: UpdateAdminDto, @Req() request: AdminRequest) {
+    return this.accounts.update(id, body, request.admin!);
   }
 
   @Get("tenants")

@@ -124,6 +124,26 @@ model PendingRegistration {
   ip           String   @default("")
 }
 
+/// Samad's own staff who open the admin panel. Not a member of any Tenant.
+/// The owner (ADMIN_EMAIL in the server environment) has a row too, but its password stays in the environment.
+model PlatformAdmin {
+  id             String    @id
+  email          String    @unique
+  name           String    @default("")
+  passwordHash   String?
+  /// Authenticator-app secret, encrypted with a key derived from JWT_SECRET.
+  totpSecret     String?
+  totpEnabledAt  DateTime?
+  /// The 30-second step of the last accepted code: a code is never accepted twice.
+  totpLastStep   Int       @default(0)
+  /// Raised on a password or second-factor reset, which ends every open session of the account.
+  sessionVersion Int       @default(0)
+  active         Boolean   @default(true)
+  createdBy      String    @default("")
+  createdAt      DateTime  @default(now())
+  lastLoginAt    DateTime?
+}
+
 model AuthAttempt {
   key     String   @id
   count   Int      @default(0)

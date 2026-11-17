@@ -2,7 +2,9 @@
 // Start the API with MAIL_MODE=console, not in production, and a throwaway admin account in its environment:
 //   ADMIN_EMAIL=qa-admin@example.test ADMIN_PASSWORD_HASH=<hash of QA_ADMIN_PASSWORD from scripts/admin-password.mjs>
 // Usage: QA_ADMIN_PASSWORD=<password> node licence-admin-test.mjs <stamp> [api]
-// Remove the companies afterwards with cleanup.sql.
+// Remove the companies and the test administrators afterwards with cleanup.sql.
+import { createHmac } from "node:crypto";
+
 const stamp = process.argv[2];
 const API = process.argv[3] ?? "http://localhost:4100/api";
 const ORIGIN = "http://localhost:3100";
@@ -41,6 +43,19 @@ async function register(label, email) {
   return { call, tenantId: verify.json.tenant.id, email, password: `Qa-${stamp}-${label}-pass` };
 }
 
+// The code an authenticator app would show for a base32 secret (RFC 6238), `shift` steps of 30 seconds from now.
+function totp(secret, shift = 0) {
+  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+  let bits = "";
+  for (const char of secret) bits += alphabet.indexOf(char).toString(2).padStart(5, "0");
+  const key = Buffer.from(bits.match(/.{8}/g).map((byte) => parseInt(byte, 2)));
+  const counter = Buffer.alloc(8);
+  counter.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30000) + shift));
+  const digest = createHmac("sha1", key).update(counter).digest();
+  const offset = digest[digest.length - 1] & 15;
+  return String((digest.readUInt32BE(offset) & 0x7fffffff) % 1e6).padStart(6, "0");
+}
+
 const results = [];
 let failed = 0;
 function expect(label, actual, wanted) {
@@ -52,7 +67,23 @@ function expect(label, actual, wanted) {
 const shop = await register("SHOP", `qa-sec-shop-${stamp}@example.test`);
 const admin = { call: client() };
 expect("admin wrong password", (await admin.call("POST", "/admin/auth/login", { email: "qa-admin@example.test", password: "wrong-password-123" })).status, 401);
-expect("admin login", (await admin.call("POST", "/admin/auth/login", { email: "qa-admin@example.test", password: process.env.QA_ADMIN_PASSWORD })).status, 200);
+// 0. Sign-in is two steps: the password alone opens nothing, the first sign-in enrols an authenticator.
+// The owner row of a previous run must be removed first (cleanup.sql does it), or this run cannot enrol.
+const ownerLogin = { email: "qa-admin@example.test", password: process.env.QA_ADMIN_PASSWORD };
+const first = await admin.call("POST", "/admin/auth/login", ownerLogin);
+expect("password alone: asks to enrol", first.json.step, "setup");
+expect("password alone: no session", (await admin.call("GET", "/admin/tenants")).status, 401);
+const ownerSecret = first.json.secret;
+expect("enrol: same secret on a repeat", (await admin.call("POST", "/admin/auth/login", ownerLogin)).json.secret, ownerSecret);
+expect("enrol: wrong code", (await admin.call("POST", "/admin/auth/login", { ...ownerLogin, code: "000000" })).status, 401);
+expect("enrol: malformed code", (await admin.call("POST", "/admin/auth/login", { ...ownerLogin, code: "12ab" })).status, 400);
+expect("enrol: right code signs in", (await admin.call("POST", "/admin/auth/login", { ...ownerLogin, code: totp(ownerSecret, -1) })).json.step, "done");
+expect("admin login", (await admin.call("GET", "/admin/auth/me")).json.owner, true);
+const second2fa = client();
+expect("enrolled: password alone asks for the code", (await second2fa("POST", "/admin/auth/login", ownerLogin)).json.step, "code");
+expect("enrolled: the secret is not shown again", JSON.stringify((await second2fa("POST", "/admin/auth/login", ownerLogin)).json).includes(ownerSecret), false);
+expect("enrolled: a used code is refused", (await second2fa("POST", "/admin/auth/login", { ...ownerLogin, code: totp(ownerSecret, -1) })).status, 401);
+expect("enrolled: a fresh code signs in", (await second2fa("POST", "/admin/auth/login", { ...ownerLogin, code: totp(ownerSecret, 0) })).json.step, "done");
 expect("admin cookie does not open customer routes", (await admin.call("GET", "/leads")).status, 401);
 
 // 1. A new company starts on the trial licence; it cannot reach the admin panel.
@@ -149,6 +180,49 @@ expect("no end date: open", (await shop.call("GET", "/leads")).status, 200);
 // 6. The customer's journal shows what Samad changed.
 const journal = JSON.stringify((await shop.call("GET", "/audit-log")).json);
 expect("journal has licence changes", journal.includes("update_licence"), true);
+
+// 7. Several administrators: only the owner manages them; a second one changes licences but not accounts.
+const mateEmail = `qa-sec-admin-${stamp}@example.test`;
+expect("customer GET /admin/admins", (await shop.call("GET", "/admin/admins")).status, 401);
+const made = await admin.call("POST", "/admin/admins", { email: mateEmail, name: "QA второй" });
+expect("owner adds an administrator", made.status, 201);
+expect("generated password is long", typeof made.json.password === "string" && made.json.password.length >= 16, true);
+expect("same email twice", (await admin.call("POST", "/admin/admins", { email: mateEmail, name: "" })).status, 409);
+expect("list has owner and the new one", (await admin.call("GET", "/admin/admins")).json.filter((row) => row.owner || row.email === mateEmail).length, 2);
+const ownerId = (await admin.call("GET", "/admin/admins")).json.find((row) => row.owner).id;
+expect("owner account is not edited from the panel", (await admin.call("PATCH", `/admin/admins/${ownerId}`, { active: false })).status, 400);
+const mate = client();
+const mateLogin = { email: mateEmail, password: made.json.password };
+const mateSetup = await mate("POST", "/admin/auth/login", mateLogin);
+expect("new administrator: must enrol", mateSetup.json.step, "setup");
+expect("new administrator: own secret", mateSetup.json.secret !== ownerSecret, true);
+expect("new administrator: owner's code does not fit", (await mate("POST", "/admin/auth/login", { ...mateLogin, code: totp(ownerSecret, 1) })).status, 401);
+expect("new administrator: signs in", (await mate("POST", "/admin/auth/login", { ...mateLogin, code: totp(mateSetup.json.secret, 0) })).json.step, "done");
+expect("new administrator: not the owner", (await mate("GET", "/admin/auth/me")).json.owner, false);
+expect("new administrator: sees companies", (await mate("GET", "/admin/tenants")).status, 200);
+expect("new administrator: saves a licence", (await mate("PATCH", `/admin/tenants/${shop.tenantId}`, { seatLimit: 7 })).json.seatLimit, 7);
+expect("journal names the administrator", JSON.stringify((await shop.call("GET", "/audit-log")).json).includes(mateEmail), true);
+expect("new administrator: cannot list accounts", (await mate("GET", "/admin/admins")).status, 403);
+expect("new administrator: cannot add accounts", (await mate("POST", "/admin/admins", { email: `qa-sec-x-${stamp}@example.test`, name: "" })).status, 403);
+expect("new administrator: cannot disable itself or others", (await mate("PATCH", `/admin/admins/${made.json.admin.id}`, { active: false })).status, 403);
+expect("own password: wrong current", (await mate("POST", "/admin/auth/password", { current: "nope-nope-nope", next: `Qa-${stamp}-mate-new-pass` })).status, 400);
+expect("own password: too short", (await mate("POST", "/admin/auth/password", { current: made.json.password, next: "short" })).status, 400);
+expect("own password: changed", (await mate("POST", "/admin/auth/password", { current: made.json.password, next: `Qa-${stamp}-mate-new-pass` })).status, 200);
+expect("own password: session continues", (await mate("GET", "/admin/tenants")).status, 200);
+expect("own password: the old one is refused", (await client()("POST", "/admin/auth/login", mateLogin)).status, 401);
+expect("owner password is the server's", (await admin.call("POST", "/admin/auth/password", { current: process.env.QA_ADMIN_PASSWORD, next: `Qa-${stamp}-owner-new-pass` })).status, 400);
+const reset = await admin.call("PATCH", `/admin/admins/${made.json.admin.id}`, { resetPassword: true, resetTwoFactor: true });
+expect("owner resets password and code", reset.status, 200);
+expect("reset: open session ends", (await mate("GET", "/admin/tenants")).status, 401);
+expect("reset: enrols again", (await client()("POST", "/admin/auth/login", { email: mateEmail, password: reset.json.password })).json.step, "setup");
+expect("owner disables", (await admin.call("PATCH", `/admin/admins/${made.json.admin.id}`, { active: false })).json.admin.active, false);
+expect("disabled: sign-in refused", (await client()("POST", "/admin/auth/login", { email: mateEmail, password: reset.json.password })).status, 401);
+expect("own code reset signs out", (await second2fa("POST", "/admin/auth/two-factor/reset", {})).status, 200);
+expect("own code reset: every session ends", (await admin.call("GET", "/admin/tenants")).status, 401);
+expect("own code reset: enrols again", (await admin.call("POST", "/admin/auth/login", ownerLogin)).json.step, "setup");
+const again = (await admin.call("POST", "/admin/auth/login", ownerLogin)).json.secret;
+expect("own code reset: a new secret", again !== ownerSecret, true);
+expect("own code reset: signs in", (await admin.call("POST", "/admin/auth/login", { ...ownerLogin, code: totp(again, 0) })).json.step, "done");
 
 expect("admin logout", (await admin.call("POST", "/admin/auth/logout", {})).status, 200);
 expect("after logout", (await admin.call("GET", "/admin/tenants")).status, 401);
