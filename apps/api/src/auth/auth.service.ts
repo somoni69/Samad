@@ -8,11 +8,11 @@ import {
   UnauthorizedException,
 } from "@nestjs/common";
 import { prisma, Prisma } from "@wedom/db";
-import { DEFAULT_USD_TO_TJS, MIN_PASSWORD, MODULES, moduleLicensed, round4, trialLicence, type Role } from "@wedom/shared";
+import { DEFAULT_USD_TO_TJS, DEMO_PASSWORD, MIN_PASSWORD, MODULES, moduleLicensed, round4, trialLicence, type Role } from "@wedom/shared";
 import { recordFailure, clearAttempts, tooMany } from "../common/auth-throttle";
 import { newId } from "../common/ids";
 import { writeAudit } from "../common/ledger";
-import { sendAuthCode } from "../common/mailer";
+import { sendAlreadyRegistered, sendAuthCode } from "../common/mailer";
 import { assertTenantOpen, loadLicence, saveLicence, seatsUsed } from "../common/licence";
 import { hashPassword, verifyPassword } from "../common/password";
 import { allowedActions, may } from "../common/permissions";
@@ -134,12 +134,20 @@ export class AuthService {
       { key: `register:ip:${ip}`, limit: REGISTER_IP_LIMIT },
     ]);
 
-    const existing = await prisma.user.findUnique({ where: { email }, select: { id: true } });
-    if (existing) throw new ConflictException(ALREADY_REGISTERED_MESSAGE);
-
     const code = generateAuthCode();
     const codeHash = hashAuthCode("register", email, code);
+    // Hashed before the address is looked up, so a taken address does not answer faster than a free one.
     const passwordHash = hashPassword(body.password);
+
+    // A taken address gets the same answer as a free one, so the form cannot be used to find out who is a customer.
+    // The owner of the address is told by mail instead; no code is issued, so the confirmation step fails as for
+    // any wrong code. (Only a local stand with console mail differs: it echoes the code of a real registration.)
+    const existing = await prisma.user.findUnique({ where: { email }, select: { id: true } });
+    if (existing) {
+      await sendAlreadyRegistered(email);
+      return { ok: true as const, email };
+    }
+
     const now = new Date();
     const expiresAt = new Date(now.getTime() + CODE_TTL_MS);
     await prisma.pendingRegistration.upsert({
@@ -357,7 +365,10 @@ export class AuthService {
       where: { email },
       include: { employee: true, tenant: true },
     });
-    if (!user || !user.active || !user.emailVerified || !verifyPassword(password, user.passwordHash)) {
+    // DEMO_PASSWORD is printed in the repository and on the demo site. On a public server it opens nothing, even
+    // if somebody carried the seeded demo company over or set it as a real password.
+    const publicPassword = process.env.NODE_ENV === "production" && password === DEMO_PASSWORD;
+    if (!user || !user.active || !user.emailVerified || !verifyPassword(password, user.passwordHash) || publicPassword) {
       await recordFailure(throttleKey, WINDOW_MS);
       throw new UnauthorizedException(GENERIC_LOGIN_MESSAGE);
     }

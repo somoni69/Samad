@@ -206,6 +206,32 @@ expect("reopened with the counter kept", (await admin.call("GET", "/admin/errors
 expect("admin closes all", (await admin.call("POST", "/admin/errors/resolve-all", {})).json.resolved >= 2, true);
 expect("no open failures left", (await admin.call("GET", "/admin/errors")).json.open, 0);
 
+// 6b. Registration does not say whether an address is taken; campaign links cannot be walked or hijacked.
+const fresh = await client()("POST", "/auth/register/start", { name: "QA", company: "QA-SEC-NEW", email: `qa-sec-new-${stamp}@example.test`, password: `Qa-${stamp}-new-pass` });
+const taken = await client()("POST", "/auth/register/start", { name: "QA", company: "QA-SEC-DUP", email: shop.email, password: `Qa-${stamp}-dup-pass` });
+expect("register: free address", fresh.status, 200);
+expect("register: taken address answers the same status", taken.status, 200);
+expect("register: taken address answers the same body (apart from the local code echo)", JSON.stringify({ ...taken.json, email: "x" }), JSON.stringify({ ok: true, email: "x" }));
+expect("register: no code is issued for a taken address", taken.json.devCode, undefined);
+expect("register: confirming a taken address fails like a wrong code", (await client()("POST", "/auth/register/verify", { email: shop.email, code: "000000" })).status, (await client()("POST", "/auth/register/verify", { email: `qa-sec-new-${stamp}@example.test`, code: "000000" })).status);
+expect("register: the owner's password still works", (await client()("POST", "/auth/login", { email: shop.email, password: shop.password })).status, 200);
+const linkA = (await shop.call("POST", "/records/link", { data: { title: "QA", target: "https://example.test/a" } })).json;
+const linkB = (await shop.call("POST", "/records/link", { data: { title: "QA", target: "https://example.test/b" } })).json;
+expect("link keys are random, not a sequence", /^l[A-Za-z0-9_-]{12}$/.test(linkA.key) && /^l[A-Za-z0-9_-]{12}$/.test(linkB.key) && linkA.key.slice(0, 6) !== linkB.key.slice(0, 6), true);
+const follow = (key) => fetch(`${API}/links/${key}`, { redirect: "manual" }).then((res) => `${res.status} ${res.headers.get("location") ?? ""}`.trim());
+expect("link redirects to its target", await follow(linkA.key), "302 https://example.test/a");
+expect("link to a script address is not followed", await follow((await shop.call("POST", "/records/link", { data: { title: "QA", target: "javascript:alert(1)" } })).json.key), "404");
+const rival = await register("RIVAL", `qa-sec-rival-${stamp}@example.test`);
+expect("another company cannot take the same link address", (await rival.call("PUT", `/records/link/${linkA.key}`, { data: { title: "x", target: "https://evil.example.test/" } })).status, 409);
+expect("the link still leads to its owner's target", await follow(linkA.key), "302 https://example.test/a");
+expect("the owner can still edit its link", (await shop.call("PUT", `/records/link/${linkA.key}`, { data: { title: "QA", target: "https://example.test/a2" } })).status, 200);
+await admin.call("PATCH", `/admin/tenants/${shop.tenantId}`, { paidUntil: day(-1) });
+expect("expired company: its links stop redirecting", await follow(linkA.key), "404");
+await admin.call("PATCH", `/admin/tenants/${shop.tenantId}`, { paidUntil: null });
+expect("extended company: links work again", await follow(linkA.key), "302 https://example.test/a2");
+const apiHeaders = (await fetch(`${API}/health`)).headers;
+expect("API answers carry a closed content policy", apiHeaders.get("content-security-policy"), "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'");
+
 // 7. Several administrators: only the owner manages them; a second one changes licences but not accounts.
 const mateEmail = `qa-sec-admin-${stamp}@example.test`;
 expect("customer GET /admin/admins", (await shop.call("GET", "/admin/admins")).status, 401);

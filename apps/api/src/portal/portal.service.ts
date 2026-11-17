@@ -36,7 +36,8 @@ export class PortalService {
     const code = codeRaw?.trim() ?? "";
     const demoOnly = matches.every((client) => client.tenantId === DEMO_TENANT_ID);
     let client: (typeof matches)[number];
-    if (demoOnly && code === "") {
+    // The phone-only sandbox of the demo company never opens on a public server, even if the demo was carried over.
+    if (demoOnly && code === "" && process.env.NODE_ENV !== "production") {
       if (matches.length > 1) throw new UnauthorizedException("Номер-дубль. Вход закрыт, пока офис не разведёт карточки.");
       client = matches[0];
     } else {

@@ -6,6 +6,40 @@ const staticExport = process.env.WEB_STATIC_EXPORT === "1";
 // с работающим `next start` — иначе инстансы затирают чанки друг друга.
 const distDir = process.env.WEDOM_DIST_DIR || (staticExport ? ".next/static-build" : ".next");
 
+/**
+ * Content-Security-Policy of every page. What it buys: a script that got onto a page cannot send data anywhere but
+ * this site and its API, cannot load code from another site, and the pages cannot be framed or have their forms
+ * pointed elsewhere. Inline scripts stay allowed: Next.js boots the page with them and the theme is set by one
+ * before paint; closing that needs per-request nonces, which a statically built page cannot carry.
+ */
+function contentSecurityPolicy(): string {
+  const dev = process.env.NODE_ENV !== "production";
+  let api = "";
+  try {
+    api = new URL(process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000/api").origin;
+  } catch {
+    // A relative or broken address: the API is then the same origin, which 'self' covers.
+  }
+  const rules = [
+    "default-src 'self'",
+    // React's development build evaluates code for fast refresh; the production build never does.
+    `script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ""}`,
+    "style-src 'self' 'unsafe-inline'",
+    // Facade images and scans come from the API; previews and printed forms are data: and blob: addresses.
+    `img-src 'self' data: blob: ${api}`.trim(),
+    "font-src 'self' data:",
+    `connect-src 'self' ${api}${dev ? " ws: wss:" : ""}`.trim(),
+    "worker-src 'self' blob:",
+    "media-src 'self' blob:",
+    "object-src 'none'",
+    "frame-src 'self' blob:",
+    "frame-ancestors 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+  ];
+  return rules.join("; ");
+}
+
 const nextConfig: NextConfig = {
   transpilePackages: ["@wedom/ui", "@wedom/shared"],
   poweredByHeader: false,
@@ -27,6 +61,7 @@ const nextConfig: NextConfig = {
       { key: "X-Frame-Options", value: "DENY" },
       { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
       { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+      { key: "Content-Security-Policy", value: contentSecurityPolicy() },
     ];
     const privateZone = [...security, { key: "Cache-Control", value: "private, no-store" }];
     return [

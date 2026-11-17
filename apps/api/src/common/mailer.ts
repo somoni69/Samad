@@ -128,6 +128,26 @@ async function sendResend(email: string, subject: string, text: string): Promise
 }
 
 /**
+ * Tells the owner of an address that somebody tried to register with it again. Sent instead of an error on the
+ * registration form, which would tell a stranger that the address belongs to a customer.
+ */
+export async function sendAlreadyRegistered(email: string): Promise<void> {
+  const subject = "Вы уже зарегистрированы в Samad";
+  const text =
+    "Кто-то попытался зарегистрировать компанию в Samad с этой почтой, но учётная запись с ней уже есть.\n\n" +
+    "Если это были вы — войдите на странице /crm/login. Забыли пароль — выберите там «Войти по коду из письма».\n" +
+    "Если это были не вы, ничего делать не нужно: новая учётная запись не создана, пароль не изменён.";
+  const mode = mailMode();
+  if (mode === "console") {
+    console.info(`[mail] already registered notice for ${email}`);
+    return;
+  }
+  if (mode === "smtp") return sendSmtp(email, subject, text);
+  if (mode === "resend") return sendResend(email, subject, text);
+  throw new BadGatewayException(MAIL_ERROR);
+}
+
+/**
  * Sends the one-time code through SMTP or Resend. The console mode only exists on local stands;
  * production refuses to silently log codes and refuses to run without a provider.
  */

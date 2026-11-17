@@ -89,7 +89,8 @@ async function seed(t, label) {
   out.user2 = idOf(user);
   const request = await call("POST", "/housing/requests", { unitId: out.units[0], text: "течёт кран", phone: "+992 90 000 00 01" });
   out.housingRequest = request.status < 300 ? idOf(request.json) ?? request.json.request?.id : null;
-  must(await call("PUT", "/records/link/qa-link", { data: { target: "https://example.test/" } }), "record");
+  // Each company has its own link address: a key already owned by another company is refused (checked in licence-admin-test).
+  must(await call("PUT", `/records/link/qa-link-${label.toLowerCase()}-${stamp}`, { data: { target: "https://example.test/" } }), "record");
   return out;
 }
 
