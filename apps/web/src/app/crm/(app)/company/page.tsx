@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { formatDate, licenceDaysLeft, PACKAGES } from "@wedom/shared";
-import { Badge, Button, PageHeader, Panel, TextField } from "@wedom/ui";
+import { Badge, Button, focusFirstInvalid, PageHeader, Panel, TextField } from "@wedom/ui";
+import { announceDone } from "@/lib/action-feedback";
 import { apiMe, apiUpdateTenant, reasonOf } from "@/lib/api-client";
 import { setLiveBase } from "@/lib/api-sync";
 import { createLiveBase } from "@/lib/live-state";
@@ -23,7 +24,9 @@ export default function CompanyPage() {
   const [city, setCity] = useState(tenant.city);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
-  const [note, setNote] = useState("");
+  const [nameError, setNameError] = useState("");
+  // «Сохранить» нужна, только когда что-то правили: иначе кнопка в шапке зовёт к лишнему действию.
+  const dirty = name.trim() !== tenant.name || inn.trim() !== tenant.inn || city.trim() !== tenant.city;
 
   // Значения подтягиваются из профиля компании: после правки сервер отдаёт новую карточку.
   useEffect(() => {
@@ -44,14 +47,14 @@ export default function CompanyPage() {
   }
 
   async function save() {
-    if (saving) return;
+    if (saving || !dirty) return;
     if (!name.trim()) {
-      setError("Укажите название компании.");
+      setNameError("Укажите название компании.");
+      focusFirstInvalid(document);
       return;
     }
     setSaving(true);
     setError("");
-    setNote("");
     try {
       await apiUpdateTenant({
         name: name.trim(),
@@ -60,7 +63,7 @@ export default function CompanyPage() {
       });
       const profile = await apiMe();
       setLiveBase(createLiveBase(profile));
-      setNote("Карточка сохранена: новые значения уже видны в шапке и расчётах.");
+      announceDone("Карточка компании сохранена");
     } catch (reason) {
       setError(reasonOf(reason));
     } finally {
@@ -75,7 +78,7 @@ export default function CompanyPage() {
         description="Название, ИНН и город компании; лицензия Samad — ниже."
         actions={
           can.edit ? (
-            <Button variant="primary" onClick={() => void save()} disabled={saving}>
+            <Button variant="primary" onClick={() => void save()} disabled={saving || !dirty}>
               {saving ? "Сохраняю…" : "Сохранить"}
             </Button>
           ) : null
@@ -87,7 +90,11 @@ export default function CompanyPage() {
             label="Название компании"
             value={name}
             disabled={!can.edit}
-            onChange={(event) => setName(event.target.value)}
+            error={nameError}
+            onChange={(event) => {
+              setName(event.target.value);
+              if (nameError) setNameError("");
+            }}
             placeholder="ООО «Дом»"
           />
           <TextField
@@ -105,11 +112,6 @@ export default function CompanyPage() {
             placeholder="Душанбе"
           />
         </div>
-        {note ? (
-          <p className="mt-4 border-t border-line pt-3 text-[12px] text-secondary" role="status">
-            {note}
-          </p>
-        ) : null}
         {error ? (
           <p className="mt-4 border-t border-line pt-3 text-[12px] text-bad-ink" role="alert">
             {error}
@@ -131,12 +133,21 @@ export default function CompanyPage() {
                   {item.title}
                 </Badge>
               ))}
+              {/* Неподключённые пакеты тоже названы: так видно, что можно попросить у Samad. */}
+              {licence && licence.packages.length < PACKAGES.length ? (
+                <span className="basis-full text-[12px] text-muted">
+                  Не подключены: {PACKAGES.filter((item) => !licence.packages.includes(item.id)).map((item) => item.title).join(", ")}
+                </span>
+              ) : null}
             </dd>
           </div>
           <div>
             <dt className="text-[12px] text-muted">Сотрудники с доступом</dt>
             <dd className="num mt-1 text-ink">
               {licence ? (licence.seatLimit === null ? `${licence.seatsUsed}, без ограничения` : `${licence.seatsUsed} из ${licence.seatLimit}`) : "—"}
+              {licence && licence.seatLimit !== null && licence.seatsUsed >= licence.seatLimit ? (
+                <span className="mt-0.5 block text-[12px] text-secondary">Мест нет: нового сотрудника не добавить</span>
+              ) : null}
             </dd>
           </div>
           <div>
