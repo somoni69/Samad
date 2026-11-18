@@ -11,6 +11,7 @@ DELETE FROM "StaffSession" WHERE "userId" IN (SELECT id FROM "User" WHERE "tenan
 DELETE FROM "ErrorReport" WHERE message LIKE '%QA %' OR "tenantId" IN (SELECT id FROM t);
 DELETE FROM "AuthAttempt" WHERE key LIKE 'errors:ip:%';
 DELETE FROM "PlatformAdmin" WHERE email LIKE 'qa-sec-%@example.test' OR email = 'qa-admin@example.test';
+DELETE FROM "AdminAction" WHERE "adminEmail" LIKE 'qa-sec-%@example.test' OR "adminEmail" = 'qa-admin@example.test';
 DELETE FROM "AuthAttempt" WHERE key LIKE 'admin:account:qa-%@example.test';
 DELETE FROM "LoginCode" WHERE email LIKE 'qa-sec-%@example.test';
 DELETE FROM "PendingRegistration" WHERE email LIKE 'qa-sec-%@example.test';

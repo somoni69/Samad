@@ -4,6 +4,7 @@ import { prisma } from "@wedom/db";
 import { clearAttempts, recordFailure, tooMany } from "../common/auth-throttle";
 import { newId } from "../common/ids";
 import { hashPassword, verifyPassword } from "../common/password";
+import { recordAdminAction } from "./admin-actions";
 import { adminAccount, issueAdminToken, passwordHashOf, type AdminAccount, type AdminIdentity } from "./admin-auth";
 import { matchTotp, newTotpSecret, openSecret, otpauthUri, sealSecret } from "./totp";
 
@@ -89,16 +90,23 @@ export class AdminAccountsService {
       if (!stored) await prisma.platformAdmin.update({ where: { id: row.id }, data: { totpSecret: sealSecret(secret), totpEnabledAt: null, totpLastStep: 0 } });
       if (!given) return { step: "setup", secret, uri: otpauthUri(row.email, secret) };
       const step = matchTotp(secret, given, 0);
-      if (step === null) return fail(WRONG_CODE);
-      return this.finish(row.id, step, ipKey, accountKey, true);
+      if (step === null) {
+        await recordAdminAction({ adminEmail: row.email, action: "login_code_failed", details: "первая привязка приложения", ip });
+        return fail(WRONG_CODE);
+      }
+      return this.finish(row.id, step, ipKey, accountKey, true, ip);
     }
     if (!given) return { step: "code" };
     const step = matchTotp(stored, given, row.totpLastStep);
-    if (step === null) return fail(WRONG_CODE);
-    return this.finish(row.id, step, ipKey, accountKey, false);
+    // The password was right and the code was not: in the journal, so a leaked password shows up.
+    if (step === null) {
+      await recordAdminAction({ adminEmail: row.email, action: "login_code_failed", ip });
+      return fail(WRONG_CODE);
+    }
+    return this.finish(row.id, step, ipKey, accountKey, false, ip);
   }
 
-  private async finish(id: string, step: number, ipKey: string, accountKey: string, enrol: boolean): Promise<LoginResult> {
+  private async finish(id: string, step: number, ipKey: string, accountKey: string, enrol: boolean, ip: string): Promise<LoginResult> {
     await clearAttempts(ipKey);
     await clearAttempts(accountKey);
     const now = new Date();
@@ -107,6 +115,7 @@ export class AdminAccountsService {
       data: { totpLastStep: step, lastLoginAt: now, ...(enrol ? { totpEnabledAt: now } : {}) },
     });
     if (enrol) this.log.log(`second factor enrolled: ${row.email}`);
+    await recordAdminAction({ adminEmail: row.email, action: "login", details: enrol ? "привязал приложение для кодов" : "", ip });
     return { step: "done", token: issueAdminToken(row), email: row.email };
   }
 
@@ -117,7 +126,7 @@ export class AdminAccountsService {
   }
 
   /** The password is generated here and returned once: the owner hands it over, the new administrator replaces it. */
-  async create(emailInput: string, name: string, actor: AdminIdentity): Promise<{ admin: AdminAccountRow; password: string }> {
+  async create(emailInput: string, name: string, actor: AdminIdentity, ip = ""): Promise<{ admin: AdminAccountRow; password: string }> {
     const owner = adminAccount();
     const email = emailInput.trim().toLowerCase();
     if (await prisma.platformAdmin.findUnique({ where: { email } })) throw new ConflictException("Администратор с такой почтой уже есть");
@@ -126,6 +135,7 @@ export class AdminAccountsService {
       data: { id: newId("adm"), email, name: name.trim(), passwordHash: hashPassword(password), createdBy: actor.email },
     });
     this.log.log(`administrator added: ${email} by ${actor.email}`);
+    await recordAdminAction({ adminEmail: actor.email, action: "admin_created", targetType: "admin", targetId: row.id, targetLabel: email, details: row.name, ip });
     return { admin: view(row, owner), password };
   }
 
@@ -133,7 +143,7 @@ export class AdminAccountsService {
    * Disabling, a new password and a second-factor reset all end the open sessions of the account at once.
    * The owner account is not changed from here: its password is the server's, its second factor is reset by itself.
    */
-  async update(id: string, change: { active?: boolean; name?: string; resetPassword?: boolean; resetTwoFactor?: boolean }, actor: AdminIdentity): Promise<{ admin: AdminAccountRow; password?: string }> {
+  async update(id: string, change: { active?: boolean; name?: string; resetPassword?: boolean; resetTwoFactor?: boolean }, actor: AdminIdentity, ip = ""): Promise<{ admin: AdminAccountRow; password?: string }> {
     const owner = adminAccount();
     const row = await prisma.platformAdmin.findUnique({ where: { id } });
     if (!row) throw new NotFoundException("Администратор не найден");
@@ -150,26 +160,36 @@ export class AdminAccountsService {
       },
     });
     this.log.log(`administrator changed: ${row.email} by ${actor.email} (${Object.keys(change).join(", ")})`);
+    const steps: string[] = [];
+    if (change.active !== undefined && change.active !== row.active) steps.push(change.active ? "включён" : "отключён");
+    if (change.name !== undefined && change.name.trim() !== row.name) steps.push(`имя: ${change.name.trim() || "—"}`);
+    if (password) steps.push("выдан новый пароль");
+    if (change.resetTwoFactor) steps.push("сброшено приложение для кодов");
+    if (steps.length) {
+      await recordAdminAction({ adminEmail: actor.email, action: "admin_updated", targetType: "admin", targetId: row.id, targetLabel: row.email, details: steps.join("; "), ip });
+    }
     return { admin: view(saved, owner), password };
   }
 
   /** An administrator replaces the password it was handed. Returns the token of the new session. */
-  async changeOwnPassword(actor: AdminIdentity, current: string, next: string): Promise<string> {
+  async changeOwnPassword(actor: AdminIdentity, current: string, next: string, ip = ""): Promise<string> {
     if (actor.owner) throw new BadRequestException("Пароль владельца хранится на сервере: node apps/api/scripts/admin-password.mjs");
     const row = await prisma.platformAdmin.findUnique({ where: { id: actor.id } });
     if (!row || !verifyPassword(current, row.passwordHash)) throw new BadRequestException("Текущий пароль неверный");
     if (next === current) throw new BadRequestException("Новый пароль совпадает с текущим");
     const saved = await prisma.platformAdmin.update({ where: { id: row.id }, data: { passwordHash: hashPassword(next) } });
     this.log.log(`password changed: ${row.email}`);
+    await recordAdminAction({ adminEmail: row.email, action: "own_password_changed", ip });
     return issueAdminToken(saved);
   }
 
   /** Moving to a new phone: the second factor is dropped, every session ends, the next sign-in enrols again. */
-  async resetOwnTwoFactor(actor: AdminIdentity): Promise<void> {
+  async resetOwnTwoFactor(actor: AdminIdentity, ip = ""): Promise<void> {
     await prisma.platformAdmin.update({
       where: { id: actor.id },
       data: { totpSecret: null, totpEnabledAt: null, totpLastStep: 0, sessionVersion: { increment: 1 } },
     });
     this.log.log(`second factor reset by the account itself: ${actor.email}`);
+    await recordAdminAction({ adminEmail: actor.email, action: "own_two_factor_reset", ip });
   }
 }

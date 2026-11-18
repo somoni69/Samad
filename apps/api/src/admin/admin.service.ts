@@ -3,6 +3,7 @@ import { prisma } from "@wedom/db";
 import { formatDate, normalizeLicence, PACKAGES, PACKAGE_IDS, type Licence } from "@wedom/shared";
 import { writeAudit } from "../common/ledger";
 import { BLOCKED_STATUS, invalidateLicence, LICENCE_KIND, loadLicence, saveLicence } from "../common/licence";
+import { recordAdminAction } from "./admin-actions";
 import type { UpdateLicenceDto } from "./admin.dto";
 
 /** Who appears in the customer's own journal for a change made from the admin panel. */
@@ -77,9 +78,13 @@ export class AdminService {
   }
 
   /** Marks one failure, or every open one, as dealt with. The same failure happening again reopens its row. */
-  async resolveErrors(id: string | null): Promise<{ resolved: number }> {
+  async resolveErrors(id: string | null, admin: string, ip = ""): Promise<{ resolved: number }> {
+    const one = id ? await prisma.errorReport.findUnique({ where: { id }, select: { message: true } }) : null;
     const result = await prisma.errorReport.updateMany({ where: { resolvedAt: null, ...(id ? { id } : {}) }, data: { resolvedAt: new Date() } });
     if (id && result.count === 0) throw new NotFoundException("Ошибка не найдена или уже закрыта");
+    if (result.count) {
+      await recordAdminAction({ adminEmail: admin, action: "errors_resolved", details: one ? `закрыта: ${one.message}` : `закрыты все открытые: ${result.count}`, ip });
+    }
     return { resolved: result.count };
   }
 
@@ -149,7 +154,7 @@ export class AdminService {
    * journal, so its director sees who changed the licence and when. A lower seat limit never disables anybody: the
    * company just cannot add accounts until it is under the limit again.
    */
-  async update(id: string, body: UpdateLicenceDto, admin: string): Promise<AdminTenantRow> {
+  async update(id: string, body: UpdateLicenceDto, admin: string, ip = ""): Promise<AdminTenantRow> {
     const tenant = await prisma.tenant.findUnique({ where: { id } });
     if (!tenant) throw new NotFoundException("Компания не найдена");
     if (body.packages && body.packages.some((pkg) => !PACKAGE_IDS.includes(pkg))) throw new BadRequestException("Неизвестный пакет");
@@ -188,7 +193,10 @@ export class AdminService {
         notes.push(`минимальный пакет: ${body.minAnnualFee}`);
       }
       if (Object.keys(data).length) await tx.tenant.update({ where: { id }, data });
-      if (notes.length) await writeAudit(tx, id, ACTOR, "update_licence", "tenant", id, `${notes.join("; ")} (${admin})`);
+      if (notes.length) {
+        await writeAudit(tx, id, ACTOR, "update_licence", "tenant", id, `${notes.join("; ")} (${admin})`);
+        await recordAdminAction({ adminEmail: admin, action: "update_licence", targetType: "tenant", targetId: id, targetLabel: tenant.name, details: notes.join("; "), ip }, tx);
+      }
     });
     invalidateLicence(id);
     const row = (await this.list()).find((item) => item.id === id);

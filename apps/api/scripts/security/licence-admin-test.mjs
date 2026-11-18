@@ -275,8 +275,33 @@ const again = (await admin.call("POST", "/admin/auth/login", ownerLogin)).json.s
 expect("own code reset: a new secret", again !== ownerSecret, true);
 expect("own code reset: signs in", (await admin.call("POST", "/admin/auth/login", { ...ownerLogin, code: totp(again, 0) })).json.step, "done");
 
+// 8. The administrators' own journal: every step above is there, with who did it; only administrators read it.
+expect("customer cannot read the admin journal", (await shop.call("GET", "/admin/actions")).status, 401);
+expect("disabled administrator cannot read it", (await mate("GET", "/admin/actions")).status, 401);
+const actionsRes = await admin.call("GET", "/admin/actions");
+expect("admin journal opens", actionsRes.status, 200);
+const acts = actionsRes.json?.rows ?? [];
+const has = (fn) => acts.some(fn);
+expect("journal: newest first", acts.length > 1 && acts[0].at >= acts[acts.length - 1].at, true);
+expect("journal: wrong code at sign-in", has((row) => row.action === "login_code_failed" && row.adminEmail === "qa-admin@example.test"), true);
+expect("journal: sign-in with enrolment", has((row) => row.action === "login" && row.adminEmail === "qa-admin@example.test" && row.details.includes("привязал")), true);
+expect("journal: licence change by the second administrator", has((row) => row.action === "update_licence" && row.adminEmail === mateEmail && row.targetId === shop.tenantId && row.details.includes("мест: 7")), true);
+expect("journal: licence change names the company", has((row) => row.action === "update_licence" && row.targetLabel.startsWith("QA-SEC-")), true);
+expect("journal: administrator added", has((row) => row.action === "admin_created" && row.targetLabel === mateEmail), true);
+expect("journal: password and code reset", has((row) => row.action === "admin_updated" && row.targetLabel === mateEmail && row.details.includes("выдан новый пароль") && row.details.includes("сброшено")), true);
+expect("journal: administrator disabled", has((row) => row.action === "admin_updated" && row.details === "отключён"), true);
+expect("journal: own password changed", has((row) => row.action === "own_password_changed" && row.adminEmail === mateEmail), true);
+expect("journal: own code reset", has((row) => row.action === "own_two_factor_reset" && row.adminEmail === "qa-admin@example.test"), true);
+expect("journal: one error closed", has((row) => row.action === "errors_resolved" && row.details.startsWith("закрыта: ")), true);
+expect("journal: all errors closed", has((row) => row.action === "errors_resolved" && row.details.startsWith("закрыты все")), true);
+expect("journal: no password or secret in it", JSON.stringify(acts).includes(made.json.password) || JSON.stringify(acts).includes(ownerSecret), false);
+expect("journal: no route to change it", (await admin.call("PATCH", `/admin/actions/${acts[0]?.id}`, {})).status, 404);
+
 expect("admin logout", (await admin.call("POST", "/admin/auth/logout", {})).status, 200);
 expect("after logout", (await admin.call("GET", "/admin/tenants")).status, 401);
+const lastOwner = client();
+await lastOwner("POST", "/admin/auth/login", { ...ownerLogin, code: totp(again, 1) });
+expect("journal: sign-out recorded", ((await lastOwner("GET", "/admin/actions")).json?.rows ?? []).some((row) => row.action === "logout" && row.adminEmail === "qa-admin@example.test"), true);
 
 console.log(results.join("\n"));
 console.log(`\n${results.length - failed} ok, ${failed} failed. Tenant: ${shop.tenantId}`);

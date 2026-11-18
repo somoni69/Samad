@@ -3,7 +3,8 @@ import { IsBoolean, IsEmail, IsNotEmpty, IsOptional, IsString, Matches, MaxLengt
 import type { Response } from "express";
 import { Public } from "../auth/public.decorator";
 import { AdminAccountsService, MIN_ADMIN_PASSWORD } from "./admin-accounts.service";
-import { clearAdminCookie, setAdminCookie } from "./admin-auth";
+import { listAdminActions, recordAdminAction } from "./admin-actions";
+import { adminTokenFromCookie, clearAdminCookie, setAdminCookie, verifyAdminToken } from "./admin-auth";
 import { UpdateLicenceDto } from "./admin.dto";
 import { PlatformAdminGuard, PlatformOwnerGuard, type AdminRequest } from "./admin.guard";
 import { AdminService } from "./admin.service";
@@ -90,7 +91,10 @@ export class AdminController {
 
   @Post("auth/logout")
   @HttpCode(HttpStatus.OK)
-  logout(@Res({ passthrough: true }) response: Response) {
+  async logout(@Req() request: AdminRequest, @Ip() ip: string, @Res({ passthrough: true }) response: Response) {
+    // No guard here: an expired cookie must still be able to sign out. The step is logged only for a live session.
+    const admin = await verifyAdminToken(adminTokenFromCookie(request.headers.cookie));
+    if (admin) await recordAdminAction({ adminEmail: admin.email, action: "logout", ip });
     clearAdminCookie(response);
     return { ok: true };
   }
@@ -104,16 +108,16 @@ export class AdminController {
   @Post("auth/password")
   @HttpCode(HttpStatus.OK)
   @UseGuards(PlatformAdminGuard)
-  async changePassword(@Body() body: ChangePasswordDto, @Req() request: AdminRequest, @Res({ passthrough: true }) response: Response) {
-    setAdminCookie(response, await this.accounts.changeOwnPassword(request.admin!, body.current, body.next));
+  async changePassword(@Body() body: ChangePasswordDto, @Req() request: AdminRequest, @Ip() ip: string, @Res({ passthrough: true }) response: Response) {
+    setAdminCookie(response, await this.accounts.changeOwnPassword(request.admin!, body.current, body.next, ip));
     return { ok: true };
   }
 
   @Post("auth/two-factor/reset")
   @HttpCode(HttpStatus.OK)
   @UseGuards(PlatformAdminGuard)
-  async resetTwoFactor(@Req() request: AdminRequest, @Res({ passthrough: true }) response: Response) {
-    await this.accounts.resetOwnTwoFactor(request.admin!);
+  async resetTwoFactor(@Req() request: AdminRequest, @Ip() ip: string, @Res({ passthrough: true }) response: Response) {
+    await this.accounts.resetOwnTwoFactor(request.admin!, ip);
     clearAdminCookie(response);
     return { ok: true };
   }
@@ -126,14 +130,14 @@ export class AdminController {
 
   @Post("admins")
   @UseGuards(PlatformOwnerGuard)
-  createAdmin(@Body() body: CreateAdminDto, @Req() request: AdminRequest) {
-    return this.accounts.create(body.email, body.name, request.admin!);
+  createAdmin(@Body() body: CreateAdminDto, @Req() request: AdminRequest, @Ip() ip: string) {
+    return this.accounts.create(body.email, body.name, request.admin!, ip);
   }
 
   @Patch("admins/:id")
   @UseGuards(PlatformOwnerGuard)
-  updateAdmin(@Param("id") id: string, @Body() body: UpdateAdminDto, @Req() request: AdminRequest) {
-    return this.accounts.update(id, body, request.admin!);
+  updateAdmin(@Param("id") id: string, @Body() body: UpdateAdminDto, @Req() request: AdminRequest, @Ip() ip: string) {
+    return this.accounts.update(id, body, request.admin!, ip);
   }
 
   @Get("errors")
@@ -145,15 +149,15 @@ export class AdminController {
   @Post("errors/resolve-all")
   @HttpCode(HttpStatus.OK)
   @UseGuards(PlatformAdminGuard)
-  resolveAllErrors() {
-    return this.admin.resolveErrors(null);
+  resolveAllErrors(@Req() request: AdminRequest, @Ip() ip: string) {
+    return this.admin.resolveErrors(null, request.admin!.email, ip);
   }
 
   @Post("errors/:id/resolve")
   @HttpCode(HttpStatus.OK)
   @UseGuards(PlatformAdminGuard)
-  resolveError(@Param("id") id: string) {
-    return this.admin.resolveErrors(id);
+  resolveError(@Param("id") id: string, @Req() request: AdminRequest, @Ip() ip: string) {
+    return this.admin.resolveErrors(id, request.admin!.email, ip);
   }
 
   @Get("tenants")
@@ -164,7 +168,14 @@ export class AdminController {
 
   @Patch("tenants/:id")
   @UseGuards(PlatformAdminGuard)
-  update(@Param("id") id: string, @Body() body: UpdateLicenceDto, @Req() request: AdminRequest) {
-    return this.admin.update(id, body, request.adminEmail ?? "admin");
+  update(@Param("id") id: string, @Body() body: UpdateLicenceDto, @Req() request: AdminRequest, @Ip() ip: string) {
+    return this.admin.update(id, body, request.adminEmail ?? "admin", ip);
+  }
+
+  /** Every administrator reads the journal; nobody changes or deletes it from the panel. */
+  @Get("actions")
+  @UseGuards(PlatformAdminGuard)
+  actions() {
+    return listAdminActions();
   }
 }

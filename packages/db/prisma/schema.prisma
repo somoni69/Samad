@@ -148,6 +148,26 @@ model PlatformAdmin {
   lastLoginAt    DateTime?
 }
 
+/// One step of a Samad administrator in the admin panel: sign-ins, licence changes, administrator accounts, closed
+/// errors. Rows are only added, never changed or deleted from the panel. Target fields keep the name as it was then.
+model AdminAction {
+  id          String   @id
+  at          DateTime @default(now())
+  adminEmail  String
+  /// login, login_code_failed, two_factor_enrolled, logout, update_licence, admin_created, admin_updated,
+  /// own_password_changed, own_two_factor_reset, errors_resolved
+  action      String
+  /// "tenant", "admin" or "" when the step concerns nobody else
+  targetType  String   @default("")
+  targetId    String   @default("")
+  targetLabel String   @default("")
+  details     String   @default("")
+  ip          String   @default("")
+
+  @@index([at])
+  @@index([adminEmail, at])
+}
+
 /// A failure of the API (an unexpected 500) or of a screen in the browser, for Samad's own staff to read in the
 /// admin panel. The same failure repeats as one row with a counter, not as thousands of rows.
 model ErrorReport {

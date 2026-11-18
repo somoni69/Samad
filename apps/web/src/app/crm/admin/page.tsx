@@ -22,6 +22,7 @@ import { ApiError, apiGet, apiPatch, apiPost, reasonOf } from "@/lib/api-client"
 import { parseDecimal } from "@/features/directories/parse";
 import { AdminsModal, MyAccessModal, type AdminMe } from "./accounts";
 import { ErrorsModal, type AdminErrors } from "./errors";
+import { JournalModal } from "./journal";
 
 interface TenantRow {
   id: string;
@@ -76,7 +77,7 @@ export default function AdminPage() {
   const [editing, setEditing] = useState<TenantRow | null>(null);
   const [note, setNote] = useState("");
   const [me, setMe] = useState<AdminMe | null>(null);
-  const [panel, setPanel] = useState<"admins" | "access" | "errors" | null>(null);
+  const [panel, setPanel] = useState<"admins" | "access" | "errors" | "journal" | null>(null);
   const [openErrors, setOpenErrors] = useState(0);
 
   useEffect(() => {
@@ -218,6 +219,11 @@ export default function AdminPage() {
               Ошибки{openErrors > 0 ? <span className="num ml-1 text-bad-ink">{openErrors}</span> : null}
             </Button>
           ) : null}
+          {me ? (
+            <Button className="h-9 px-3 text-[13px]" onClick={() => setPanel("journal")}>
+              Журнал
+            </Button>
+          ) : null}
           {me?.owner ? (
             <Button className="h-9 px-3 text-[13px]" onClick={() => setPanel("admins")}>
               Администраторы
@@ -271,6 +277,7 @@ export default function AdminPage() {
         ) : null}
       </main>
       {panel === "errors" ? <ErrorsModal onClose={() => setPanel(null)} onCount={setOpenErrors} /> : null}
+      {panel === "journal" ? <JournalModal onClose={() => setPanel(null)} /> : null}
       {panel === "admins" ? <AdminsModal onClose={() => setPanel(null)} /> : null}
       {panel === "access" && me ? <MyAccessModal me={me} onClose={() => setPanel(null)} onSignedOut={() => router.replace("/crm/admin/login")} /> : null}
       {editing ? (
