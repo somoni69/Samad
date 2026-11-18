@@ -94,9 +94,17 @@ export function DebtsScreen() {
     {
       id: "status",
       header: "Статус", card: "value",
-      width: "120px",
+      width: "150px",
       sortValue: (row) => row.status,
-      cell: (row) => (row.status === "overdue" ? <Badge tone="overdue">Просрочен</Badge> : <Badge tone="neutral">Открыт</Badge>),
+      cell: (row) =>
+        row.status === "overdue" ? (
+          <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+            <Badge tone="overdue">Просрочен</Badge>
+            {row.days > 0 ? <span className="num text-[12px] text-bad-ink" title={`Просрочка ${row.days} дн.`}>{row.days} дн.</span> : null}
+          </span>
+        ) : (
+          <Badge tone="neutral">Открыт</Badge>
+        ),
     },
     {
       id: "date",

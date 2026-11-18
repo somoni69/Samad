@@ -3,7 +3,7 @@
 import type { CSSProperties } from "react";
 import Link from "next/link";
 import { Icon } from "@/components/icons/icon";
-import { MODULES, NAV_GROUPS, ROLE_LABEL, formatDate, projectById } from "@wedom/shared";
+import { MODULES, NAV_GROUPS, ROLE_LABEL, daysBetween, formatDate, projectById } from "@wedom/shared";
 import { NavIcon } from "@/components/shell/nav-icons";
 import { usePermissions } from "@/lib/permissions";
 import { useAppHref } from "@/lib/data-mode";
@@ -110,8 +110,13 @@ export default function HomePage() {
                 {dueTasks.map((task) => (
                   <li key={task.id}>
                     <Link href={appHref("/app/today")} className="home-row group">
-                      <span className="home-pill num" data-tone={task.bucket === "overdue" ? "bad" : task.bucket === "today" ? "today" : undefined}>
-                        {task.bucket === "overdue" ? "Просрочено" : task.bucket === "today" ? "Сегодня" : formatDate(task.dueDate)}
+                      {/* Одно и то же «Просрочено» в каждой строке ничего не различало: теперь видно, насколько. */}
+                      <span
+                        className="home-pill num"
+                        data-tone={task.bucket === "overdue" ? "bad" : task.bucket === "today" ? "today" : undefined}
+                        title={task.bucket === "overdue" ? `Срок был ${formatDate(task.dueDate)}` : undefined}
+                      >
+                        {task.bucket === "overdue" ? `${Math.max(1, daysBetween(task.dueDate, state.today))} дн. назад` : task.bucket === "today" ? "Сегодня" : formatDate(task.dueDate)}
                       </span>
                       <span className="min-w-0 flex-1 truncate text-ink">{task.title}</span>
                       {task.projectId ? <span className="hidden max-w-48 truncate text-[12px] text-muted md:inline">{projectById(state, task.projectId)?.name}</span> : null}

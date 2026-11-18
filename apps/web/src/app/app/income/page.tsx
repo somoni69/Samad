@@ -222,11 +222,12 @@ export default function IncomePage() {
     },
     {
       id: "status",
-      header: "Статус", card: "value",
-      sortValue: (row) => row.status,
+      // На вкладке «Успешные» все строки проведены: плашка «Проведён» в каждой строке была шумом, остаётся меню.
+      header: status === "posted" ? "" : "Статус", card: "value",
+      sortValue: status === "posted" ? undefined : (row) => row.status,
       cell: (row) => (
         <span className="inline-flex items-center gap-2" title={row.reason ?? undefined}>
-          <Badge tone={row.status === "liquidated" ? "overdue" : "sold"}>{DOC_LABEL[row.status]}</Badge>
+          {status === "posted" && row.status === "posted" ? null : <Badge tone={row.status === "liquidated" ? "overdue" : "sold"}>{DOC_LABEL[row.status]}</Badge>}
           {row.status === "posted" && can.liquidate ? (
             // Красная кнопка в каждой строке была самой широкой частью колонки: ликвидация — редкое действие, она в меню.
             <ActionMenu
@@ -307,7 +308,7 @@ export default function IncomePage() {
               </Button>
             ) : null}
             <Button variant="secondary" onClick={() => setOnlineOpen(true)}>
-              Онлайн-оплаты · на разборе {onlineCount}
+              {onlineCount ? `Онлайн-оплаты · на разборе ${onlineCount}` : "Онлайн-оплаты"}
             </Button>
           </>
         }
