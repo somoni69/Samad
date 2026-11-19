@@ -3,6 +3,7 @@ import { IsBoolean, IsEmail, IsNotEmpty, IsOptional, IsString, Matches, MaxLengt
 import type { Response } from "express";
 import { Public } from "../auth/public.decorator";
 import { AdminAccountsService, MIN_ADMIN_PASSWORD } from "./admin-accounts.service";
+import { AdminCompaniesService } from "./admin-companies.service";
 import { listAdminActions, recordAdminAction } from "./admin-actions";
 import { adminTokenFromCookie, clearAdminCookie, setAdminCookie, verifyAdminToken } from "./admin-auth";
 import { UpdateLicenceDto } from "./admin.dto";
@@ -53,6 +54,44 @@ class UpdateAdminDto {
   resetTwoFactor?: boolean;
 }
 
+class CreateCompanyDto {
+  @IsString()
+  @IsNotEmpty({ message: "Укажите название компании" })
+  @MaxLength(160)
+  company!: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  city?: string;
+
+  @IsString()
+  @IsNotEmpty({ message: "Укажите имя директора" })
+  @MaxLength(120)
+  directorName!: string;
+
+  @IsEmail({}, { message: "Укажите почту директора" })
+  @MaxLength(200)
+  directorEmail!: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(60)
+  requestId?: string;
+}
+
+class UpdateRequestDto {
+  @IsOptional()
+  @IsString()
+  @MaxLength(20)
+  status?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(1000)
+  note?: string;
+}
+
 class ChangePasswordDto {
   @IsString()
   @IsNotEmpty()
@@ -74,6 +113,7 @@ export class AdminController {
   constructor(
     private readonly admin: AdminService,
     private readonly accounts: AdminAccountsService,
+    private readonly companies: AdminCompaniesService,
   ) {}
 
   /**
@@ -170,6 +210,33 @@ export class AdminController {
   @UseGuards(PlatformAdminGuard)
   update(@Param("id") id: string, @Body() body: UpdateLicenceDto, @Req() request: AdminRequest, @Ip() ip: string) {
     return this.admin.update(id, body, request.adminEmail ?? "admin", ip);
+  }
+
+  /** A company connected by Samad: the company, its director and a letter with the code to set the password. */
+  @Post("tenants")
+  @UseGuards(PlatformAdminGuard)
+  createCompany(@Body() body: CreateCompanyDto, @Req() request: AdminRequest, @Ip() ip: string) {
+    return this.companies.create(body, request.admin!.email, ip);
+  }
+
+  @Post("tenants/:id/invite")
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(PlatformAdminGuard)
+  resendInvite(@Param("id") id: string, @Req() request: AdminRequest, @Ip() ip: string) {
+    return this.companies.resendInvite(id, request.admin!.email, ip);
+  }
+
+  /** Requests from «Связаться с менеджером», the newest first. */
+  @Get("requests")
+  @UseGuards(PlatformAdminGuard)
+  requests() {
+    return this.companies.requests();
+  }
+
+  @Patch("requests/:id")
+  @UseGuards(PlatformAdminGuard)
+  updateRequest(@Param("id") id: string, @Body() body: UpdateRequestDto, @Req() request: AdminRequest, @Ip() ip: string) {
+    return this.companies.updateRequest(id, body, request.admin!.email, ip);
   }
 
   /** Every administrator reads the journal; nobody changes or deletes it from the panel. */

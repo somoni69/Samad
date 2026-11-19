@@ -14,6 +14,9 @@ DELETE FROM "PlatformAdmin" WHERE email LIKE 'qa-sec-%@example.test' OR email = 
 DELETE FROM "AdminAction" WHERE "adminEmail" LIKE 'qa-sec-%@example.test' OR "adminEmail" = 'qa-admin@example.test';
 DELETE FROM "AuthAttempt" WHERE key LIKE 'admin:account:qa-%@example.test';
 DELETE FROM "LoginCode" WHERE email LIKE 'qa-sec-%@example.test';
+DELETE FROM "LoginCode" WHERE email LIKE 'qa-contact-%@example.test';
+DELETE FROM "ContactRequest" WHERE company LIKE 'QA-%' OR "tenantId" IN (SELECT id FROM t);
+DELETE FROM "AuthAttempt" WHERE key LIKE 'contact:%';
 DELETE FROM "PendingRegistration" WHERE email LIKE 'qa-sec-%@example.test';
 DELETE FROM "AuthAttempt" WHERE key LIKE '%qa-sec-%@example.test' OR key = 'portal:phone:992901112233';
 DELETE FROM "PortalSession" WHERE "clientId" IN (SELECT id FROM "Client" WHERE "tenantId" IN (SELECT id FROM t));

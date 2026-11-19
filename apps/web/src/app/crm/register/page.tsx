@@ -1,13 +1,9 @@
-"use client";
+import { ContactManagerScreen } from "@/features/crm/auth/contact-form";
 
-import { Suspense } from "react";
-import { AuthFallback } from "@/features/crm/auth/auth-shell";
-import { RegisterScreen } from "@/features/crm/auth/register-form";
-
+/**
+ * Самостоятельной регистрации больше нет: компании подключают менеджеры Samad. Старые ссылки на /crm/register
+ * ведут на ту же форму заявки, что и /crm/contact.
+ */
 export default function CrmRegisterPage() {
-  return (
-    <Suspense fallback={<AuthFallback width="md" />}>
-      <RegisterScreen />
-    </Suspense>
-  );
+  return <ContactManagerScreen />;
 }

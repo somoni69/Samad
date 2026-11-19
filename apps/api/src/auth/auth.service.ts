@@ -8,12 +8,13 @@ import {
   UnauthorizedException,
 } from "@nestjs/common";
 import { prisma, Prisma } from "@wedom/db";
-import { DEFAULT_USD_TO_TJS, DEMO_PASSWORD, MIN_PASSWORD, MODULES, moduleLicensed, round4, trialLicence, type Role } from "@wedom/shared";
+import { DEMO_PASSWORD, MIN_PASSWORD, MODULES, moduleLicensed, trialLicence, type Role } from "@wedom/shared";
 import { recordFailure, clearAttempts, tooMany } from "../common/auth-throttle";
+import { createCompanyRecords, selfRegistrationOpen } from "../common/create-company";
 import { newId } from "../common/ids";
 import { writeAudit } from "../common/ledger";
 import { sendAlreadyRegistered, sendAuthCode } from "../common/mailer";
-import { assertTenantOpen, loadLicence, saveLicence, seatsUsed } from "../common/licence";
+import { assertTenantOpen, loadLicence, seatsUsed } from "../common/licence";
 import { hashPassword, verifyPassword } from "../common/password";
 import { allowedActions, may } from "../common/permissions";
 import { createStaffSession, hashSessionToken, listLiveStaffSessions, listTenantStaffSessions, type SessionMeta } from "../common/session";
@@ -36,6 +37,11 @@ const THROTTLE_MESSAGE = "Слишком много попыток. Повтор
 const GENERIC_CODE_MESSAGE = "Код неверный или истёк. Запросите новый.";
 const GENERIC_LOGIN_MESSAGE = "Неверная почта или пароль";
 const ALREADY_REGISTERED_MESSAGE = "Эта почта уже зарегистрирована. Войдите.";
+const REGISTRATION_CLOSED_MESSAGE = "Самостоятельная регистрация закрыта. Оставьте заявку — менеджер Samad подключит вашу компанию.";
+
+function registrationClosed(): HttpException {
+  return new HttpException({ statusCode: HttpStatus.FORBIDDEN, message: REGISTRATION_CLOSED_MESSAGE, code: "registration_closed" }, HttpStatus.FORBIDDEN);
+}
 
 export function publicProfile(user: AuthUser) {
   return { id: user.id, name: user.name, email: user.email, role: user.role };
@@ -95,14 +101,6 @@ export function tenantProfile(tenant: TenantLike) {
   };
 }
 
-/** Same string format the demo/seed uses: local date and time without a timezone suffix. */
-function localTimestamp(date: Date): string {
-  const pad = (value: number) => String(value).padStart(2, "0");
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(
-    date.getMinutes(),
-  )}:${pad(date.getSeconds())}`;
-}
-
 interface SessionResult {
   token: string;
   body: unknown;
@@ -119,6 +117,7 @@ export class AuthService {
   }
 
   async startRegistration(body: { name: string; company: string; email: string; password: string }, ip: string) {
+    if (!selfRegistrationOpen()) throw registrationClosed();
     const email = normalizeEmail(body.email);
     const name = body.name.trim();
     const company = body.company.trim();
@@ -183,6 +182,7 @@ export class AuthService {
    * so the endpoint can not be used to find out who is registering.
    */
   async resendRegistrationCode(emailRaw: string, ip: string) {
+    if (!selfRegistrationOpen()) throw registrationClosed();
     const email = normalizeEmail(emailRaw);
     await this.countAttempts([
       { key: `register:email:${email}`, limit: REGISTER_EMAIL_LIMIT },
@@ -210,6 +210,7 @@ export class AuthService {
   }
 
   async verifyRegistration(emailRaw: string, codeRaw: string, meta: SessionMeta): Promise<SessionResult> {
+    if (!selfRegistrationOpen()) throw registrationClosed();
     const email = normalizeEmail(emailRaw);
     const code = codeRaw.trim();
     const pending = await prisma.pendingRegistration.findUnique({ where: { email } });
@@ -262,91 +263,19 @@ export class AuthService {
         const duplicate = await tx.user.findUnique({ where: { email }, select: { id: true } });
         if (duplicate) throw new ConflictException(ALREADY_REGISTERED_MESSAGE);
 
-        const tenantId = newId("ten");
-        const tenant: TenantLike = {
-          id: tenantId,
-          name: pending.company,
-          inn: "",
-          city: "Душанбе",
-          baseCurrency: "TJS",
-          secondaryCurrency: "USD",
-          tariffPerUnit: 0,
-          minAnnualFee: 0,
-          status: "active",
-        };
-        await tx.tenant.create({ data: tenant });
-
-        const employeeId = newId("emp");
-        await tx.employee.create({
-          data: {
-            id: employeeId,
-            tenantId,
-            fullName: pending.name,
-            position: "Директор",
-            department: "Руководство",
-            phone: "",
-            salaryTjs: 0,
-            salesPercent: 0,
-            status: "active",
-          },
+        const created = await createCompanyRecords(tx, {
+          company: pending.company,
+          directorName: pending.name,
+          email,
+          passwordHash: pending.passwordHash,
+          emailVerified: true,
+          // Self-registration starts on the trial licence (all packages, 3 seats, TRIAL_DAYS days); Samad sets the
+          // bought packages, seats and paid period in the admin panel.
+          licence: trialLicence(),
+          actor: pending.name,
+          auditAction: "register_company",
         });
-
-        const userId = newId("usr");
-        await tx.user.create({
-          data: {
-            id: userId,
-            tenantId,
-            employeeId,
-            email,
-            phone: "",
-            role: "director",
-            active: true,
-            emailVerified: true,
-            passwordHash: pending.passwordHash,
-          },
-        });
-
-        await tx.tenantModule.createMany({
-          data: MODULES.map((module) => ({ tenantId, moduleKey: module.key, isEnabled: true })),
-        });
-        // Self-registration starts on the trial licence (all packages, 3 seats, TRIAL_DAYS days); Samad sets the
-        // bought packages, seats and paid period in the admin panel.
-        await saveLicence(tx, tenantId, trialLicence(), pending.name);
-
-        await tx.account.createMany({
-          data: [
-            { id: newId("acc"), tenantId, name: "Касса TJS", type: "cash", currency: "TJS", balance: 0 },
-            { id: newId("acc"), tenantId, name: "Банк TJS", type: "bank", currency: "TJS", balance: 0 },
-            { id: newId("acc"), tenantId, name: "Касса USD", type: "cash", currency: "USD", balance: 0 },
-            { id: newId("acc"), tenantId, name: "Банк USD", type: "bank", currency: "USD", balance: 0 },
-          ],
-        });
-
-        await tx.cashCategory.createMany({
-          data: [
-            { id: newId("cat"), tenantId, kind: "income", name: "Поступления от клиентов", parentId: null },
-            { id: newId("cat"), tenantId, kind: "income", name: "Прочие поступления", parentId: null },
-            { id: newId("cat"), tenantId, kind: "expense", name: "Стройматериалы", parentId: null },
-            { id: newId("cat"), tenantId, kind: "expense", name: "Подрядчики", parentId: null },
-            { id: newId("cat"), tenantId, kind: "expense", name: "Зарплата", parentId: null },
-            { id: newId("cat"), tenantId, kind: "expense", name: "Обслуживание дома", parentId: null },
-            { id: newId("cat"), tenantId, kind: "expense", name: "Прочие расходы", parentId: null },
-          ],
-        });
-
-        await tx.exchangeRate.create({
-          data: {
-            id: newId("rate"),
-            tenantId,
-            effectiveFrom: localTimestamp(new Date()),
-            buyUsdToTjs: DEFAULT_USD_TO_TJS,
-            sellTjsToUsd: round4(1 / DEFAULT_USD_TO_TJS),
-            createdBy: pending.name,
-          },
-        });
-
-        await writeAudit(tx, tenantId, pending.name, "register_company", "tenant", tenantId, email);
-        return { userId, name: pending.name, tenant };
+        return { userId: created.userId, name: pending.name, tenant: created.tenant };
       });
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {

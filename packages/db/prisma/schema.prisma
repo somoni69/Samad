@@ -148,6 +148,31 @@ model PlatformAdmin {
   lastLoginAt    DateTime?
 }
 
+/// A request from a would-be customer to be connected ("Связаться с менеджером"). Samad's managers call back and,
+/// once agreed, create the company in the admin panel. Status: new, in_work, done, rejected.
+model ContactRequest {
+  id          String    @id
+  createdAt   DateTime  @default(now())
+  name        String
+  phone       String
+  company     String    @default("")
+  email       String    @default("")
+  comment     String    @default("")
+  /// Page the form was sent from, without the query string.
+  source      String    @default("")
+  status      String    @default("new")
+  note        String    @default("")
+  handledBy   String    @default("")
+  handledAt   DateTime?
+  /// The company created from this request in the admin panel.
+  tenantId    String?
+  ip          String    @default("")
+  userAgent   String    @default("")
+
+  @@index([status, createdAt])
+  @@index([createdAt])
+}
+
 /// One step of a Samad administrator in the admin panel: sign-ins, licence changes, administrator accounts, closed
 /// errors. Rows are only added, never changed or deleted from the panel. Target fields keep the name as it was then.
 model AdminAction {

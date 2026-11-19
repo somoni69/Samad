@@ -23,6 +23,7 @@ import { parseDecimal } from "@/features/directories/parse";
 import { AdminsModal, MyAccessModal, type AdminMe } from "./accounts";
 import { ErrorsModal, type AdminErrors } from "./errors";
 import { JournalModal } from "./journal";
+import { NewCompanyModal, RequestsModal, type AdminRequests, type ContactRequestRow } from "./requests";
 
 interface TenantRow {
   id: string;
@@ -42,6 +43,8 @@ interface TenantRow {
   projects: number;
   units: number;
   director: string | null;
+  /** False while the director connected by Samad has not set a password from the letter yet. */
+  directorReady: boolean;
   registeredAt: string | null;
   lastSeenAt: string | null;
 }
@@ -77,8 +80,12 @@ export default function AdminPage() {
   const [editing, setEditing] = useState<TenantRow | null>(null);
   const [note, setNote] = useState("");
   const [me, setMe] = useState<AdminMe | null>(null);
-  const [panel, setPanel] = useState<"admins" | "access" | "errors" | "journal" | null>(null);
+  const [panel, setPanel] = useState<"admins" | "access" | "errors" | "journal" | "requests" | null>(null);
   const [openErrors, setOpenErrors] = useState(0);
+  const [openRequests, setOpenRequests] = useState(0);
+  // null: closed; "blank": a company without a request; a row: connecting that request.
+  const [creating, setCreating] = useState<ContactRequestRow | "blank" | null>(null);
+  const [inviteBusy, setInviteBusy] = useState<string | null>(null);
 
   useEffect(() => {
     apiGet<AdminMe>("/admin/auth/me")
@@ -86,6 +93,9 @@ export default function AdminPage() {
       .catch(() => undefined);
     apiGet<AdminErrors>("/admin/errors")
       .then((errors) => setOpenErrors(errors.open))
+      .catch(() => undefined);
+    apiGet<AdminRequests>("/admin/requests")
+      .then((requests) => setOpenRequests(requests.open))
       .catch(() => undefined);
   }, []);
 
@@ -121,7 +131,10 @@ export default function AdminPage() {
       cell: (row) => (
         <span className="flex min-w-0 flex-col">
           <span className="truncate font-medium text-ink">{row.name}</span>
-          <span className="truncate text-[12px] text-muted">{row.director ?? "нет директора"}</span>
+          <span className="truncate text-[12px] text-muted">
+            {row.director ?? "нет директора"}
+            {row.director && !row.directorReady ? <span className="text-bad-ink"> · ждёт пароль</span> : null}
+          </span>
         </span>
       ),
       exportValue: (row) => row.name,
@@ -199,12 +212,31 @@ export default function AdminPage() {
       id: "actions",
       header: "",
       cell: (row) => (
-        <Button className="h-11 px-2 text-[12px] md:h-7" onClick={() => setEditing(row)}>
-          Изменить
-        </Button>
+        <span className="inline-flex gap-2">
+          {row.director && !row.directorReady ? (
+            <Button className="h-11 px-2 text-[12px] md:h-7" disabled={inviteBusy !== null} onClick={() => void resendInvite(row)} title="Новое письмо с кодом директору; прежний код перестанет работать">
+              {inviteBusy === row.id ? "Отправляю…" : "Письмо ещё раз"}
+            </Button>
+          ) : null}
+          <Button className="h-11 px-2 text-[12px] md:h-7" onClick={() => setEditing(row)}>
+            Изменить
+          </Button>
+        </span>
       ),
     },
   ];
+
+  async function resendInvite(row: TenantRow) {
+    if (inviteBusy) return;
+    setInviteBusy(row.id);
+    try {
+      const sent = await apiPost<{ email: string; devCode?: string }>(`/admin/tenants/${encodeURIComponent(row.id)}/invite`, {});
+      setNote(`Письмо с новым кодом ушло на ${sent.email}.${sent.devCode ? ` Код (локальный стенд): ${sent.devCode}` : ""}`);
+    } catch (reason) {
+      setNote(reasonOf(reason));
+    }
+    setInviteBusy(null);
+  }
 
   return (
     <div className="min-h-screen bg-canvas">
@@ -214,6 +246,11 @@ export default function AdminPage() {
           <span className="text-[13px] font-medium text-secondary">Админ-панель</span>
         </div>
         <div className="flex items-center gap-2">
+          {me ? (
+            <Button className="h-9 px-3 text-[13px]" onClick={() => setPanel("requests")}>
+              Заявки{openRequests > 0 ? <span className="num ml-1 text-bad-ink">{openRequests}</span> : null}
+            </Button>
+          ) : null}
           {me ? (
             <Button className="h-9 px-3 text-[13px]" onClick={() => setPanel("errors")}>
               Ошибки{openErrors > 0 ? <span className="num ml-1 text-bad-ink">{openErrors}</span> : null}
@@ -245,7 +282,16 @@ export default function AdminPage() {
         </div>
       </header>
       <main id="workspace" className="mx-auto w-full max-w-[1400px] px-4 py-6 md:px-8">
-        <PageHeader title="Компании и лицензии" />
+        <PageHeader
+          title="Компании и лицензии"
+          actions={
+            me ? (
+              <Button variant="primary" onClick={() => setCreating("blank")}>
+                Новая компания
+              </Button>
+            ) : null
+          }
+        />
         {load.state === "loading" ? <p className="text-[13px] text-secondary" role="status">Загружаю компании…</p> : null}
         {load.state === "error" ? (
           <div className="grid max-w-xl gap-3">
@@ -278,6 +324,36 @@ export default function AdminPage() {
       </main>
       {panel === "errors" ? <ErrorsModal onClose={() => setPanel(null)} onCount={setOpenErrors} /> : null}
       {panel === "journal" ? <JournalModal onClose={() => setPanel(null)} /> : null}
+      {panel === "requests" ? (
+        <RequestsModal
+          onClose={() => setPanel(null)}
+          onCount={setOpenRequests}
+          onConnect={(row) => {
+            setPanel(null);
+            setCreating(row);
+          }}
+        />
+      ) : null}
+      {creating ? (
+        <NewCompanyModal
+          from={creating === "blank" ? null : creating}
+          onClose={() => setCreating(null)}
+          onCreated={async (created, email) => {
+            setCreating(null);
+            const fresh = await apiGet<TenantRow[]>("/admin/tenants").catch(() => null);
+            if (fresh) setLoad({ state: "ready", rows: fresh });
+            if (creating !== "blank") setOpenRequests((count) => Math.max(0, count - 1));
+            setNote(
+              created.mailSent
+                ? `Компания создана, письмо со входом ушло на ${email}.${created.devCode ? ` Код (локальный стенд): ${created.devCode}` : ""} Поставьте пакеты, места и срок.`
+                : `Компания создана, но письмо на ${email} не ушло. Нажмите «Письмо ещё раз» в строке компании.`,
+            );
+            // Сразу окно лицензии: пробная лицензия — только начало, купленное ставится сейчас.
+            const row = fresh?.find((item) => item.id === created.tenantId);
+            if (row) setEditing(row);
+          }}
+        />
+      ) : null}
       {panel === "admins" ? <AdminsModal onClose={() => setPanel(null)} /> : null}
       {panel === "access" && me ? <MyAccessModal me={me} onClose={() => setPanel(null)} onSignedOut={() => router.replace("/crm/admin/login")} /> : null}
       {editing ? (

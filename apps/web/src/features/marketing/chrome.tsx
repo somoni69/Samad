@@ -196,6 +196,9 @@ export function SiteFooter() {
             <a href={TELEGRAM_URL} className="mkt-link">
               Telegram
             </a>
+            <Link href="/crm/contact" className="mkt-link">
+              Оставить заявку
+            </Link>
           </div>
         </div>
         <div className="mkt-foot-nav">

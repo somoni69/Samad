@@ -4,7 +4,7 @@ import { safeCrmTarget } from "@wedom/shared";
 const EMAIL_KEY = "samad.pending-email";
 const MODE_KEY = "samad.pending-mode";
 
-export type PendingMode = "login-code" | "register-code";
+export type PendingMode = "login-code";
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 

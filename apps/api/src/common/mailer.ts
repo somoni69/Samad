@@ -6,7 +6,13 @@ const SEND_TIMEOUT_MS = 10_000;
 const DEFAULT_FROM = "Samad <no-reply@samad.tj>";
 const MAIL_ERROR = "Не удалось отправить письмо. Попробуйте позже.";
 
-export type MailPurpose = "register" | "login" | "invite";
+/** "welcome": the first invitation of a director whose company Samad has just connected (code valid for days). */
+export type MailPurpose = "register" | "login" | "invite" | "welcome";
+
+/** The site address for links in letters: the first of WEB_ORIGIN. */
+function siteOrigin(): string {
+  return (env("WEB_ORIGIN") ?? "http://localhost:3000").split(",")[0].trim().replace(/\/$/, "");
+}
 export type MailMode = "resend" | "smtp" | "console" | "unconfigured";
 
 function env(name: string): string | undefined {
@@ -62,6 +68,16 @@ function message(purpose: MailPurpose, code: string): { subject: string; text: s
     return {
       subject: "Подтверждение регистрации в Samad",
       text: `Код подтверждения: ${code}\n\nКод действует 15 минут. Если вы не регистрировались, проигнорируйте это письмо.`,
+    };
+  }
+  if (purpose === "welcome") {
+    return {
+      subject: "Ваша компания подключена к Samad",
+      text:
+        "Здравствуйте! Samad подключил вашу компанию, вы — её директор.\n\n" +
+        `Код для настройки пароля: ${code}\n\n` +
+        `Откройте ${siteOrigin()}/crm/invite, введите эту почту, код и придумайте пароль. Код действует 3 дня; ` +
+        `если не успели — попросите менеджера Samad прислать новый.`,
     };
   }
   if (purpose === "invite") {

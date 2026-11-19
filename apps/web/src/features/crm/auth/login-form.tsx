@@ -230,7 +230,7 @@ export function LoginScreen() {
     <AuthCard
       title={title}
       description={description}
-      footer={<AuthFooterLink href="/crm/register">Зарегистрировать компанию</AuthFooterLink>}
+      footer={<AuthFooterLink href="/crm/contact">Подключить компанию</AuthFooterLink>}
     >
       {googleNotice ? (
         <div className="mb-3">

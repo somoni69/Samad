@@ -114,28 +114,38 @@ async function integration() {
       ADMIN_EMAIL: "qa-admin@example.test",
       ADMIN_PASSWORD_HASH: `${salt.toString("hex")}:${scryptSync(adminPassword, salt, 64).toString("hex")}`,
     };
-    api = spawn(process.execPath, [join("apps", "api", "dist", "main.js")], { cwd: ROOT, env, stdio: ["ignore", "pipe", "pipe"] });
-    api.stdout.on("data", (chunk) => (apiLog += chunk));
-    api.stderr.on("data", (chunk) => (apiLog += chunk));
 
-    let healthy = false;
-    let lastHealth = "";
-    for (let attempt = 0; attempt < 60 && api.exitCode === null; attempt += 1) {
-      try {
-        const health = await (await fetch(`${API}/health`)).json();
-        lastHealth = JSON.stringify(health);
-        if (health.db === true) {
-          healthy = true;
-          break;
+    /** Starts the API on the scratch database and waits for `db:true`. */
+    const startApi = async (extra) => {
+      apiLog = "";
+      api = spawn(process.execPath, [join("apps", "api", "dist", "main.js")], { cwd: ROOT, env: { ...env, ...extra }, stdio: ["ignore", "pipe", "pipe"] });
+      api.stdout.on("data", (chunk) => (apiLog += chunk));
+      api.stderr.on("data", (chunk) => (apiLog += chunk));
+      let lastHealth = "";
+      for (let attempt = 0; attempt < 60 && api.exitCode === null; attempt += 1) {
+        try {
+          const health = await (await fetch(`${API}/health`)).json();
+          lastHealth = JSON.stringify(health);
+          if (health.db === true) return { ok: true, detail: "" };
+        } catch (error) {
+          // not listening yet
+          lastHealth = String(error?.cause?.code ?? error);
         }
-      } catch (error) {
-        // not listening yet
-        lastHealth = String(error?.cause?.code ?? error);
+        await new Promise((resolve) => setTimeout(resolve, 500));
       }
-      await new Promise((resolve) => setTimeout(resolve, 500));
-    }
-    step("API поднялся на пустой базе", healthy, healthy ? "" : `${lastHealth} ${apiLog.split("\n").filter((line) => /ERROR|WARN/.test(line)).slice(-4).join(" | ")}`.slice(0, 600));
-    if (!healthy) return;
+      return { ok: false, detail: `${lastHealth} ${apiLog.split("\n").filter((line) => /ERROR|WARN/.test(line)).slice(-4).join(" | ")}`.slice(0, 600) };
+    };
+    const stopApi = async () => {
+      if (api && api.exitCode === null) {
+        api.kill();
+        await new Promise((resolve) => api.once("exit", resolve));
+      }
+    };
+
+    // The older scripts make their throwaway companies through self-registration, so this first run keeps it open.
+    const first = await startApi({ SELF_REGISTRATION: "open" });
+    step("API поднялся на пустой базе", first.ok, first.detail);
+    if (!first.ok) return;
 
     const scripts = join("apps", "api", "scripts");
     report("изоляция компаний", node([join(scripts, "security", "isolation-test.mjs"), API]), (r) => r.status === 0 && /findings: 0\b/.test(r.stdout));
@@ -146,6 +156,17 @@ async function integration() {
     step("в журнале API нет ошибок сервера", errors.length === 0, errors.slice(0, 3).join(" | ").slice(0, 400));
 
     await serverFailure(scratchUrl);
+
+    // The server as it runs for customers: registration closed, companies come through requests and the admin panel.
+    // The owner enrolled an authenticator in the licence test; the contact test enrols its own, so that one is dropped.
+    await stopApi();
+    sql(scratchUrl, `UPDATE "PlatformAdmin" SET "totpSecret" = NULL, "totpEnabledAt" = NULL, "totpLastStep" = 0 WHERE email = 'qa-admin@example.test'`);
+    const closed = await startApi({});
+    step("API поднялся с закрытой регистрацией", closed.ok, closed.detail);
+    if (!closed.ok) return;
+    report("заявки и подключение компании", node([join(scripts, "tests", "contact-test.mjs"), Date.now().toString(36), API], { QA_ADMIN_PASSWORD: adminPassword }));
+    const closedErrors = apiLog.split("\n").filter((line) => /\bERROR\b/.test(line));
+    step("закрытая регистрация: в журнале API нет ошибок", closedErrors.length === 0, closedErrors.slice(0, 3).join(" | ").slice(0, 400));
   } catch (error) {
     step("проверки API", false, error instanceof Error ? error.message : String(error));
   } finally {

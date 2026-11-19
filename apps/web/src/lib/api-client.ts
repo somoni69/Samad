@@ -145,16 +145,6 @@ export async function apiLogout(): Promise<{ ok: boolean }> {
   }
 }
 
-export function apiRegisterStart(input: { name: string; company: string; email: string; password: string }): Promise<AuthCodeResult> {
-  return request("/auth/register/start", { method: "POST", body: JSON.stringify(input) });
-}
-
-export async function apiRegisterVerify(email: string, code: string): Promise<AuthResult> {
-  const result = await request<AuthResult>("/auth/register/verify", { method: "POST", body: JSON.stringify({ email, code }) });
-  markSession(true);
-  return result;
-}
-
 export function apiOtpRequest(email: string): Promise<AuthCodeResult> {
   return request("/auth/otp/request", { method: "POST", body: JSON.stringify({ email }) });
 }
@@ -220,11 +210,6 @@ export function apiRevokeOtherSessions(): Promise<{ ok: boolean; revoked: number
 /** Ends one session of the signed-in person. The current browser ends through /auth/logout. */
 export function apiRevokeSession(id: string): Promise<{ ok: boolean }> {
   return request(`/auth/sessions/${encodeURIComponent(id)}`, { method: "DELETE" });
-}
-
-/** A new code for a registration that is already waiting for confirmation. */
-export function apiRegisterResend(email: string): Promise<AuthCodeResult> {
-  return request("/auth/register/resend", { method: "POST", body: JSON.stringify({ email }) });
 }
 
 /** Asks the API to send a one-time setup code to a member of staff. */

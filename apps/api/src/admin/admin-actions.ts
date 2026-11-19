@@ -15,12 +15,15 @@ export type AdminActionKind =
   | "admin_updated"
   | "own_password_changed"
   | "own_two_factor_reset"
-  | "errors_resolved";
+  | "errors_resolved"
+  | "company_created"
+  | "invite_sent"
+  | "request_updated";
 
 export interface AdminActionInput {
   adminEmail: string;
   action: AdminActionKind;
-  targetType?: "tenant" | "admin" | "";
+  targetType?: "tenant" | "admin" | "request" | "";
   targetId?: string;
   targetLabel?: string;
   details?: string;

@@ -33,11 +33,13 @@ import { TenantsModule } from "./tenants/tenants.module";
 import { SearchModule } from "./search/search.module";
 import { AdminModule } from "./admin/admin.module";
 import { ErrorsModule } from "./errors/errors.module";
+import { ContactModule } from "./contact/contact.controller";
 
 @Module({
   imports: [
     PrismaModule,
     ErrorsModule,
+    ContactModule,
     AuthModule,
     ProjectsModule,
     ContractsModule,

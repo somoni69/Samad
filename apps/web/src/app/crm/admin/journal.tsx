@@ -26,6 +26,9 @@ const ACTION_TEXT: Record<string, string> = {
   own_password_changed: "Сменил свой пароль",
   own_two_factor_reset: "Сбросил своё приложение для кодов",
   errors_resolved: "Закрыл ошибки",
+  company_created: "Подключил компанию",
+  invite_sent: "Отправил письмо директору",
+  request_updated: "Изменил заявку",
 };
 
 /** Неверный код при верном пароле — повод проверить, не утёк ли пароль: строка выделена. */
