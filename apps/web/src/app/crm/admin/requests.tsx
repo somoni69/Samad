@@ -1,8 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Alert, Badge, Button, Modal, SelectField, TextArea, TextField } from "@wedom/ui";
+import { useRouter } from "next/navigation";
+import { ActionMenu, Alert, Badge, Button, DataTable, Modal, PageHeader, Tabs, TextArea, TextField, type DataColumn } from "@wedom/ui";
+import { announceDone } from "@/lib/action-feedback";
 import { apiGet, apiPatch, apiPost, reasonOf } from "@/lib/api-client";
+import { useAdmin, useAdminGuard } from "./admin-shell";
 
 export interface ContactRequestRow {
   id: string;
@@ -32,144 +35,264 @@ const STATUS: Record<ContactRequestRow["status"], { label: string; tone: "overdu
   rejected: { label: "Отказ", tone: "neutral" },
 };
 
-const timeFormat = new Intl.DateTimeFormat("ru-RU", { timeZone: "Asia/Dushanbe", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
-const small = "h-11 px-2 text-[12px] md:h-7";
+// Время по Душанбе, как и сроки лицензий, а не по UTC сервера.
+const timeFormat = new Intl.DateTimeFormat("ru-RU", { timeZone: "Asia/Dushanbe", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+// В строке — без года: заявки свежие, а колонка узкая; полная дата в подсказке и в выгрузке.
+const shortFormat = new Intl.DateTimeFormat("ru-RU", { timeZone: "Asia/Dushanbe", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+const rowButton = "h-11 px-2 text-[12px] md:h-7";
 const digits = (value: string) => value.replace(/\D/g, "");
 
+type View = "open" | "new" | "in_work" | "done" | "rejected" | "all";
+
 /**
- * Заявки «Связаться с менеджером». Менеджер звонит, ставит «В работе», пишет заметку; когда договорились —
- * «Подключить» открывает создание компании с данными из заявки, и заявка закрывается сама.
+ * Заявки «Связаться с менеджером». Менеджер звонит и берёт заявку в работу, пишет заметку; когда договорились —
+ * «Подключить» создаёт компанию с данными из заявки, заявка закрывается сама, а на странице компаний открывается лицензия.
  */
-export function RequestsModal({ onClose, onCount, onConnect }: { onClose: () => void; onCount: (open: number) => void; onConnect: (row: ContactRequestRow) => void }) {
+export function RequestsScreen() {
+  const router = useRouter();
+  const guard = useAdminGuard();
+  const { refreshCounts } = useAdmin();
   const [data, setData] = useState<AdminRequests | null>(null);
   const [error, setError] = useState("");
-  const [scope, setScope] = useState<"open" | "all">("open");
-  const [editing, setEditing] = useState<string | null>(null);
-  const [note, setNote] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [view, setView] = useState<View>("open");
+  const [noteFor, setNoteFor] = useState<ContactRequestRow | null>(null);
+  const [connecting, setConnecting] = useState<ContactRequestRow | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
-      const next = await apiGet<AdminRequests>("/admin/requests");
-      setData(next);
-      onCount(next.open);
+      setData(await apiGet<AdminRequests>("/admin/requests"));
+      setError("");
     } catch (reason) {
-      setError(reasonOf(reason));
+      if (!guard(reason)) setError(reasonOf(reason));
     }
-  }, [onCount]);
+  }, [guard]);
 
   useEffect(() => {
     void load();
   }, [load]);
 
-  const rows = useMemo(() => (data?.rows ?? []).filter((row) => scope === "all" || row.status === "new" || row.status === "in_work"), [data, scope]);
+  const all = data?.rows ?? [];
+  const count = (status: ContactRequestRow["status"]) => all.filter((row) => row.status === status).length;
+  const rows = useMemo(
+    () => all.filter((row) => (view === "all" ? true : view === "open" ? row.status === "new" || row.status === "in_work" : row.status === view)),
+    [all, view],
+  );
 
-  async function update(id: string, change: { status?: string; note?: string }) {
+  async function update(row: ContactRequestRow, change: { status?: ContactRequestRow["status"]; note?: string }, done: string) {
     if (busy) return;
-    setBusy(true);
-    setError("");
+    setBusy(row.id);
     try {
-      await apiPatch(`/admin/requests/${encodeURIComponent(id)}`, change);
-      setEditing(null);
+      await apiPatch(`/admin/requests/${encodeURIComponent(row.id)}`, change);
+      announceDone(done);
+      setNoteFor(null);
       await load();
+      refreshCounts();
     } catch (reason) {
-      setError(reasonOf(reason));
+      if (!guard(reason)) setError(reasonOf(reason));
     }
-    setBusy(false);
+    setBusy(null);
   }
 
+  const columns: DataColumn<ContactRequestRow>[] = [
+    {
+      id: "status",
+      header: "Статус",
+      card: "value",
+      width: "112px",
+      sortValue: (row) => ["new", "in_work", "done", "rejected"].indexOf(row.status),
+      exportValue: (row) => STATUS[row.status].label,
+      cell: (row) => <Badge tone={STATUS[row.status].tone}>{STATUS[row.status].label}</Badge>,
+    },
+    {
+      id: "createdAt",
+      header: "Поступила",
+      numeric: true,
+      card: "detail",
+      sortValue: (row) => -Date.parse(row.createdAt),
+      exportValue: (row) => timeFormat.format(new Date(row.createdAt)),
+      cell: (row) => (
+        <span className="whitespace-nowrap" title={timeFormat.format(new Date(row.createdAt))}>
+          {shortFormat.format(new Date(row.createdAt))}
+        </span>
+      ),
+    },
+    {
+      id: "company",
+      header: "Компания",
+      pin: true,
+      card: "title",
+      sortValue: (row) => row.company,
+      exportValue: (row) => row.company,
+      cell: (row) => (row.company ? <span className="font-medium text-ink">{row.company}</span> : <span className="text-muted">не указана</span>),
+    },
+    {
+      id: "contact",
+      header: "Контакт",
+      card: "sub",
+      sortValue: (row) => row.name,
+      exportValue: (row) => [row.name, row.phone, row.email].filter(Boolean).join(", "),
+      cell: (row) => (
+        <span className="flex min-w-0 flex-col">
+          <span className="truncate text-ink">{row.name}</span>
+          <a className="num truncate whitespace-nowrap text-[12px] text-navy hover:text-navy-hover" href={`tel:+${digits(row.phone)}`}>
+            {row.phone}
+          </a>
+          {row.email ? (
+            <a className="max-w-52 truncate text-[12px] text-navy hover:text-navy-hover" href={`mailto:${row.email}`} title={row.email}>
+              {row.email}
+            </a>
+          ) : null}
+        </span>
+      ),
+    },
+    {
+      id: "comment",
+      header: "Комментарий",
+      wrap: true,
+      exportValue: (row) => row.comment,
+      cell: (row) =>
+        row.comment ? (
+          <span className="line-clamp-2 max-w-60 text-secondary" title={row.comment}>
+            {row.comment}
+          </span>
+        ) : (
+          <span className="text-muted">—</span>
+        ),
+    },
+    {
+      id: "note",
+      header: "Заметка менеджера",
+      wrap: true,
+      exportValue: (row) => row.note,
+      cell: (row) =>
+        row.note ? (
+          <span className="line-clamp-2 max-w-48 text-secondary" title={`${row.note}${row.handledBy ? ` — ${row.handledBy}` : ""}`}>
+            {row.note}
+          </span>
+        ) : (
+          <span className="text-muted">—</span>
+        ),
+    },
+    { id: "handledBy", header: "Менял", hideByDefault: true, sortValue: (row) => row.handledBy, cell: (row) => row.handledBy || "—" },
+    { id: "source", header: "Страница", hideByDefault: true, sortValue: (row) => row.source, cell: (row) => row.source || "—" },
+    {
+      id: "actions",
+      header: "",
+      card: "actions",
+      cell: (row) => {
+        const disabled = busy !== null;
+        const open = row.status === "new" || row.status === "in_work";
+        const main =
+          row.status === "new" ? (
+            <Button className={rowButton} disabled={disabled} onClick={() => void update(row, { status: "in_work" }, "Заявка в работе")}>
+              В работу
+            </Button>
+          ) : row.status === "in_work" ? (
+            <Button className={rowButton} variant="primary" disabled={disabled} onClick={() => setConnecting(row)}>
+              Подключить
+            </Button>
+          ) : row.status === "rejected" ? (
+            <Button className={rowButton} disabled={disabled} onClick={() => void update(row, { status: "in_work" }, "Заявка снова в работе")}>
+              Вернуть
+            </Button>
+          ) : row.tenantId ? (
+            <Button className={rowButton} onClick={() => router.push(`/crm/admin?licence=${encodeURIComponent(row.tenantId!)}`)}>
+              Компания
+            </Button>
+          ) : null;
+        return (
+          <span className="inline-flex items-center gap-1">
+            {main}
+            <ActionMenu
+              className={rowButton}
+              items={[
+                ...(row.status === "new" ? [{ label: "Подключить", disabled, onSelect: () => setConnecting(row) }] : []),
+                { label: row.note ? "Изменить заметку" : "Заметка", disabled, onSelect: () => setNoteFor(row) },
+                ...(open ? [{ label: "Отказ", tone: "danger" as const, disabled, onSelect: () => void update(row, { status: "rejected" }, "Заявка закрыта как отказ") }] : []),
+              ]}
+            />
+          </span>
+        );
+      },
+    },
+  ];
+
   return (
-    <Modal open title="Заявки на подключение" onClose={onClose} footer={<Button onClick={onClose}>Готово</Button>}>
-      <div className="grid gap-3">
-        <div className="flex flex-wrap items-end justify-between gap-2">
-          <SelectField label="Показать" className="w-48" value={scope} onChange={(event) => setScope(event.target.value as "open" | "all")}>
-            <option value="open">Новые и в работе</option>
-            <option value="all">Все</option>
-          </SelectField>
-          <p className="text-[12px] leading-4 text-muted">Уведомления в Telegram ещё не подключены — заявки видны здесь.</p>
-        </div>
-        {data === null && !error ? <p className="text-[13px] text-secondary" role="status">Загружаю…</p> : null}
-        {data && rows.length === 0 ? <p className="text-[13px] text-secondary" role="status">{scope === "open" ? "Открытых заявок нет." : "Заявок пока нет."}</p> : null}
-        <ul className="grid">
-          {rows.map((row) => (
-            <li key={row.id} className="grid gap-1 border-b border-line py-3 last:border-b-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <Badge tone={STATUS[row.status].tone}>{STATUS[row.status].label}</Badge>
-                <span className="text-[13px] font-medium text-ink">{row.company || "Без компании"}</span>
-                <span className="num text-[12px] text-muted">{timeFormat.format(new Date(row.createdAt))}</span>
-              </div>
-              <p className="text-[13px] leading-5 text-ink">
-                {row.name} ·{" "}
-                <a className="num whitespace-nowrap text-navy hover:text-navy-hover" href={`tel:+${digits(row.phone)}`}>
-                  {row.phone}
-                </a>
-                {row.email ? (
-                  <>
-                    {" "}
-                    ·{" "}
-                    <a className="text-navy hover:text-navy-hover" href={`mailto:${row.email}`}>
-                      {row.email}
-                    </a>
-                  </>
-                ) : null}
-              </p>
-              {row.comment ? <p className="whitespace-pre-wrap break-words text-[12px] leading-4 text-secondary">{row.comment}</p> : null}
-              {row.note && editing !== row.id ? (
-                <p className="break-words text-[12px] leading-4 text-secondary">
-                  <span className="text-muted">Заметка:</span> {row.note}
-                </p>
-              ) : null}
-              {row.handledBy ? <p className="text-[12px] leading-4 text-muted">Последним менял: {row.handledBy}</p> : null}
-              {editing === row.id ? (
-                <div className="mt-1 grid gap-2">
-                  <TextArea label="Заметка" rows={2} value={note} onChange={(event) => setNote(event.target.value)} placeholder="Позвонил, договорились на демонстрацию в четверг" />
-                  <div className="flex gap-2">
-                    <Button className={small} variant="primary" disabled={busy} onClick={() => void update(row.id, { note })}>
-                      Сохранить
-                    </Button>
-                    <Button className={small} disabled={busy} onClick={() => setEditing(null)}>
-                      Отмена
-                    </Button>
-                  </div>
-                </div>
-              ) : (
-                <div className="mt-1 flex flex-wrap gap-2">
-                  {row.status === "new" ? (
-                    <Button className={small} disabled={busy} onClick={() => void update(row.id, { status: "in_work" })}>
-                      Взять в работу
-                    </Button>
-                  ) : null}
-                  {row.status === "new" || row.status === "in_work" ? (
-                    <>
-                      <Button className={small} variant="primary" disabled={busy} onClick={() => onConnect(row)}>
-                        Подключить
-                      </Button>
-                      <Button className={small} disabled={busy} onClick={() => void update(row.id, { status: "rejected" })}>
-                        Отказ
-                      </Button>
-                    </>
-                  ) : row.status === "rejected" ? (
-                    <Button className={small} disabled={busy} onClick={() => void update(row.id, { status: "in_work" })}>
-                      Вернуть в работу
-                    </Button>
-                  ) : null}
-                  <Button
-                    className={small}
-                    disabled={busy}
-                    onClick={() => {
-                      setEditing(row.id);
-                      setNote(row.note);
-                    }}
-                  >
-                    {row.note ? "Изменить заметку" : "Заметка"}
-                  </Button>
-                </div>
-              )}
-            </li>
-          ))}
-        </ul>
-        {error ? <Alert>{error}</Alert> : null}
+    <>
+      <PageHeader title="Заявки на подключение" />
+      <div className="page-controls mb-4">
+        <Tabs
+          variant="segmented"
+          label="Заявки"
+          value={view}
+          onChange={(id) => setView(id as View)}
+          tabs={[
+            { id: "open", label: "Открытые", count: count("new") + count("in_work") },
+            { id: "new", label: "Новые", count: count("new") },
+            { id: "in_work", label: "В работе", count: count("in_work") },
+            { id: "done", label: "Подключены", count: count("done") },
+            { id: "rejected", label: "Отказ", count: count("rejected") },
+            { id: "all", label: "Все", count: all.length },
+          ]}
+        />
       </div>
+      {error ? (
+        <div className="mb-3">
+          <Alert>{error}</Alert>
+        </div>
+      ) : null}
+      {data === null && !error ? (
+        <p className="text-[13px] text-secondary" role="status">
+          Загружаю заявки…
+        </p>
+      ) : null}
+      {data ? (
+        <DataTable
+          label="Заявки"
+          rows={rows}
+          columns={columns}
+          getRowId={(row) => row.id}
+          empty={view === "open" ? "Открытых заявок нет. Новые приходят с формы /crm/contact." : "Заявок нет"}
+          exportName="samad-requests"
+          compactTools
+        />
+      ) : null}
+      {noteFor ? <NoteModal row={noteFor} busy={busy !== null} onClose={() => setNoteFor(null)} onSave={(note) => void update(noteFor, { note }, "Заметка сохранена")} /> : null}
+      {connecting ? (
+        <NewCompanyModal
+          from={connecting}
+          onClose={() => setConnecting(null)}
+          onCreated={(created, email) => {
+            setConnecting(null);
+            announceDone(createdText(created, email));
+            refreshCounts();
+            // Пробная лицензия — только начало: на странице компаний сразу откроется окно лицензии.
+            router.push(`/crm/admin?licence=${encodeURIComponent(created.tenantId)}`);
+          }}
+        />
+      ) : null}
+    </>
+  );
+}
+
+function NoteModal({ row, busy, onClose, onSave }: { row: ContactRequestRow; busy: boolean; onClose: () => void; onSave: (note: string) => void }) {
+  const [note, setNote] = useState(row.note);
+  return (
+    <Modal
+      open
+      title={`Заметка: ${row.company || row.name}`}
+      onClose={onClose}
+      footer={
+        <>
+          <Button onClick={onClose}>Отмена</Button>
+          <Button variant="primary" disabled={busy || note.trim() === row.note} onClick={() => onSave(note.trim())}>
+            Сохранить
+          </Button>
+        </>
+      }
+    >
+      <TextArea label="Что договорились" rows={4} maxLength={1000} value={note} onChange={(event) => setNote(event.target.value)} placeholder="Позвонил, демонстрация в четверг в 11:00" />
     </Modal>
   );
 }
@@ -178,6 +301,12 @@ export interface CreatedCompany {
   tenantId: string;
   mailSent: boolean;
   devCode?: string;
+}
+
+/** Текст плашки после создания компании: ушло ли письмо директору. */
+export function createdText(created: CreatedCompany, email: string): string {
+  if (!created.mailSent) return `Компания создана, но письмо на ${email} не ушло — «Ещё» → «Письмо директору ещё раз»`;
+  return `Компания создана, письмо ушло на ${email}${created.devCode ? ` · код (локальный стенд) ${created.devCode}` : ""}`;
 }
 
 /** Новая компания и её директор. Директор получит письмо с кодом и сам задаст пароль на /crm/invite. */
@@ -226,7 +355,7 @@ export function NewCompanyModal({
   return (
     <Modal
       open
-      title="Новая компания"
+      title={from ? "Подключить по заявке" : "Новая компания"}
       onClose={onClose}
       footer={
         <>
@@ -240,7 +369,7 @@ export function NewCompanyModal({
       <div className="grid gap-3">
         {from ? (
           <p className="text-[12px] leading-4 text-secondary">
-            По заявке: {from.name}, <span className="num">{from.phone}</span>. После создания заявка закроется как «Подключена».
+            Заявка: {from.name}, <span className="num">{from.phone}</span>. После создания она закроется как «Подключена».
           </p>
         ) : null}
         <div className="grid gap-3 md:grid-cols-2">
@@ -257,8 +386,8 @@ export function NewCompanyModal({
           />
         </div>
         <p className="text-[12px] leading-4 text-secondary">
-          Компания начнёт с пробной лицензии: все пакеты, 3 места, 14 дней. Сразу после создания откроется окно лицензии — поставьте купленные пакеты,
-          места и срок. Директору уйдёт письмо с кодом на 3 дня: он откроет /crm/invite и задаст пароль.
+          Старт — пробная лицензия: все пакеты, 3 места, 14 дней; сразу после создания откроется окно лицензии. Директору уйдёт письмо с кодом на 3 дня —
+          он задаст пароль на /crm/invite.
         </p>
         {error ? <Alert>{error}</Alert> : null}
       </div>

@@ -1,9 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
-import { addLicenceDays, addLicenceMonths, formatDate, formatDateTime, licenceDaysLeft, licenceToday, PACKAGES, type PackageId } from "@wedom/shared";
+import { addLicenceDays, addLicenceMonths, formatDate, licenceDaysLeft, licenceToday, PACKAGES, type PackageId } from "@wedom/shared";
 import {
+  ActionMenu,
   Alert,
   Badge,
   Button,
@@ -17,13 +17,11 @@ import {
   TextField,
   type DataColumn,
 } from "@wedom/ui";
-import { Wordmark } from "@/components/brand/wordmark";
-import { ApiError, apiGet, apiPatch, apiPost, reasonOf } from "@/lib/api-client";
+import { apiGet, apiPatch, apiPost, reasonOf } from "@/lib/api-client";
 import { parseDecimal } from "@/features/directories/parse";
-import { AdminsModal, MyAccessModal, type AdminMe } from "./accounts";
-import { ErrorsModal, type AdminErrors } from "./errors";
-import { JournalModal } from "./journal";
-import { NewCompanyModal, RequestsModal, type AdminRequests, type ContactRequestRow } from "./requests";
+import { announceDone } from "@/lib/action-feedback";
+import { adminTime, useAdminGuard } from "../admin-shell";
+import { NewCompanyModal, createdText } from "../requests";
 
 interface TenantRow {
   id: string;
@@ -74,45 +72,34 @@ function seatsText(row: TenantRow): string {
  * The owner (ADMIN_EMAIL on the API) also manages Samad's other administrators here.
  */
 export default function AdminPage() {
-  const router = useRouter();
+  const guard = useAdminGuard();
   const [load, setLoad] = useState<Load>({ state: "loading" });
   const [query, setQuery] = useState("");
   const [editing, setEditing] = useState<TenantRow | null>(null);
-  const [note, setNote] = useState("");
-  const [me, setMe] = useState<AdminMe | null>(null);
-  const [panel, setPanel] = useState<"admins" | "access" | "errors" | "journal" | "requests" | null>(null);
-  const [openErrors, setOpenErrors] = useState(0);
-  const [openRequests, setOpenRequests] = useState(0);
-  // null: closed; "blank": a company without a request; a row: connecting that request.
-  const [creating, setCreating] = useState<ContactRequestRow | "blank" | null>(null);
+  const [failure, setFailure] = useState("");
+  const [creating, setCreating] = useState(false);
   const [inviteBusy, setInviteBusy] = useState<string | null>(null);
-
-  useEffect(() => {
-    apiGet<AdminMe>("/admin/auth/me")
-      .then(setMe)
-      .catch(() => undefined);
-    apiGet<AdminErrors>("/admin/errors")
-      .then((errors) => setOpenErrors(errors.open))
-      .catch(() => undefined);
-    apiGet<AdminRequests>("/admin/requests")
-      .then((requests) => setOpenRequests(requests.open))
-      .catch(() => undefined);
-  }, []);
 
   const fetchRows = useCallback(async () => {
     try {
-      setLoad({ state: "ready", rows: await apiGet<TenantRow[]>("/admin/tenants") });
+      const rows = await apiGet<TenantRow[]>("/admin/tenants");
+      setLoad({ state: "ready", rows });
+      return rows;
     } catch (error) {
-      if (error instanceof ApiError && error.status === 401) {
-        router.replace("/crm/admin/login");
-        return;
-      }
-      setLoad({ state: "error", message: reasonOf(error) });
+      if (!guard(error)) setLoad({ state: "error", message: reasonOf(error) });
+      return null;
     }
-  }, [router]);
+  }, [guard]);
 
   useEffect(() => {
-    void fetchRows();
+    void fetchRows().then((rows) => {
+      // Компания, только что подключённая со страницы «Заявки»: сразу окно её лицензии.
+      const id = new URLSearchParams(window.location.search).get("licence");
+      if (!id || !rows) return;
+      window.history.replaceState(null, "", "/crm/admin");
+      const row = rows.find((item) => item.id === id);
+      if (row) setEditing(row);
+    });
   }, [fetchRows]);
 
   const rows = useMemo(() => {
@@ -129,12 +116,9 @@ export default function AdminPage() {
       pin: true,
       sortValue: (row) => row.name,
       cell: (row) => (
-        <span className="flex min-w-0 flex-col">
+        <span className="flex min-w-0 max-w-52 flex-col" title={[row.name, row.director].filter(Boolean).join(" · ")}>
           <span className="truncate font-medium text-ink">{row.name}</span>
-          <span className="truncate text-[12px] text-muted">
-            {row.director ?? "нет директора"}
-            {row.director && !row.directorReady ? <span className="text-bad-ink"> · ждёт пароль</span> : null}
-          </span>
+          <span className="truncate text-[12px] text-muted">{row.director ?? "нет директора"}</span>
         </span>
       ),
       exportValue: (row) => row.name,
@@ -143,8 +127,17 @@ export default function AdminPage() {
       id: "status",
       header: "Доступ",
       sortValue: (row) => row.status,
-      cell: (row) => <Badge tone={blocked(row) || expired(row) ? "overdue" : row.licenceSet ? "sold" : undefined}>{accessText(row)}</Badge>,
-      exportValue: accessText,
+      cell: (row) => (
+        <span className="flex flex-col items-start gap-0.5">
+          <Badge tone={blocked(row) || expired(row) ? "overdue" : row.licenceSet ? "sold" : undefined}>{accessText(row)}</Badge>
+          {row.director && !row.directorReady ? (
+            <span className="whitespace-nowrap text-[12px] text-bad-ink" title="Директор ещё не задал пароль по коду из письма">
+              ждёт пароль директора
+            </span>
+          ) : null}
+        </span>
+      ),
+      exportValue: (row) => [accessText(row), row.director && !row.directorReady ? "ждёт пароль директора" : ""].filter(Boolean).join(", "),
     },
     {
       id: "paidUntil",
@@ -165,10 +158,9 @@ export default function AdminPage() {
     {
       id: "packages",
       header: "Пакеты",
-      wrap: true,
       sortValue: (row) => row.packages.length,
       cell: (row) => (
-        <span className="flex flex-wrap gap-1">
+        <span className="flex max-w-48 flex-wrap gap-1">
           {row.packages.length === 0 ? <span className="text-muted">только база</span> : null}
           {PACKAGES.filter((item) => row.packages.includes(item.id)).map((item) => (
             <Badge key={item.id} tone="installment">
@@ -198,7 +190,7 @@ export default function AdminPage() {
       header: "Последний вход",
       numeric: true,
       sortValue: (row) => (row.lastSeenAt ? -Date.parse(row.lastSeenAt) : 0),
-      cell: (row) => (row.lastSeenAt ? formatDateTime(row.lastSeenAt) : "—"),
+      cell: (row) => (row.lastSeenAt ? adminTime(row.lastSeenAt) : "—"),
     },
     {
       id: "registered",
@@ -212,15 +204,16 @@ export default function AdminPage() {
       id: "actions",
       header: "",
       cell: (row) => (
-        <span className="inline-flex gap-2">
-          {row.director && !row.directorReady ? (
-            <Button className="h-11 px-2 text-[12px] md:h-7" disabled={inviteBusy !== null} onClick={() => void resendInvite(row)} title="Новое письмо с кодом директору; прежний код перестанет работать">
-              {inviteBusy === row.id ? "Отправляю…" : "Письмо ещё раз"}
-            </Button>
-          ) : null}
+        <span className="inline-flex items-center gap-1">
           <Button className="h-11 px-2 text-[12px] md:h-7" onClick={() => setEditing(row)}>
             Изменить
           </Button>
+          {row.director && !row.directorReady ? (
+            <ActionMenu
+              className="h-11 px-2 text-[12px] md:h-7"
+              items={[{ label: inviteBusy === row.id ? "Отправляю письмо…" : "Письмо директору ещё раз", disabled: inviteBusy !== null, onSelect: () => void resendInvite(row) }]}
+            />
+          ) : null}
         </span>
       ),
     },
@@ -231,65 +224,22 @@ export default function AdminPage() {
     setInviteBusy(row.id);
     try {
       const sent = await apiPost<{ email: string; devCode?: string }>(`/admin/tenants/${encodeURIComponent(row.id)}/invite`, {});
-      setNote(`Письмо с новым кодом ушло на ${sent.email}.${sent.devCode ? ` Код (локальный стенд): ${sent.devCode}` : ""}`);
+      setFailure("");
+      announceDone(`Письмо с новым кодом ушло на ${sent.email}${sent.devCode ? ` · код (локальный стенд) ${sent.devCode}` : ""}`);
     } catch (reason) {
-      setNote(reasonOf(reason));
+      setFailure(reasonOf(reason));
     }
     setInviteBusy(null);
   }
 
   return (
-    <div className="min-h-screen bg-canvas">
-      <header className="flex h-14 items-center justify-between gap-3 border-b border-line bg-surface px-4 md:px-8">
-        <div className="flex items-center gap-3">
-          <Wordmark size={22} />
-          <span className="text-[13px] font-medium text-secondary">Админ-панель</span>
-        </div>
-        <div className="flex items-center gap-2">
-          {me ? (
-            <Button className="h-9 px-3 text-[13px]" onClick={() => setPanel("requests")}>
-              Заявки{openRequests > 0 ? <span className="num ml-1 text-bad-ink">{openRequests}</span> : null}
-            </Button>
-          ) : null}
-          {me ? (
-            <Button className="h-9 px-3 text-[13px]" onClick={() => setPanel("errors")}>
-              Ошибки{openErrors > 0 ? <span className="num ml-1 text-bad-ink">{openErrors}</span> : null}
-            </Button>
-          ) : null}
-          {me ? (
-            <Button className="h-9 px-3 text-[13px]" onClick={() => setPanel("journal")}>
-              Журнал
-            </Button>
-          ) : null}
-          {me?.owner ? (
-            <Button className="h-9 px-3 text-[13px]" onClick={() => setPanel("admins")}>
-              Администраторы
-            </Button>
-          ) : null}
-          {me ? (
-            <Button className="h-9 px-3 text-[13px]" onClick={() => setPanel("access")} title={me.email}>
-              Мой вход
-            </Button>
-          ) : null}
-          <Button
-            className="h-9 px-3 text-[13px]"
-            onClick={() => {
-              void apiPost("/admin/auth/logout", {}).finally(() => router.replace("/crm/admin/login"));
-            }}
-          >
-            Выйти
-          </Button>
-        </div>
-      </header>
-      <main id="workspace" className="mx-auto w-full max-w-[1400px] px-4 py-6 md:px-8">
+    <>
         <PageHeader
           title="Компании и лицензии"
           actions={
-            me ? (
-              <Button variant="primary" onClick={() => setCreating("blank")}>
-                Новая компания
-              </Button>
-            ) : null
+            <Button variant="primary" onClick={() => setCreating(true)}>
+              Новая компания
+            </Button>
           }
         />
         {load.state === "loading" ? <p className="text-[13px] text-secondary" role="status">Загружаю компании…</p> : null}
@@ -303,11 +253,7 @@ export default function AdminPage() {
         ) : null}
         {load.state === "ready" ? (
           <>
-            {note ? (
-              <p className="mb-3 text-[13px] text-secondary" role="status">
-                {note}
-              </p>
-            ) : null}
+            {failure ? <div className="mb-3"><Alert>{failure}</Alert></div> : null}
             <DataTable
               label="Компании"
               rows={rows}
@@ -321,53 +267,32 @@ export default function AdminPage() {
             />
           </>
         ) : null}
-      </main>
-      {panel === "errors" ? <ErrorsModal onClose={() => setPanel(null)} onCount={setOpenErrors} /> : null}
-      {panel === "journal" ? <JournalModal onClose={() => setPanel(null)} /> : null}
-      {panel === "requests" ? (
-        <RequestsModal
-          onClose={() => setPanel(null)}
-          onCount={setOpenRequests}
-          onConnect={(row) => {
-            setPanel(null);
-            setCreating(row);
-          }}
-        />
-      ) : null}
       {creating ? (
         <NewCompanyModal
-          from={creating === "blank" ? null : creating}
-          onClose={() => setCreating(null)}
+          from={null}
+          onClose={() => setCreating(false)}
           onCreated={async (created, email) => {
-            setCreating(null);
-            const fresh = await apiGet<TenantRow[]>("/admin/tenants").catch(() => null);
-            if (fresh) setLoad({ state: "ready", rows: fresh });
-            if (creating !== "blank") setOpenRequests((count) => Math.max(0, count - 1));
-            setNote(
-              created.mailSent
-                ? `Компания создана, письмо со входом ушло на ${email}.${created.devCode ? ` Код (локальный стенд): ${created.devCode}` : ""} Поставьте пакеты, места и срок.`
-                : `Компания создана, но письмо на ${email} не ушло. Нажмите «Письмо ещё раз» в строке компании.`,
-            );
+            setCreating(false);
+            announceDone(createdText(created, email));
+            const fresh = await fetchRows();
             // Сразу окно лицензии: пробная лицензия — только начало, купленное ставится сейчас.
             const row = fresh?.find((item) => item.id === created.tenantId);
             if (row) setEditing(row);
           }}
         />
       ) : null}
-      {panel === "admins" ? <AdminsModal onClose={() => setPanel(null)} /> : null}
-      {panel === "access" && me ? <MyAccessModal me={me} onClose={() => setPanel(null)} onSignedOut={() => router.replace("/crm/admin/login")} /> : null}
       {editing ? (
         <LicenceModal
           row={editing}
           onClose={() => setEditing(null)}
           onSaved={(saved) => {
             setLoad((current) => (current.state === "ready" ? { state: "ready", rows: current.rows.map((row) => (row.id === saved.id ? saved : row)) } : current));
-            setNote(`Сохранено: ${saved.name}. Сервер применяет сразу; меню у сотрудников компании обновится при следующем открытии CRM.`);
+            announceDone(`Лицензия «${saved.name}» сохранена`);
             setEditing(null);
           }}
         />
       ) : null}
-    </div>
+    </>
   );
 }
 

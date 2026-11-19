@@ -1,9 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { formatDateTime } from "@wedom/shared";
-import { Alert, Badge, Button, focusFirstInvalid, Modal, TextField } from "@wedom/ui";
+import { ActionMenu, Alert, Badge, Button, DataTable, focusFirstInvalid, Modal, PageHeader, TextField, type DataColumn } from "@wedom/ui";
+import { announceDone } from "@/lib/action-feedback";
 import { apiGet, apiPatch, apiPost, reasonOf } from "@/lib/api-client";
+import { adminTime, useAdmin, useAdminGuard } from "./admin-shell";
 
 export interface AdminMe {
   email: string;
@@ -36,27 +37,159 @@ function Handover({ email, password }: { email: string; password: string }) {
   );
 }
 
-/** Samad's administrators: the owner adds, disables and resets them. Opened by the owner only. */
-export function AdminsModal({ onClose }: { onClose: () => void }) {
+/** Samad's administrators: the owner adds, disables and resets them. The page is the owner's only. */
+export function AdminsScreen() {
+  const { me } = useAdmin();
+  const guard = useAdminGuard();
   const [rows, setRows] = useState<AdminAccountRow[] | null>(null);
   const [error, setError] = useState("");
-  const [email, setEmail] = useState("");
-  const [name, setName] = useState("");
-  const [emailError, setEmailError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [adding, setAdding] = useState(false);
   const [handover, setHandover] = useState<{ email: string; password: string } | null>(null);
 
   const load = useCallback(async () => {
     try {
       setRows(await apiGet<AdminAccountRow[]>("/admin/admins"));
     } catch (reason) {
-      setError(reasonOf(reason));
+      if (!guard(reason)) setError(reasonOf(reason));
     }
-  }, []);
+  }, [guard]);
 
   useEffect(() => {
-    void load();
-  }, [load]);
+    if (me.owner) void load();
+  }, [load, me.owner]);
+
+  async function change(row: AdminAccountRow, body: { active?: boolean; resetPassword?: boolean; resetTwoFactor?: boolean }, done: string) {
+    if (busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      const saved = await apiPatch<{ admin: AdminAccountRow; password?: string }>(`/admin/admins/${encodeURIComponent(row.id)}`, body);
+      setRows((current) => (current ?? []).map((item) => (item.id === row.id ? saved.admin : item)));
+      if (saved.password) setHandover({ email: saved.admin.email, password: saved.password });
+      else announceDone(done);
+    } catch (reason) {
+      if (!guard(reason)) setError(reasonOf(reason));
+    }
+    setBusy(false);
+  }
+
+  if (!me.owner) {
+    return (
+      <>
+        <PageHeader title="Администраторы" />
+        <Alert>Администраторами управляет только владелец панели.</Alert>
+      </>
+    );
+  }
+
+  const columns: DataColumn<AdminAccountRow>[] = [
+    {
+      id: "email",
+      header: "Администратор",
+      pin: true,
+      card: "title",
+      sortValue: (row) => row.email,
+      exportValue: (row) => row.email,
+      cell: (row) => (
+        <span className="flex min-w-0 flex-col">
+          <span className="truncate font-medium text-ink">{row.email}</span>
+          {row.name ? <span className="truncate text-[12px] text-muted">{row.name}</span> : null}
+        </span>
+      ),
+    },
+    {
+      id: "state",
+      header: "Доступ",
+      card: "value",
+      sortValue: (row) => (row.owner ? 0 : row.active ? 1 : 2),
+      exportValue: (row) => (row.owner ? "Владелец" : row.active ? "Открыт" : "Отключён"),
+      cell: (row) => (row.owner ? <Badge tone="installment">Владелец</Badge> : row.active ? <Badge tone="sold">Открыт</Badge> : <Badge tone="overdue">Отключён</Badge>),
+    },
+    {
+      id: "twoFactor",
+      header: "Код входа",
+      sortValue: (row) => Number(row.twoFactor),
+      exportValue: (row) => (row.twoFactor ? "привязан" : "не привязан"),
+      cell: (row) => (row.twoFactor ? <span className="text-secondary">привязан</span> : <span className="text-bad-ink">не привязан</span>),
+    },
+    {
+      id: "last",
+      header: "Последний вход",
+      numeric: true,
+      card: "detail",
+      sortValue: (row) => (row.lastLoginAt ? -Date.parse(row.lastLoginAt) : 0),
+      exportValue: (row) => (row.lastLoginAt ? adminTime(row.lastLoginAt) : ""),
+      cell: (row) => (row.lastLoginAt ? adminTime(row.lastLoginAt) : <span className="text-muted">ещё не входил</span>),
+    },
+    { id: "created", header: "Добавлен", numeric: true, hideByDefault: true, sortValue: (row) => row.createdAt, cell: (row) => adminTime(row.createdAt) },
+    {
+      id: "actions",
+      header: "",
+      card: "actions",
+      cell: (row) =>
+        row.owner ? null : (
+          <ActionMenu
+            className={small}
+            items={[
+              { label: "Новый пароль", disabled: busy, onSelect: () => void change(row, { resetPassword: true }, "") },
+              { label: "Сбросить код входа", disabled: busy || !row.twoFactor, onSelect: () => void change(row, { resetTwoFactor: true }, `Код входа ${row.email} сброшен`) },
+              row.active
+                ? { label: "Отключить", tone: "danger" as const, disabled: busy, onSelect: () => void change(row, { active: false }, `${row.email} отключён`) }
+                : { label: "Включить", disabled: busy, onSelect: () => void change(row, { active: true }, `${row.email} снова может входить`) },
+            ]}
+          />
+        ),
+    },
+  ];
+
+  return (
+    <>
+      <PageHeader
+        title="Администраторы"
+        description="Каждый входит своим паролем и кодом из приложения. Лицензии меняют все; добавляет и отключает администраторов только владелец."
+        actions={
+          <Button variant="primary" onClick={() => setAdding(true)}>
+            Добавить администратора
+          </Button>
+        }
+      />
+      {error ? (
+        <div className="mb-3">
+          <Alert>{error}</Alert>
+        </div>
+      ) : null}
+      {rows === null && !error ? (
+        <p className="text-[13px] text-secondary" role="status">
+          Загружаю…
+        </p>
+      ) : null}
+      {rows ? <DataTable label="Администраторы" rows={rows} columns={columns} getRowId={(row) => row.id} empty="Администраторов нет" search={false} /> : null}
+      {adding ? (
+        <AddAdminModal
+          onClose={() => setAdding(false)}
+          onAdded={(made) => {
+            setAdding(false);
+            setRows((current) => [...(current ?? []), made.admin]);
+            setHandover({ email: made.admin.email, password: made.password });
+          }}
+        />
+      ) : null}
+      {handover ? (
+        <Modal open title="Пароль выдан" onClose={() => setHandover(null)} footer={<Button variant="primary" onClick={() => setHandover(null)}>Передал, закрыть</Button>}>
+          <Handover email={handover.email} password={handover.password} />
+        </Modal>
+      ) : null}
+    </>
+  );
+}
+
+function AddAdminModal({ onClose, onAdded }: { onClose: () => void; onAdded: (made: { admin: AdminAccountRow; password: string }) => void }) {
+  const [email, setEmail] = useState("");
+  const [name, setName] = useState("");
+  const [emailError, setEmailError] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
 
   async function add() {
     if (busy) return;
@@ -68,88 +201,42 @@ export function AdminsModal({ onClose }: { onClose: () => void }) {
     setBusy(true);
     setError("");
     try {
-      const made = await apiPost<{ admin: AdminAccountRow; password: string }>("/admin/admins", { email: email.trim(), name: name.trim() });
-      setRows((current) => [...(current ?? []), made.admin]);
-      setHandover({ email: made.admin.email, password: made.password });
-      setEmail("");
-      setName("");
+      onAdded(await apiPost<{ admin: AdminAccountRow; password: string }>("/admin/admins", { email: email.trim(), name: name.trim() }));
     } catch (reason) {
       setError(reasonOf(reason));
+      setBusy(false);
     }
-    setBusy(false);
-  }
-
-  async function change(row: AdminAccountRow, body: { active?: boolean; resetPassword?: boolean; resetTwoFactor?: boolean }) {
-    if (busy) return;
-    setBusy(true);
-    setError("");
-    try {
-      const saved = await apiPatch<{ admin: AdminAccountRow; password?: string }>(`/admin/admins/${encodeURIComponent(row.id)}`, body);
-      setRows((current) => (current ?? []).map((item) => (item.id === row.id ? saved.admin : item)));
-      setHandover(saved.password ? { email: saved.admin.email, password: saved.password } : null);
-    } catch (reason) {
-      setError(reasonOf(reason));
-    }
-    setBusy(false);
   }
 
   return (
-    <Modal open title="Администраторы Samad" onClose={onClose} footer={<Button onClick={onClose}>Закрыть</Button>}>
-      <div className="grid gap-4">
-        <p className="text-[12px] leading-4 text-secondary">
-          Каждый входит своим паролем и кодом из приложения-аутентификатора. Администратор меняет лицензии компаний; добавлять и отключать
-          администраторов может только владелец.
-        </p>
-        {rows === null && !error ? <p className="text-[13px] text-secondary" role="status">Загружаю…</p> : null}
-        <ul className="grid gap-2">
-          {(rows ?? []).map((row) => (
-            <li key={row.id} className="rounded-ctl border border-line px-3 py-2">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="min-w-0 truncate text-[13px] font-medium text-ink">{row.email}</span>
-                {row.owner ? <Badge tone="installment">Владелец</Badge> : null}
-                {row.active ? null : <Badge tone="overdue">Отключён</Badge>}
-                {row.twoFactor ? <Badge tone="sold">Код привязан</Badge> : <Badge>Код не привязан</Badge>}
-              </div>
-              <p className="mt-1 text-[12px] leading-4 text-muted">
-                {row.name ? `${row.name} · ` : ""}
-                {row.lastLoginAt ? `последний вход ${formatDateTime(row.lastLoginAt)}` : "ещё не входил"}
-              </p>
-              {row.owner ? null : (
-                <div className="mt-2 flex flex-wrap gap-2">
-                  <Button className={small} disabled={busy} onClick={() => void change(row, { active: !row.active })}>
-                    {row.active ? "Отключить" : "Включить"}
-                  </Button>
-                  <Button className={small} disabled={busy} onClick={() => void change(row, { resetPassword: true })}>
-                    Новый пароль
-                  </Button>
-                  <Button className={small} disabled={busy || !row.twoFactor} onClick={() => void change(row, { resetTwoFactor: true })}>
-                    Сбросить код входа
-                  </Button>
-                </div>
-              )}
-            </li>
-          ))}
-        </ul>
-        {handover ? <Handover email={handover.email} password={handover.password} /> : null}
-        <section className="grid gap-2">
-          <h3 className="wedom-group-title">Добавить администратора</h3>
-          <div className="grid gap-2 sm:grid-cols-2">
-            <TextField
-              label="Почта"
-              type="email"
-              value={email}
-              error={emailError}
-              onChange={(event) => {
-                setEmail(event.target.value);
-                setEmailError("");
-              }}
-            />
-            <TextField label="Имя" value={name} onChange={(event) => setName(event.target.value)} />
-          </div>
-          <Button variant="primary" className="w-fit" disabled={busy} onClick={() => void add()}>
-            Добавить
+    <Modal
+      open
+      title="Новый администратор"
+      onClose={onClose}
+      footer={
+        <>
+          <Button onClick={onClose}>Отмена</Button>
+          <Button variant="primary" disabled={busy} onClick={() => void add()}>
+            {busy ? "Добавляю…" : "Добавить"}
           </Button>
-        </section>
+        </>
+      }
+    >
+      <div className="grid gap-3">
+        <div className="grid gap-3 sm:grid-cols-2">
+          <TextField
+            label="Почта"
+            type="email"
+            value={email}
+            error={emailError}
+            onChange={(event) => {
+              setEmail(event.target.value);
+              setEmailError("");
+            }}
+          />
+          <TextField label="Имя" value={name} onChange={(event) => setName(event.target.value)} />
+        </div>
+        <p className="text-[12px] leading-4 text-secondary">Пароль сгенерируется и покажется один раз. При первом входе администратор привяжет приложение для кодов.</p>
         {error ? <Alert>{error}</Alert> : null}
       </div>
     </Modal>

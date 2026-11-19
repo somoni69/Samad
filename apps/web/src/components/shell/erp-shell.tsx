@@ -110,7 +110,7 @@ function useSlidingMark(ref: RefObject<HTMLElement | null>, key: string) {
 }
 
 /** Плашка успеха: поднимается снизу и уходит анимацией. Текст держим до конца ухода — иначе плашка схлопнулась бы пустой. */
-function DoneToast({ text }: { text: string | null }) {
+export function DoneToast({ text }: { text: string | null }) {
   const present = usePresence(text !== null, 190);
   const [shown, setShown] = useState(text);
   if (text !== null && text !== shown) setShown(text);
