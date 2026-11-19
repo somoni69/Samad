@@ -844,22 +844,139 @@ li:last-child > .home-row { border-bottom-left-radius: var(--radius-panel); bord
 
 /* ---------- Доски «Лиды» и «Дела» ---------- */
 
+/* Ширина колонки: на телефоне шире, чтобы строка «телефон · WhatsApp · ⋯» не переносилась. */
+.board-grid { --lane: 216px; }
+@media (max-width: 767px) {
+  .board-grid { --lane: 272px; }
+}
+
+/* Колонка — мягкая дорожка без рамки: цвет этапа живёт только в точке у заголовка. */
+.board-lane {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 6px;
+  border-radius: var(--radius-panel);
+  background: color-mix(in oklch, var(--c-paper-3) 70%, var(--c-paper));
+  outline: 1.5px dashed transparent;
+  outline-offset: -1.5px;
+  transition: background-color var(--motion-fast) var(--ease-out), outline-color var(--motion-fast) var(--ease-out);
+}
+.board-lane[data-over="true"] { background: var(--c-wash); outline-color: var(--c-action); }
+.board-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 0 4px 0 8px;
+  margin-bottom: 4px;
+}
+.board-dot { width: 8px; height: 8px; flex-shrink: 0; border-radius: var(--r-pill); background: var(--mark, var(--c-field)); }
+.board-title { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 600; color: var(--c-ink); }
+.board-count { min-width: 22px; height: 20px; padding: 0 6px; border-radius: var(--r-pill); background: var(--c-paper-2); color: var(--c-ink-2); font-size: 12px; line-height: 20px; text-align: center; }
+.board-icon-btn {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  border-radius: var(--r-ctl);
+  color: var(--c-ink-3);
+  transition: background-color var(--motion-fast) var(--ease-out), color var(--motion-fast) var(--ease-out);
+}
+@media (min-width: 768px) {
+  .board-icon-btn { width: 28px; height: 28px; }
+}
+@media (hover: hover) {
+  .board-icon-btn:hover { background: var(--c-paper-2); color: var(--c-ink); }
+}
+.board-empty { padding: 10px 8px; font-size: 12px; color: var(--c-ink-3); }
+.board-folded {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  min-height: 160px;
+  padding: 12px 0;
+  border-radius: var(--radius-panel);
+  background: color-mix(in oklch, var(--c-paper-3) 70%, var(--c-paper));
+  color: var(--c-ink);
+  font-size: 13px;
+  font-weight: 600;
+  transition: background-color var(--motion-fast) var(--ease-out);
+}
+@media (hover: hover) {
+  .board-folded:hover { background: var(--c-paper-3); }
+}
+
 .task-card {
   position: relative;
   overflow: hidden;
-  padding: 12px;
+  padding: 10px 12px;
   border: 1px solid var(--c-rule);
-  border-radius: var(--radius-panel);
+  border-radius: 10px;
   background: var(--c-paper-2);
   box-shadow: var(--shadow-panel);
   transition: border-color var(--motion-fast) var(--ease-out), box-shadow var(--motion-normal) var(--ease-out), opacity var(--motion-fast) var(--ease-out), transform var(--motion-normal) var(--ease-emph);
 }
-.task-card[data-tone="overdue"] { border-color: var(--s-over-line); }
 .task-card[data-tone="done"],
-.task-card[data-tone="lost"] { background: var(--c-paper); box-shadow: none; }
+.task-card[data-tone="lost"] { background: transparent; box-shadow: none; }
 @media (hover: hover) {
   .task-card:hover { border-color: var(--c-rule-2); box-shadow: 0 8px 20px -10px oklch(0.3 0.04 262 / 0.26); transform: translateY(-1px); }
-  .task-card[data-tone="overdue"]:hover { border-color: var(--c-bad); }
+}
+/* Категория / источник: точка цвета и подпись — без плашки, чтобы карточка не пестрила. */
+.task-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: 12px;
+  color: var(--c-ink-2);
+  white-space: nowrap;
+}
+.task-tag::before { content: ""; width: 6px; height: 6px; flex-shrink: 0; border-radius: var(--r-pill); background: var(--c-field); }
+.task-tag[data-tone="schedule"]::before,
+.task-tag[data-tone="site"]::before { background: var(--c-action); }
+.task-tag[data-tone="housing"]::before,
+.task-tag[data-tone="ig"]::before { background: var(--s-over-line); }
+.task-tag[data-tone="installment_call"]::before,
+.task-tag[data-tone="fb"]::before { background: var(--s-ins-line); }
+.task-tag[data-tone="banner"]::before { background: var(--s-res-line); }
+.task-due { display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; font-size: 12px; color: var(--c-ink-3); }
+.task-due[data-late="true"] { color: var(--c-bad-ink); font-weight: 600; }
+.task-phone {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 28px;
+  font-size: 12px;
+  color: var(--c-ink-2);
+  white-space: nowrap;
+  transition: color var(--motion-fast) var(--ease-out);
+}
+@media (hover: hover) {
+  .task-phone:hover { color: var(--c-action); }
+  .task-icon-btn:hover { background: var(--c-paper-3); color: var(--c-ink); }
+  .task-icon-btn[data-tone="wa"]:hover { color: var(--c-ok-ink); }
+}
+.task-icon-btn {
+  display: inline-grid;
+  place-items: center;
+  gap: 3px;
+  grid-auto-flow: column;
+  /* 44 по высоте для пальца; по ширине 34, чтобы телефон, WhatsApp и «⋯» вставали в одну строку колонки 216 px. */
+  min-width: 34px;
+  height: 44px;
+  padding: 0 4px;
+  flex-shrink: 0;
+  border-radius: var(--r-ctl);
+  color: var(--c-ink-3);
+  font-size: 12px;
+  transition: background-color var(--motion-fast) var(--ease-out), color var(--motion-fast) var(--ease-out);
+}
+.task-icon-btn[aria-expanded="true"] { background: var(--c-paper-3); color: var(--c-ink); }
+@media (min-width: 768px) {
+  .task-icon-btn { min-width: 28px; height: 28px; padding: 0 4px; }
 }
 /* Перетаскиваемая карточка остаётся на месте приглушённым следом — после hover, чтобы подъём её не перебивал. */
 .task-card[data-dragging="true"] { opacity: 0.45; transform: scale(0.97); box-shadow: none; }

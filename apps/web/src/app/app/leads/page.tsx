@@ -16,7 +16,7 @@ import {
   type LeadSource,
   type LeadStage,
 } from "@wedom/shared";
-import { Alert, ActionMenu, Button, Chip, DataTable, Modal, NumberField, PageHeader, Panel, Select, SelectField, Switch, Tabs, TextArea, TextField, focusFirstInvalid, type DataColumn } from "@wedom/ui";
+import { Alert, ActionMenu, Button, Chip, DataTable, Modal, NumberField, PageHeader, Select, SelectField, Switch, Tabs, TextArea, TextField, focusFirstInvalid, type DataColumn } from "@wedom/ui";
 import { run } from "@/lib/action-feedback";
 import { addLeadContactNote } from "@/lib/api-sync";
 import { useDataMode } from "@/lib/data-mode";
@@ -131,7 +131,7 @@ export default function LeadsPage() {
         <>
           {tab === "funnel" ? (
             <div className="overflow-x-auto bg-canvas">
-              <div className="grid gap-2" style={{ gridTemplateColumns: LEAD_STAGES.map((stage) => (collapsed.includes(stage) ? "44px" : "minmax(216px, 1fr)")).join(" "), minWidth: 216 * (LEAD_STAGES.length - collapsed.length) + 44 * collapsed.length }}>
+              <div className="board-grid grid gap-2.5" style={{ gridTemplateColumns: LEAD_STAGES.map((stage) => (collapsed.includes(stage) ? "44px" : "minmax(var(--lane), 1fr)")).join(" "), minWidth: `calc(var(--lane) * ${LEAD_STAGES.length - collapsed.length} + ${44 * collapsed.length}px)` }}>
                 {LEAD_STAGES.map((stage) => {
                   const items = visible.filter((lead) => lead.stage === stage);
                   if (collapsed.includes(stage)) {
@@ -152,19 +152,24 @@ export default function LeadsPage() {
                         }}
                         aria-label={`Развернуть колонку ${STAGE_LABEL[stage]}`}
                         title="Развернуть"
-                        className="flex min-h-40 flex-col items-center gap-2 border border-line bg-surface py-2 text-[13px] text-ink hover:bg-canvas"
-                        style={{ borderRadius: "var(--r-ctl)", borderTop: `2px solid ${STAGE_MARK[stage]}` }}
+                        className="board-folded"
+                        style={{ ["--mark" as string]: STAGE_MARK[stage] }}
                       >
-                        <span className="num text-secondary">{items.length}</span>
-                        <span className="font-medium" style={{ writingMode: "vertical-rl" }}>
+                        <span className="board-dot" aria-hidden />
+                        <span className="board-count num">{items.length}</span>
+                        <span style={{ writingMode: "vertical-rl" }}>
                           {STAGE_LABEL[stage]}
                         </span>
                       </button>
                     );
                   }
                   return (
-                    <div
+                    <section
                       key={stage}
+                      aria-label={STAGE_LABEL[stage]}
+                      className="board-lane"
+                      data-over={overStage === stage && Boolean(dragId)}
+                      style={{ ["--mark" as string]: STAGE_MARK[stage] }}
                       onDragOver={(event) => {
                         if (!dragId) return;
                         event.preventDefault();
@@ -180,24 +185,22 @@ export default function LeadsPage() {
                         if (lead && lead.stage !== stage) void run(actions.moveLead(lead.id, stage));
                       }}
                     >
-                    <Panel className={`min-w-[216px] p-2 transition-colors duration-[120ms] ${overStage === stage && dragId ? "!border-navy !bg-tint" : ""}`}>
-                      <div className="mb-2 h-0.5" style={{ background: STAGE_MARK[stage] }} />
-                      <div className="mb-2 flex items-center justify-between gap-2">
-                        <h2 className="min-w-0 flex-1 truncate wedom-group-title">{STAGE_LABEL[stage]}</h2>
-                        <span className="num text-[12px] text-secondary">{items.length}</span>
+                      <div className="board-head">
+                        <span className="board-dot" aria-hidden />
+                        <h2 className="board-title">{STAGE_LABEL[stage]}</h2>
+                        <span className="board-count num">{items.length}</span>
                         {can.create ? (
                           <button
                             type="button"
                             aria-label={`Добавить лид в этап ${STAGE_LABEL[stage]}`}
                             title="Добавить лид"
-                            className="grid h-11 w-11 place-items-center border border-line text-[15px] md:h-7 md:w-7 leading-none text-navy hover:bg-canvas"
-                            style={{ borderRadius: "var(--r-ctl)" }}
+                            className="board-icon-btn"
                             onClick={() => {
                               setPresetStage(stage);
                               setOpen(true);
                             }}
                           >
-                            +
+                            <Icon name="plus" weight="bold" size={14} aria-hidden />
                           </button>
                         ) : null}
                         {stage === "contract" || stage === "lost" ? (
@@ -205,16 +208,15 @@ export default function LeadsPage() {
                             type="button"
                             aria-label={`Свернуть колонку ${STAGE_LABEL[stage]}`}
                             title="Свернуть"
-                            className="grid h-11 w-11 place-items-center border border-line text-[13px] md:h-7 md:w-7 leading-none text-secondary hover:bg-canvas"
-                            style={{ borderRadius: "var(--r-ctl)" }}
+                            className="board-icon-btn"
                             onClick={() => toggleStage(stage)}
                           >
-                            ‹
+                            <Icon name="caret-right" weight="bold" size={14} aria-hidden className="rotate-180" />
                           </button>
                         ) : null}
                       </div>
                       <div className="flex min-h-24 flex-col gap-1.5">
-                        {items.length === 0 ? <p className="text-[12px] text-muted">Пусто</p> : null}
+                        {items.length === 0 ? <p className="board-empty">Пусто</p> : null}
                         {items.map((lead) => (
                           <LeadCard
                             key={lead.id}
@@ -235,8 +237,7 @@ export default function LeadsPage() {
                           />
                         ))}
                       </div>
-                    </Panel>
-                    </div>
+                    </section>
                   );
                 })}
               </div>
@@ -329,77 +330,67 @@ function LeadCard({
       className="task-card cursor-grab active:cursor-grabbing"
     >
       <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0 break-words text-[14px] font-semibold leading-5 text-ink" title={[lead.clientName, managerName, note].filter(Boolean).join("\n")}>
+        <div className="min-w-0 break-words text-[13px] font-semibold leading-5 text-ink" title={[lead.clientName, managerName, note].filter(Boolean).join("\n")}>
           {lead.clientName}
         </div>
         <span className="num shrink-0 text-[13px] font-semibold leading-5 text-ink">{formatMoney(lead.budget, lead.budgetCurrency)}</span>
       </div>
-      <div className="mt-1 flex items-center gap-1.5 text-[12px] leading-4 text-secondary">
-        <span className="task-chip shrink-0" data-tone={SOURCE_TONE[lead.source]}>
+      <div className="mt-1 truncate text-[12px] text-muted" title={`${lead.roomsLabel} · ${projectName}`}>
+        {lead.roomsLabel} · {projectName}
+      </div>
+      <div className="mt-2 flex items-center gap-2">
+        <span className="task-tag min-w-0 flex-1 truncate" data-tone={SOURCE_TONE[lead.source]}>
           {SOURCE_LABEL[lead.source]}
         </span>
-        <span className="min-w-0 truncate" title={`${lead.roomsLabel} · ${projectName}`}>
-          {lead.roomsLabel} · {projectName}
-        </span>
-      </div>
-      <div className="mt-2 flex items-center gap-1.5">
-        {/* Номер не сжимается: на узкой колонке доски цифры телефона обрезались («+992 91 100 28 7…»). */}
-        <a href={telHref(lead.phone)} className="task-chip num shrink-0" data-tone="link">
-          <Icon name="phone" size={11} aria-hidden />
-          {lead.phone}
-        </a>
-        <a href={whatsappHref(lead.phone)} target="_blank" rel="noreferrer" className="task-chip" data-tone="link" aria-label="WhatsApp" title="WhatsApp">
-          <Icon name="whatsapp-logo" size={12} aria-hidden />
-        </a>
         {lead.nextFollowupAt ? (
-          // Без значка календаря: цвет и так показывает просрочку, а 15 px были нужны телефону.
-          <span className="task-chip num ml-auto shrink-0" data-tone={followupDue ? "overdue" : "date"} title={`Связаться ${formatDate(lead.nextFollowupAt)}`}>
+          <span className="task-due num" data-late={followupDue} title={`Связаться ${formatDate(lead.nextFollowupAt)}`}>
             {formatDate(lead.nextFollowupAt).slice(0, 5)}
           </span>
         ) : null}
       </div>
-      <div className="mt-2.5 flex items-center gap-1.5 border-t border-line pt-2">
-        {canEdit && confirmDelete ? (
-          <>
-            <span className="min-w-0 flex-1 text-[12px] text-ink">Удалить лид?</span>
-            <Button
-              variant="danger"
-              className="h-7 px-2 text-[12px]"
-              onClick={() => {
-                setConfirmDelete(false);
-                onDelete();
-              }}
-            >
-              Удалить
-            </Button>
-            <Button className="h-7 px-2 text-[12px]" onClick={() => setConfirmDelete(false)}>
-              Нет
-            </Button>
-          </>
-        ) : (
-          <>
-            <div className="min-w-0 flex-1">
-              <Select size="sm" aria-label="Перевести лид" value={lead.stage} disabled={!canEdit} onChange={(event) => onMove(event.target.value as LeadStage)} className="h-7 w-full text-[12px]">
-                {LEAD_STAGES.map((stage) => (
-                  <option key={stage} value={stage}>
-                    {STAGE_LABEL[stage]}
-                  </option>
-                ))}
-              </Select>
-            </div>
-            {canEdit ? (
+      {canEdit && confirmDelete ? (
+        <div className="mt-2 flex items-center gap-1.5 border-t border-line pt-2">
+          <span className="min-w-0 flex-1 text-[12px] text-ink">Удалить лид?</span>
+          <Button
+            variant="danger"
+            className="h-7 px-2 text-[12px]"
+            onClick={() => {
+              setConfirmDelete(false);
+              onDelete();
+            }}
+          >
+            Удалить
+          </Button>
+          <Button className="h-7 px-2 text-[12px]" onClick={() => setConfirmDelete(false)}>
+            Нет
+          </Button>
+        </div>
+      ) : (
+        <div className="-mb-1 -mr-1.5 mt-1.5 flex items-center gap-0.5">
+          {/* Номер не сжимается: на узкой колонке доски цифры телефона обрезались («+992 91 100 28 7…»). */}
+          <a href={telHref(lead.phone)} className="task-phone num shrink-0" title="Позвонить">
+            <Icon name="phone" size={12} aria-hidden />
+            {lead.phone}
+          </a>
+          <a href={whatsappHref(lead.phone)} target="_blank" rel="noreferrer" className="task-icon-btn" data-tone="wa" aria-label="WhatsApp" title="WhatsApp">
+            <Icon name="whatsapp-logo" size={14} aria-hidden />
+          </a>
+          {canEdit ? (
+            <span className="ml-auto">
               <ActionMenu
-                label="Ещё"
-                className="h-7 px-2 text-[12px]"
+                label="Действия с лидом"
+                className="task-icon-btn"
+                icon={<Icon name="dots-three" weight="bold" size={16} aria-hidden />}
                 items={[
                   { label: "Редактировать", onSelect: onEdit },
-                  { label: "Удалить", tone: "danger", onSelect: () => setConfirmDelete(true) },
+                  ...LEAD_STAGES.filter((stage) => stage !== lead.stage).map((stage) => ({ label: `Перевести: ${STAGE_LABEL[stage]}`, onSelect: () => onMove(stage) })),
+                  { label: "Удалить", tone: "danger" as const, onSelect: () => setConfirmDelete(true) },
                 ]}
               />
-            ) : null}
-          </>
-        )}
-      </div>
+            </span>
+          ) : null}
+        </div>
+      )}
     </article>
   );
 }

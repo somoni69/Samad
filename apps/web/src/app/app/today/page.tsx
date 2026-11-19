@@ -3,7 +3,7 @@
 import { useEffect, useState, type DragEvent } from "react";
 import { Icon } from "@/components/icons/icon";
 import { formatDate, projectById, telHref, textMatches, whatsappHref, type TaskBucket } from "@wedom/shared";
-import { Button, PageHeader, Panel, Tabs, TextField } from "@wedom/ui";
+import { Button, PageHeader, Tabs, TextField } from "@wedom/ui";
 import { TaskExtras, useTaskMeta } from "@/features/tasks/task-extras";
 import { TASK_BUCKET_LABEL, TASK_CATEGORY_LABEL, TaskModal } from "@/features/tasks/task-modal";
 import { run } from "@/lib/action-feedback";
@@ -13,7 +13,7 @@ import { useDataMode } from "@/lib/data-mode";
 import { useFindTerm } from "@/lib/find-param";
 import { useStickyList } from "@/lib/use-sticky-list";
 
-/** Полоска сверху колонки: чем ближе срок, тем тревожнее цвет. */
+/** Точка у заголовка колонки: чем ближе срок, тем тревожнее цвет. */
 const BUCKET_MARK: Record<TaskBucket, string> = {
   overdue: "var(--c-bad)",
   today: "var(--c-action)",
@@ -115,10 +115,10 @@ export default function TodayPage() {
       ) : null}
       <div className="overflow-x-auto bg-canvas">
         <div
-          className="grid gap-2"
+          className="board-grid grid gap-2.5"
           style={{
-            gridTemplateColumns: BUCKETS.map((bucket) => (folded.includes(bucket) ? "44px" : "minmax(216px, 1fr)")).join(" "),
-            minWidth: 216 * (BUCKETS.length - folded.length) + 44 * folded.length,
+            gridTemplateColumns: BUCKETS.map((bucket) => (folded.includes(bucket) ? "44px" : "minmax(var(--lane), 1fr)")).join(" "),
+            minWidth: `calc(var(--lane) * ${BUCKETS.length - folded.length} + ${44 * folded.length}px)`,
           }}
         >
           {BUCKETS.map((bucket) => {
@@ -146,19 +146,24 @@ export default function TodayPage() {
                   onDrop={(event) => dropTask(event, bucket)}
                   aria-label={`Развернуть колонку ${TASK_BUCKET_LABEL[bucket]}`}
                   title="Развернуть"
-                  className="flex min-h-40 flex-col items-center gap-2 border border-line bg-surface py-2 text-[13px] text-ink hover:bg-canvas"
-                  style={{ borderRadius: "var(--r-ctl)", borderTop: `2px solid ${BUCKET_MARK[bucket]}` }}
+                  className="board-folded"
+                  style={{ ["--mark" as string]: BUCKET_MARK[bucket] }}
                 >
-                  <span className="num text-secondary">{items.length}</span>
-                  <span className="font-medium" style={{ writingMode: "vertical-rl" }}>
+                  <span className="board-dot" aria-hidden />
+                  <span className="board-count num">{items.length}</span>
+                  <span style={{ writingMode: "vertical-rl" }}>
                     {TASK_BUCKET_LABEL[bucket]}
                   </span>
                 </button>
               );
             }
             return (
-              <div
+              <section
                 key={bucket}
+                aria-label={TASK_BUCKET_LABEL[bucket]}
+                className="board-lane"
+                data-over={overBucket === bucket && Boolean(dragId)}
+                style={{ ["--mark" as string]: BUCKET_MARK[bucket] }}
                 onDragOver={(event) => {
                   if (!dragId) return;
                   event.preventDefault();
@@ -167,24 +172,22 @@ export default function TodayPage() {
                 }}
                 onDrop={(event) => dropTask(event, bucket)}
               >
-                <Panel className={`min-w-[216px] p-2 transition-colors duration-[120ms] ${overBucket === bucket && dragId ? "!border-navy !bg-tint" : ""}`}>
-                  <div className="mb-2 h-0.5" style={{ background: BUCKET_MARK[bucket] }} />
-                  <div className="mb-2 flex items-center justify-between gap-2">
-                    <h2 className="min-w-0 flex-1 truncate wedom-group-title">{TASK_BUCKET_LABEL[bucket]}</h2>
-                    <span className="num text-[12px] text-secondary">{items.length}</span>
+                  <div className="board-head">
+                    <span className="board-dot" aria-hidden />
+                    <h2 className="board-title">{TASK_BUCKET_LABEL[bucket]}</h2>
+                    <span className="board-count num">{items.length}</span>
                     {can.create ? (
                       <button
                         type="button"
                         aria-label={`Добавить задачу в колонку ${TASK_BUCKET_LABEL[bucket]}`}
                         title="Добавить задачу"
-                        className="grid h-11 w-11 place-items-center border border-line text-[15px] md:h-7 md:w-7 leading-none text-navy hover:bg-canvas"
-                        style={{ borderRadius: "var(--r-ctl)" }}
+                        className="board-icon-btn"
                         onClick={() => {
                           setPresetBucket(bucket);
                           setOpen(true);
                         }}
                       >
-                        +
+                        <Icon name="plus" weight="bold" size={14} aria-hidden />
                       </button>
                     ) : null}
                     {COLLAPSIBLE_BUCKETS.includes(bucket) && !needle ? (
@@ -192,16 +195,15 @@ export default function TodayPage() {
                         type="button"
                         aria-label={`Свернуть колонку ${TASK_BUCKET_LABEL[bucket]}`}
                         title="Свернуть"
-                        className="grid h-11 w-11 place-items-center border border-line text-[13px] md:h-7 md:w-7 leading-none text-secondary hover:bg-canvas"
-                        style={{ borderRadius: "var(--r-ctl)" }}
+                        className="board-icon-btn"
                         onClick={() => toggleBucket(bucket)}
                       >
-                        ‹
+                        <Icon name="caret-right" weight="bold" size={14} aria-hidden className="rotate-180" />
                       </button>
                     ) : null}
                   </div>
                   <div className="flex min-h-24 flex-col gap-1.5">
-                    {items.length === 0 ? <p className="text-[12px] text-muted">Нет задач</p> : null}
+                    {items.length === 0 ? <p className="board-empty">Нет задач</p> : null}
                     {items.map((task) => {
                       const projectName = task.projectId ? (projectById(state, task.projectId)?.name ?? "Объект не найден") : "Без объекта";
                       const overdue = task.bucket === "overdue" && !task.done;
@@ -223,16 +225,15 @@ export default function TodayPage() {
                           data-dragging={dragId === task.id}
                           className={`task-card ${can.edit ? "cursor-grab active:cursor-grabbing" : ""}`}
                         >
-                          <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
-                            <span className="task-chip" data-tone={task.category}>
+                          <div className="flex items-center gap-2">
+                            <span className="task-tag min-w-0 flex-1 truncate" data-tone={task.category}>
                               {TASK_CATEGORY_LABEL[task.category]}
                             </span>
-                            <span className="task-chip num ml-auto shrink-0" data-tone={overdue ? "overdue" : "date"}>
-                              <Icon name="calendar-blank" size={11} aria-hidden />
-                              {formatDate(task.dueDate)}
+                            <span className="task-due num" data-late={overdue} title={formatDate(task.dueDate)}>
+                              {formatDate(task.dueDate).slice(0, 5)}
                             </span>
                           </div>
-                          <div className="mt-2.5 flex items-start gap-2.5">
+                          <div className="mt-2 flex items-start gap-2.5">
                             <label className="-m-1.5 flex shrink-0 p-1.5">
                               <input
                                 type="checkbox"
@@ -245,30 +246,36 @@ export default function TodayPage() {
                                 }}
                               />
                             </label>
-                            <div className={`min-w-0 flex-1 text-[13px] leading-5 ${task.done ? "text-muted line-through decoration-strong" : "font-medium text-ink"}`}>{task.title}</div>
-                          </div>
-                          <div className="mt-2 flex items-center gap-1.5 text-[12px] text-secondary">
-                            <Icon name="buildings" size={12} className="shrink-0 text-muted" aria-hidden />
-                            <span className="min-w-0 truncate">{projectName}</span>
-                          </div>
-                          {task.phone ? (
-                            <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                              <a href={telHref(task.phone)} className="task-chip num" data-tone="link">
-                                <Icon name="phone" size={11} aria-hidden />
-                                {task.phone}
-                              </a>
-                              <a href={whatsappHref(task.phone)} className="task-chip" data-tone="link" target="_blank" rel="noreferrer" aria-label="WhatsApp" title="WhatsApp">
-                                <Icon name="whatsapp-logo" size={12} aria-hidden />
-                                </a>
+                            <div className="min-w-0 flex-1">
+                              <div className={`text-[13px] leading-5 ${task.done ? "text-muted line-through decoration-strong" : "font-medium text-ink"}`}>{task.title}</div>
+                              <div className="mt-0.5 truncate text-[12px] text-muted">{projectName}</div>
                             </div>
-                          ) : null}
-                          <TaskExtras task={task} meta={taskMeta.byTask.get(task.id)?.data} save={taskMeta.save} reload={taskMeta.reload} canEdit={can.edit} />
+                          </div>
+                          <TaskExtras
+                            task={task}
+                            meta={taskMeta.byTask.get(task.id)?.data}
+                            save={taskMeta.save}
+                            reload={taskMeta.reload}
+                            canEdit={can.edit}
+                            leading={
+                              task.phone ? (
+                                <>
+                                  <a href={telHref(task.phone)} className="task-phone num" title="Позвонить">
+                                    <Icon name="phone" size={12} aria-hidden />
+                                    {task.phone}
+                                  </a>
+                                  <a href={whatsappHref(task.phone)} className="task-icon-btn" data-tone="wa" target="_blank" rel="noreferrer" aria-label="WhatsApp" title="WhatsApp">
+                                    <Icon name="whatsapp-logo" size={14} aria-hidden />
+                                  </a>
+                                </>
+                              ) : null
+                            }
+                          />
                         </div>
                       );
                     })}
                   </div>
-                </Panel>
-              </div>
+              </section>
             );
           })}
         </div>

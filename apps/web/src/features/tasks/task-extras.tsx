@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Icon } from "@/components/icons/icon";
 import type { DemoState, TaskBucket } from "@wedom/shared";
 import { Button, FileField, Select, SelectField } from "@wedom/ui";
@@ -38,12 +38,15 @@ export function TaskExtras({
   save,
   reload,
   canEdit = true,
+  leading,
 }: {
   task: Task;
   meta?: TaskMeta;
   save: (data: TaskMeta, key?: string) => Promise<void>;
   reload?: () => Promise<void>;
   canEdit?: boolean;
+  /** Слева в нижней строке карточки — телефон и WhatsApp. */
+  leading?: ReactNode;
 }) {
   const state = useDemo();
   const actions = useDemoActions();
@@ -82,7 +85,7 @@ export function TaskExtras({
   const small = "inline-flex h-11 min-w-11 items-center justify-center rounded-ctl border border-line bg-surface px-2.5 md:min-w-0 md:px-2 text-[12px] font-medium text-secondary transition-[background-color,border-color,color,transform] duration-[var(--motion-fast)] ease-out hover:border-strong hover:bg-canvas hover:text-ink active:scale-[0.97] md:h-7";
   const percent = task.done ? 100 : current.progress;
   return (
-    <div className="mt-3 border-t border-line pt-2.5" onClick={(event) => event.stopPropagation()}>
+    <div className="mt-1.5" onClick={(event) => event.stopPropagation()}>
       {current.started || task.done ? (
         <div className="mb-2.5 flex items-center gap-2" role="progressbar" aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100} aria-label="Готовность задачи">
           <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-subtle">
@@ -94,7 +97,8 @@ export function TaskExtras({
           <span className="num w-9 text-right text-[12px] text-secondary">{percent}%</span>
         </div>
       ) : null}
-      <div className="flex flex-wrap gap-1.5">
+      <div className="-mb-1 -mr-1.5 flex flex-wrap items-center gap-1">
+        <div className="mr-auto flex min-w-0 items-center gap-0.5">{leading}</div>
         {current.started && !task.done && mayEdit ? (
           <Select size="sm" aria-label="Готовность" value={current.progress} onChange={(event) => write({ progress: Number(event.target.value) })} className="min-w-[4.5rem]">
             {[10, 25, 50, 75, 90, 100].map((value) => (
@@ -104,12 +108,13 @@ export function TaskExtras({
             ))}
           </Select>
         ) : null}
-        <button type="button" className={small} aria-expanded={open} onClick={() => setOpen((value) => !value)}>
-          Ещё{current.files.length ? ` · ${current.files.length}` : ""}
+        <button type="button" className="task-icon-btn" aria-expanded={open} aria-label="Ещё" title="Ещё" onClick={() => setOpen((value) => !value)}>
+          {current.files.length ? <span className="num">{current.files.length}</span> : null}
+          <Icon name="dots-three" weight="bold" size={16} aria-hidden />
         </button>
       </div>
       {open ? (
-        <div className="mt-1.5 grid gap-1.5 text-[12px]">
+        <div className="mt-2 grid gap-1.5 border-t border-line pt-2.5 text-[12px]">
           {mayEdit && !task.done ? (
             <div className="flex flex-wrap gap-1.5">
             {!current.started && !task.done && mayEdit ? (

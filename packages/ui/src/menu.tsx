@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { cn } from "./cn";
 import { usePresence } from "./presence";
@@ -23,7 +23,8 @@ const CLOSE_MS = 130;
  * остальное (печать, выгрузка, редкие операции) уходит под неё.
  * Список выводится поверх страницы, поэтому его не обрезают таблицы и панели с прокруткой.
  */
-export function ActionMenu({ label = "Ещё", items, className }: { label?: string; items: MenuItem[]; className?: string }) {
+/** `icon` — компактный триггер: вместо подписи и стрелки только значок, подпись уходит в aria-label. */
+export function ActionMenu({ label = "Ещё", items, className, icon }: { label?: string; items: MenuItem[]; className?: string; icon?: ReactNode }) {
   const [open, setOpen] = useState(false);
   const [place, setPlace] = useState<{ top?: number; bottom?: number; right: number } | null>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -100,16 +101,18 @@ export function ActionMenu({ label = "Ещё", items, className }: { label?: str
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
         onClick={() => (open ? close(false) : setOpen(true))}
-        className={cn(
+        aria-label={icon ? label : undefined}
+        title={icon ? label : undefined}
+        className={icon ? className : cn(
           "inline-flex h-11 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap border border-strong bg-surface px-3 text-[13px] font-medium leading-5 text-ink outline-none transition-[background-color,border-color] duration-[var(--motion-fast,120ms)] hover:border-field hover:bg-canvas focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy md:h-9",
           className,
         )}
-        style={{ borderRadius: "var(--r-ctl)" }}
+        style={icon ? undefined : { borderRadius: "var(--r-ctl)" }}
       >
-        {label}
-        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="text-muted">
+        {icon ?? label}
+        {icon ? null : <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="text-muted">
           <path d="m6 9 6 6 6-6" />
-        </svg>
+        </svg>}
       </button>
       {present && place
         ? createPortal(
