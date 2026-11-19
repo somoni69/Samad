@@ -15,6 +15,15 @@ import { MyAccessModal, type AdminMe } from "./accounts";
 
 const dushanbe = new Intl.DateTimeFormat("ru-RU", { timeZone: "Asia/Dushanbe", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
 
+const dushanbeShort = new Intl.DateTimeFormat("ru-RU", { timeZone: "Asia/Dushanbe", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+const dushanbeYear = new Intl.DateTimeFormat("ru-RU", { timeZone: "Asia/Dushanbe", year: "numeric" });
+
+/** Как `adminTime`, но без года, если он текущий: узкая колонка таблицы. Полная дата — в подсказке. */
+export function adminTimeShort(iso: string): string {
+  const date = new Date(iso);
+  return dushanbeYear.format(date) === dushanbeYear.format(new Date()) ? dushanbeShort.format(date) : dushanbe.format(date);
+}
+
 /** Date and time of a server timestamp as people in Dushanbe read it: the API stores UTC. */
 export function adminTime(iso: string): string {
   return dushanbe.format(new Date(iso));

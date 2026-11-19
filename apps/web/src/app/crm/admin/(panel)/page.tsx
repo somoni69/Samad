@@ -20,7 +20,7 @@ import {
 import { apiGet, apiPatch, apiPost, reasonOf } from "@/lib/api-client";
 import { parseDecimal } from "@/features/directories/parse";
 import { announceDone } from "@/lib/action-feedback";
-import { adminTime, useAdminGuard } from "../admin-shell";
+import { adminTime, adminTimeShort, useAdminGuard } from "../admin-shell";
 import { NewCompanyModal, createdText } from "../requests";
 
 interface TenantRow {
@@ -60,6 +60,13 @@ function accessText(row: TenantRow): string {
 
 function paidText(row: TenantRow): string {
   return row.paidUntil ? formatDate(row.paidUntil) : "без срока";
+}
+
+/** Пакеты одной строкой: все четыре — одна плашка, а не четыре в столбик. */
+function packagesText(row: TenantRow): string {
+  if (row.packages.length === PACKAGES.length) return "Все пакеты";
+  if (row.packages.length === 0) return "только база";
+  return PACKAGES.filter((item) => row.packages.includes(item.id)).map((item) => item.title).join(", ");
 }
 
 function seatsText(row: TenantRow): string {
@@ -159,17 +166,21 @@ export default function AdminPage() {
       id: "packages",
       header: "Пакеты",
       sortValue: (row) => row.packages.length,
-      cell: (row) => (
-        <span className="flex max-w-48 flex-wrap gap-1">
-          {row.packages.length === 0 ? <span className="text-muted">только база</span> : null}
-          {PACKAGES.filter((item) => row.packages.includes(item.id)).map((item) => (
-            <Badge key={item.id} tone="installment">
-              {item.title}
-            </Badge>
-          ))}
-        </span>
-      ),
-      exportValue: (row) => PACKAGES.filter((item) => row.packages.includes(item.id)).map((item) => item.title).join(", ") || "только база",
+      cell: (row) =>
+        row.packages.length === 0 ? (
+          <span className="text-muted">только база</span>
+        ) : row.packages.length === PACKAGES.length ? (
+          <Badge tone="installment">Все пакеты</Badge>
+        ) : (
+          <span className="inline-flex gap-1">
+            {PACKAGES.filter((item) => row.packages.includes(item.id)).map((item) => (
+              <Badge key={item.id} tone="installment">
+                {item.title}
+              </Badge>
+            ))}
+          </span>
+        ),
+      exportValue: packagesText,
     },
     {
       id: "seats",
@@ -177,20 +188,27 @@ export default function AdminPage() {
       numeric: true,
       sortValue: (row) => row.seatsUsed,
       cell: (row) => (
-        <span className={row.seatLimit !== null && row.seatsUsed > row.seatLimit ? "text-bad-ink" : undefined} title="Активные учётные записи из разрешённых">
-          {seatsText(row)}
+        <span className={row.seatLimit !== null && row.seatsUsed > row.seatLimit ? "text-bad-ink" : "text-ink"} title={`Активных учётных записей: ${seatsText(row)}`}>
+          {row.seatsUsed}
+          <span className="text-muted"> / {row.seatLimit === null ? "∞" : row.seatLimit}</span>
         </span>
       ),
       exportValue: seatsText,
     },
     { id: "projects", header: "ЖК", numeric: true, sortValue: (row) => row.projects, cell: (row) => row.projects, hideByDefault: true },
-    { id: "units", header: "Помещений", numeric: true, sortValue: (row) => row.units, cell: (row) => row.units },
+    { id: "units", header: "Квартир", numeric: true, sortValue: (row) => row.units, cell: (row) => row.units },
     {
       id: "lastSeen",
       header: "Последний вход",
       numeric: true,
       sortValue: (row) => (row.lastSeenAt ? -Date.parse(row.lastSeenAt) : 0),
-      cell: (row) => (row.lastSeenAt ? adminTime(row.lastSeenAt) : "—"),
+      exportValue: (row) => (row.lastSeenAt ? adminTime(row.lastSeenAt) : ""),
+      cell: (row) =>
+        row.lastSeenAt ? (
+          <span title={adminTime(row.lastSeenAt)}>{adminTimeShort(row.lastSeenAt)}</span>
+        ) : (
+          <span className="text-muted">не входили</span>
+        ),
     },
     {
       id: "registered",
@@ -204,17 +222,16 @@ export default function AdminPage() {
       id: "actions",
       header: "",
       cell: (row) => (
-        <span className="inline-flex items-center gap-1">
-          <Button className="h-11 px-2 text-[12px] md:h-7" onClick={() => setEditing(row)}>
-            Изменить
-          </Button>
-          {row.director && !row.directorReady ? (
-            <ActionMenu
-              className="h-11 px-2 text-[12px] md:h-7"
-              items={[{ label: inviteBusy === row.id ? "Отправляю письмо…" : "Письмо директору ещё раз", disabled: inviteBusy !== null, onSelect: () => void resendInvite(row) }]}
-            />
-          ) : null}
-        </span>
+        // Строка сама открывает лицензию; в меню — то же и письмо директору, пока он не задал пароль.
+        <ActionMenu
+          className="h-11 px-2 text-[12px] md:h-7"
+          items={[
+            { label: "Лицензия и доступ", onSelect: () => setEditing(row) },
+            ...(row.director && !row.directorReady
+              ? [{ label: inviteBusy === row.id ? "Отправляю письмо…" : "Письмо директору ещё раз", disabled: inviteBusy !== null, onSelect: () => void resendInvite(row) }]
+              : []),
+          ]}
+        />
       ),
     },
   ];
@@ -259,6 +276,7 @@ export default function AdminPage() {
               rows={rows}
               columns={columns}
               getRowId={(row) => row.id}
+              onRowClick={(row) => setEditing(row)}
               empty="Компаний нет"
               search={false}
               exportName="samad-companies"
