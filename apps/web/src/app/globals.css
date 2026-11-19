@@ -6,7 +6,7 @@
 /* Дизайн-система v2 «Проект» — .superdesign/design-system.md.
    Имена токенов Tailwind прежние (canvas, surface, ink, navy…), значения — переменные --c-*,
    которые переключаются темой: :root — светлая «известняк», [data-theme="dark"] — «графит».
-   navy теперь значит «цвет действия» (лазурит), terra — латунный акцент. */
+   navy значит «цвет действия» — изумруд из знака Samad, terra/accent — тот же изумруд; нейтрали — холодный обсидиан. */
 @theme inline {
   --font-sans: var(--ff-body), "Segoe UI", system-ui, sans-serif;
   --font-mono: var(--ff-num), ui-monospace, monospace;
@@ -83,32 +83,32 @@
   --c-on-primary: var(--c-paper);
 
   /* Светлая тема — «известняк». Контраст проверен: текст ≥ 4.5:1, рамки полей ≥ 3:1. */
-  --c-paper: oklch(0.975 0.005 85);
-  --c-paper-2: oklch(0.993 0.002 85);
-  --c-paper-3: oklch(0.952 0.006 84);
-  --c-rule: oklch(0.905 0.008 80);
-  --c-rule-2: oklch(0.83 0.01 78);
-  --c-field: oklch(0.64 0.012 76);
-  --c-ink: oklch(0.23 0.01 70);
-  --c-ink-2: oklch(0.43 0.012 72);
-  --c-ink-3: oklch(0.53 0.012 74);
-  --c-action: oklch(0.5 0.13 262);
-  --c-action-hover: oklch(0.43 0.13 262);
-  --c-on-action: oklch(0.99 0.003 85);
-  --c-primary-hover: oklch(0.34 0.012 70);
-  --c-wash: oklch(0.955 0.018 262);
-  --c-wash-line: oklch(0.86 0.045 262);
-  --c-accent: oklch(0.62 0.09 76);
-  --c-accent-ink: oklch(0.46 0.085 72);
-  --c-focus: oklch(0.5 0.13 262);
+  --c-paper: oklch(0.975 0.005 264);
+  --c-paper-2: oklch(0.993 0.002 264);
+  --c-paper-3: oklch(0.952 0.006 264);
+  --c-rule: oklch(0.905 0.008 264);
+  --c-rule-2: oklch(0.83 0.01 264);
+  --c-field: oklch(0.64 0.012 264);
+  --c-ink: oklch(0.23 0.018 264);
+  --c-ink-2: oklch(0.43 0.012 264);
+  --c-ink-3: oklch(0.53 0.012 264);
+  --c-action: oklch(0.51 0.12 164);
+  --c-action-hover: oklch(0.44 0.1 165);
+  --c-on-action: oklch(0.99 0.003 264);
+  --c-primary-hover: oklch(0.34 0.02 264);
+  --c-wash: oklch(0.96 0.03 165);
+  --c-wash-line: oklch(0.86 0.07 165);
+  --c-accent: oklch(0.62 0.13 163);
+  --c-accent-ink: oklch(0.48 0.11 164);
+  --c-focus: oklch(0.51 0.12 164);
   --c-ok: oklch(0.58 0.11 155);
   --c-ok-ink: oklch(0.42 0.09 155);
   --c-ok-bg: oklch(0.95 0.035 155);
   --c-bad: oklch(0.55 0.17 28);
   --c-bad-ink: oklch(0.45 0.15 28);
   --c-bad-bg: oklch(0.955 0.028 28);
-  --c-scroll: oklch(0.8 0.01 78);
-  --c-scrim: oklch(0.23 0.01 70 / 0.42);
+  --c-scroll: oklch(0.8 0.01 264);
+  --c-scrim: oklch(0.23 0.018 264 / 0.42);
   /* Статусы квартир: свободна · бронь (+ штриховка) · рассрочка · продана · просрочка. */
   --s-free-bg: var(--c-paper-2);
   --s-free-line: var(--c-field);
@@ -125,11 +125,8 @@
   --s-over-bg: oklch(0.955 0.028 28);
   --s-over-line: oklch(0.75 0.1 28);
   --s-over-ink: oklch(0.45 0.15 28);
-  /* Цвета логотипа — фирменные значения, не токены темы. */
-  --wm-sa: #2b5ed3;
-  --wm-mad: #0b0d12;
-  --shadow-panel: 0 1px 2px oklch(0.23 0.01 70 / 0.04);
-  --shadow-popover: 0 16px 40px -18px oklch(0.23 0.01 70 / 0.35), 0 2px 6px oklch(0.23 0.01 70 / 0.06);
+  --shadow-panel: 0 1px 2px oklch(0.23 0.018 264 / 0.04);
+  --shadow-popover: 0 16px 40px -18px oklch(0.23 0.018 264 / 0.35), 0 2px 6px oklch(0.23 0.018 264 / 0.06);
   color-scheme: light;
 }
 
@@ -138,32 +135,32 @@
 @media screen {
   :root[data-theme="dark"],
   [data-theme="dark"] {
-    --c-paper: oklch(0.165 0.006 70);
-    --c-paper-2: oklch(0.198 0.007 70);
-    --c-paper-3: oklch(0.235 0.008 70);
-    --c-rule: oklch(0.29 0.009 70);
-    --c-rule-2: oklch(0.4 0.011 72);
-    --c-field: oklch(0.52 0.012 72);
-    --c-ink: oklch(0.94 0.012 85);
-    --c-ink-2: oklch(0.79 0.013 80);
-    --c-ink-3: oklch(0.63 0.012 76);
-    --c-action: oklch(0.76 0.09 258);
-    --c-action-hover: oklch(0.83 0.075 258);
-    --c-on-action: oklch(0.165 0.006 70);
-    --c-primary-hover: oklch(0.8 0.08 82);
-    --c-wash: oklch(0.25 0.03 260);
-    --c-wash-line: oklch(0.42 0.07 258);
-    --c-accent: oklch(0.8 0.08 82);
-    --c-accent-ink: oklch(0.84 0.075 84);
-    --c-focus: oklch(0.86 0.09 85);
+    --c-paper: oklch(0.165 0.014 264);
+    --c-paper-2: oklch(0.198 0.015 264);
+    --c-paper-3: oklch(0.235 0.016 264);
+    --c-rule: oklch(0.29 0.017 264);
+    --c-rule-2: oklch(0.4 0.011 264);
+    --c-field: oklch(0.52 0.012 264);
+    --c-ink: oklch(0.94 0.012 264);
+    --c-ink-2: oklch(0.79 0.013 264);
+    --c-ink-3: oklch(0.63 0.012 264);
+    --c-action: oklch(0.77 0.15 163);
+    --c-action-hover: oklch(0.83 0.13 163);
+    --c-on-action: oklch(0.165 0.014 264);
+    --c-primary-hover: oklch(0.86 0.01 264);
+    --c-wash: oklch(0.26 0.045 165);
+    --c-wash-line: oklch(0.42 0.08 165);
+    --c-accent: oklch(0.77 0.15 163);
+    --c-accent-ink: oklch(0.83 0.12 163);
+    --c-focus: oklch(0.77 0.15 163);
     --c-ok: oklch(0.72 0.1 155);
     --c-ok-ink: oklch(0.8 0.09 155);
     --c-ok-bg: oklch(0.25 0.035 155);
     --c-bad: oklch(0.68 0.13 28);
     --c-bad-ink: oklch(0.8 0.1 28);
     --c-bad-bg: oklch(0.26 0.045 28);
-    --c-scroll: oklch(0.4 0.011 72);
-    --c-scrim: oklch(0.1 0.005 70 / 0.62);
+    --c-scroll: oklch(0.4 0.011 264);
+    --c-scrim: oklch(0.1 0.013 264 / 0.62);
     --s-free-bg: var(--c-paper-2);
     --s-free-line: var(--c-field);
     --s-free-ink: var(--c-ink);
@@ -179,8 +176,6 @@
     --s-over-bg: oklch(0.68 0.13 28 / 0.15);
     --s-over-line: oklch(0.68 0.13 28 / 0.55);
     --s-over-ink: oklch(0.82 0.09 28);
-    --wm-sa: #4c84f2;
-    --wm-mad: #ffffff;
     --shadow-panel: none;
     --shadow-popover: 0 24px 60px -20px oklch(0 0 0 / 0.75), 0 0 0 1px var(--c-rule-2);
     color-scheme: dark;
@@ -537,7 +532,7 @@ tfoot td.num {
 }
 
 /* Ползунок: трек-прогресс заливается по --range-fill, чтобы значение читалось без цифры рядом.
-   Цвет — --range-color: синий в CRM, латунь на лендинге. */
+   Цвет — --range-color: изумруд — и в CRM, и на лендинге. */
 .wedom-range {
   appearance: none;
   -webkit-appearance: none;
@@ -623,7 +618,7 @@ tfoot td.num {
 }
 
 /* ===================================================================
-   Лендинг v2 «Проект» (.mkt). Корень лендинга несёт data-theme="dark" — лендинг всегда тёмный графит.
+   Лендинг v2 «Проект» (.mkt). Корень лендинга несёт data-theme="dark" — лендинг всегда тёмный обсидиан.
    Hallmark · genre: editorial · macrostructure: Map / Diagram (главная) · nav: N9 + лист «Меню» · footer: Ft1.
    Нельзя: курсив и градиент в заголовках, «брови» над разделами, стекло, свечение, плавающие анимации.
    Движение: одна оркестровка первого экрана и прорисовка чертежа, дальше страница стоит спокойно.
@@ -631,15 +626,15 @@ tfoot td.num {
 @media screen {
   html:has(.mkt),
   html:has(.mkt) body {
-    background: oklch(0.165 0.006 70);
+    background: oklch(0.165 0.014 264);
     color-scheme: dark;
   }
   /* Большой тёмный лист: линейки и второстепенный текст на ступень светлее, чем в CRM. */
   .mkt {
-    --c-rule: oklch(0.31 0.009 70);
-    --c-rule-2: oklch(0.45 0.011 72);
-    --c-ink-2: oklch(0.8 0.013 80);
-    --c-ink-3: oklch(0.66 0.012 76);
+    --c-rule: oklch(0.31 0.017 264);
+    --c-rule-2: oklch(0.45 0.011 264);
+    --c-ink-2: oklch(0.8 0.013 264);
+    --c-ink-3: oklch(0.66 0.012 264);
   }
 }
 
@@ -650,13 +645,13 @@ tfoot td.num {
     --d-sold: oklch(0.84 0.07 84);
     --d-install: oklch(0.7 0.085 255);
     --d-reserve: oklch(0.8 0.11 75);
-    --d-line: oklch(0.62 0.012 76);
-    --d-faint: oklch(0.29 0.008 70);
-    --d-shade: oklch(0.14 0.006 70 / 0.82);
+    --d-line: oklch(0.62 0.012 264);
+    --d-faint: oklch(0.29 0.016 264);
+    --d-shade: oklch(0.14 0.014 264 / 0.82);
     /* Бумажный ордер на тёмном листе. */
-    --d-slip: oklch(0.95 0.012 88);
-    --d-slip-ink: oklch(0.24 0.01 70);
-    --d-slip-rule: oklch(0.6 0.01 75);
+    --d-slip: oklch(0.95 0.012 264);
+    --d-slip-ink: oklch(0.24 0.018 264);
+    --d-slip-rule: oklch(0.6 0.01 264);
     --sp-xs: 0.75rem;
     --sp-sm: 1rem;
     --sp-md: 1.5rem;
@@ -1288,7 +1283,7 @@ tfoot td.num {
     font-size: 0.75rem;
     line-height: 1.55;
     transform: rotate(-2.2deg);
-    box-shadow: 0 1px 0 oklch(0.8 0.01 80), 0 18px 30px -18px oklch(0 0 0 / 0.7);
+    box-shadow: 0 1px 0 oklch(0.8 0.01 264), 0 18px 30px -18px oklch(0 0 0 / 0.7);
     -webkit-mask: radial-gradient(circle 5px at 50% 100%, transparent 98%, #000) 0 0 / 12px 100% repeat-x;
     mask: radial-gradient(circle 5px at 50% 100%, transparent 98%, #000) 0 0 / 12px 100% repeat-x;
   }
@@ -1364,7 +1359,7 @@ tfoot td.num {
     to { opacity: 1; }
   }
 
-  /* Ползунки лендинга — латунью, фокус — латунным кольцом. */
+  /* Ползунки лендинга — изумрудом, фокус — изумрудным кольцом. */
   .mkt { --range-color: var(--c-accent); }
   .mkt .wedom-range:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px var(--c-focus); }
 }

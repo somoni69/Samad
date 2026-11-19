@@ -29,7 +29,7 @@ const figures = Martian_Mono({
 export const metadata: Metadata = {
   title: { default: "Samad", template: "%s · Samad" },
   description: "Система учёта для застройщика. Весь дом на одних цифрах.",
-  icons: { icon: "/icon.svg" },
+  icons: { icon: "/icon.svg", apple: "/brand/samad-apple-icon.jpg" },
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

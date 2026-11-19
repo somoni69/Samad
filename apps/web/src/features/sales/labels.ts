@@ -92,7 +92,7 @@ export const UNIT_PAINT: Record<UnitStatus, { background: string; border: string
 /** Бронь читается штриховкой поверх тона — как на архитектурном чертеже. */
 export const RESERVED_HATCH = "repeating-linear-gradient(45deg, color-mix(in oklch, var(--s-res-line) 55%, transparent) 0 1px, transparent 1px 7px)";
 
-/** Свободная квартира отмечена тонкой латунной кромкой слева. */
+/** Свободная квартира отмечена тонкой изумрудной кромкой слева. */
 export const AVAILABLE_MARKER = "var(--c-accent)";
 
 export function unitRoomsLabel(unit: Pick<Unit, "category" | "rooms">): string {

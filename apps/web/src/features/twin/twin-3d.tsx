@@ -729,7 +729,7 @@ function Courtyard({ quality }: { quality: Quality }) {
         </mesh>
         <mesh position={[-4, 1.5, -2]} castShadow>
           <boxGeometry args={[3, 3, 3]} />
-          <meshStandardMaterial color="#2b5ed3" roughness={0.6} />
+          <meshStandardMaterial color="#10b981" roughness={0.6} />
         </mesh>
         <mesh position={[-4, 3.4, -2]} castShadow>
           <coneGeometry args={[2.3, 1.6, 4]} />
@@ -1113,7 +1113,7 @@ function Complex({
             {isHover && !isSelected ? (
               <mesh position={[0, height / 2, 0]} raycast={() => null}>
                 <boxGeometry args={[TOWER_W + 0.9, height + 0.9, TOWER_D + 0.9]} />
-                <meshBasicMaterial color="#2b5ed3" transparent opacity={0.14} depthWrite={false} />
+                <meshBasicMaterial color="#10b981" transparent opacity={0.14} depthWrite={false} />
               </mesh>
             ) : null}
             {Array.from({ length: floors }, (_, index) => {
@@ -1143,7 +1143,7 @@ function Complex({
                   >
                     <boxGeometry args={[TOWER_W + 0.75, FLOOR_H * 0.92, TOWER_D + 0.75]} />
                     <meshBasicMaterial
-                      color={isActive ? "#c6923a" : "#2b5ed3"}
+                      color={isActive ? "#c6923a" : "#10b981"}
                       transparent
                       opacity={isActive ? 0.45 : hot ? 0.36 : 0}
                       depthWrite={false}
@@ -1197,7 +1197,7 @@ function Complex({
               }}
             >
               <boxGeometry args={[36, 4.4, 1.8]} />
-              <meshBasicMaterial color="#2b5ed3" transparent opacity={isShopHover ? 0.18 : 0} depthWrite={false} />
+              <meshBasicMaterial color="#10b981" transparent opacity={isShopHover ? 0.18 : 0} depthWrite={false} />
             </mesh>
             {isShopHover ? (
               <TwinHtml
@@ -1274,7 +1274,7 @@ function ShopPlan({ unit }: { unit: Unit }) {
       <text x={wcW + stW / 2} y={wcH / 2 + 2} fontSize={label} textAnchor="middle" fill="#5b6470">подсоб.</text>
       {/* витрина вдоль улицы (нижняя грань) с разрывом под вход */}
       <rect x={wcW + stW + 4} y={D - 5} width={Math.max(W - wcW - stW - 4 - door - 6, 6)} height={5} fill="#8fa5b8" opacity={0.85} />
-      <line x1={0} y1={D} x2={W} y2={D} stroke="#2b5ed3" strokeWidth={2} />
+      <line x1={0} y1={D} x2={W} y2={D} stroke="#10b981" strokeWidth={2} />
       <line x1={W - door} y1={D} x2={W} y2={D} stroke="#ffffff" strokeWidth={3.6} />
       <path d={`M ${W - door} ${D} A ${door} ${door} 0 0 1 ${W - door} ${D - door}`} fill="none" stroke="#9aa2ad" strokeWidth={0.9} strokeDasharray="3 2" />
       <text x={W / 2} y={D / 2} fontSize={Math.max(9, label + 1)} textAnchor="middle" fill="#2c3138">

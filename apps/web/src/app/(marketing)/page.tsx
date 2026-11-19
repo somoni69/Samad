@@ -20,7 +20,7 @@ import { Elevation } from "@/features/marketing/elevation";
 import { Arrow, MODULE_COUNT } from "@/features/marketing/frame";
 
 /* Hallmark · genre: editorial · macrostructure: Map / Diagram — первый экран занимает чертёж фасадов из живых данных демо.
- * theme: custom «Проект» (графит, известняк, латунная линия) · nav: N9 · footer: Ft1. */
+ * theme: custom «Проект» (обсидиан, изумрудная линия) · nav: N9 · footer: Ft1. */
 
 const ALL_BLOCKS = ["blk-park-b", "blk-park-a", "blk-sample", "blk-park-c", "blk-example"];
 const PHONE_BLOCKS = ["blk-park-a", "blk-sample", "blk-park-c"];

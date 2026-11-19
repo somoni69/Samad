@@ -74,7 +74,7 @@ export function ActionLink({
   );
 }
 
-/** Типографская ссылка: подчёркивание волосяной линией, латунь при наведении. */
+/** Типографская ссылка: подчёркивание волосяной линией, изумруд при наведении. */
 export function TextLink({ href, children }: { href: string; children: ReactNode }) {
   return (
     <Link href={href} className="mkt-link">
@@ -220,7 +220,7 @@ export function Icon({ name, size = 18, className }: { name: IconName; size?: nu
   );
 }
 
-/** Значок раздела: латунная линия без плашки. */
+/** Значок раздела: изумрудная линия без плашки. */
 export function IconTile({ name }: { name: IconName }) {
   return (
     <span className="inline-flex h-9 w-9 shrink-0 items-center justify-start text-accent">
