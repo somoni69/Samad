@@ -122,6 +122,7 @@ export async function createCompanyRecords(tx: Prisma.TransactionClient, input: 
       { id: newId("cat"), tenantId, kind: "expense", name: "Подрядчики", parentId: null },
       { id: newId("cat"), tenantId, kind: "expense", name: "Зарплата", parentId: null },
       { id: newId("cat"), tenantId, kind: "expense", name: "Обслуживание дома", parentId: null },
+      { id: newId("cat"), tenantId, kind: "expense", name: "Возврат покупателям", parentId: null },
       { id: newId("cat"), tenantId, kind: "expense", name: "Прочие расходы", parentId: null },
     ],
   });

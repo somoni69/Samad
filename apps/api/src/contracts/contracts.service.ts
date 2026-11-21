@@ -1,12 +1,14 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from "@nestjs/common";
 import { prisma } from "@wedom/db";
-import { buildEqualSchedule, equivalents, mul2, round2, sub2, type Currency } from "@wedom/shared";
-import { todayIso } from "../common/clock";
+import { buildEqualSchedule, equivalents, formatMoney, mul2, round2, sub2, type Currency } from "@wedom/shared";
+import { isFutureDate, todayIso } from "../common/clock";
+import { newId } from "../common/ids";
 import { forRoles, notify, userOfEmployee } from "../common/notify";
-import { lockNumberSeries, postPaymentOrder, rateOnDate, reallocateContract, stamp, writeAudit } from "../common/ledger";
+import { REFUND_PREFIX, lockNumberSeries, nextCashNumber, postPaymentOrder, rateOnDate, reallocateContract, refundableOf, stamp, writeAudit } from "../common/ledger";
 import { toPlain } from "../common/plain";
 import { ownedAccount, ownedClient, ownedContract, ownedEmployee, ownedUnit } from "../common/tenant-scope";
 import type { CreateContractDto } from "./create-contract.dto";
+import type { RefundContractDto } from "./refund-contract.dto";
 
 @Injectable()
 export class ContractsService {
@@ -186,6 +188,84 @@ export class ContractsService {
         audience: [...forRoles("director", "sales_head"), ...(await userOfEmployee(tx, contract.managerId))],
       });
       return tx.contract.findUniqueOrThrow({ where: { id } });
+    });
+    return toPlain(result);
+  }
+
+  /**
+   * Возврат покупателю по расторгнутому договору. The refund is a cash expense order bound to the contract
+   * (`cash-refund-…`), so the journal, the reports and the storno work as for any order; liquidating that order
+   * cancels the refund. Never more than the buyer paid and has not got back, never more than the account holds.
+   */
+  async refund(tenantId: string, id: string, body: RefundContractDto, actor: string): Promise<unknown> {
+    if (!(body.amount > 0)) throw new BadRequestException("Сумма возврата должна быть больше нуля");
+    if (isFutureDate(body.date)) throw new BadRequestException("Дата возврата не может быть в будущем");
+    const result = await prisma.$transaction(async (tx) => {
+      const contract = await ownedContract(tx, tenantId, id);
+      if (contract.status !== "terminated") {
+        throw new ConflictException("Возврат оформляется только по расторгнутому договору");
+      }
+      // Same lock as a payment on this contract: two refunds at once must not both fit into the same remainder.
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${contract.id}))`;
+      const currency = contract.currency as Currency;
+      const { left } = await refundableOf(tx, tenantId, contract.id);
+      if (left <= 0.001) throw new ConflictException("Покупателю уже возвращено всё, что он оплатил");
+      if (body.amount > left + 0.001) {
+        throw new BadRequestException(`Сумма больше, чем осталось вернуть: ${formatMoney(left, currency)}`);
+      }
+      const account = await ownedAccount(tx, tenantId, body.accountId);
+      if (account.currency !== currency) {
+        throw new BadRequestException(`Счёт «${account.name}» в ${account.currency}, договор в ${currency}`);
+      }
+      const spent = await tx.account.updateMany({
+        where: { id: account.id, tenantId, balance: { gte: body.amount } },
+        data: { balance: { decrement: body.amount } },
+      });
+      if (spent.count === 0) {
+        throw new BadRequestException(`Недостаточно средств на счёте «${account.name}»: есть ${formatMoney(Number(account.balance), currency)}`);
+      }
+      const after = await tx.account.findUniqueOrThrow({ where: { id: account.id }, select: { balance: true } });
+      const [client, unit] = await Promise.all([
+        tx.client.findFirst({ where: { id: contract.clientId, tenantId }, select: { fullName: true } }),
+        tx.unit.findFirst({ where: { id: contract.unitId }, select: { projectId: true } }),
+      ]);
+      const category =
+        (await tx.cashCategory.findFirst({ where: { tenantId, kind: "expense", name: "Возврат покупателям" }, select: { id: true } })) ??
+        (await tx.cashCategory.create({ data: { id: newId("cat"), tenantId, kind: "expense", name: "Возврат покупателям", parentId: null }, select: { id: true } }));
+      const rate = await rateOnDate(tx, tenantId, body.date);
+      const eq = equivalents(body.amount, currency, rate);
+      const order = await tx.cashTransaction.create({
+        data: {
+          id: newId(REFUND_PREFIX.slice(0, -1)),
+          tenantId,
+          number: await nextCashNumber(tx, tenantId),
+          txDate: body.date,
+          type: "expense",
+          accountId: account.id,
+          counterAccountId: null,
+          projectId: unit?.projectId ?? null,
+          categoryId: category.id,
+          contractId: contract.id,
+          counterpartyId: null,
+          currency,
+          amount: body.amount,
+          exchangeRate: rate,
+          amountUsd: eq.usd,
+          amountTjs: eq.tjs,
+          balanceAfter: after.balance,
+          purpose: body.purpose || `Возврат по договору ${contract.number}${client ? `, ${client.fullName}` : ""}`,
+          status: "posted",
+        },
+      });
+      await writeAudit(tx, tenantId, actor, "refund_contract", "contract", contract.id, `${order.number}: ${formatMoney(body.amount, currency)}`);
+      await notify(tx, tenantId, {
+        author: actor,
+        title: "Возврат покупателю",
+        body: `${contract.number}: ${formatMoney(body.amount, currency)}`,
+        href: "/app/contracts",
+        audience: [...forRoles("director", "accountant"), ...(await userOfEmployee(tx, contract.managerId))],
+      });
+      return order;
     });
     return toPlain(result);
   }

@@ -12,6 +12,7 @@ const MODULE_OF_KIND: Record<string, string> = {
   requisition: "requisitions",
   invoice: "invoices",
   payment: "income",
+  refund: "contracts",
 };
 
 /**

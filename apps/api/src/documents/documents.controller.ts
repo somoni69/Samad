@@ -10,7 +10,7 @@ import { renderPdf } from "./render-pdf";
 export class DocumentsController {
   constructor(private readonly documents: DocumentsService) {}
 
-  /** GET /documents/:kind/:id?format=pdf|docx - kind: contract, reconciliation (id = counterparty, ?period=YYYY-MM), cash (ПКО/РКО), receipt (housing charge), requisition, invoice (приходная накладная), payment (квитанция клиенту). */
+  /** GET /documents/:kind/:id?format=pdf|docx - kind: contract, reconciliation (id = counterparty, ?period=YYYY-MM), cash (ПКО/РКО), receipt (housing charge), requisition, invoice (приходная накладная), payment (квитанция клиенту), refund (возврат покупателю, id = ордер возврата). */
   @Get(":kind/:id")
   @UseGuards(DocumentExportGuard)
   async get(

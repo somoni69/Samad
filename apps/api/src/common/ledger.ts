@@ -235,3 +235,32 @@ export async function postPaymentOrder(db: Db, tenantId: string, input: PaymentO
   });
   return account.id;
 }
+
+/** Cash orders that return a buyer's money after termination carry this id prefix and the contract id. */
+export const REFUND_PREFIX = "cash-refund-";
+
+/** Money the buyer paid on a contract and has not yet been given back: posted payments minus posted refunds. */
+export async function refundableOf(db: Db, tenantId: string, contractId: string): Promise<{ paid: number; refunded: number; left: number }> {
+  const [paid, refunded] = await Promise.all([
+    db.clientPayment.aggregate({ where: { tenantId, contractId, status: "posted" }, _sum: { amount: true } }),
+    db.cashTransaction.aggregate({
+      where: { tenantId, contractId, status: "posted", type: "expense", id: { startsWith: REFUND_PREFIX } },
+      _sum: { amount: true },
+    }),
+  ]);
+  const paidSum = Math.round(Number(paid._sum.amount ?? 0) * 100) / 100;
+  const refundedSum = Math.round(Number(refunded._sum.amount ?? 0) * 100) / 100;
+  return { paid: paidSum, refunded: refundedSum, left: Math.round((paidSum - refundedSum) * 100) / 100 };
+}
+
+/**
+ * A payment of a terminated contract cannot be cancelled once its money went back to the buyer: the books would show
+ * more returned than received. Called after the payment is marked liquidated, inside the same transaction.
+ */
+export async function assertRefundsCovered(db: Db, tenantId: string, contractId: string | null): Promise<void> {
+  if (!contractId) return;
+  const { left } = await refundableOf(db, tenantId, contractId);
+  if (left < -0.001) {
+    throw new ConflictException("По договору покупателю уже возвращены деньги: сначала ликвидируйте ордер возврата");
+  }
+}

@@ -80,7 +80,9 @@ export function renderPdf(doc: PrintDoc): Promise<Buffer> {
       pdf.font(REGULAR).fontSize(10).fillColor(INK);
       for (const line of doc.footer) {
         ensure(24);
-        pdf.text(line, left, pdf.y, { width });
+        // pdfkit draws nothing for an empty string, so a blank line has to be an explicit gap.
+        if (line.trim()) pdf.text(line, left, pdf.y, { width });
+        else pdf.moveDown(0.8);
       }
     }
 

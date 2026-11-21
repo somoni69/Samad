@@ -138,7 +138,7 @@ const me = (await director("GET", "/auth/me")).json;
 expect("director is in the new company", [me?.role, me?.tenant?.id].join("|"), ["director", tenantId].join("|"));
 expect("director signs in with the password", (await client()("POST", "/auth/login", { email: directorEmail, password: `Qa-${stamp}-director-pass` })).status, 200);
 const cash = (await director("GET", "/cash")).json;
-expect("company has the starting accounts and categories", [cash?.accounts?.length, cash?.categories?.length, cash?.rates?.length].join("|"), "4|7|1");
+expect("company has the starting accounts and categories", [cash?.accounts?.length, cash?.categories?.length, cash?.rates?.length].join("|"), "4|8|1");
 expect("no letter again once the password is set", (await admin("POST", `/admin/tenants/${tenantId}/invite`, {})).status, 400);
 expect("director is ready in the list", ((await admin("GET", "/admin/tenants")).json ?? []).find((item) => item.id === tenantId)?.directorReady, true);
 const journal = JSON.stringify((await director("GET", "/audit-log")).json);

@@ -5,6 +5,7 @@ import { isFutureDate } from "../common/clock";
 import { newId } from "../common/ids";
 import {
   alreadyLiquidated,
+  assertRefundsCovered,
   nextCashNumber,
   quotesOnDate,
   reallocateContract,
@@ -148,6 +149,7 @@ export class CashService {
             where: { id: payment.id },
             data: { status: "liquidated", liquidationReason: text, liquidatedBy: actor, liquidatedAt: stamp() },
           });
+          await assertRefundsCovered(tx, tenantId, payment.contractId);
           if (payment.contractId) {
             await reallocateContract(tx, payment.contractId);
             await settleContract(tx, payment.contractId);
@@ -175,7 +177,7 @@ export class CashService {
     const result = await prisma.$transaction(async (tx) => {
       const order = await ownedCashOrder(tx, tenantId, id);
       if (order.status === "liquidated") throw new ConflictException("Ликвидированный ордер нельзя изменить");
-      if (order.paymentId || /^cash-(inv|payr|house)-/.test(order.id)) {
+      if (order.paymentId || /^cash-(inv|payr|house|refund)-/.test(order.id)) {
         throw new BadRequestException("Ордер создан документом — измените сам документ");
       }
       const categoryId = body.categoryId === undefined ? undefined : body.categoryId?.trim() || null;

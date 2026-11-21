@@ -10,7 +10,7 @@ import { CASH_TYPE_LABEL } from "./labels";
 
 /** An order made by hand. Orders born from a payment, an invoice, payroll or a utility charge are edited through that document. */
 export function isManualOrder(tx: CashTransaction): boolean {
-  return !tx.paymentId && !/^cash-(inv|payr|house)-/.test(tx.id);
+  return !tx.paymentId && !/^cash-(inv|payr|house|refund)-/.test(tx.id);
 }
 
 /**

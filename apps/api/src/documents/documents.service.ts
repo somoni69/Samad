@@ -32,6 +32,7 @@ export class DocumentsService {
     if (kind === "requisition") return this.requisition(id, tenantId);
     if (kind === "invoice") return this.invoice(id, tenantId);
     if (kind === "payment") return this.payment(id, tenantId);
+    if (kind === "refund") return this.refund(id, tenantId);
     throw new NotFoundException("Неизвестный вид документа");
   }
 
@@ -316,6 +317,58 @@ export class DocumentsService {
       heading: "Квитанция об оплате",
       rows,
       footer: ["Принял кассир ____________________          Плательщик ____________________"],
+    };
+  }
+
+  /** Возврат денежных средств покупателю: the refund cash order with its contract, why it was terminated and what is left. */
+  private async refund(id: string, tenantId: string): Promise<PrintDoc> {
+    const order = await prisma.cashTransaction.findFirst({ where: { id, tenantId } });
+    if (!order || !order.id.startsWith("cash-refund-") || !order.contractId) throw new NotFoundException("Возврат не найден");
+    const contract = await prisma.contract.findFirst({ where: { id: order.contractId, tenantId } });
+    if (!contract) throw new NotFoundException("Договор не найден");
+    const currency = order.currency as Currency;
+    const [tenant, client, account, unit, termination, paidRows, refundRows] = await Promise.all([
+      prisma.tenant.findUnique({ where: { id: tenantId }, select: { name: true, inn: true } }),
+      prisma.client.findFirst({ where: { id: contract.clientId, tenantId }, select: { fullName: true, passportSeries: true, phone: true } }),
+      prisma.account.findFirst({ where: { id: order.accountId, tenantId }, select: { name: true } }),
+      prisma.unit.findFirst({ where: { id: contract.unitId, block: { project: { tenantId } } }, include: { block: { include: { project: true } } } }),
+      prisma.auditLog.findFirst({ where: { tenantId, action: "terminate_contract", entityId: contract.id }, orderBy: { at: "desc" }, select: { reason: true, at: true } }),
+      prisma.clientPayment.findMany({ where: { tenantId, contractId: contract.id, status: "posted" }, select: { amount: true } }),
+      prisma.cashTransaction.findMany({ where: { tenantId, contractId: contract.id, status: "posted", type: "expense", id: { startsWith: "cash-refund-" } }, select: { amount: true } }),
+    ]);
+    const amount = num(order.amount);
+    const paid = sum2(paidRows.map((row) => num(row.amount)));
+    const refunded = sum2(refundRows.map((row) => num(row.amount)));
+    const rows: [string, string][] = [
+      ["Организация", tenant?.name ?? "—"],
+      ["ИНН", tenant?.inn || "—"],
+      ["Расходный ордер", order.number],
+      ["Дата", formatDate(order.txDate)],
+      ["Получатель", client?.fullName ?? "—"],
+    ];
+    if (client?.passportSeries) rows.push(["Паспорт", client.passportSeries]);
+    rows.push(["Договор", `${contract.number} от ${formatDate(contract.signedDate)}, расторгнут`]);
+    if (termination?.reason) rows.push(["Причина расторжения", termination.reason]);
+    if (unit) rows.push(["Помещение", [unit.block.project.name, unit.block.name, `№ ${unit.unitNumber}`].filter(Boolean).join(", ")]);
+    rows.push(["Со счёта", account?.name ?? "—"]);
+    rows.push(["Сумма возврата", formatMoney(amount, currency)]);
+    rows.push(["Сумма прописью", amountInWords(amount, currency)]);
+    rows.push(["Основание", order.purpose]);
+    rows.push(["Оплачено покупателем", formatMoney(paid, currency)]);
+    rows.push(["Возвращено всего", formatMoney(refunded, currency)]);
+    rows.push(["Осталось вернуть", formatMoney(Math.max(0, round2(sub2(paid, refunded))), currency)]);
+    if (order.status === "liquidated") rows.push(["Статус", `Ликвидирован: ${order.liquidationReason ?? "причина не указана"}`]);
+    return {
+      title: `Возврат ${contract.number} ${order.number}`,
+      heading: "Возврат денежных средств покупателю",
+      rows,
+      footer: [
+        "Деньги получил, претензий по возврату не имею.",
+        "",
+        "Руководитель ____________________          Главный бухгалтер ____________________",
+        "",
+        "Выдал кассир ____________________          Получатель ____________________",
+      ],
     };
   }
 

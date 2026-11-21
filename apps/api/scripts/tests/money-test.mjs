@@ -248,6 +248,36 @@ expect("чужая накладная не печатается", (await raw("/d
 expect("ликвидация платежа по второму договору", (await call("POST", `/payments/${payTwo.json.id}/liquidate`, { reason: "тест" })).status, 200);
 expect("ликвидированный платёж не правится", (await call("PATCH", `/payments/${payTwo.json.id}`, { purpose: "позже" })).status, 409);
 
+// --- 10. Возврат покупателю: only after termination, never more than paid and not yet returned, through a cash order.
+const refund = (body) => call("POST", `/contracts/${secondId}/refund`, { amount: 100, accountId: cashUsd.id, date: today, ...body });
+expect("по действующему договору возврат не оформляется", (await refund({})).status, 409);
+must(await call("POST", `/contracts/${secondId}/terminate`, { reason: "покупатель отказался" }), "terminate second");
+const usdBefore = await balanceOf(cashUsd.id);
+expect("возврат больше оплаченного отклонён", (await refund({ amount: 1000.01 })).status, 400);
+expect("возврат со счёта в другой валюте отклонён", (await refund({ accountId: cashTjs.id })).status, 400);
+expect("возврат из будущего отклонён", (await refund({ date: "2099-01-01" })).status, 400);
+expect("отклонённые возвраты кассу не тронули", await balanceOf(cashUsd.id), usdBefore);
+const firstRefund = await refund({ amount: 600, purpose: "  Возврат части взноса  " });
+expect("возврат принят", firstRefund.status, 201);
+expect("возврат — расходный ордер договора", [firstRefund.json.id.startsWith("cash-refund-"), firstRefund.json.type, firstRefund.json.contractId, money(firstRefund.json.amount), firstRefund.json.purpose], [true, "expense", secondId, 600, "Возврат части взноса"]);
+const refundBook = await cash();
+expect("возврат по статье «Возврат покупателям»", refundBook.categories.find((row) => row.id === firstRefund.json.categoryId)?.name, "Возврат покупателям");
+expect("касса USD уменьшилась на возврат", await balanceOf(cashUsd.id), money(usdBefore - 600));
+expect("вернуть больше остатка нельзя", (await refund({ amount: 400.01 })).status, 400);
+expect("остаток возвращается вторым ордером", (await refund({ amount: 400 })).status, 201);
+expect("когда всё возвращено, новый возврат отклонён", (await refund({ amount: 1 })).status, 409);
+const downId = (await contractOf(secondId)).payments.find((row) => row.paymentType === "down").id;
+expect("взнос, который уже вернули, не ликвидируется", (await call("POST", `/payments/${downId}/liquidate`, { reason: "ошибка" })).status, 409);
+expect("и через его кассовый ордер тоже", (await call("POST", `/cash/cash-${downId}/liquidate`, { reason: "ошибка" })).status, 409);
+expect("отказ ликвидации взноса кассу не тронул", await balanceOf(cashUsd.id), money(usdBefore - 1000));
+expect("ордер возврата правится только как документ", (await call("PATCH", `/cash/${firstRefund.json.id}`, { purpose: "x" })).status, 400);
+expect("форма возврата выдаётся PDF", await raw(`/documents/refund/${firstRefund.json.id}?format=pdf`), { status: 200, type: "application/pdf", pdf: true });
+expect("обычный ордер формой возврата не печатается", (await raw(`/documents/refund/cash-${downId}?format=pdf`)).status, 404);
+expect("ликвидация ордера возврата отменяет возврат", [(await call("POST", `/cash/${firstRefund.json.id}/liquidate`, { reason: "не выдали" })).status, await balanceOf(cashUsd.id)], [200, money(usdBefore - 400)]);
+expect("после отмены возврата снова можно вернуть 600", (await refund({ amount: 600.01 })).status, 400);
+expect("и ровно 600 проходят", (await refund({ amount: 600 })).status, 201);
+expect("в аудите есть возвраты", must(await call("GET", "/audit-log"), "audit").filter((row) => row.action === "refund_contract").length, 3);
+
 console.log(results.join("\n"));
 console.log(`\n${results.length - failed} ok, ${failed} failed.`);
 process.exitCode = failed ? 1 : 0;

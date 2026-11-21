@@ -12,6 +12,7 @@ import {
   settleContract,
   stamp,
   takeFromAccount,
+  assertRefundsCovered,
   writeAudit,
   writeNotification,
 } from "../common/ledger";
@@ -155,6 +156,7 @@ export class PaymentsService {
         data: { status: "liquidated", liquidationReason: text, liquidatedBy: actor, liquidatedAt: stamp() },
       });
       if (claimed.count === 0) alreadyLiquidated("Платёж");
+      await assertRefundsCovered(tx, tenantId, payment.contractId);
 
       const order = await tx.cashTransaction.findFirst({ where: { tenantId, paymentId: id } });
       if (order) {

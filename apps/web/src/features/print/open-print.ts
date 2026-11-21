@@ -2,7 +2,7 @@ import { API_URL, hasSession } from "@/lib/api-client";
 
 /** Server-built form (PDF) behind a print button: GET /documents/:kind/:id. */
 export interface PrintDocRef {
-  kind: "contract" | "cash" | "payroll" | "receipt" | "requisition" | "invoice" | "payment";
+  kind: "contract" | "cash" | "payroll" | "receipt" | "requisition" | "invoice" | "payment" | "refund";
   id: string;
 }
 

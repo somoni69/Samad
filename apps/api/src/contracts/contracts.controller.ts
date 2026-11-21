@@ -2,6 +2,7 @@ import { Body, Controller, Get, HttpCode, HttpStatus, Param, Post } from "@nestj
 import { CurrentUser, type AuthUser } from "../auth/auth-user";
 import { RequirePermission } from "../auth/require-permission.decorator";
 import { CreateContractDto } from "./create-contract.dto";
+import { RefundContractDto } from "./refund-contract.dto";
 import { TerminateContractDto } from "./terminate-contract.dto";
 import { ContractsService } from "./contracts.service";
 
@@ -32,5 +33,12 @@ export class ContractsController {
   @RequirePermission("contracts", "liquidate")
   terminate(@Param("id") id: string, @Body() body: TerminateContractDto, @CurrentUser() user: AuthUser) {
     return this.contracts.terminate(user.tenantId, id, body.reason, user.name);
+  }
+
+  /** Возврат покупателю: money of a terminated contract leaves the chosen account as a refund cash order. */
+  @Post(":id/refund")
+  @RequirePermission("contracts", "liquidate")
+  refund(@Param("id") id: string, @Body() body: RefundContractDto, @CurrentUser() user: AuthUser) {
+    return this.contracts.refund(user.tenantId, id, body, user.name);
   }
 }

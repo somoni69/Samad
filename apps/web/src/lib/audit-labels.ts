@@ -42,6 +42,8 @@ const ACTION_LABEL: Record<string, string> = {
   delete_unit: "Удаление помещения",
   create_contract: "Новый договор",
   terminate_contract: "Расторжение договора",
+  refund_contract: "Возврат покупателю",
+  update_payment: "Изменение платежа",
   liquidate_payment: "Ликвидация платежа",
   liquidate_cash: "Ликвидация ордера",
   update_cash: "Изменение ордера",
