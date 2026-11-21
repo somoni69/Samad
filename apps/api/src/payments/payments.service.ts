@@ -11,9 +11,11 @@ import {
   ruleActive,
   settleContract,
   stamp,
+  takeFromAccount,
   writeAudit,
   writeNotification,
 } from "../common/ledger";
+import { isFutureDate } from "../common/clock";
 import { newId } from "../common/ids";
 import { forRoles, notify, userOfEmployee } from "../common/notify";
 import { toPlain } from "../common/plain";
@@ -53,6 +55,7 @@ export class PaymentsService {
   /** demoStore.postPayment: the payment and its cash order are written together, then schedule and status follow. */
   async create(tenantId: string, body: CreatePaymentDto, actor: string): Promise<unknown> {
     if (!(body.amount > 0)) throw new BadRequestException("Сумма платежа должна быть больше нуля");
+    if (isFutureDate(body.paidAt)) throw new BadRequestException("Дата платежа не может быть в будущем");
     const result = await prisma.$transaction(async (tx) => {
       const contract = await ownedContract(tx, tenantId, body.contractId);
       if (contract.status === "terminated") throw new ConflictException("Договор расторгнут: платежи не принимаются");
@@ -129,6 +132,18 @@ export class PaymentsService {
     return toPlain(result);
   }
 
+  /** Wording only: money, date and contract of a posted payment are fixed, a mistake in them is a liquidation. */
+  async updatePurpose(tenantId: string, id: string, purpose: string, actor: string): Promise<unknown> {
+    const result = await prisma.$transaction(async (tx) => {
+      const payment = await ownedPayment(tx, tenantId, id);
+      if (payment.status === "liquidated") throw new ConflictException("Ликвидированный платёж нельзя изменить");
+      const row = await tx.clientPayment.update({ where: { id }, data: { purpose } });
+      await writeAudit(tx, tenantId, actor, "update_payment", "payment", id, purpose);
+      return row;
+    });
+    return toPlain(result);
+  }
+
   /** demoStore.liquidatePayment: the storno runs through the linked cash order, so the balance changes once. */
   async liquidate(tenantId: string, id: string, reason: string, actor: string): Promise<unknown> {
     const text = reason.trim();
@@ -155,7 +170,7 @@ export class PaymentsService {
           const amount = Number(payment.amount);
           const rate = await rateOnDate(tx, tenantId, payment.paidAt);
           const eq = equivalents(amount, payment.currency as Currency, rate);
-          await tx.account.update({ where: { id: account.id }, data: { balance: { decrement: amount } } });
+          await takeFromAccount(tx, tenantId, account.id, amount, "Платёж нельзя ликвидировать");
           const after = await tx.account.findUniqueOrThrow({ where: { id: account.id }, select: { balance: true } });
           await tx.cashTransaction.create({
             data: {

@@ -10,6 +10,8 @@ const MODULE_OF_KIND: Record<string, string> = {
   payroll: "payroll",
   receipt: "housing",
   requisition: "requisitions",
+  invoice: "invoices",
+  payment: "income",
 };
 
 /**

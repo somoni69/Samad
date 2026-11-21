@@ -1,4 +1,4 @@
-import { Type } from "class-transformer";
+import { Transform, Type } from "class-transformer";
 import { IsArray, IsIn, IsNotEmpty, IsNumber, IsOptional, IsString, Matches, Min, ValidateNested } from "class-validator";
 import type { Currency, InvoiceSettlement } from "@wedom/shared";
 
@@ -36,6 +36,7 @@ export class CreateInvoiceDto {
   @IsNotEmpty()
   counterpartyId!: string;
 
+  @Transform(({ value }) => (typeof value === "string" ? value.trim() : value))
   @IsString()
   @IsNotEmpty()
   supplierDoc!: string;

@@ -10,6 +10,8 @@ import { downloadCsv } from "./csv";
 import { Area, Count, Money, Percent, Qty } from "./display";
 import { periodLabel } from "./labels";
 import {
+  accountsCsv,
+  accountsModel,
   cashflowCsv,
   cashflowModel,
   categoryFlowCsv,
@@ -24,6 +26,7 @@ import {
   settlementModel,
   stockCsv,
   stockModel,
+  type AccountTurnoverLine,
   type AssetLine,
   type CategoryLine,
   type FactLine,
@@ -35,6 +38,7 @@ import {
 const TABS = [
   { id: "projects", label: "Сводка по объектам" },
   { id: "cashflow", label: "Финансы ДДС" },
+  { id: "accounts", label: "Остатки по счетам" },
   { id: "categories", label: "Обороты по статьям" },
   { id: "settlements", label: "Взаиморасчёты" },
   { id: "stock", label: "Склад и активы" },
@@ -49,6 +53,7 @@ const TAB_TITLE = Object.fromEntries(TABS.map((item) => [item.id, item.label])) 
 const NOTES: Record<ReportTab, string> = {
   projects: "Суммы договоров, оплаты и долга в сводке хранятся в долларах. Для сомони они умножаются на текущий курс покупки. Проценты от валюты не зависят.",
   cashflow: "Приход и расход взяты из проведённых ордеров: в долларах и сомони так, как они уже записаны. Переключатель выбирает эту пару, без повторного пересчёта.",
+  accounts: "Остаток на начало и на конец периода, приход и расход по каждому счёту в его валюте. Обмен и перевод попадают в оборот обоих счетов. Валюта отчёта здесь не переключается: суммы разных валют не складываются.",
   categories: "Обороты по статьям за выбранный период. Обмен и перевод между счетами не приход и не расход, поэтому в отчёт не входят. Ордера без статьи собраны строкой «Без статьи».",
   settlements: "Дебиторка — остатки по договорам дольщиков, кредиторка — непогашенный остаток накладных «в долг». Проведённые оплаты поставщику уменьшают его старшие накладные в той же валюте. Строки переводятся по текущему курсу покупки.",
   stock: "Склад показан по учётной цене остатка в выбранной валюте. Имущество хранится в сомони; в доллары балансовая стоимость делится на текущий курс.",
@@ -62,13 +67,14 @@ export function ReportsScreen() {
   const [tab, setTab] = useState<ReportTab>("projects");
   const [view, setView] = useState<Currency>("USD");
   const [range, setRange] = useState({ from: "", to: "" });
-  const showPeriod = tab === "cashflow" || tab === "categories";
+  const showPeriod = tab === "cashflow" || tab === "categories" || tab === "accounts";
   const ratePoint = currentRate(state);
   const rate = ratePoint?.buyUsdToTjs ?? 0;
 
   function currentCsv(): string[][] {
     if (tab === "projects") return projectCsv(projectModel(state, view, rate), view);
     if (tab === "cashflow") return cashflowCsv(cashflowModel(state, view, range.from, range.to), view);
+    if (tab === "accounts") return accountsCsv(accountsModel(state, range.from, range.to));
     if (tab === "categories") return categoryFlowCsv(categoryFlowModel(state, view, range.from, range.to), view);
     if (tab === "settlements") return settlementCsv(settlementModel(state, view, rate), view);
     if (tab === "stock") return stockCsv(stockModel(state, view, rate), view);
@@ -77,7 +83,7 @@ export function ReportsScreen() {
   }
 
   function exportCsv() {
-    const name = tab === "projects" ? "сводка-объектов" : tab === "cashflow" ? "ддс" : tab === "categories" ? "обороты-по-статьям" : tab === "settlements" ? "взаиморасчёты" : tab === "stock" ? "склад-и-активы" : tab === "fact" ? "бюджет-стройки" : "прогноз";
+    const name = tab === "projects" ? "сводка-объектов" : tab === "cashflow" ? "ддс" : tab === "accounts" ? "остатки-по-счетам" : tab === "categories" ? "обороты-по-статьям" : tab === "settlements" ? "взаиморасчёты" : tab === "stock" ? "склад-и-активы" : tab === "fact" ? "бюджет-стройки" : "прогноз";
     downloadCsv(`${name}.csv`, currentCsv());
   }
 
@@ -117,6 +123,7 @@ export function ReportsScreen() {
       <p className="mb-3 text-[13px] leading-5 text-secondary">{NOTES[tab]}</p>
       {tab === "projects" ? <ProjectReport view={view} rate={rate} /> : null}
       {tab === "cashflow" ? <CashflowReport view={view} from={range.from} to={range.to} /> : null}
+      {tab === "accounts" ? <AccountsReport from={range.from} to={range.to} /> : null}
       {tab === "categories" ? <CategoryReport view={view} from={range.from} to={range.to} /> : null}
       {tab === "settlements" ? <SettlementReport view={view} rate={rate} /> : null}
       {tab === "stock" ? <StockReport view={view} rate={rate} /> : null}
@@ -160,6 +167,19 @@ function CashflowReport({ view, from, to }: { view: Currency; from: string; to: 
     { id: "net", header: `Сальдо, ${view}`, numeric: true, sortValue: (row) => row.net, footer: () => <Money value={model.totals.net} currency={view} />, cell: (row) => <Money value={row.net} currency={view} /> },
   ];
   return <DataTable rows={model.rows} columns={columns} getRowId={(row) => row.id} empty="Нет движений" />;
+}
+
+function AccountsReport({ from, to }: { from: string; to: string }) {
+  const model = accountsModel(useDemo(), from, to);
+  const columns: DataColumn<AccountTurnoverLine>[] = [
+    { id: "name", header: "Счёт", sortValue: (row) => row.name, footer: () => "Итого", cell: (row) => <span className="whitespace-nowrap">{row.name}</span> },
+    { id: "type", header: "Тип", width: "112px", sortValue: (row) => row.type, cell: (row) => row.type },
+    { id: "opening", header: "Остаток на начало", numeric: true, sortValue: (row) => row.opening, footer: () => model.totals.opening, cell: (row) => <Money value={row.opening} currency={row.currency} /> },
+    { id: "inflow", header: "Приход", numeric: true, sortValue: (row) => row.inflow, footer: () => model.totals.inflow, cell: (row) => <Money value={row.inflow} currency={row.currency} /> },
+    { id: "outflow", header: "Расход", numeric: true, sortValue: (row) => row.outflow, footer: () => model.totals.outflow, cell: (row) => <Money value={row.outflow} currency={row.currency} /> },
+    { id: "closing", header: "Остаток на конец", numeric: true, sortValue: (row) => row.closing, footer: () => model.totals.closing, cell: (row) => <Money value={row.closing} currency={row.currency} /> },
+  ];
+  return <DataTable rows={model.rows} columns={columns} getRowId={(row) => row.id} empty="Нет счетов" />;
 }
 
 function CategoryReport({ view, from, to }: { view: Currency; from: string; to: string }) {

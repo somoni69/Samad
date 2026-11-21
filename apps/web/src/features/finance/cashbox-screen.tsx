@@ -14,13 +14,12 @@ import {
   type Currency,
 } from "@wedom/shared";
 import { ActionMenu, Badge, Button, DataTable, Filters, KpiGrid, Modal, NumberField, PageHeader, PeriodFilter, Select, SelectField, Tabs, TextField, type DataColumn, type MenuItem } from "@wedom/ui";
-import { apiPatch, reasonOf } from "@/lib/api-client";
-import { refreshDomains } from "@/lib/api-sync";
 import { useDataMode } from "@/lib/data-mode";
 import { useFindTerm } from "@/lib/find-param";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
 import { useCan } from "@/lib/permissions";
 import { escapeHtml, openPrint } from "@/features/print/open-print";
+import { CashEditDialog, isManualOrder } from "./cash-edit-dialog";
 import { cashOrderHtml, cashOrderTitle } from "./cash-order";
 import { cashStatement, cashStatementHtml } from "./cash-statement";
 import { parseAmount } from "./convert";
@@ -82,18 +81,11 @@ export function CashboxScreen() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [editTarget, setEditTarget] = useState<CashTransaction | null>(null);
-  const [editPurpose, setEditPurpose] = useState("");
-  const [editProjectId, setEditProjectId] = useState("");
-  const [editCategoryId, setEditCategoryId] = useState("");
-  const [editCounterpartyId, setEditCounterpartyId] = useState("");
-  const [editSaving, setEditSaving] = useState(false);
-  const [editError, setEditError] = useState("");
   const [statementOpen, setStatementOpen] = useState(false);
   const [statementAccountId, setStatementAccountId] = useState("");
   const [statementRange, setStatementRange] = useState({ from: "", to: "" });
   const can = useCan("cashbox");
   const findTerm = useFindTerm();
-  const manualOrder = (tx: CashTransaction) => !tx.paymentId && !/^cash-(inv|payr|house)-/.test(tx.id);
 
   const rows = useMemo(() => {
     return state.cashTx
@@ -264,39 +256,6 @@ export function CashboxScreen() {
     setLiquidateError("");
   }
 
-  function openEdit(tx: CashTransaction) {
-    setEditTarget(tx);
-    setEditPurpose(tx.purpose);
-    setEditProjectId(tx.projectId ?? "");
-    setEditCategoryId(tx.categoryId ?? "");
-    setEditCounterpartyId(tx.counterpartyId ?? "");
-    setEditError("");
-  }
-
-  async function submitEdit() {
-    if (!editTarget || editSaving) return;
-    if (!editPurpose.trim()) {
-      setEditError("Укажите назначение");
-      return;
-    }
-    setEditSaving(true);
-    setEditError("");
-    try {
-      await apiPatch(`/cash/${encodeURIComponent(editTarget.id)}`, {
-        purpose: editPurpose.trim(),
-        projectId: editProjectId || null,
-        categoryId: editCategoryId || null,
-        counterpartyId: editCounterpartyId || null,
-      });
-      await refreshDomains(["cash"]);
-      setEditTarget(null);
-    } catch (reason) {
-      setEditError(reasonOf(reason));
-    } finally {
-      setEditSaving(false);
-    }
-  }
-
   function printOrder(tx: CashTransaction) {
     openPrint(cashOrderTitle(tx), cashOrderHtml(state, tx), { kind: "cash", id: tx.id });
   }
@@ -451,7 +410,7 @@ export function CashboxScreen() {
         if (row.status !== "posted") return "—";
         // Две кнопки в каждой строке занимали 220 px и повторялись по 50 раз на странице: теперь одно меню.
         const items: MenuItem[] = [];
-        if (live && can.edit && manualOrder(row)) items.push({ label: "Изменить", onSelect: () => openEdit(row) });
+        if (live && can.edit && isManualOrder(row)) items.push({ label: "Изменить", onSelect: () => setEditTarget(row) });
         if (can.liquidate) {
           items.push({
             label: "Ликвидировать",
@@ -682,63 +641,7 @@ export function CashboxScreen() {
         </form>
       </Modal>
 
-      <Modal
-        open={Boolean(editTarget)}
-        title={editTarget ? `Изменить ${editTarget.number}` : "Изменить ордер"}
-        onClose={() => {
-          if (editSaving) return;
-          setEditTarget(null);
-          setEditError("");
-        }}
-        footer={
-          <>
-            <Button disabled={editSaving} onClick={() => setEditTarget(null)}>
-              Отмена
-            </Button>
-            <Button variant="primary" disabled={editSaving} onClick={() => void submitEdit()}>
-              {editSaving ? "Сохраняю…" : "Сохранить"}
-            </Button>
-          </>
-        }
-      >
-        {editTarget ? (
-          <div className="grid gap-3">
-            <p className="text-[12px] leading-5 text-secondary">
-              {formatDate(editTarget.txDate)} · {CASH_TYPE_LABEL[editTarget.type]} ·{" "}
-              <span className="num">{formatMoney(editTarget.amount, editTarget.currency)}</span>. Сумма, дата и счета проведённого ордера
-              не меняются.
-            </p>
-            <TextField label="Назначение" value={editPurpose} onChange={(event) => setEditPurpose(event.target.value)} autoFocus />
-            <SelectField label="Объект" value={editProjectId} onChange={(event) => setEditProjectId(event.target.value)}>
-              <option value="">Без объекта</option>
-              {state.projects.map((project) => (
-                <option key={project.id} value={project.id}>
-                  {project.name}
-                </option>
-              ))}
-            </SelectField>
-            <SelectField label="Статья" value={editCategoryId} onChange={(event) => setEditCategoryId(event.target.value)}>
-              <option value="">Без статьи</option>
-              {state.categories
-                .filter((category) => editTarget.type === "income" || editTarget.type === "expense" ? category.kind === editTarget.type : true)
-                .map((category) => (
-                  <option key={category.id} value={category.id}>
-                    {category.name}
-                  </option>
-                ))}
-            </SelectField>
-            <SelectField label="Контрагент" value={editCounterpartyId} onChange={(event) => setEditCounterpartyId(event.target.value)}>
-              <option value="">Без контрагента</option>
-              {state.counterparties.map((row) => (
-                <option key={row.id} value={row.id}>
-                  {row.name}
-                </option>
-              ))}
-            </SelectField>
-            {editError ? <p className="text-[12px] text-bad-ink" role="alert">{editError}</p> : null}
-          </div>
-        ) : null}
-      </Modal>
+      <CashEditDialog tx={editTarget} onClose={() => setEditTarget(null)} />
 
       <Modal
         open={Boolean(target)}

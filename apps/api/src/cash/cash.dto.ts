@@ -1,5 +1,5 @@
 import { Transform, Type } from "class-transformer";
-import { IsIn, IsNotEmpty, IsNumber, IsOptional, IsString, Matches, Min } from "class-validator";
+import { IsIn, IsNotEmpty, IsNumber, IsOptional, IsString, Matches, MaxLength, Min } from "class-validator";
 import type { AccountType, CashType, Currency } from "@wedom/shared";
 
 const CASH_TYPES: CashType[] = ["income", "expense", "exchange", "transfer"];
@@ -41,6 +41,8 @@ export class PostCashDto {
 
   @Transform(trim)
   @IsString()
+  @IsNotEmpty()
+  @MaxLength(500)
   purpose!: string;
 
   @IsString()
@@ -134,6 +136,7 @@ export class UpdateCashDto {
   @Transform(trim)
   @IsString()
   @IsNotEmpty()
+  @MaxLength(500)
   purpose?: string;
 
   @IsOptional()

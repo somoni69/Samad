@@ -32,6 +32,10 @@ export function renderDocx(doc: PrintDoc): Promise<Buffer> {
       }),
     );
   }
+  if (doc.footer?.length) {
+    children.push(new Paragraph({ text: "" }));
+    for (const line of doc.footer) children.push(new Paragraph({ children: [new TextRun({ text: line, size: 20 })] }));
+  }
   const document = new Document({ creator: "Samad", title: doc.title, styles: { default: { document: { run: { font: "Arial" } } } }, sections: [{ children }] });
   return Packer.toBuffer(document);
 }

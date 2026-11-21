@@ -17,8 +17,9 @@ import {
   type Currency,
   type DemoState,
 } from "@wedom/shared";
+import { cashStatement } from "./cash-statement";
 import { toCurrency } from "./convert";
-import { formatCount, percentText, periodLabel } from "./labels";
+import { ACCOUNT_TYPE_LABEL, formatCount, formatCurrencyTotals, percentText, periodLabel } from "./labels";
 import { employeeLabel, categoryLabel, projectLabel } from "./lookup";
 
 export interface ProjectLine {
@@ -488,5 +489,48 @@ export function forecastCsv(model: ReturnType<typeof forecastModel>, view: Curre
     ["Месяц", `Ожидаемые поступления, ${view}`],
     ...model.rows.map((row) => [row.label, formatMoney(row.amount, view)]),
     ["Итого", formatMoney(model.total, view)],
+  ];
+}
+
+export interface AccountTurnoverLine {
+  id: string;
+  name: string;
+  type: string;
+  currency: Currency;
+  opening: number;
+  inflow: number;
+  outflow: number;
+  closing: number;
+}
+
+/** Оборотная ведомость: every account keeps its own currency, so the rows are not converted and totals stay per currency. */
+export function accountsModel(state: DemoState, from = "", to = "") {
+  const rows: AccountTurnoverLine[] = state.accounts
+    .map((account) => {
+      const turnover = cashStatement(state, account.id, from, to);
+      return {
+        id: account.id,
+        name: account.name,
+        type: ACCOUNT_TYPE_LABEL[account.type],
+        currency: account.currency,
+        opening: turnover.opening,
+        inflow: turnover.inflow,
+        outflow: turnover.outflow,
+        closing: turnover.closing,
+      };
+    })
+    .sort((a, b) => a.currency.localeCompare(b.currency) || a.name.localeCompare(b.name, "ru"));
+  const total = (pick: (row: AccountTurnoverLine) => number) => formatCurrencyTotals(rows.map((row) => ({ currency: row.currency, amount: pick(row) })));
+  return {
+    rows,
+    totals: { opening: total((row) => row.opening), inflow: total((row) => row.inflow), outflow: total((row) => row.outflow), closing: total((row) => row.closing) },
+  };
+}
+
+export function accountsCsv(model: ReturnType<typeof accountsModel>) {
+  const money = (value: number, currency: Currency) => formatMoney(value, currency);
+  return [
+    ["Счёт", "Тип", "Валюта", "Остаток на начало", "Приход", "Расход", "Остаток на конец"],
+    ...model.rows.map((row) => [row.name, row.type, row.currency, money(row.opening, row.currency), money(row.inflow, row.currency), money(row.outflow, row.currency), money(row.closing, row.currency)]),
   ];
 }

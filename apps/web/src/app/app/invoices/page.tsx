@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import {
+  amountInWords,
   counterpartyById,
   formatDate,
   formatMoney,
@@ -17,6 +18,7 @@ import { useCan } from "@/lib/permissions";
 import { useFindTerm } from "@/lib/find-param";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
 import { useReveal } from "@/lib/use-reveal";
+import { escapeHtml, openPrint } from "@/features/print/open-print";
 
 interface InvoiceLineDraft {
   key: string;
@@ -306,6 +308,32 @@ export default function InvoicesPage() {
     setLiquidateError("");
   }
 
+  function printInvoice(row: (typeof state.invoices)[number]) {
+    const head: [string, string][] = [
+      ["Организация", state.tenant.name],
+      ["Номер", row.number],
+      ["Дата", formatDate(row.date)],
+      ["Поставщик", counterpartyById(state, row.counterpartyId)?.name ?? "—"],
+      ["Документ поставщика", row.supplierDoc],
+      ["Объект (склад)", projectById(state, row.projectId)?.name ?? "—"],
+      ["Расчёт", row.settlement === "debt" ? "В долг, оплата позже" : "Оплачена сразу"],
+    ];
+    if (row.note) head.push(["Примечание", row.note]);
+    if (row.status !== "posted") head.push(["Статус", `Ликвидирована: ${row.liquidationReason ?? "причина не указана"}`]);
+    const headHtml = head.map(([label, value]) => `<tr><th>${escapeHtml(label)}</th><td>${escapeHtml(value)}</td></tr>`).join("");
+    const linesHtml = row.lines
+      .map((line, index) => `<tr><td class="num">${index + 1}</td><td>${escapeHtml(line.material)}</td><td>${escapeHtml(line.unit)}</td><td class="num right">${escapeHtml(formatQty(line.quantity))}</td><td class="num right">${escapeHtml(formatMoney(line.price, line.currency))}</td><td class="num right">${escapeHtml(formatMoney(mul2(line.quantity, line.price), line.currency))}</td></tr>`)
+      .join("");
+    openPrint(
+      `Накладная ${row.number}`,
+      `<h1>Приходная накладная</h1><table><tbody>${headHtml}</tbody></table>
+<table><thead><tr><th>N</th><th>Материал</th><th>Ед.</th><th class="right">Кол-во</th><th class="right">Цена</th><th class="right">Сумма</th></tr></thead><tbody>${linesHtml}</tbody></table>
+<p>Итого: <b>${escapeHtml(formatMoney(row.amount, row.currency))}</b><br>Сумма прописью: ${escapeHtml(amountInWords(row.amount, row.currency))}</p>
+<p style="margin-top:18px">Сдал ____________________&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Принял (кладовщик) ____________________</p>`,
+      { kind: "invoice", id: row.id },
+    );
+  }
+
   function openMeta(row: (typeof state.invoices)[number]) {
     setMetaId(row.id);
     setMetaSupplierDoc(row.supplierDoc);
@@ -370,9 +398,10 @@ export default function InvoicesPage() {
         <Panel className="mt-3 px-3 py-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="text-[13px] font-medium text-ink">Строки {opened.number}</div>
-            {can.edit && opened.status === "posted" ? (
-              <Button onClick={() => openMeta(opened)}>Изменить реквизиты</Button>
-            ) : null}
+            <div className="flex flex-wrap gap-2">
+              {can.export ? <Button onClick={() => printInvoice(opened)}>Печать накладной</Button> : null}
+              {can.edit && opened.status === "posted" ? <Button onClick={() => openMeta(opened)}>Изменить реквизиты</Button> : null}
+            </div>
           </div>
           <ul className="mt-2 flex flex-col gap-1">
             {opened.lines.map((line, index) => (

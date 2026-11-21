@@ -15,6 +15,7 @@ import { useDataMode } from "@/lib/data-mode";
 import { useFindTerm, useJumpApply } from "@/lib/find-param";
 import { useCan } from "@/lib/permissions";
 import { escapeHtml, openPrint } from "@/features/print/open-print";
+import { CashEditDialog, isManualOrder } from "./cash-edit-dialog";
 import { cashOrderHtml, cashOrderTitle } from "./cash-order";
 import { downloadCsv } from "./csv";
 import { parseAmount } from "./convert";
@@ -72,6 +73,7 @@ export function CashJournal({
   const [reason, setReason] = useState("");
   const [liquidateError, setLiquidateError] = useState("");
   const [saving, setSaving] = useState(false);
+  const [editTarget, setEditTarget] = useState<CashTransaction | null>(null);
   const categories = state.categories.filter((category) => category.kind === kind);
   const target = state.cashTx.find((tx) => tx.id === liquidateId);
 
@@ -188,6 +190,7 @@ export function CashJournal({
     cell: (row) => {
       const items: MenuItem[] = [];
       if (can.export) items.push({ label: "Печать", onSelect: () => printOrder(row) });
+      if (live && cashCan.edit && row.status === "posted" && isManualOrder(row)) items.push({ label: "Изменить", onSelect: () => setEditTarget(row) });
       if (canLiquidate && row.status === "posted") {
         items.push({
           label: "Ликвидировать",
@@ -295,7 +298,7 @@ export function CashJournal({
         </span>
       ),
     },
-    ...(can.export || canLiquidate ? [actionColumn] : []),
+    ...(can.export || canLiquidate || (live && cashCan.edit) ? [actionColumn] : []),
   ];
 
   function exportCsv() {
@@ -403,6 +406,7 @@ export function CashJournal({
         }
       />
 
+      <CashEditDialog tx={editTarget} onClose={() => setEditTarget(null)} />
       <Modal
         open={Boolean(target)}
         title={target ? `Ликвидировать ${target.number}` : "Ликвидация"}

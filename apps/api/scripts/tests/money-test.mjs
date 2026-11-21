@@ -200,6 +200,54 @@ expect("после прочтения одного счётчик меньше �
 must(await call("POST", "/notifications/read-all", {}), "read all");
 expect("после «прочитать все» счётчик ноль", must(await call("GET", "/notifications/unread-count"), "count"), { unread: 0, critical: 0 });
 
+// --- 9. Storno cannot overdraw an account, bad wording and dates are refused, a payment can be re-worded, forms print.
+const incomeBack = await post({ type: "income", accountId: cashTjs.id, categoryId: incomeCat.id, amount: 500 });
+const spentAgain = await post({ type: "expense", accountId: cashTjs.id, categoryId: expenseCat.id, amount: 1400 });
+expect("деньги прихода потрачены, на счёте остаток меньше прихода", await balanceOf(cashTjs.id), 100.5);
+const blocked = await call("POST", `/cash/${idOf(incomeBack.json)}/liquidate`, { reason: "ошибка" });
+expect("приход, деньги которого потрачены, не ликвидируется", blocked.status, 409);
+expect("отказ ликвидации назвал причину", /уже потрачены/.test(JSON.stringify(blocked.json)), true);
+expect("отказ ликвидации оставил остаток и ордер как были", [await balanceOf(cashTjs.id), (await cash()).transactions.find((row) => row.id === idOf(incomeBack.json)).status], [100.5, "posted"]);
+expect("после сторно расхода приход ликвидируется", [(await call("POST", `/cash/${idOf(spentAgain.json)}/liquidate`, { reason: "вернули" })).status, (await call("POST", `/cash/${idOf(incomeBack.json)}/liquidate`, { reason: "ошибка" })).status, await balanceOf(cashTjs.id)], [200, 200, 1000.5]);
+const toBank = await post({ type: "transfer", accountId: cashTjs.id, counterAccountId: bankTjs.id, amount: 300 });
+const bankSpent = await post({ type: "expense", accountId: bankTjs.id, categoryId: expenseCat.id, amount: 250 });
+expect("перевод, пришедший на счёт, который уже потратили, не ликвидируется", [(await call("POST", `/cash/${idOf(toBank.json)}/liquidate`, { reason: "не туда" })).status, await balanceOf(bankTjs.id), await balanceOf(cashTjs.id)], [409, 50, 700.5]);
+must(await call("POST", `/cash/${idOf(bankSpent.json)}/liquidate`, { reason: "вернули" }), "bank storno");
+expect("после возврата трат перевод ликвидируется", [(await call("POST", `/cash/${idOf(toBank.json)}/liquidate`, { reason: "не туда" })).status, await balanceOf(bankTjs.id), await balanceOf(cashTjs.id)], [200, 0, 1000.5]);
+expect("ордер без назначения отклонён", (await post({ type: "income", accountId: cashTjs.id, amount: 1, purpose: "   " })).status, 400);
+expect("ордер из будущего отклонён", (await post({ type: "income", accountId: cashTjs.id, amount: 1, txDate: "2099-01-01" })).status, 400);
+expect("отклонённые ордера остаток не тронули", await balanceOf(cashTjs.id), 1000.5);
+
+const second = await call("POST", "/contracts", { unitId: units[1].id, clientId, managerId: me.employee.id, downPayment: 1000, installmentCount: 2, firstDue });
+const secondId = second.json.id;
+const payTwo = await call("POST", "/payments", { contractId: secondId, amount: 500, paidAt: today, paymentType: "installment", purpose: "Первый взнос по графику" });
+expect("платёж по второму договору принят", payTwo.status, 201);
+expect("платёж из будущего отклонён", (await call("POST", "/payments", { contractId: secondId, amount: 10, paidAt: "2099-01-01", paymentType: "installment", purpose: "x" })).status, 400);
+expect("платёж без назначения отклонён", (await call("POST", "/payments", { contractId: secondId, amount: 10, paidAt: today, paymentType: "installment", purpose: "   " })).status, 400);
+const edited = await call("PATCH", `/payments/${payTwo.json.id}`, { purpose: "  Исправленное назначение  " });
+expect("назначение платежа исправлено", [edited.status, edited.json.purpose, money(edited.json.amount)], [200, "Исправленное назначение", 500]);
+expect("пустое назначение платежа отклонено", (await call("PATCH", `/payments/${payTwo.json.id}`, { purpose: " " })).status, 400);
+const secondNow = await contractOf(secondId);
+expect("правка не тронула сумму и график", [money(secondNow.payments.find((row) => row.id === payTwo.json.id).amount), total(secondNow.schedule.map((row) => row.paidAmount))], [500, 500]);
+expect("чужой платёж править нельзя", (await call("PATCH", "/payments/pay-not-mine", { purpose: "x" })).status, 404);
+
+const raw = async (path) => {
+  const res = await fetch(API + path, { headers: { origin: ORIGIN, cookie } });
+  const bytes = Buffer.from(await res.arrayBuffer());
+  return { status: res.status, type: res.headers.get("content-type"), pdf: bytes.subarray(0, 4).toString() === "%PDF" };
+};
+const supplier = must(await call("POST", "/counterparties", { name: "Поставщик Тест", inn: "123456789", contact: "", phone: "", specialty: "" }), "supplier");
+const invoice = must(await call("POST", "/invoices", { projectId, counterpartyId: supplier.id, supplierDoc: "  НД-77  ", settlement: "debt", currency: "TJS", date: today, lines: [{ material: "Цемент", unit: "меш.", quantity: 10, price: 55.5 }, { material: "Песок", unit: "т", quantity: 2, price: 120 }] }), "invoice");
+expect("номер документа поставщика сохраняется без пробелов", invoice.supplierDoc, "НД-77");
+expect("накладная из будущего отклонена", (await call("POST", "/invoices", { projectId, counterpartyId: supplier.id, supplierDoc: "НД-78", settlement: "debt", currency: "TJS", date: "2099-01-01", lines: [{ material: "Цемент", unit: "меш.", quantity: 1, price: 1 }] })).status, 400);
+expect("квитанция клиенту выдаётся PDF", await raw(`/documents/payment/${payTwo.json.id}?format=pdf`), { status: 200, type: "application/pdf", pdf: true });
+expect("квитанция клиенту выдаётся Word", (await raw(`/documents/payment/${payTwo.json.id}?format=docx`)).status, 200);
+expect("накладная выдаётся PDF", await raw(`/documents/invoice/${invoice.id}?format=pdf`), { status: 200, type: "application/pdf", pdf: true });
+expect("ордер на перевод печатается", (await raw(`/documents/cash/${idOf(toBank.json)}?format=pdf`)).pdf, true);
+expect("чужая накладная не печатается", (await raw("/documents/invoice/inv-not-mine?format=pdf")).status, 404);
+expect("ликвидация платежа по второму договору", (await call("POST", `/payments/${payTwo.json.id}/liquidate`, { reason: "тест" })).status, 200);
+expect("ликвидированный платёж не правится", (await call("PATCH", `/payments/${payTwo.json.id}`, { purpose: "позже" })).status, 409);
+
 console.log(results.join("\n"));
 console.log(`\n${results.length - failed} ok, ${failed} failed.`);
 process.exitCode = failed ? 1 : 0;

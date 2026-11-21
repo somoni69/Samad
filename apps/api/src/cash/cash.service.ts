@@ -1,6 +1,7 @@
 import { BadRequestException, ConflictException, Injectable } from "@nestjs/common";
 import { prisma } from "@wedom/db";
 import { equivalents, formatMoney, round2, round4, sellOf } from "@wedom/shared";
+import { isFutureDate } from "../common/clock";
 import { newId } from "../common/ids";
 import {
   alreadyLiquidated,
@@ -207,6 +208,7 @@ export class CashService {
   /** Port of demoStore.postCash: currency and counter-account rules, no overdraft, balanceAfter, rule notifications. */
   async post(tenantId: string, body: PostCashDto, actor: string): Promise<unknown> {
     if (!(body.amount > 0)) throw new BadRequestException("Сумма должна быть больше нуля");
+    if (isFutureDate(body.txDate)) throw new BadRequestException("Дата ордера не может быть в будущем");
     const twoSided = body.type === "transfer" || body.type === "exchange";
     const result = await prisma.$transaction(async (tx) => {
       const account = await ownedAccount(tx, tenantId, body.accountId);

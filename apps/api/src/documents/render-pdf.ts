@@ -52,15 +52,19 @@ export function renderPdf(doc: PrintDoc): Promise<Buffer> {
     }
 
     if (doc.table) {
-      const { head, rows, right = [] } = doc.table;
-      const colWidth = width / head.length;
+      const { head, rows, right = [], widths } = doc.table;
+      const weights = widths && widths.length === head.length ? widths : head.map(() => 1);
+      const weightSum = weights.reduce((sum, value) => sum + value, 0);
+      const colWidths = weights.map((weight) => (width * weight) / weightSum);
+      const colLeft = colWidths.map((_, index) => left + colWidths.slice(0, index).reduce((sum, value) => sum + value, 0));
       const drawRow = (cells: string[], header: boolean) => {
         pdf.font(header ? BOLD : REGULAR).fontSize(9.5);
-        const height = Math.max(...cells.map((cell) => pdf.heightOfString(cell, { width: colWidth - 12 })), 12) + 10;
+        const height = Math.max(...cells.map((cell, index) => pdf.heightOfString(cell, { width: colWidths[index]! - 12 })), 12) + 10;
         ensure(height);
         const top = pdf.y;
         cells.forEach((cell, index) => {
-          const x = left + index * colWidth;
+          const x = colLeft[index]!;
+          const colWidth = colWidths[index]!;
           if (header) pdf.rect(x, top, colWidth, height).fillAndStroke(HEAD, LINE);
           else pdf.rect(x, top, colWidth, height).stroke(LINE);
           pdf.fillColor(INK).font(header ? BOLD : REGULAR).fontSize(9.5).text(cell, x + 6, top + 5, { width: colWidth - 12, align: right.includes(index) ? "right" : "left" });
@@ -69,6 +73,15 @@ export function renderPdf(doc: PrintDoc): Promise<Buffer> {
       };
       drawRow(head, true);
       for (const row of rows) drawRow(row, false);
+    }
+
+    if (doc.footer?.length) {
+      pdf.moveDown(0.8);
+      pdf.font(REGULAR).fontSize(10).fillColor(INK);
+      for (const line of doc.footer) {
+        ensure(24);
+        pdf.text(line, left, pdf.y, { width });
+      }
     }
 
     pdf.end();

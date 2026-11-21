@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException } from "@nestjs/common";
 import type { Prisma } from "@wedom/db";
-import { DEFAULT_USD_TO_TJS, allocate, sellOf, sum2, type Currency, type DocStatus, type PaymentType } from "@wedom/shared";
+import { DEFAULT_USD_TO_TJS, allocate, formatMoney, sellOf, sum2, type Currency, type DocStatus, type PaymentType } from "@wedom/shared";
 import { newSeqId } from "./ids";
 import { nowStamp } from "./clock";
 import type { Db } from "./tenant-scope";
@@ -138,6 +138,24 @@ export interface CashOrderRow {
   status: string;
 }
 
+/**
+ * Takes money back out of an account during a storno. Posting an expense refuses an overdraft, so the reverse of an
+ * income must refuse it too: the limit is part of the write itself, and the refusal rolls the whole storno back.
+ */
+export async function takeFromAccount(db: Db, tenantId: string, accountId: string, amount: number, what: string): Promise<void> {
+  const taken = await db.account.updateMany({
+    where: { id: accountId, tenantId, balance: { gte: amount } },
+    data: { balance: { decrement: amount } },
+  });
+  if (taken.count > 0) return;
+  const account = await db.account.findFirst({ where: { id: accountId, tenantId }, select: { name: true, balance: true, currency: true } });
+  if (!account) return;
+  const currency = account.currency as Currency;
+  throw new ConflictException(
+    `${what}: на счёте «${account.name}» ${formatMoney(Number(account.balance), currency)}, а нужно вернуть ${formatMoney(amount, currency)}. Эти деньги уже потрачены.`,
+  );
+}
+
 /** Storno of one cash order: marks it liquidated and reverses its balance effect exactly once. False when another session got there first. */
 export async function reverseCashOrder(db: Db, order: CashOrderRow, reason: string, actor: string): Promise<boolean> {
   if (order.status === "liquidated") return false;
@@ -148,13 +166,14 @@ export async function reverseCashOrder(db: Db, order: CashOrderRow, reason: stri
   });
   if (claimed.count === 0) return false;
   const amount = Number(order.amount);
-  await db.account.updateMany({
-    where: { id: order.accountId, tenantId: order.tenantId },
-    data: { balance: order.type === "income" ? { decrement: amount } : { increment: amount } },
-  });
+  if (order.type === "income") {
+    await takeFromAccount(db, order.tenantId, order.accountId, amount, "Ордер нельзя ликвидировать");
+  } else {
+    await db.account.updateMany({ where: { id: order.accountId, tenantId: order.tenantId }, data: { balance: { increment: amount } } });
+  }
   if ((order.type === "transfer" || order.type === "exchange") && order.counterAccountId) {
     const incoming = order.type === "exchange" ? (order.currency === "USD" ? Number(order.amountTjs) : Number(order.amountUsd)) : amount;
-    await db.account.updateMany({ where: { id: order.counterAccountId, tenantId: order.tenantId }, data: { balance: { decrement: incoming } } });
+    await takeFromAccount(db, order.tenantId, order.counterAccountId, incoming, "Ордер нельзя ликвидировать");
   }
   return true;
 }

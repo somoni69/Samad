@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import {
+  amountInWords,
   blockById,
   clientById,
   contractFacts,
@@ -17,11 +18,15 @@ import {
   type DocStatus,
   type PaymentType,
 } from "@wedom/shared";
-import { Alert, ActionMenu, Badge, Button, DataTable, Filters, Modal, NumberField, PageHeader, PeriodFilter, SelectField, Tabs, TextField, type DataColumn } from "@wedom/ui";
+import { Alert, ActionMenu, Badge, Button, DataTable, Filters, Modal, NumberField, PageHeader, PeriodFilter, SelectField, Tabs, TextField, type DataColumn, type MenuItem } from "@wedom/ui";
+import { apiPatch, reasonOf } from "@/lib/api-client";
+import { refreshDomains } from "@/lib/api-sync";
+import { useDataMode } from "@/lib/data-mode";
 import { useCan } from "@/lib/permissions";
 import { useFindTerm } from "@/lib/find-param";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
 import { Money } from "@/features/finance/display";
+import { escapeHtml, openPrint } from "@/features/print/open-print";
 import { parseAmount } from "@/features/finance/convert";
 import { DOC_LABEL, PAYMENT_LABEL } from "@/features/sales/labels";
 import { OnlinePaymentsModal, useOnlineReviewCount } from "@/features/sales/online-payments";
@@ -49,6 +54,11 @@ export default function IncomePage() {
   const state = useDemo();
   const actions = useDemoActions();
   const can = useCan("income");
+  const live = useDataMode() === "live";
+  const [editTarget, setEditTarget] = useState<IncomeRow | null>(null);
+  const [editPurpose, setEditPurpose] = useState("");
+  const [editSaving, setEditSaving] = useState(false);
+  const [editError, setEditError] = useState("");
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState<"" | DocStatus>("posted");
   // A Ctrl+K jump brings its term in and opens «Все»: a found payment can be a ликвидированный.
@@ -161,6 +171,69 @@ export default function IncomePage() {
   const liquidated = journal.filter((row) => row.status === "liquidated").length;
 
 
+  function rowMenu(row: IncomeRow): MenuItem[] {
+    const items: MenuItem[] = [];
+    if (can.export) items.push({ label: "Квитанция", onSelect: () => printReceipt(row) });
+    if (live && can.edit) items.push({ label: "Изменить назначение", onSelect: () => openEdit(row) });
+    if (can.liquidate) {
+      items.push({
+        label: "Ликвидировать",
+        tone: "danger",
+        onSelect: () => {
+          setTarget(row);
+          setReason("");
+          setLiquidateError("");
+        },
+      });
+    }
+    return items;
+  }
+
+  function printReceipt(row: IncomeRow) {
+    const rows: [string, string][] = [
+      ["Организация", state.tenant.name],
+      ["Дата", formatDate(row.paidAt)],
+      ["Плательщик", row.clientName || "—"],
+      ["Помещение", [row.projectName, row.blockName, row.unitNumber ? `№ ${row.unitNumber}` : ""].filter(Boolean).join(", ") || "—"],
+      ["Вид платежа", PAYMENT_LABEL[row.paymentType]],
+      ["Сумма", formatMoney(row.amount, row.currency)],
+      ["Сумма прописью", amountInWords(row.amount, row.currency)],
+      ["Основание", row.purpose],
+    ];
+    const body = rows.map(([label, value]) => `<tr><th>${escapeHtml(label)}</th><td>${escapeHtml(value)}</td></tr>`).join("");
+    openPrint(
+      `Квитанция ${row.clientName} ${formatDate(row.paidAt)}`.trim(),
+      `<h1>Квитанция об оплате</h1><table><tbody>${body}</tbody></table><p style="margin-top:18px">Принял кассир ____________________&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Плательщик ____________________</p>`,
+      { kind: "payment", id: row.id },
+    );
+  }
+
+  function openEdit(row: IncomeRow) {
+    setEditTarget(row);
+    setEditPurpose(row.purpose);
+    setEditError("");
+  }
+
+  async function submitEdit(event?: FormEvent) {
+    event?.preventDefault();
+    if (!editTarget || editSaving) return;
+    if (!editPurpose.trim()) {
+      setEditError("Укажите назначение");
+      return;
+    }
+    setEditSaving(true);
+    setEditError("");
+    try {
+      await apiPatch(`/payments/${encodeURIComponent(editTarget.id)}`, { purpose: editPurpose.trim() });
+      await refreshDomains(["payments"]);
+      setEditTarget(null);
+    } catch (error) {
+      setEditError(reasonOf(error));
+    } finally {
+      setEditSaving(false);
+    }
+  }
+
   const columns: DataColumn<IncomeRow>[] = [
     { id: "n", header: "N", hideByDefault: true, numeric: true, width: "56px", sortValue: (row) => row.n, cell: (row) => row.n },
     { id: "date", header: "Дата", card: "value", numeric: true, sortValue: (row) => row.paidAt, cell: (row) => formatDate(row.paidAt) },
@@ -228,22 +301,9 @@ export default function IncomePage() {
       cell: (row) => (
         <span className="inline-flex items-center gap-2" title={row.reason ?? undefined}>
           {status === "posted" && row.status === "posted" ? null : <Badge tone={row.status === "liquidated" ? "overdue" : "sold"}>{DOC_LABEL[row.status]}</Badge>}
-          {row.status === "posted" && can.liquidate ? (
-            // Красная кнопка в каждой строке была самой широкой частью колонки: ликвидация — редкое действие, она в меню.
-            <ActionMenu
-              className="h-11 px-2 text-[12px] md:h-7"
-              items={[
-                {
-                  label: "Ликвидировать",
-                  tone: "danger",
-                  onSelect: () => {
-                    setTarget(row);
-                    setReason("");
-                    setLiquidateError("");
-                  },
-                },
-              ]}
-            />
+          {row.status === "posted" && rowMenu(row).length ? (
+            // Красная кнопка в каждой строке была самой широкой частью колонки: правка, печать и ликвидация — в одном меню.
+            <ActionMenu className="h-11 px-2 text-[12px] md:h-7" items={rowMenu(row)} />
           ) : null}
         </span>
       ),
@@ -346,6 +406,35 @@ export default function IncomePage() {
       </div>
       <DataTable search={false} moreItems={can.export ? [{ label: "Скачать CSV", onSelect: download }] : undefined} rows={rows} columns={columns} getRowId={(row) => row.id} empty="Нет платежей" />
       <OnlinePaymentsModal open={onlineOpen} onClose={() => setOnlineOpen(false)} />
+      <Modal
+        open={Boolean(editTarget)}
+        title="Изменить платёж"
+        onClose={() => {
+          if (editSaving) return;
+          setEditTarget(null);
+        }}
+        footer={
+          <>
+            <Button onClick={() => setEditTarget(null)} disabled={editSaving}>
+              Отмена
+            </Button>
+            <Button variant="primary" type="submit" form="edit-payment" disabled={editSaving}>
+              {editSaving ? "Сохраняю…" : "Сохранить"}
+            </Button>
+          </>
+        }
+      >
+        {editTarget ? (
+          <form id="edit-payment" className="flex flex-col gap-3" onSubmit={submitEdit}>
+            <p className="text-[13px] text-secondary">
+              {editTarget.clientName || "Клиент"} · <span className="num text-ink">{formatDate(editTarget.paidAt)}</span> ·{" "}
+              <span className="num text-ink">{formatMoney(editTarget.amount, editTarget.currency)}</span>. Сумма, дата и договор проведённого платежа не меняются: ошибку исправляет ликвидация.
+            </p>
+            <TextField label="Назначение" value={editPurpose} onChange={(event) => setEditPurpose(event.target.value)} autoFocus />
+            {editError ? <Alert>{editError}</Alert> : null}
+          </form>
+        ) : null}
+      </Modal>
       <Modal
         open={Boolean(target)}
         title="Ликвидация платежа"

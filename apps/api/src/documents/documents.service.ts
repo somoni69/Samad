@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException } from "@nestjs/common";
 import { prisma } from "@wedom/db";
-import { add2, amountInWords, formatArea, formatDate, formatMoney, formatQty, round2, sub2, sum2, type Currency } from "@wedom/shared";
+import { add2, amountInWords, formatArea, formatDate, formatMoney, formatQty, mul2, round2, sub2, sum2, type Currency } from "@wedom/shared";
 import { todayIso } from "../common/clock";
 import { tenantUnitIds } from "../common/tenant-scope";
 import type { PrintDoc } from "./document";
@@ -8,6 +8,7 @@ import type { PrintDoc } from "./document";
 const CATEGORY: Record<string, string> = { apartment: "Квартира", penthouse: "Пентхаус", commercial: "Коммерческое", parking: "Паркинг", storage: "Кладовая" };
 const CASH_TYPE: Record<string, string> = { income: "Приход", expense: "Расход", exchange: "Обмен", transfer: "Перевод" };
 const REQ_TYPE: Record<string, string> = { writeoff: "Списание", transfer: "Перемещение", purchase: "Закупка" };
+const PAYMENT_TYPE: Record<string, string> = { down: "Первый взнос", installment: "Рассрочка", full: "Полная оплата", reserve: "Бронь" };
 const MONTHS = ["январь", "февраль", "март", "апрель", "май", "июнь", "июль", "август", "сентябрь", "октябрь", "ноябрь", "декабрь"];
 
 function periodLabel(period: string): string {
@@ -29,6 +30,8 @@ export class DocumentsService {
     if (kind === "payroll") return this.payroll(id, tenantId);
     if (kind === "receipt") return this.receipt(id, tenantId);
     if (kind === "requisition") return this.requisition(id, tenantId);
+    if (kind === "invoice") return this.invoice(id, tenantId);
+    if (kind === "payment") return this.payment(id, tenantId);
     throw new NotFoundException("Неизвестный вид документа");
   }
 
@@ -64,10 +67,12 @@ export class DocumentsService {
       table: {
         head: ["Дата", "План", "Оплачено"],
         right: [1, 2],
+        widths: [1.4, 2, 2],
         rows: schedule.length
           ? schedule.map((item) => [formatDate(item.dueDate), formatMoney(num(item.plannedAmount), currency), formatMoney(num(item.paidAmount), currency)])
           : [["График не сформирован", "", ""]],
       },
+      footer: ["Застройщик ____________________          Дольщик ____________________"],
     };
   }
 
@@ -101,10 +106,12 @@ export class DocumentsService {
         ["ИНН", party.inn || "-"],
         ["Период", `по ${periodLabel(month)} включительно`],
       ],
-      lines: [...balanceLines, "", "От нашей организации: ____________    От поставщика: ____________"],
+      lines: balanceLines,
+      footer: ["От нашей организации: ____________    От поставщика: ____________"],
       table: {
         head: ["Дата", "Операция", "Валюта", "Начислено", "Оплачено"],
         right: [3, 4],
+        widths: [1.3, 4.2, 0.9, 1.9, 1.9],
         rows: events.length ? events.map((event) => [formatDate(event.date), event.text, event.currency, event.charge ? formatMoney(event.charge, event.currency) : "", event.paid ? formatMoney(event.paid, event.currency) : ""]) : [["Операций нет", "", "", "", ""]],
       },
     };
@@ -115,8 +122,9 @@ export class DocumentsService {
     const tx = await prisma.cashTransaction.findFirst({ where: { id, tenantId } });
     if (!tx) throw new NotFoundException("Ордер не найден");
     const currency = tx.currency as Currency;
-    const [account, tenant, party, project, category] = await Promise.all([
+    const [account, counterAccount, tenant, party, project, category] = await Promise.all([
       prisma.account.findFirst({ where: { id: tx.accountId, tenantId }, select: { name: true } }),
+      tx.counterAccountId ? prisma.account.findFirst({ where: { id: tx.counterAccountId, tenantId }, select: { name: true, currency: true } }) : null,
       prisma.tenant.findUnique({ where: { id: tenantId }, select: { name: true, inn: true } }),
       tx.counterpartyId
         ? prisma.counterparty.findFirst({ where: { id: tx.counterpartyId, tenantId }, select: { name: true } })
@@ -135,8 +143,16 @@ export class DocumentsService {
       ["ИНН", tenant?.inn || "—"],
       ["Номер", tx.number],
       ["Дата", formatDate(tx.txDate)],
-      ["Касса / счёт", account?.name || "—"],
+      [counterAccount ? "Со счёта" : "Касса / счёт", account?.name || "—"],
     ];
+    if (counterAccount) {
+      details.push(["На счёт", counterAccount.name]);
+      // An exchange pays out one currency and credits the other, so the paper must show what actually arrived.
+      if (tx.type === "exchange") {
+        const received = counterAccount.currency === "USD" ? num(tx.amountUsd) : num(tx.amountTjs);
+        details.push(["Зачислено", formatMoney(received, counterAccount.currency as Currency)]);
+      }
+    }
     if (party) details.push(["Контрагент", party.name]);
     if (project) details.push(["Объект", project.name]);
     if (category) details.push(["Статья", category.name]);
@@ -150,7 +166,7 @@ export class DocumentsService {
       title: `${short ?? heading} ${tx.number}`,
       heading,
       rows: details,
-      lines: ["", "Главный бухгалтер ____________________          Кассир ____________________"],
+      footer: ["Главный бухгалтер ____________________          Кассир ____________________"],
     };
   }
 
@@ -178,7 +194,7 @@ export class DocumentsService {
         ["К выплате", formatMoney(net, "TJS")],
         ["Статус", item.paid ? "Выплачено" : "Не выплачено"],
       ],
-      lines: ["", "Сотрудник ____________________          Бухгалтер ____________________"],
+      footer: ["Сотрудник ____________________          Бухгалтер ____________________"],
     };
   }
 
@@ -215,6 +231,94 @@ export class DocumentsService {
     };
   }
 
+  /** Приходная накладная: what the supplier delivered, line by line, and how it is settled. */
+  private async invoice(id: string, tenantId: string): Promise<PrintDoc> {
+    const invoice = await prisma.supplierInvoice.findFirst({ where: { id, tenantId }, include: { lines: true } });
+    if (!invoice) throw new NotFoundException("Накладная не найдена");
+    const currency = invoice.currency as Currency;
+    const [tenant, supplier, project] = await Promise.all([
+      prisma.tenant.findUnique({ where: { id: tenantId }, select: { name: true, inn: true } }),
+      prisma.counterparty.findFirst({ where: { id: invoice.counterpartyId, tenantId }, select: { name: true, inn: true } }),
+      prisma.project.findFirst({ where: { id: invoice.projectId, tenantId }, select: { name: true } }),
+    ]);
+    const rows: [string, string][] = [
+      ["Организация", tenant?.name ?? "—"],
+      ["Номер", invoice.number],
+      ["Дата", formatDate(invoice.date)],
+      ["Поставщик", supplier?.name ?? "—"],
+      ["ИНН поставщика", supplier?.inn || "—"],
+      ["Документ поставщика", invoice.supplierDoc],
+      ["Объект (склад)", project?.name ?? "—"],
+      ["Расчёт", invoice.settlement === "debt" ? "В долг, оплата позже" : "Оплачена сразу"],
+    ];
+    if (invoice.note) rows.push(["Примечание", invoice.note]);
+    if (invoice.status !== "posted") rows.push(["Статус", `Ликвидирована: ${invoice.liquidationReason ?? "причина не указана"}`]);
+    const total = num(invoice.amount);
+    return {
+      title: `Накладная ${invoice.number}`,
+      heading: "Приходная накладная",
+      rows,
+      table: {
+        head: ["N", "Материал", "Ед.", "Кол-во", "Цена", "Сумма"],
+        right: [3, 4, 5],
+        widths: [0.5, 3, 0.9, 1.2, 1.7, 1.9],
+        rows: invoice.lines.map((line, index) => [
+          String(index + 1),
+          line.material,
+          line.unit,
+          formatQty(num(line.quantity)),
+          formatMoney(num(line.price), currency),
+          formatMoney(mul2(num(line.quantity), num(line.price)), currency),
+        ]),
+      },
+      footer: [`Итого: ${formatMoney(total, currency)}`, `Сумма прописью: ${amountInWords(total, currency)}`, "", "Сдал ____________________          Принял (кладовщик) ____________________"],
+    };
+  }
+
+  /** Квитанция об оплате: the buyer's proof that the money reached the company, with what is still owed on the contract. */
+  private async payment(id: string, tenantId: string): Promise<PrintDoc> {
+    const payment = await prisma.clientPayment.findFirst({ where: { id, tenantId } });
+    if (!payment) throw new NotFoundException("Платёж не найден");
+    const currency = payment.currency as Currency;
+    const [tenant, client, contract, order] = await Promise.all([
+      prisma.tenant.findUnique({ where: { id: tenantId }, select: { name: true, inn: true } }),
+      prisma.client.findFirst({ where: { id: payment.clientId, tenantId }, select: { fullName: true } }),
+      payment.contractId ? prisma.contract.findFirst({ where: { id: payment.contractId, tenantId } }) : null,
+      prisma.cashTransaction.findFirst({ where: { tenantId, paymentId: id }, select: { number: true, accountId: true } }),
+    ]);
+    const [unit, account, paidRows] = await Promise.all([
+      prisma.unit.findFirst({ where: { id: payment.unitId, block: { project: { tenantId } } }, include: { block: { include: { project: true } } } }),
+      order ? prisma.account.findFirst({ where: { id: order.accountId, tenantId }, select: { name: true } }) : null,
+      contract ? prisma.clientPayment.findMany({ where: { contractId: contract.id, status: "posted" }, select: { amount: true } }) : [],
+    ]);
+    const amount = num(payment.amount);
+    const rows: [string, string][] = [
+      ["Организация", tenant?.name ?? "—"],
+      ["ИНН", tenant?.inn || "—"],
+      ["Дата", formatDate(payment.paidAt)],
+      ["Плательщик", client?.fullName ?? "—"],
+    ];
+    if (contract) rows.push(["Договор", `${contract.number} от ${formatDate(contract.signedDate)}`]);
+    if (unit) rows.push(["Помещение", [unit.block.project.name, unit.block.name, `№ ${unit.unitNumber}`].filter(Boolean).join(", ")]);
+    rows.push(["Вид платежа", PAYMENT_TYPE[payment.paymentType] ?? payment.paymentType]);
+    rows.push(["Сумма", formatMoney(amount, currency)]);
+    rows.push(["Сумма прописью", amountInWords(amount, currency)]);
+    rows.push(["Основание", payment.purpose]);
+    if (order) rows.push(["Кассовый ордер", `${order.number}${account ? `, ${account.name}` : ""}`]);
+    if (contract) {
+      const paid = sum2(paidRows.map((row) => num(row.amount)));
+      rows.push(["Оплачено по договору", formatMoney(paid, currency)]);
+      rows.push(["Остаток по договору", formatMoney(Math.max(0, round2(sub2(num(contract.totalAmount), paid))), currency)]);
+    }
+    if (payment.status === "liquidated") rows.push(["Статус", `Ликвидирован: ${payment.liquidationReason ?? "причина не указана"}`]);
+    return {
+      title: `Квитанция ${client?.fullName ?? ""} ${formatDate(payment.paidAt)}`.trim(),
+      heading: "Квитанция об оплате",
+      rows,
+      footer: ["Принял кассир ____________________          Плательщик ____________________"],
+    };
+  }
+
   private async requisition(id: string, tenantId: string): Promise<PrintDoc> {
     const row = await prisma.requisition.findFirst({ where: { id, tenantId }, include: { lines: true } });
     if (!row) throw new NotFoundException("Заявка не найдена");
@@ -226,8 +330,10 @@ export class DocumentsService {
       table: {
         head: ["N", "Материал", "Ед.", "Кол-во"],
         right: [3],
+        widths: [0.6, 4, 1, 1.4],
         rows: row.lines.map((line, index) => [String(index + 1), line.material, line.unit, formatQty(num(line.quantity))]),
       },
+      footer: ["Выдал ____________________          Получил ____________________"],
     };
   }
 }

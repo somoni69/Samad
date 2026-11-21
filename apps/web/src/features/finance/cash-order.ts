@@ -22,8 +22,16 @@ export function cashOrderHtml(state: DemoState, tx: CashTransaction): string {
     ["ИНН", state.tenant.inn || "—"],
     ["Номер", tx.number],
     ["Дата", formatDate(tx.txDate)],
-    ["Касса / счёт", accountLabel(state, tx.accountId) || "—"],
+    [tx.counterAccountId ? "Со счёта" : "Касса / счёт", accountLabel(state, tx.accountId) || "—"],
   ];
+  if (tx.counterAccountId) {
+    rows.push(["На счёт", accountLabel(state, tx.counterAccountId) || "—"]);
+    // An exchange pays out one currency and credits the other, so the paper must show what actually arrived.
+    if (tx.type === "exchange") {
+      const received = tx.currency === "USD" ? formatMoney(tx.amountTjs, "TJS") : formatMoney(tx.amountUsd, "USD");
+      rows.push(["Зачислено", received]);
+    }
+  }
   const party = counterpartyLabel(state, tx.counterpartyId);
   if (party) rows.push(["Контрагент", party]);
   const project = projectLabel(state, tx.projectId);
