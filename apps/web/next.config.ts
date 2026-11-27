@@ -5,6 +5,10 @@ const staticExport = process.env.WEB_STATIC_EXPORT === "1";
 // Отдельный каталог сборки для параллельного dev-сервера: он не должен делить .next
 // с работающим `next start` — иначе инстансы затирают чанки друг друга.
 const distDir = process.env.WEDOM_DIST_DIR || (staticExport ? ".next/static-build" : ".next");
+// Хостинг с API на другом домене (Vercel + Railway): сайт сам пересылает /api/* на API_PROXY_TARGET, чтобы браузер
+// видел API на своём домене. Иначе cookie сессии (SameSite=Lax, у админки Strict) не уйдёт в запросах к API.
+// Пусто — пересылки нет (свой сервер с nginx, локальная разработка).
+const apiProxyTarget = process.env.API_PROXY_TARGET?.trim().replace(/\/+$/, "") || "";
 
 /**
  * Content-Security-Policy of every page. What it buys: a script that got onto a page cannot send data anywhere but
@@ -49,7 +53,8 @@ const nextConfig: NextConfig = {
   ...(staticExport ? { output: "export" as const, images: { unoptimized: true } } : {}),
   async rewrites() {
     if (staticExport) return [];
-    return [{ source: "/demo", destination: "/app/today" }, { source: "/demo/:path*", destination: "/app/:path*" }];
+    const demo = [{ source: "/demo", destination: "/app/today" }, { source: "/demo/:path*", destination: "/app/:path*" }];
+    return apiProxyTarget ? [{ source: "/api/:path*", destination: `${apiProxyTarget}/api/:path*` }, ...demo] : demo;
   },
   // The API already sends these; the pages must not stay behind (clickjacking, MIME sniffing).
   // Next marks prerendered pages with Cache-Control: s-maxage=31536000 — a shared cache (CDN, proxy)
