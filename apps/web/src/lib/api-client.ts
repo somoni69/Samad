@@ -1,7 +1,8 @@
 // Thin client for the Samad API. The staff session lives in an httpOnly cookie, so no token is ever
 // readable from JavaScript. Every call may fail: callers must show the server's reason instead of
 // applying the change locally and pretending it was saved.
-export const API_URL = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000/api").replace(/\/+$/, "");
+// trim(): a value typed through PowerShell can carry an invisible BOM (U+FEFF), which turned "/api" into a broken path.
+export const API_URL = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000/api").trim().replace(/\/+$/, "");
 
 /** A refused request with the message the API returned, ready to be shown to the user. */
 export class ApiError extends Error {
