@@ -5,10 +5,10 @@ const staticExport = process.env.WEB_STATIC_EXPORT === "1";
 // Отдельный каталог сборки для параллельного dev-сервера: он не должен делить .next
 // с работающим `next start` — иначе инстансы затирают чанки друг друга.
 const distDir = process.env.WEDOM_DIST_DIR || (staticExport ? ".next/static-build" : ".next");
-// Хостинг с API на другом домене (Vercel + Railway): сайт сам пересылает /api/* на API_PROXY_TARGET, чтобы браузер
+// Хостинг с API на другом домене (Vercel + Railway): сайт сам пересылает /api/* на API_PROXY_URL, чтобы браузер
 // видел API на своём домене. Иначе cookie сессии (SameSite=Lax, у админки Strict) не уйдёт в запросах к API.
 // Пусто — пересылки нет (свой сервер с nginx, локальная разработка).
-const apiProxyTarget = process.env.API_PROXY_TARGET?.trim().replace(/\/+$/, "") || "";
+const apiProxyTarget = process.env.API_PROXY_URL?.trim().replace(/\/+$/, "") || "";
 
 /**
  * Content-Security-Policy of every page. What it buys: a script that got onto a page cannot send data anywhere but
