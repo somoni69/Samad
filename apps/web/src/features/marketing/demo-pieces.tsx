@@ -2,7 +2,7 @@ import { RELEASES, formatDate, telHref, whatsappHref } from "@wedom/shared";
 import { ActionLink, Icon, IconTile, TextLink, type IconName } from "@/features/marketing/frame";
 import { CopyPhone } from "@/features/marketing/chrome";
 
-export const DEMO_PHONE = "+992 91 700 10 01";
+export const DEMO_PHONE = "+992 07 079 77 88";
 export const TELEGRAM_URL = "https://t.me/wedom_demo";
 
 /* Документы, которые печатаются из системы. */

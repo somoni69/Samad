@@ -7,7 +7,7 @@ export const metadata: Metadata = {
   description: "Samad: учёт застройщика от таблиц Excel до одной базы. Демо-контакты стенда.",
 };
 
-const DEMO_PHONE = "+992 91 700 10 01";
+const DEMO_PHONE = "+992 07 079 77 88";
 
 const ROLE_ICON: IconName[] = ["table", "doc", "lock", "users"];
 
