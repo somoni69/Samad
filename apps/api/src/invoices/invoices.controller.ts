@@ -13,7 +13,7 @@ export class InvoicesController {
   @Post()
   @RequirePermission("invoices", "create")
   create(@Body() body: CreateInvoiceDto, @CurrentUser() user: AuthUser) {
-    return this.invoices.create(user.tenantId, body);
+    return this.invoices.create(user.tenantId, body, user.name);
   }
 
   @Post(":id/liquidate")

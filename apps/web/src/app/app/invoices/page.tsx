@@ -2,18 +2,22 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import {
+  add2,
   amountInWords,
   counterpartyById,
+  findStockRow,
   formatDate,
   formatMoney,
   formatQty,
   formatRate,
+  materialKey,
   mul2,
   projectById,
+  unitMismatch,
   type Currency,
   type InvoiceSettlement,
 } from "@wedom/shared";
-import { ActionMenu, Badge, Button, DataTable, Filters, Modal, PeriodFilter, NumberField, PageHeader, Panel, SelectField, Tabs, TextArea, TextField, type DataColumn } from "@wedom/ui";
+import { ActionMenu, Alert, Badge, Button, DataTable, Filters, Modal, PeriodFilter, NumberField, PageHeader, Panel, SelectField, Tabs, TextArea, TextField, focusFirstInvalid, type DataColumn } from "@wedom/ui";
 import { useCan } from "@/lib/permissions";
 import { useFindTerm } from "@/lib/find-param";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
@@ -82,6 +86,10 @@ export default function InvoicesPage() {
   const inRange = (row: { date: string }) => (!range.from || row.date >= range.from) && (!range.to || row.date <= range.to);
   const [draft, setDraft] = useState<InvoiceDraft>(() => blankInvoice(state.today, state.projects[0]?.id ?? "", state.counterparties[0]?.id ?? ""));
   const [formError, setFormError] = useState("");
+  // Ошибки у полей: шапка — по имени поля, строки — `<ключ строки>:<поле>`.
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const clearField = (...keys: string[]) =>
+    setFieldErrors((prev) => (keys.some((key) => prev[key]) ? Object.fromEntries(Object.entries(prev).filter(([key]) => !keys.includes(key))) : prev));
   const [openedId, setOpenedId] = useState<string | null>(null);
   const detailRef = useReveal<HTMLDivElement>(openedId);
   const [liquidateId, setLiquidateId] = useState<string | null>(null);
@@ -100,9 +108,22 @@ export default function InvoicesPage() {
 
   const paidAccounts = state.accounts.filter((account) => account.currency === draft.currency);
   const paidAccountId = draft.accountId || (paidAccounts.find((account) => account.type === "cash") ?? paidAccounts[0])?.id || "";
+  const paidAccount = paidAccounts.find((account) => account.id === paidAccountId) ?? null;
+
+  // Склад ЖК накладной: подсказки материалов и единица, в которой материал уже ведётся.
+  const projectStock = state.stocks.filter((row) => row.projectId === draft.projectId);
+  const materialOptions = [...new Set([...projectStock.map((row) => row.material), ...state.stocks.map((row) => row.material)])];
+  const lineSum = (line: InvoiceLineDraft) => {
+    const qty = parseDecimal(line.quantity);
+    const price = parseDecimal(line.price);
+    return qty > 0 && price >= 0 ? mul2(qty, price) : 0;
+  };
+  const draftTotal = draft.lines.reduce((sum, line) => add2(sum, lineSum(line)), 0);
+  const shortOfMoney = draft.settlement === "paid" && paidAccount !== null && draftTotal > paidAccount.balance + 0.001;
 
   function patchDraft(partial: Partial<InvoiceDraft>) {
     setDraft((current) => ({ ...current, ...partial }));
+    clearField(...Object.keys(partial), ...("currency" in partial || "settlement" in partial ? ["accountId"] : []));
   }
 
   function patchLine(key: string, partial: Partial<InvoiceLineDraft>) {
@@ -110,6 +131,13 @@ export default function InvoicesPage() {
       ...current,
       lines: current.lines.map((line) => (line.key === key ? { ...line, ...partial } : line)),
     }));
+    clearField(...Object.keys(partial).map((field) => `${key}:${field}`));
+  }
+
+  /** Материал, который уже есть на складе ЖК, подставляет свою единицу, пока в строке своя не набрана. */
+  function typeMaterial(line: InvoiceLineDraft, value: string) {
+    const kept = findStockRow(projectStock, draft.projectId, value.trim());
+    patchLine(line.key, kept && !line.unit.trim() ? { material: value, unit: kept.unit } : { material: value });
   }
 
   function addLine() {
@@ -252,18 +280,44 @@ export default function InvoicesPage() {
       quantity: parseDecimal(line.quantity),
       price: parseDecimal(line.price),
     }));
-    const headerOk = Boolean(draft.projectId && draft.counterpartyId && draft.supplierDoc.trim() && /^\d{4}-\d{2}-\d{2}$/.test(draft.date));
-    const linesOk = lines.length > 0 && lines.every((line) => line.material && line.unit && line.quantity > 0 && line.price >= 0);
-    if (!headerOk || !linesOk) {
-      setFormError("Укажите входящий номер и в каждой строке материал, единицу, количество больше нуля и цену.");
+    const found: Record<string, string> = {};
+    if (!draft.projectId) found.projectId = "Выберите ЖК";
+    if (!draft.counterpartyId) found.counterpartyId = state.counterparties.length ? "Выберите поставщика" : "Сначала добавьте поставщика в «Контрагентах»";
+    if (!draft.supplierDoc.trim()) found.supplierDoc = "Укажите номер документа поставщика";
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(draft.date)) found.date = "Укажите дату";
+    else if (draft.date > state.today) found.date = "Дата не может быть в будущем";
+    // Единица сверяется со складом ЖК и с первой строкой того же материала: сервер откажет так же, но позже.
+    const unitOf = new Map<string, { material: string; unit: string; says: string }>(
+      projectStock.map((row) => [materialKey(row.material), { material: row.material, unit: row.unit, says: `Склад ведёт в «${row.unit}»` }]),
+    );
+    draft.lines.forEach((draftLine, index) => {
+      const line = lines[index];
+      if (!line) return;
+      const at = (field: string) => `${draftLine.key}:${field}`;
+      if (!line.material) found[at("material")] = "Укажите материал";
+      if (!line.unit) found[at("unit")] = "Укажите единицу";
+      if (!(line.quantity > 0)) found[at("quantity")] = draftLine.quantity.trim() ? "Число больше нуля" : "Укажите количество";
+      if (!(line.price >= 0)) found[at("price")] = draftLine.price.trim() ? "Цена — неотрицательное число" : "Укажите цену";
+      if (!line.material || !line.unit) return;
+      const kept = unitOf.get(materialKey(line.material));
+      if (!kept) {
+        unitOf.set(materialKey(line.material), { material: line.material, unit: line.unit, says: `В строке ${index + 1} — «${line.unit}»` });
+        return;
+      }
+      if (unitMismatch(kept.material, kept.unit, line.unit)) found[at("unit")] = kept.says;
+    });
+    if (draft.settlement === "paid") {
+      if (!paidAccountId) found.accountId = `Нет счёта в ${draft.currency}`;
+      else if (shortOfMoney && paidAccount) found.accountId = `На счёте ${formatMoney(paidAccount.balance, draft.currency)}, а накладная на ${formatMoney(draftTotal, draft.currency)}`;
+    }
+    setFieldErrors(found);
+    if (Object.keys(found).length > 0) {
+      setFormError("");
+      focusFirstInvalid();
       return;
     }
     const first = lines[0];
     if (!first) return;
-    if (draft.settlement === "paid" && !paidAccountId) {
-      setFormError("Выберите счёт оплаты накладной");
-      return;
-    }
     setSaving(true);
     const result = await actions.postInvoice({
       projectId: draft.projectId,
@@ -288,6 +342,7 @@ export default function InvoicesPage() {
     setOpenedId(actions.getState().invoices[0]?.id ?? null);
     setDraft(blankInvoice(state.today, draft.projectId, draft.counterpartyId));
     setFormError("");
+    setFieldErrors({});
     setCreating(false);
   }
 
@@ -369,6 +424,7 @@ export default function InvoicesPage() {
             <Button variant="primary" onClick={() => {
               setDraft(blankInvoice(state.today, state.projects[0]?.id ?? "", state.counterparties[0]?.id ?? ""));
               setFormError("");
+              setFieldErrors({});
               setCreating(true);
             }}>
               + Накладная
@@ -427,6 +483,7 @@ export default function InvoicesPage() {
         onClose={() => {
           setCreating(false);
           setFormError("");
+          setFieldErrors({});
         }}
         footer={
           <>
@@ -434,6 +491,7 @@ export default function InvoicesPage() {
               onClick={() => {
                 setCreating(false);
                 setFormError("");
+                setFieldErrors({});
               }}
             >
               Отмена
@@ -444,23 +502,23 @@ export default function InvoicesPage() {
           </>
         }
       >
-        <form id="post-invoice" className="grid grid-cols-2 gap-3" onSubmit={submitInvoice}>
-          <SelectField label="ЖК" value={draft.projectId} onChange={(event) => patchDraft({ projectId: event.target.value })}>
+        <form id="post-invoice" className="grid grid-cols-2 gap-3" onSubmit={submitInvoice} noValidate>
+          <SelectField label="ЖК" value={draft.projectId} error={fieldErrors.projectId} onChange={(event) => patchDraft({ projectId: event.target.value })}>
             {state.projects.map((project) => (
               <option key={project.id} value={project.id}>
                 {project.name}
               </option>
             ))}
           </SelectField>
-          <SelectField label="Поставщик" value={draft.counterpartyId} onChange={(event) => patchDraft({ counterpartyId: event.target.value })}>
+          <SelectField label="Поставщик" value={draft.counterpartyId} placeholder={state.counterparties.length ? "Выберите поставщика" : "Поставщиков нет"} error={fieldErrors.counterpartyId} onChange={(event) => patchDraft({ counterpartyId: event.target.value })}>
             {state.counterparties.map((row) => (
               <option key={row.id} value={row.id}>
                 {row.name}
               </option>
             ))}
           </SelectField>
-          <TextField label="Входящий номер" value={draft.supplierDoc} onChange={(event) => patchDraft({ supplierDoc: event.target.value })} autoComplete="off" />
-          <TextField label="Дата" type="date" value={draft.date} onChange={(event) => patchDraft({ date: event.target.value })} />
+          <TextField label="Входящий номер" value={draft.supplierDoc} error={fieldErrors.supplierDoc} onChange={(event) => patchDraft({ supplierDoc: event.target.value })} autoComplete="off" />
+          <TextField label="Дата" type="date" value={draft.date} max={state.today} error={fieldErrors.date} onChange={(event) => patchDraft({ date: event.target.value })} />
           <SelectField label="Расчёт" value={draft.settlement} onChange={(event) => patchDraft({ settlement: event.target.value as InvoiceSettlement })}>
             <option value="debt">в долг</option>
             <option value="paid">оплачено</option>
@@ -470,36 +528,74 @@ export default function InvoicesPage() {
             <option value="TJS">TJS</option>
           </SelectField>
           {draft.settlement === "paid" ? (
-            <SelectField className="col-span-2" label="Счёт оплаты" value={paidAccountId} onChange={(event) => patchDraft({ accountId: event.target.value })}>
-              {paidAccounts.length === 0 ? <option value="">Нет счёта в {draft.currency}</option> : null}
+            <SelectField
+              className="col-span-2"
+              label="Счёт оплаты"
+              value={paidAccountId}
+              placeholder={`Нет счёта в ${draft.currency}`}
+              error={fieldErrors.accountId}
+              hint={shortOfMoney ? undefined : paidAccount ? `После оплаты останется ${formatMoney(paidAccount.balance - draftTotal, draft.currency)}` : undefined}
+              onChange={(event) => patchDraft({ accountId: event.target.value })}
+            >
               {paidAccounts.map((account) => (
                 <option key={account.id} value={account.id}>
-                  {account.name} · {account.balance.toFixed(2)}
+                  {account.name} · {formatMoney(account.balance, account.currency)}
                 </option>
               ))}
             </SelectField>
           ) : null}
           <div className="col-span-2 flex flex-col gap-3">
-            {draft.lines.map((line, index) => (
-              <div key={line.key} className="grid grid-cols-2 gap-3 border border-line p-3" style={{ borderRadius: "var(--r-ctl)" }}>
-                <div className="col-span-2 flex items-center justify-between gap-2">
-                  <span className="text-[13px] font-medium text-ink">Строка {index + 1}</span>
-                  {draft.lines.length > 1 ? (
-                    <Button variant="ghost" onClick={() => removeLine(line.key)}>
-                      Убрать
-                    </Button>
-                  ) : null}
+            {draft.lines.map((line, index) => {
+              const kept = line.material.trim() ? findStockRow(projectStock, draft.projectId, line.material.trim()) : null;
+              const materialHint = kept
+                ? kept.material === line.material.trim()
+                  ? `На складе ${formatQty(kept.quantity)} ${kept.unit}`
+                  : `Пойдёт в «${kept.material}»: на складе ${formatQty(kept.quantity)} ${kept.unit}`
+                : line.material.trim()
+                  ? "Новый материал на складе этого ЖК"
+                  : undefined;
+              const sum = lineSum(line);
+              return (
+                <div key={line.key} className="grid grid-cols-2 gap-3 border border-line p-3" style={{ borderRadius: "var(--r-ctl)" }}>
+                  <div className="col-span-2 flex items-center justify-between gap-2">
+                    <span className="text-[13px] font-medium text-ink">
+                      Строка {index + 1}
+                      {sum > 0 ? <span className="num ml-2 font-normal text-secondary">{formatMoney(sum, draft.currency)}</span> : null}
+                    </span>
+                    {draft.lines.length > 1 ? (
+                      <Button variant="ghost" onClick={() => removeLine(line.key)}>
+                        Убрать
+                      </Button>
+                    ) : null}
+                  </div>
+                  <TextField
+                    className="col-span-2"
+                    label="Материал"
+                    value={line.material}
+                    hint={materialHint}
+                    error={fieldErrors[`${line.key}:material`]}
+                    onChange={(event) => typeMaterial(line, event.target.value)}
+                    list="invoice-materials"
+                    autoComplete="off"
+                  />
+                  <TextField label="Ед." value={line.unit} error={fieldErrors[`${line.key}:unit`]} onChange={(event) => patchLine(line.key, { unit: event.target.value })} list="invoice-units" autoComplete="off" />
+                  <NumberField label="Кол-во" value={line.quantity} error={fieldErrors[`${line.key}:quantity`]} onChange={(event) => patchLine(line.key, { quantity: event.target.value })} autoComplete="off" />
+                  <NumberField className="col-span-2" label="Цена за единицу, в валюте накладной" value={line.price} error={fieldErrors[`${line.key}:price`]} onChange={(event) => patchLine(line.key, { price: event.target.value })} autoComplete="off" />
                 </div>
-                <TextField className="col-span-2" label="Материал" value={line.material} onChange={(event) => patchLine(line.key, { material: event.target.value })} autoComplete="off" />
-                <TextField label="Ед." value={line.unit} onChange={(event) => patchLine(line.key, { unit: event.target.value })} list="invoice-units" autoComplete="off" />
-                <NumberField label="Кол-во" value={line.quantity} onChange={(event) => patchLine(line.key, { quantity: event.target.value })} autoComplete="off" />
-                <NumberField className="col-span-2" label="Цена за единицу, в валюте накладной" value={line.price} onChange={(event) => patchLine(line.key, { price: event.target.value })} autoComplete="off" />
-              </div>
-            ))}
-            <div>
+              );
+            })}
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <Button onClick={addLine}>Добавить строку</Button>
+              <span className="text-[13px] text-secondary">
+                Итого <span className="num ml-1 font-medium text-ink">{formatMoney(draftTotal, draft.currency)}</span>
+              </span>
             </div>
           </div>
+          <datalist id="invoice-materials">
+            {materialOptions.map((name) => (
+              <option key={name} value={name} />
+            ))}
+          </datalist>
           <datalist id="invoice-units">
             <option value="т" />
             <option value="м³" />
@@ -508,7 +604,11 @@ export default function InvoicesPage() {
             <option value="м" />
           </datalist>
           <TextArea className="col-span-2" label="Примечание" rows={2} value={draft.note} onChange={(event) => patchDraft({ note: event.target.value })} />
-          {formError ? <p className="col-span-2 text-[12px] text-bad-ink" role="alert">{formError}</p> : null}
+          {formError ? (
+            <Alert className="col-span-2">
+              {formError}
+            </Alert>
+          ) : null}
         </form>
       </Modal>
       <Modal

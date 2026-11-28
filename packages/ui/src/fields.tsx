@@ -89,11 +89,12 @@ export function TextArea({
 
 export function SelectField({
   label,
+  hint,
   error,
   children,
   className,
   ...props
-}: SelectProps & { label?: string; error?: string }) {
+}: SelectProps & { label?: string; hint?: string; error?: string }) {
   const errorId = useId();
   return (
     <label className={cn(fieldLabel, className)}>
@@ -101,7 +102,7 @@ export function SelectField({
       <Select {...props} aria-invalid={error ? true : props["aria-invalid"]} aria-describedby={error ? errorId : props["aria-describedby"]}>
         {children}
       </Select>
-      {error ? <FieldError id={errorId}>{error}</FieldError> : null}
+      {error ? <FieldError id={errorId}>{error}</FieldError> : hint ? <span className="text-muted">{hint}</span> : null}
     </label>
   );
 }

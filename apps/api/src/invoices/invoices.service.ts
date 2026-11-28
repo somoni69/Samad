@@ -1,10 +1,11 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from "@nestjs/common";
 import { prisma, type Prisma } from "@wedom/db";
-import { add2, equivalents, formatMoney, mul2, round2, round3, round4, type Currency } from "@wedom/shared";
+import { add2, equivalents, findStockRow, formatMoney, formatQty, materialKey, mul2, quantityByMaterial, round2, round3, round4, sameUnit, unitMismatch, type Currency } from "@wedom/shared";
 import { isFutureDate } from "../common/clock";
 import { newId, newSeqId, nextDocNumber } from "../common/ids";
 import { alreadyLiquidated, lockNumberSeries, nextCashNumber, rateOnDate, reverseCashOrder, writeAudit, writeNotification } from "../common/ledger";
 import { toPlain } from "../common/plain";
+import { findStock, lockStock } from "../common/stock";
 import { ownedCounterparty, ownedProject, type Db } from "../common/tenant-scope";
 import type { CreateInvoiceDto, InvoiceLineDto } from "./create-invoice.dto";
 import type { UpdateInvoiceDto } from "./update-invoice.dto";
@@ -35,12 +36,15 @@ async function purchaseCategoryId(tx: Db, tenantId: string): Promise<string | nu
 @Injectable()
 export class InvoicesService {
   /** demoStore.postInvoice: the arrival price is dated with the rate of that day and moves the weighted average. */
-  async create(tenantId: string, body: CreateInvoiceDto): Promise<unknown> {
-    const lines = sourceLines(body);
+  async create(tenantId: string, body: CreateInvoiceDto, actor: string): Promise<unknown> {
+    const source = sourceLines(body);
     if (isFutureDate(body.date)) throw new BadRequestException("Дата накладной не может быть в будущем");
     return prisma.$transaction(async (tx) => {
       await ownedProject(tx, tenantId, body.projectId);
       await ownedCounterparty(tx, tenantId, body.counterpartyId);
+      // Every position this invoice fills waits for the documents already changing it.
+      await lockStock(tx, tenantId, source.map((line) => ({ projectId: body.projectId, material: line.material })));
+      const lines = await placeLines(tx, tenantId, body.projectId, source);
       const rate = await rateOnDate(tx, tenantId, body.date);
       const currency = body.currency;
       const amount = lines.reduce((sum, line) => add2(sum, mul2(line.quantity, line.price)), 0);
@@ -72,8 +76,8 @@ export class InvoicesService {
           status: "posted",
           lines: {
             create: lines.map((line) => ({
-              material: line.material.trim(),
-              unit: line.unit.trim(),
+              material: line.material,
+              unit: line.unit,
               quantity: line.quantity,
               price: line.price,
               currency,
@@ -122,6 +126,7 @@ export class InvoicesService {
         });
       }
 
+      await writeAudit(tx, tenantId, actor, "post_invoice", "invoice", invoice.id, `${invoice.number} · ${invoice.supplierDoc} · ${formatMoney(amount, currency)}`);
       return toPlain(invoice);
     });
   }
@@ -163,14 +168,23 @@ export class InvoicesService {
       });
       if (claimed.count === 0) alreadyLiquidated("Накладная");
 
-      // Nothing is rolled back until every line of the invoice is still on the shelf.
-      for (const line of invoice.lines) {
-        const stock = await tx.warehouseStock.findFirst({
-          where: { tenantId, projectId: invoice.projectId, material: line.material },
-          select: { quantity: true },
-        });
-        if (stock && Number(stock.quantity) < Number(line.quantity) - 0.0005) {
-          throw new ConflictException(`Материал «${line.material}» уже списан со склада: нельзя ликвидировать приход`);
+      // Nothing is rolled back until everything this invoice brought is still on the shelf, counted per material:
+      // the same material on two lines used to pass the check line by line and then drive the stock below zero.
+      await lockStock(tx, tenantId, invoice.lines.map((line) => ({ projectId: invoice.projectId, material: line.material })));
+      const brought = quantityByMaterial(invoice.lines.map((line) => ({ material: line.material, quantity: Number(line.quantity) })));
+      for (const need of brought.values()) {
+        const stock = await findStock(tx, tenantId, invoice.projectId, need.material);
+        if (!stock) {
+          throw new ConflictException(`«${need.material}» больше нет на складе этого ЖК (позицию удалили или переименовали): ликвидировать приход нельзя`);
+        }
+        const line = invoice.lines.find((row) => materialKey(row.material) === materialKey(need.material));
+        if (line && !sameUnit(stock.unit, line.unit)) {
+          throw new ConflictException(`«${stock.material}» на складе теперь в «${stock.unit}», а пришёл в «${line.unit}»: ликвидировать приход нельзя`);
+        }
+        if (Number(stock.quantity) < need.quantity - 0.0005) {
+          throw new ConflictException(
+            `Материал «${need.material}» уже списан со склада: осталось ${formatQty(Number(stock.quantity))} ${stock.unit}, а пришло ${formatQty(need.quantity)} ${stock.unit}. Ликвидировать приход нельзя`,
+          );
         }
       }
 
@@ -179,9 +193,7 @@ export class InvoicesService {
 
       for (const line of invoice.lines) {
         // Re-read per line: one invoice may contain the same material twice.
-        const stock = await tx.warehouseStock.findFirst({
-          where: { tenantId, projectId: invoice.projectId, material: line.material },
-        });
+        const stock = await findStock(tx, tenantId, invoice.projectId, line.material);
         if (!stock) continue;
         const priceUsd = invoice.currency === "USD" ? Number(line.price) : round2(Number(line.price) / Number(invoice.exchangeRate));
         const priceTjs = invoice.currency === "TJS" ? Number(line.price) : mul2(Number(line.price), Number(invoice.exchangeRate));
@@ -227,6 +239,28 @@ function sourceLines(body: CreateInvoiceDto): InvoiceLineDto[] {
   return lines;
 }
 
+/**
+ * The invoice lines spelled as the warehouse spells them, so «цемент м400» lands in the existing «Цемент М400» row
+ * instead of opening a second one. A unit that disagrees with the one the material is kept in is refused: 5 т added
+ * to a stock counted in bags made the balance and the average price meaningless.
+ */
+async function placeLines(tx: Db, tenantId: string, projectId: string, lines: InvoiceLineDto[]): Promise<InvoiceLineDto[]> {
+  const rows = await tx.warehouseStock.findMany({ where: { tenantId, projectId }, select: { projectId: true, material: true, unit: true } });
+  const seen = new Map<string, { material: string; unit: string }>();
+  return lines.map((line) => {
+    const material = line.material.trim();
+    const unit = line.unit.trim();
+    const kept = findStockRow(rows, projectId, material) ?? seen.get(materialKey(material)) ?? null;
+    if (!kept) {
+      seen.set(materialKey(material), { material, unit });
+      return { ...line, material, unit };
+    }
+    const mismatch = unitMismatch(kept.material, kept.unit, unit);
+    if (mismatch) throw new BadRequestException(mismatch);
+    return { ...line, material: kept.material, unit: kept.unit };
+  });
+}
+
 async function applyStock(
   tx: Prisma.TransactionClient,
   tenantId: string,
@@ -238,9 +272,7 @@ async function applyStock(
   const material = line.material.trim();
   const priceUsd = currency === "USD" ? line.price : round2(line.price / rate);
   const priceTjs = currency === "TJS" ? line.price : mul2(line.price, rate);
-  const stock = await tx.warehouseStock.findFirst({
-    where: { tenantId, projectId, material },
-  });
+  const stock = await findStock(tx, tenantId, projectId, material);
   if (!stock) {
     await tx.warehouseStock.create({
       data: {

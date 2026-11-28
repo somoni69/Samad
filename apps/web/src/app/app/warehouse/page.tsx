@@ -2,12 +2,20 @@
 
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { formatMoney, formatQty, mul2, projectById, stockValue, toCsv, type DemoState } from "@wedom/shared";
-import { Alert, Button, DataTable, Modal, NumberField, PageHeader, SelectField, TextField, type DataColumn } from "@wedom/ui";
+import { Alert, Button, DataTable, Modal, NumberField, PageHeader, SelectField, TextField, focusFirstInvalid, type DataColumn } from "@wedom/ui";
 import { useCan } from "@/lib/permissions";
 import { useFindTerm } from "@/lib/find-param";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
 
 type Stock = DemoState["stocks"][number];
+type StockField = "projectId" | "material" | "unit" | "quantity" | "priceUsd" | "priceTjs";
+
+function parseAmount(value: string) {
+  const text = value.trim().replace(/\s/g, "").replace(",", ".");
+  if (!text) return Number.NaN;
+  const parsed = Number(text);
+  return Number.isFinite(parsed) ? parsed : Number.NaN;
+}
 
 interface StockRow {
   id: string;
@@ -201,20 +209,32 @@ function StockModal({ open, stock, onClose }: { open: boolean; stock: Stock | nu
   const [deleting, setDeleting] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [error, setError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<Partial<Record<StockField, string>>>({});
+  const clearField = (key: StockField) => setFieldErrors((prev) => (prev[key] ? { ...prev, [key]: undefined } : prev));
 
   function close() {
     setError("");
+    setFieldErrors({});
     onClose();
   }
 
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (saving || deleting) return;
-    const qty = Number(quantity.trim().replace(/\s/g, "").replace(",", "."));
-    const usd = Number(priceUsd.trim().replace(/\s/g, "").replace(",", "."));
-    const tjs = Number(priceTjs.trim().replace(/\s/g, "").replace(",", "."));
-    if (!projectId || !material.trim() || !unit.trim() || !Number.isFinite(qty) || qty < 0 || !Number.isFinite(usd) || usd < 0 || !Number.isFinite(tjs) || tjs < 0) {
-      setError("Заполните ЖК, материал, единицу и неотрицательные количество и цены");
+    const qty = parseAmount(quantity);
+    const usd = parseAmount(priceUsd);
+    const tjs = parseAmount(priceTjs);
+    const found: Partial<Record<StockField, string>> = {};
+    if (!projectId) found.projectId = "Выберите ЖК";
+    if (!material.trim()) found.material = "Укажите материал";
+    if (!unit.trim()) found.unit = "Укажите единицу";
+    if (!(qty >= 0)) found.quantity = quantity.trim() ? "Неотрицательное число" : "Укажите количество";
+    if (!(usd >= 0)) found.priceUsd = priceUsd.trim() ? "Неотрицательное число" : "Укажите цену";
+    if (!(tjs >= 0)) found.priceTjs = priceTjs.trim() ? "Неотрицательное число" : "Укажите цену";
+    setFieldErrors(found);
+    if (Object.keys(found).length > 0) {
+      setError("");
+      focusFirstInvalid();
       return;
     }
     setSaving(true);
@@ -276,18 +296,25 @@ function StockModal({ open, stock, onClose }: { open: boolean; stock: Stock | nu
       }
     >
       <form id="stock-form" className="grid grid-cols-2 gap-3" onSubmit={submit}>
-        <SelectField className="col-span-2" label="ЖК" value={projectId} disabled={Boolean(stock)} onChange={(event) => setProjectId(event.target.value)}>
+        <SelectField className="col-span-2" label="ЖК" value={projectId} disabled={Boolean(stock)} error={fieldErrors.projectId} onChange={(event) => { setProjectId(event.target.value); clearField("projectId"); }}>
           {state.projects.map((project) => (
             <option key={project.id} value={project.id}>
               {project.name}
             </option>
           ))}
         </SelectField>
-        <TextField className="col-span-2" label="Материал" value={material} onChange={(event) => setMaterial(event.target.value)} autoComplete="off" />
-        <TextField label="Ед." value={unit} onChange={(event) => setUnit(event.target.value)} placeholder="шт" list="stock-units" autoComplete="off" />
-        <NumberField label="Количество" value={quantity} onChange={(event) => setQuantity(event.target.value)} autoComplete="off" />
-        <NumberField label="Средняя цена USD" value={priceUsd} onChange={(event) => setPriceUsd(event.target.value)} autoComplete="off" />
-        <NumberField label="Средняя цена TJS" value={priceTjs} onChange={(event) => setPriceTjs(event.target.value)} autoComplete="off" />
+        <TextField className="col-span-2" label="Материал" value={material} error={fieldErrors.material} onChange={(event) => { setMaterial(event.target.value); clearField("material"); }} autoComplete="off" />
+        <TextField label="Ед." value={unit} error={fieldErrors.unit} onChange={(event) => { setUnit(event.target.value); clearField("unit"); }} placeholder="шт" list="stock-units" autoComplete="off" />
+        <NumberField
+          label="Количество"
+          value={quantity}
+          error={fieldErrors.quantity}
+          hint={stock && parseAmount(quantity) !== stock.quantity && parseAmount(quantity) >= 0 ? `Было ${formatQty(stock.quantity)} ${stock.unit}` : undefined}
+          onChange={(event) => { setQuantity(event.target.value); clearField("quantity"); }}
+          autoComplete="off"
+        />
+        <NumberField label="Средняя цена USD" value={priceUsd} error={fieldErrors.priceUsd} onChange={(event) => { setPriceUsd(event.target.value); clearField("priceUsd"); }} autoComplete="off" />
+        <NumberField label="Средняя цена TJS" value={priceTjs} error={fieldErrors.priceTjs} onChange={(event) => { setPriceTjs(event.target.value); clearField("priceTjs"); }} autoComplete="off" />
         <datalist id="stock-units">
           <option value="т" />
           <option value="м³" />
@@ -296,7 +323,7 @@ function StockModal({ open, stock, onClose }: { open: boolean; stock: Stock | nu
           <option value="м" />
         </datalist>
         <p className="col-span-2 text-[12px] leading-5 text-secondary">
-          Остаток можно поправить вручную или приходовать накладной. Удаление запрещено, пока на материал есть открытая заявка.
+          Приход — накладной, расход — заявкой. Ручная правка остатка попадает в журнал действий: было и стало. Удаление запрещено, пока на материал есть открытая заявка.
         </p>
         {error ? (
           <Alert className="col-span-2">

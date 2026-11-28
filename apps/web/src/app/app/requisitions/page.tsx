@@ -1,16 +1,18 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useMemo, useState, type FormEvent } from "react";
 import {
+  findStockRow,
   formatDate,
   formatMoney,
   formatQty,
   projectById,
+  transferDestination,
   type DemoState,
   type RequisitionStatus,
   type RequisitionType,
 } from "@wedom/shared";
-import { Alert, ActionMenu, Badge, Button, DataTable, Modal, NumberField, PageHeader, Panel, SelectField, Tabs, TextField, type BadgeTone, type DataColumn, type MenuItem } from "@wedom/ui";
+import { Alert, ActionMenu, Badge, Button, DataTable, Modal, NumberField, PageHeader, Panel, SelectField, Tabs, TextField, focusFirstInvalid, type BadgeTone, type DataColumn, type MenuItem } from "@wedom/ui";
 import { escapeHtml, openPrint } from "@/features/print/open-print";
 import { run } from "@/lib/action-feedback";
 import { useCan } from "@/lib/permissions";
@@ -42,6 +44,7 @@ function parseDecimal(value: string) {
 }
 
 type Requisition = DemoState["requisitions"][number];
+type FieldKey = "from" | "to" | "material" | "unit" | "quantity";
 
 export default function RequisitionsPage() {
   const state = useDemo();
@@ -58,14 +61,35 @@ export default function RequisitionsPage() {
   const [panelError, setPanelError] = useState("");
   const [error, setError] = useState("");
   const [type, setType] = useState<RequisitionType>("writeoff");
-  const [fromProjectId, setFromProjectId] = useState(state.projects[0]?.id ?? "");
+  // Списание — самый частый тип, поэтому по умолчанию «Откуда» — первый ЖК, на складе которого что-то есть.
+  const stockedProjectId = () => state.projects.find((project) => state.stocks.some((row) => row.projectId === project.id))?.id ?? state.projects[0]?.id ?? "";
+  const [fromProjectId, setFromProjectId] = useState(stockedProjectId);
   const [toLabel, setToLabel] = useState("");
   const [material, setMaterial] = useState("");
   const [unit, setUnit] = useState("");
   const [quantity, setQuantity] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<Partial<Record<FieldKey, string>>>({});
+  const clearField = (key: FieldKey) => setFieldErrors((prev) => (prev[key] ? { ...prev, [key]: undefined } : prev));
+
+  // Списание и перемещение берут материал со склада ЖК «Откуда»: он выбирается из остатков, единица — та, в которой
+  // склад его ведёт. Закупка — новый материал: название и единица вводятся, подсказки — материалы компании.
+  const takesStock = type !== "purchase";
+  const fromStock = useMemo(
+    () => state.stocks.filter((row) => row.projectId === fromProjectId).sort((a, b) => a.material.localeCompare(b.material, "ru")),
+    [state.stocks, fromProjectId],
+  );
+  const picked = takesStock ? findStockRow(fromStock, fromProjectId, material) : null;
+  const destinations = state.projects.filter((row) => row.id !== fromProjectId);
+  const destinationName = transferDestination(destinations, toLabel)?.name ?? "";
+  const knownMaterials = useMemo(() => [...new Set(state.stocks.map((row) => row.material))].sort((a, b) => a.localeCompare(b, "ru")), [state.stocks]);
+  const qtyValue = parseDecimal(quantity);
+  const quantityHint = picked
+    ? qtyValue > picked.quantity + 0.0005
+      ? `Больше остатка (${formatQty(picked.quantity)} ${picked.unit}): отпустить можно после прихода`
+      : `На складе ${formatQty(picked.quantity)} ${picked.unit}`
+    : undefined;
 
   const selected = state.requisitions.find((row) => row.id === selectedId) ?? state.requisitions[0] ?? null;
-
 
   function printRequisition(row: (typeof state.requisitions)[number]) {
     const fromName = projectById(state, row.fromProjectId)?.name ?? "—";
@@ -190,15 +214,53 @@ export default function RequisitionsPage() {
     },
   ];
 
+  function changeType(next: RequisitionType) {
+    // «Куда» у перемещения — другой ЖК, у списания и закупки — участок: прежний текст в другом виде ничего не значит.
+    if ((next === "transfer") !== (type === "transfer")) setToLabel("");
+    setType(next);
+    setFieldErrors({});
+  }
+
+  function changeFrom(next: string) {
+    setFromProjectId(next);
+    if (takesStock && !findStockRow(state.stocks, next, material)) {
+      setMaterial("");
+      setUnit("");
+    }
+    if (type === "transfer" && transferDestination(state.projects, toLabel)?.id === next) setToLabel("");
+    setFieldErrors({});
+  }
+
+  function pickMaterial(value: string) {
+    const row = findStockRow(fromStock, fromProjectId, value);
+    setMaterial(row?.material ?? value);
+    setUnit(row?.unit ?? "");
+    clearField("material");
+    clearField("unit");
+  }
+
+  /** Закупка известного материала подставляет его единицу, если своя ещё не набрана. */
+  function typeMaterial(value: string) {
+    setMaterial(value);
+    clearField("material");
+    if (unit.trim()) return;
+    const row = state.stocks.find((item) => item.material === value.trim());
+    if (row) {
+      setUnit(row.unit);
+      clearField("unit");
+    }
+  }
+
   function openCreate() {
     setEditing(null);
     setType("writeoff");
-    setFromProjectId(state.projects[0]?.id ?? "");
+    setFromProjectId(stockedProjectId());
     setToLabel("");
     setMaterial("");
     setUnit("");
     setQuantity("");
     setError("");
+    setFieldErrors({});
     setOpen(true);
   }
 
@@ -212,6 +274,7 @@ export default function RequisitionsPage() {
     setUnit(line?.unit ?? "");
     setQuantity(line ? String(line.quantity) : "");
     setError("");
+    setFieldErrors({});
     setOpen(true);
   }
 
@@ -219,6 +282,7 @@ export default function RequisitionsPage() {
     setOpen(false);
     setEditing(null);
     setError("");
+    setFieldErrors({});
   }
 
   async function removeSelected() {
@@ -237,17 +301,30 @@ export default function RequisitionsPage() {
     event.preventDefault();
     if (saving) return;
     const qty = parseDecimal(quantity);
-    if (!fromProjectId || !toLabel.trim() || !material.trim() || !unit.trim() || !(qty > 0)) {
-      setError("Укажите объект, куда, материал, единицу и количество больше нуля.");
+    const found: Partial<Record<FieldKey, string>> = {};
+    if (!fromProjectId) found.from = "Выберите ЖК";
+    if (type === "transfer") {
+      if (!destinationName) found.to = "Выберите ЖК, куда везти";
+    } else if (!toLabel.trim()) {
+      found.to = type === "purchase" ? "Укажите, для чего закупка" : "Укажите, куда идёт материал";
+    }
+    if (takesStock && !picked) found.material = fromStock.length ? "Выберите материал со склада" : "На складе этого ЖК пусто: выберите другой ЖК или тип «Закупка»";
+    if (!takesStock && !material.trim()) found.material = "Укажите материал";
+    if (!takesStock && !unit.trim()) found.unit = "Укажите единицу";
+    if (!(qty > 0)) found.quantity = quantity.trim() === "" ? "Укажите количество" : "Количество — число больше нуля";
+    setFieldErrors(found);
+    if (Object.keys(found).length > 0) {
+      setError("");
+      focusFirstInvalid();
       return;
     }
     setSaving(true);
     const input = {
       type,
       fromProjectId,
-      toLabel: toLabel.trim(),
-      material: material.trim(),
-      unit: unit.trim(),
+      toLabel: type === "transfer" ? destinationName : toLabel.trim(),
+      material: picked ? picked.material : material.trim(),
+      unit: picked ? picked.unit : unit.trim(),
       quantity: qty,
     };
     const result = editing ? await actions.updateRequisition(editing.id, input) : await actions.addRequisition(input);
@@ -262,6 +339,7 @@ export default function RequisitionsPage() {
     setUnit("");
     setQuantity("");
     setError("");
+    setFieldErrors({});
     setEditing(null);
     setOpen(false);
   }
@@ -361,23 +439,106 @@ export default function RequisitionsPage() {
           </>
         }
       >
-        <form id="new-requisition" className="grid grid-cols-2 gap-3" onSubmit={submit}>
-          <SelectField label="Тип" value={type} onChange={(event) => setType(event.target.value as RequisitionType)}>
+        <form id="new-requisition" className="grid grid-cols-2 gap-3" onSubmit={submit} noValidate>
+          <SelectField label="Тип" value={type} onChange={(event) => changeType(event.target.value as RequisitionType)}>
             <option value="writeoff">Списание</option>
             <option value="transfer">Перемещение</option>
             <option value="purchase">Закупка</option>
           </SelectField>
-          <SelectField label="Откуда" value={fromProjectId} onChange={(event) => setFromProjectId(event.target.value)}>
+          <SelectField label={type === "purchase" ? "Для ЖК" : "Откуда"} value={fromProjectId} error={fieldErrors.from} onChange={(event) => changeFrom(event.target.value)}>
             {state.projects.map((project) => (
               <option key={project.id} value={project.id}>
                 {project.name}
               </option>
             ))}
           </SelectField>
-          <TextField className="col-span-2" label="Куда" value={toLabel} onChange={(event) => setToLabel(event.target.value)} placeholder="Блок А, кладка 5 этаж" autoComplete="off" />
-          <TextField className="col-span-2" label="Материал" value={material} onChange={(event) => setMaterial(event.target.value)} placeholder="Цемент М400" autoComplete="off" />
-          <TextField label="Ед." value={unit} onChange={(event) => setUnit(event.target.value)} placeholder="мешок" list="requisition-units" autoComplete="off" />
-          <NumberField label="Кол-во" value={quantity} onChange={(event) => setQuantity(event.target.value)} autoComplete="off" />
+          {type === "transfer" ? (
+            <SelectField
+              className="col-span-2"
+              label="Куда"
+              value={destinationName}
+              placeholder={destinations.length ? "Выберите ЖК" : "Другого ЖК нет"}
+              disabled={destinations.length === 0}
+              error={fieldErrors.to}
+              hint="Материал придёт на склад этого ЖК по той же средней цене"
+              onChange={(event) => {
+                setToLabel(event.target.value);
+                clearField("to");
+              }}
+            >
+              {destinations.map((project) => (
+                <option key={project.id} value={project.name}>
+                  {project.name}
+                </option>
+              ))}
+            </SelectField>
+          ) : (
+            <TextField
+              className="col-span-2"
+              label={type === "purchase" ? "Для чего" : "Куда"}
+              value={toLabel}
+              error={fieldErrors.to}
+              onChange={(event) => {
+                setToLabel(event.target.value);
+                clearField("to");
+              }}
+              placeholder={type === "purchase" ? "Котлован, блок А" : "Блок А, кладка 5 этаж"}
+              autoComplete="off"
+            />
+          )}
+          {takesStock ? (
+            <SelectField
+              className="col-span-2"
+              label="Материал"
+              value={picked?.material ?? ""}
+              placeholder={fromStock.length ? "Выберите материал" : "На складе этого ЖК пусто"}
+              disabled={fromStock.length === 0}
+              error={fieldErrors.material}
+              onChange={(event) => pickMaterial(event.target.value)}
+            >
+              {fromStock.map((row) => (
+                <option key={row.id} value={row.material}>
+                  {row.material} · {formatQty(row.quantity)} {row.unit}
+                </option>
+              ))}
+            </SelectField>
+          ) : (
+            <TextField
+              className="col-span-2"
+              label="Материал"
+              value={material}
+              error={fieldErrors.material}
+              onChange={(event) => typeMaterial(event.target.value)}
+              placeholder="Цемент М400"
+              list="requisition-materials"
+              autoComplete="off"
+            />
+          )}
+          <TextField
+            label="Ед."
+            value={takesStock ? picked?.unit ?? "" : unit}
+            readOnly={takesStock}
+            tabIndex={takesStock ? -1 : undefined}
+            error={fieldErrors.unit}
+            onChange={(event) => {
+              setUnit(event.target.value);
+              clearField("unit");
+            }}
+            placeholder={takesStock ? "" : "мешок"}
+            list={takesStock ? undefined : "requisition-units"}
+            autoComplete="off"
+          />
+          <NumberField
+            label="Кол-во"
+            value={quantity}
+            error={fieldErrors.quantity}
+            hint={quantityHint}
+            onChange={(event) => {
+              setQuantity(event.target.value);
+              clearField("quantity");
+            }}
+            autoComplete="off"
+          />
           <datalist id="requisition-units">
             <option value="т" />
             <option value="м³" />
@@ -385,7 +546,16 @@ export default function RequisitionsPage() {
             <option value="мешок" />
             <option value="м" />
           </datalist>
-          {error ? <p className="col-span-2 text-[12px] text-bad-ink" role="alert">{error}</p> : null}
+          <datalist id="requisition-materials">
+            {knownMaterials.map((name) => (
+              <option key={name} value={name} />
+            ))}
+          </datalist>
+          {error ? (
+            <Alert className="col-span-2">
+              {error}
+            </Alert>
+          ) : null}
         </form>
       </Modal>
     </>

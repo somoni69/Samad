@@ -1,7 +1,8 @@
 import { bucketDueDate, daysBetween, monthKey, shiftDays } from "../dates";
-import { add2, equivalents, mul2, phoneDigits, round2, round3, round4, sellOf, sub2 } from "../money";
+import { add2, equivalents, formatQty, mul2, phoneDigits, round2, round3, round4, sellOf, sub2 } from "../money";
 import { buildEqualSchedule } from "../schedule";
 import type { ConstructionTask, Currency, DemoState, LeadStage, PaymentType, Role, RuleEvent } from "../types";
+import { findStockRow, materialKey, quantityByMaterial, sameUnit, stockChangeNote, transferDestination, transferProblem, unitMismatch } from "../warehouse";
 import { createInitialState, quotesOnAt, rateOn, rateOnAt, reallocate } from "./generate";
 
 /** Password every seeded demo user signs in with; a real deployment replaces it per user. */
@@ -20,6 +21,34 @@ export type ImportResult = { ok: true; added: number; skipped: number } | { ok: 
 
 const ok: ActionResult = { ok: true };
 const fail = (reason: string): ActionResult => ({ ok: false, reason });
+
+type RequestInput = { type: DemoState["requisitions"][number]["type"]; fromProjectId: string; toLabel: string; material: string; unit: string; quantity: number };
+
+/**
+ * The checks of the API's checkRequest (apps/api/src/warehouse/warehouse.service.ts): a write-off or a move names a
+ * material on that ЖК's warehouse in its unit, a move goes to another ЖК. Spellings come back as the warehouse has them.
+ */
+function checkRequest(state: DemoState, input: RequestInput): { material: string; unit: string; toLabel: string } | { reason: string } {
+  if (!(input.quantity > 0)) return { reason: "Количество должно быть больше нуля" };
+  const material = input.material.trim();
+  const unit = input.unit.trim();
+  let toLabel = input.toLabel.trim();
+  if (!material || !unit) return { reason: "Укажите материал и единицу измерения" };
+  if (!state.projects.some((row) => row.id === input.fromProjectId)) return { reason: "Объект не найден" };
+  if (input.type === "transfer") {
+    const problem = transferProblem(state.projects, input.fromProjectId, toLabel);
+    if (problem) return { reason: problem };
+    toLabel = transferDestination(state.projects, toLabel)?.name ?? toLabel;
+  } else if (!toLabel) {
+    return { reason: "Укажите, куда идёт материал" };
+  }
+  const stock = findStockRow(state.stocks, input.fromProjectId, material);
+  if (input.type === "purchase") return { material: stock?.material ?? material, unit, toLabel };
+  if (!stock) return { reason: "Такого материала нет на складе объекта" };
+  const mismatch = unitMismatch(stock.material, stock.unit, unit);
+  if (mismatch) return { reason: mismatch };
+  return { material: stock.material, unit: stock.unit, toLabel };
+}
 
 export interface DemoStore {
   getState: () => DemoState;
@@ -827,27 +856,23 @@ export const demoStore: DemoStore = {
     return ok;
   },
   addRequisition: async (input) => {
-    if (!(input.quantity > 0)) return fail("Количество должно быть больше нуля");
-    if (!input.material.trim() || !input.unit.trim()) return fail("Укажите материал и единицу измерения");
-    if (!state.projects.some((row) => row.id === input.fromProjectId)) return fail("Объект не найден");
-    if (input.type !== "purchase" && !state.stocks.some((row) => row.projectId === input.fromProjectId && row.material === input.material.trim())) {
-      return fail("Такого материала нет на складе объекта");
-    }
+    const checked = checkRequest(state, input);
+    if ("reason" in checked) return fail(checked.reason);
     patch((draft) => {
-      const stock = draft.stocks.find((row) => row.projectId === input.fromProjectId && row.material === input.material);
+      const stock = findStockRow(draft.stocks, input.fromProjectId, checked.material);
       draft.requisitions.unshift({
         id: `req-${draft.requisitions.length + 10}`,
         number: `ЗС-${String(draft.requisitions.length + 20).padStart(3, "0")}`,
         date: draft.today,
         type: input.type,
         fromProjectId: input.fromProjectId,
-        toLabel: input.toLabel,
+        toLabel: checked.toLabel,
         amountUsd: stock ? mul2(input.quantity, stock.avgPriceUsd) : 0,
         amountTjs: stock ? mul2(input.quantity, stock.avgPriceTjs) : 0,
         createdBy: actorName(),
         issuedBy: null,
         status: "open",
-        lines: [{ material: input.material.trim(), unit: input.unit.trim(), quantity: input.quantity }],
+        lines: [{ material: checked.material, unit: checked.unit, quantity: input.quantity }],
       });
     });
     return ok;
@@ -856,25 +881,19 @@ export const demoStore: DemoStore = {
     const req = state.requisitions.find((row) => row.id === id);
     if (!req) return fail("Заявка не найдена");
     if (req.status !== "open") return fail("Заявка уже обработана");
-    if (!(input.quantity > 0)) return fail("Количество должно быть больше нуля");
-    const material = input.material.trim();
-    const unit = input.unit.trim();
-    if (!material || !unit) return fail("Укажите материал и единицу измерения");
-    if (!state.projects.some((row) => row.id === input.fromProjectId)) return fail("Объект не найден");
-    if (input.type !== "purchase" && !state.stocks.some((row) => row.projectId === input.fromProjectId && row.material === material)) {
-      return fail("Такого материала нет на складе объекта");
-    }
+    const checked = checkRequest(state, input);
+    if ("reason" in checked) return fail(checked.reason);
     let changed = false;
     patch((draft) => {
       const current = draft.requisitions.find((row) => row.id === id);
       if (!current || current.status !== "open") return;
-      const stock = draft.stocks.find((row) => row.projectId === input.fromProjectId && row.material === material);
+      const stock = findStockRow(draft.stocks, input.fromProjectId, checked.material);
       current.type = input.type;
       current.fromProjectId = input.fromProjectId;
-      current.toLabel = input.toLabel;
+      current.toLabel = checked.toLabel;
       current.amountUsd = stock ? mul2(input.quantity, stock.avgPriceUsd) : 0;
       current.amountTjs = stock ? mul2(input.quantity, stock.avgPriceTjs) : 0;
-      current.lines = [{ material, unit, quantity: input.quantity }];
+      current.lines = [{ material: checked.material, unit: checked.unit, quantity: input.quantity }];
       changed = true;
     });
     return changed ? ok : fail("Заявка уже обработана");
@@ -893,29 +912,51 @@ export const demoStore: DemoStore = {
     if (!req) return fail("Заявка не найдена");
     if (req.status !== "open") return fail("Заявка уже обработана");
     // A purchase request only goes to the supplier: the material arrives through an invoice, not from stock.
+    let destination: { id: string; name: string } | null = null;
+    if (req.type === "transfer") {
+      const problem = transferProblem(state.projects, req.fromProjectId, req.toLabel);
+      if (problem) return fail(`${problem}: заявку ${req.number} нужно изменить`);
+      destination = transferDestination(state.projects, req.toLabel);
+    }
     if (req.type !== "purchase") {
-      for (const line of req.lines) {
-        const stock = state.stocks.find((row) => row.projectId === req.fromProjectId && row.material === line.material);
+      // Everything is checked before anything moves: a request is issued whole or not at all.
+      for (const need of quantityByMaterial(req.lines).values()) {
+        const stock = findStockRow(state.stocks, req.fromProjectId, need.material);
         const available = stock?.quantity ?? 0;
-        if (available < line.quantity - 0.0005) {
-          return fail(`Недостаточно «${line.material}» на складе: есть ${round3(available)}, нужно ${round3(line.quantity)}`);
+        if (!stock || available < need.quantity - 0.0005) {
+          const unit = stock?.unit ?? req.lines.find((line) => materialKey(line.material) === materialKey(need.material))?.unit ?? "";
+          return fail(`Недостаточно «${need.material}» на складе: есть ${formatQty(available)} ${unit}, нужно ${formatQty(need.quantity)} ${unit}`.replace(/\s+$/, ""));
+        }
+      }
+      for (const line of req.lines) {
+        const stock = findStockRow(state.stocks, req.fromProjectId, line.material);
+        if (!stock) continue;
+        const mismatch = unitMismatch(stock.material, stock.unit, line.unit);
+        if (mismatch) return fail(mismatch);
+        const target = destination ? findStockRow(state.stocks, destination.id, line.material) : null;
+        if (destination && target && !sameUnit(target.unit, stock.unit)) {
+          return fail(`«${target.material}» на складе ${destination.name} в «${target.unit}», а перемещается в «${stock.unit}»: единицы должны совпадать`);
         }
       }
     }
+    const into = destination;
     patch((draft) => {
       const current = draft.requisitions.find((row) => row.id === id);
       if (!current || current.status !== "open") return;
       current.status = "issued";
       current.issuedBy = actorName();
       if (current.type === "purchase") return;
-      // A destination that names another ЖК is a warehouse move; any other label is consumption at the work front.
-      const destination = draft.projects.find((row) => row.name.trim().toLowerCase() === current.toLabel.trim().toLowerCase());
+      // Valued at the average of the moment the material leaves, not of the day the request was written.
+      let amountUsd = 0;
+      let amountTjs = 0;
       for (const line of current.lines) {
-        const stock = draft.stocks.find((row) => row.projectId === current.fromProjectId && row.material === line.material);
+        const stock = findStockRow(draft.stocks, current.fromProjectId, line.material);
         if (!stock) continue;
         stock.quantity = round3(stock.quantity - line.quantity);
-        if (!destination || destination.id === current.fromProjectId) continue;
-        const target = draft.stocks.find((row) => row.projectId === destination.id && row.material === line.material);
+        amountUsd = add2(amountUsd, mul2(line.quantity, stock.avgPriceUsd));
+        amountTjs = add2(amountTjs, mul2(line.quantity, stock.avgPriceTjs));
+        if (!into) continue;
+        const target = findStockRow(draft.stocks, into.id, line.material);
         if (target) {
           const nextQty = round3(target.quantity + line.quantity);
           target.avgPriceUsd = round4((target.quantity * target.avgPriceUsd + line.quantity * stock.avgPriceUsd) / nextQty);
@@ -924,15 +965,17 @@ export const demoStore: DemoStore = {
         } else {
           draft.stocks.push({
             id: `st-${draft.stocks.length + 10}`,
-            projectId: destination.id,
-            material: line.material,
-            unit: line.unit,
+            projectId: into.id,
+            material: stock.material,
+            unit: stock.unit,
             quantity: line.quantity,
             avgPriceUsd: stock.avgPriceUsd,
             avgPriceTjs: stock.avgPriceTjs,
           });
         }
       }
+      current.amountUsd = amountUsd;
+      current.amountTjs = amountTjs;
     });
     return ok;
   },
@@ -948,8 +991,24 @@ export const demoStore: DemoStore = {
     }
     if (!state.projects.some((row) => row.id === input.projectId)) return fail("Объект не найден");
     if (!state.counterparties.some((row) => row.id === input.counterpartyId)) return fail("Контрагент не найден");
+    // Lines spelled as the warehouse spells them; a unit that disagrees with the stock's is refused (API: placeLines).
+    const seen = new Map<string, { material: string; unit: string }>();
+    const placed: typeof sourceLines = [];
+    for (const line of sourceLines) {
+      const material = line.material.trim();
+      const unit = line.unit.trim();
+      const kept = findStockRow(state.stocks, input.projectId, material) ?? seen.get(materialKey(material)) ?? null;
+      if (!kept) {
+        seen.set(materialKey(material), { material, unit });
+        placed.push({ ...line, material, unit });
+        continue;
+      }
+      const mismatch = unitMismatch(kept.material, kept.unit, unit);
+      if (mismatch) return fail(mismatch);
+      placed.push({ ...line, material: kept.material, unit: kept.unit });
+    }
     const rate = rateOnAt(state, input.date);
-    const amount = sourceLines.reduce((sum, line) => add2(sum, mul2(line.quantity, line.price)), 0);
+    const amount = placed.reduce((sum, line) => add2(sum, mul2(line.quantity, line.price)), 0);
     const eq = equivalents(amount, input.currency, rate);
     const account = input.settlement === "paid"
       ? (input.accountId ? state.accounts.find((row) => row.id === input.accountId) : state.accounts.find((row) => row.currency === input.currency && row.type === "cash") ?? state.accounts.find((row) => row.currency === input.currency))
@@ -979,18 +1038,18 @@ export const demoStore: DemoStore = {
         note: input.note?.trim() ?? "",
         status: "posted",
         liquidationReason: null,
-        lines: sourceLines.map((line) => ({ ...line, material: line.material.trim(), unit: line.unit.trim(), currency: input.currency })),
+        lines: placed.map((line) => ({ ...line, currency: input.currency })),
       });
-      for (const line of sourceLines) {
+      for (const line of placed) {
         const priceUsd = input.currency === "USD" ? line.price : round2(line.price / rate);
         const priceTjs = input.currency === "TJS" ? line.price : mul2(line.price, rate);
-        const stock = draft.stocks.find((row) => row.projectId === input.projectId && row.material === line.material.trim());
+        const stock = findStockRow(draft.stocks, input.projectId, line.material);
         if (!stock) {
           draft.stocks.push({
             id: `st-${draft.stocks.length + 10}`,
             projectId: input.projectId,
-            material: line.material.trim(),
-            unit: line.unit.trim(),
+            material: line.material,
+            unit: line.unit,
             quantity: line.quantity,
             avgPriceUsd: priceUsd,
             avgPriceTjs: priceTjs,
@@ -1052,10 +1111,14 @@ export const demoStore: DemoStore = {
     const invoice = state.invoices.find((row) => row.id === id);
     if (!invoice) return fail("Накладная не найдена");
     if (invoice.status === "liquidated") return fail("Накладная уже ликвидирована");
-    for (const line of invoice.lines) {
-      const stock = state.stocks.find((row) => row.projectId === invoice.projectId && row.material === line.material);
-      if ((stock?.quantity ?? 0) < line.quantity - 0.0005) {
-        return fail(`Материал «${line.material}» уже списан со склада: нельзя ликвидировать приход`);
+    // Counted per material: the same material on two lines must be on the shelf twice over.
+    for (const need of quantityByMaterial(invoice.lines).values()) {
+      const stock = findStockRow(state.stocks, invoice.projectId, need.material);
+      if (!stock) return fail(`«${need.material}» больше нет на складе этого ЖК (позицию удалили или переименовали): ликвидировать приход нельзя`);
+      const line = invoice.lines.find((row) => materialKey(row.material) === materialKey(need.material));
+      if (line && !sameUnit(stock.unit, line.unit)) return fail(`«${stock.material}» на складе теперь в «${stock.unit}», а пришёл в «${line.unit}»: ликвидировать приход нельзя`);
+      if (stock.quantity < need.quantity - 0.0005) {
+        return fail(`Материал «${need.material}» уже списан со склада: осталось ${formatQty(stock.quantity)} ${stock.unit}, а пришло ${formatQty(need.quantity)} ${stock.unit}. Ликвидировать приход нельзя`);
       }
     }
     patch((draft) => {
@@ -1064,7 +1127,7 @@ export const demoStore: DemoStore = {
       current.status = "liquidated";
       current.liquidationReason = text;
       for (const line of current.lines) {
-        const stock = draft.stocks.find((row) => row.projectId === current.projectId && row.material === line.material);
+        const stock = findStockRow(draft.stocks, current.projectId, line.material);
         if (!stock) continue;
         const priceUsd = current.currency === "USD" ? line.price : round2(line.price / current.exchangeRate);
         const priceTjs = current.currency === "TJS" ? line.price : mul2(line.price, current.exchangeRate);
@@ -1112,9 +1175,8 @@ export const demoStore: DemoStore = {
     if (!material || !unit) return fail("Укажите материал и единицу измерения");
     if (input.quantity < 0 || input.avgPriceUsd < 0 || input.avgPriceTjs < 0) return fail("Количество и цены не могут быть отрицательными");
     if (!state.projects.some((row) => row.id === input.projectId)) return fail("Объект не найден");
-    if (state.stocks.some((row) => row.projectId === input.projectId && row.material === material)) {
-      return fail("Такой материал уже есть на складе объекта");
-    }
+    const clash = findStockRow(state.stocks, input.projectId, material);
+    if (clash) return fail(`«${clash.material}» уже есть на складе объекта`);
     patch((draft) => {
       draft.stocks.push({
         id: `st-${draft.stocks.length + 10}`,
@@ -1135,26 +1197,37 @@ export const demoStore: DemoStore = {
     const unit = input.unit.trim();
     if (!material || !unit) return fail("Укажите материал и единицу измерения");
     if (input.quantity < 0 || input.avgPriceUsd < 0 || input.avgPriceTjs < 0) return fail("Количество и цены не могут быть отрицательными");
-    if (state.stocks.some((row) => row.id !== id && row.projectId === stock.projectId && row.material === material)) {
+    if (material !== stock.material && state.stocks.some((row) => row.id !== id && row.projectId === stock.projectId && materialKey(row.material) === materialKey(material))) {
       return fail("Такой материал уже есть на складе объекта");
+    }
+    // A new name would cut the link to the documents that still name the old one (API: updateStock).
+    if (materialKey(material) !== materialKey(stock.material)) {
+      const key = materialKey(stock.material);
+      const request = state.requisitions.find((row) => row.status === "open" && row.fromProjectId === stock.projectId && row.lines.some((line) => materialKey(line.material) === key));
+      if (request) return fail(`Название не изменить: на «${stock.material}» открыта заявка ${request.number}`);
+      const invoice = state.invoices.find((row) => row.status === "posted" && row.projectId === stock.projectId && row.lines.some((line) => materialKey(line.material) === key));
+      if (invoice) return fail(`Название не изменить: «${stock.material}» пришёл накладной ${invoice.number}, и связь с ней потеряется`);
     }
     patch((draft) => {
       const current = draft.stocks.find((row) => row.id === id);
       if (!current) return;
+      const note = stockChangeNote(current, { material, unit, quantity: input.quantity, avgPriceUsd: input.avgPriceUsd, avgPriceTjs: input.avgPriceTjs });
       current.material = material;
       current.unit = unit;
       current.quantity = input.quantity;
       current.avgPriceUsd = input.avgPriceUsd;
       current.avgPriceTjs = input.avgPriceTjs;
+      // The journal shows a corrected balance as before → after, as in the live CRM.
+      draft.audit.unshift({ id: `au-${draft.audit.length + 1}`, at: `${draft.today}T12:00:00`, actor: actorName(), action: "update_stock", entity: "stock", entityId: id, reason: note });
     });
     return ok;
   },
   deleteStock: async (id) => {
     const stock = state.stocks.find((row) => row.id === id);
     if (!stock) return fail("Позиция склада не найдена");
-    if (state.requisitions.some((row) => row.status === "open" && row.fromProjectId === stock.projectId && row.lines.some((line) => line.material === stock.material))) {
-      return fail("Есть открытая заявка на этот материал: сначала отпустите или отмените её");
-    }
+    const key = materialKey(stock.material);
+    const open = state.requisitions.find((row) => row.status === "open" && row.fromProjectId === stock.projectId && row.lines.some((line) => materialKey(line.material) === key));
+    if (open) return fail(`Есть открытая заявка ${open.number}: сначала отпустите или отмените её`);
     patch((draft) => {
       draft.stocks = draft.stocks.filter((row) => row.id !== id);
     });

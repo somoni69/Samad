@@ -151,6 +151,7 @@ async function integration() {
     report("изоляция компаний", node([join(scripts, "security", "isolation-test.mjs"), API]), (r) => r.status === 0 && /findings: 0\b/.test(r.stdout));
     report("лицензия и админ-панель", node([join(scripts, "security", "licence-admin-test.mjs"), Date.now().toString(36), API], { QA_ADMIN_PASSWORD: adminPassword }));
     report("деньги: график, платежи, касса", node([join(scripts, "tests", "money-test.mjs"), API]));
+    report("склад: приходы, заявки, ликвидация, гонки", node([join(scripts, "tests", "warehouse-test.mjs"), API]));
 
     const errors = apiLog.split("\n").filter((line) => /\bERROR\b/.test(line));
     step("в журнале API нет ошибок сервера", errors.length === 0, errors.slice(0, 3).join(" | ").slice(0, 400));
