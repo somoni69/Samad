@@ -460,7 +460,8 @@ model ExchangeRate {
   tenantId      String
   effectiveFrom String
   buyUsdToTjs   Decimal  @db.Decimal(12, 4)
-  sellTjsToUsd  Decimal  @db.Decimal(12, 4)
+  /// Dollars per somoni (≈ 0,09): 8 decimals, or 10,95 сомони за доллар is kept as 10,9529.
+  sellTjsToUsd  Decimal  @db.Decimal(12, 8)
   createdBy     String
   tenant        Tenant   @relation(fields: [tenantId], references: [id])
 

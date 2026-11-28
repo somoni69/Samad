@@ -45,6 +45,7 @@ const ACTION_LABEL: Record<string, string> = {
   refund_contract: "Возврат покупателю",
   update_payment: "Изменение платежа",
   liquidate_payment: "Ликвидация платежа",
+  post_cash: "Кассовый ордер",
   liquidate_cash: "Ликвидация ордера",
   update_cash: "Изменение ордера",
   post_invoice: "Приход по накладной",

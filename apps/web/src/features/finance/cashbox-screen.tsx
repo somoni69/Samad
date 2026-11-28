@@ -3,17 +3,17 @@
 import { useMemo, useState } from "react";
 import {
   accountById,
-  DEFAULT_USD_TO_TJS,
+  exchangeLegs,
   formatDate,
   formatMoney,
-  round2,
-  round4,
-  sellOf,
+  formatRate,
+  quotesOnAt,
+  sub2,
   type CashTransaction,
   type CashType,
   type Currency,
 } from "@wedom/shared";
-import { ActionMenu, Badge, Button, DataTable, Filters, KpiGrid, Modal, NumberField, PageHeader, PeriodFilter, Select, SelectField, Tabs, TextField, type DataColumn, type MenuItem } from "@wedom/ui";
+import { ActionMenu, Alert, Badge, Button, DataTable, Filters, KpiGrid, Modal, NumberField, PageHeader, PeriodFilter, Select, SelectField, Tabs, TextField, focusFirstInvalid, type DataColumn, type MenuItem } from "@wedom/ui";
 import { useDataMode } from "@/lib/data-mode";
 import { useFindTerm } from "@/lib/find-param";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
@@ -22,7 +22,7 @@ import { escapeHtml, openPrint } from "@/features/print/open-print";
 import { CashEditDialog, isManualOrder } from "./cash-edit-dialog";
 import { cashOrderHtml, cashOrderTitle } from "./cash-order";
 import { cashStatement, cashStatementHtml } from "./cash-statement";
-import { parseAmount } from "./convert";
+import { amountInput, amountInputProblem } from "./convert";
 import { downloadCsv } from "./csv";
 import { Money } from "./display";
 import { ACCOUNT_TYPE_LABEL, CASH_TYPE_LABEL } from "./labels";
@@ -52,6 +52,9 @@ const EMPTY_DRAFT: CashDraft = {
   txDate: "",
 };
 
+type CashField = "txDate" | "accountId" | "amount" | "counterAccountId" | "purpose";
+type CashErrors = Partial<Record<CashField, string>>;
+
 const MODE_TITLE: Record<CashType, string> = {
   income: "Приход",
   expense: "Расход",
@@ -71,6 +74,7 @@ export function CashboxScreen() {
   const [mode, setMode] = useState<CashType | null>(null);
   const [draft, setDraft] = useState<CashDraft>(EMPTY_DRAFT);
   const [formError, setFormError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<CashErrors>({});
   const [liquidateId, setLiquidateId] = useState<string | null>(null);
   const [reason, setReason] = useState("");
   const [liquidateError, setLiquidateError] = useState("");
@@ -125,39 +129,43 @@ export function CashboxScreen() {
     return mode === "exchange" ? account.currency !== first.currency : account.currency === first.currency;
   });
 
-  // Превью обмена повторяет расчёт сервера: продажа сомони идёт по курсу продажи, покупка — по курсу покупки.
+  // Превью обмена — тот же расчёт, что у сервера и демо (exchangeLegs): сомони в доллары по курсу продажи, доллары
+  // в сомони по курсу покупки; оба курса — сомони за доллар, как на табло.
   const exchangePreview = (() => {
-    if (!live || mode !== "exchange") return null;
-    const amount = parseAmount(draft.amount);
+    if (mode !== "exchange") return null;
+    const amount = amountInputProblem(draft.amount) ? 0 : amountInput(draft.amount);
     const first = accountById(state, draft.accountId);
     const second = accountById(state, draft.counterAccountId);
     if (!(amount > 0) || !first || !second || first.currency === second.currency) return null;
     const day = (draft.txDate || state.today).slice(0, 10);
-    const quote = state.rates
-      .filter((rate) => rate.effectiveFrom.slice(0, 10) <= day)
-      .sort((a, b) => b.effectiveFrom.localeCompare(a.effectiveFrom) || b.id.localeCompare(a.id))[0];
-    const buy = quote && quote.buyUsdToTjs > 0 ? quote.buyUsdToTjs : DEFAULT_USD_TO_TJS;
-    const sell = quote && quote.sellTjsToUsd > 0 ? quote.sellTjsToUsd : sellOf(buy);
-    const incoming = first.currency === "TJS" ? round2(amount / round4(1 / sell)) : round2(amount * buy);
-    const rateText = new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 4 }).format(first.currency === "TJS" ? sell : buy);
+    const legs = exchangeLegs(amount, first.currency, quotesOnAt(state, day));
     return {
       outgoing: formatMoney(amount, first.currency),
-      incoming: formatMoney(incoming, second.currency),
+      incoming: formatMoney(legs.incoming, second.currency),
       firstName: first.name,
       secondName: second.name,
-      quote: first.currency === "TJS" ? `курс продажи ${rateText} $ за 1 с.` : `курс покупки ${rateText} с. за 1 $`,
+      quote: `${first.currency === "TJS" ? "по курсу продажи" : "по курсу покупки"} ${formatRate(legs.rate)} с. за 1 $`,
       day: formatDate(day),
     };
   })();
 
+  // Расход, перевод и обмен не уводят счёт в минус: сервер откажет, а форма скажет это у поля «Сумма» заранее.
+  const spends = mode === "expense" || mode === "exchange" || mode === "transfer";
+  const draftAccount = accountById(state, draft.accountId);
+  const amountHint =
+    spends && draftAccount && draftAccount.currency === draft.currency ? `На счёте ${formatMoney(draftAccount.balance, draftAccount.currency)}` : undefined;
+
   function patchDraft(partial: Partial<CashDraft>) {
     setDraft((prev) => ({ ...prev, ...partial }));
+    const touched = Object.keys(partial) as CashField[];
+    setFieldErrors((prev) => (touched.some((key) => prev[key]) ? Object.fromEntries(Object.entries(prev).filter(([key]) => !touched.includes(key as CashField))) : prev));
   }
 
   function openMode(next: CashType) {
     const account = state.accounts[0];
     setMode(next);
     setFormError("");
+    setFieldErrors({});
     setDraft({
       accountId: account?.id ?? "",
       counterAccountId: "",
@@ -173,6 +181,7 @@ export function CashboxScreen() {
 
   function setAccount(accountId: string) {
     const account = accountById(state, accountId);
+    setFieldErrors((prev) => ({ ...prev, accountId: undefined, amount: undefined, counterAccountId: undefined }));
     setDraft((prev) => {
       let counterAccountId = prev.counterAccountId === accountId ? "" : prev.counterAccountId;
       // В живом контуре второй счёт обязан подходить под тип операции — при смене первого сбрасываем неподходящий.
@@ -192,39 +201,34 @@ export function CashboxScreen() {
 
   async function submitCash() {
     if (!mode || saving) return;
-    const amount = parseAmount(draft.amount);
-    if (!draft.txDate) {
-      setFormError("Укажите дату");
+    const found: CashErrors = {};
+    if (!draft.txDate) found.txDate = "Укажите дату";
+    else if (draft.txDate.slice(0, 10) > state.today) found.txDate = "Дата ордера не может быть в будущем";
+    if (!draft.accountId) found.accountId = "Выберите счёт";
+    const amountProblem = draft.amount.trim() ? amountInputProblem(draft.amount) : "Укажите сумму";
+    const amount = amountInput(draft.amount);
+    if (amountProblem) found.amount = amountProblem;
+    else if (!(amount > 0)) found.amount = "Сумма должна быть больше нуля";
+    else if (spends && draftAccount && draftAccount.currency === draft.currency && draftAccount.balance < amount - 0.001) {
+      found.amount = `На счёте ${formatMoney(draftAccount.balance, draftAccount.currency)}: не хватает ${formatMoney(sub2(amount, draftAccount.balance), draftAccount.currency)}`;
+    }
+    if (needsCounter && !draft.counterAccountId) found.counterAccountId = "Выберите второй счёт";
+    else if (needsCounter && draft.counterAccountId === draft.accountId) found.counterAccountId = "Второй счёт должен отличаться от первого";
+    if (!draft.purpose.trim()) found.purpose = "Укажите назначение";
+    if (Object.keys(found).length > 0) {
+      setFieldErrors(found);
+      focusFirstInvalid();
       return;
     }
-    if (!draft.accountId) {
-      setFormError("Выберите счёт");
-      return;
-    }
-    if (!(amount > 0)) {
-      setFormError("Укажите сумму больше нуля");
-      return;
-    }
-    if (!draft.purpose.trim()) {
-      setFormError("Укажите назначение");
-      return;
-    }
-    if (needsCounter && !draft.counterAccountId) {
-      setFormError("Выберите второй счёт");
-      return;
-    }
-    if (needsCounter && draft.counterAccountId === draft.accountId) {
-      setFormError("Второй счёт должен отличаться от первого");
-      return;
-    }
+    setFormError("");
     setSaving(true);
     const result = await actions.postCash({
       type: mode,
       accountId: draft.accountId,
       counterAccountId: needsCounter ? draft.counterAccountId : undefined,
-      projectId: draft.projectId || undefined,
-      categoryId: draft.categoryId || undefined,
-      counterpartyId: draft.counterpartyId || undefined,
+      projectId: needsCounter ? undefined : draft.projectId || undefined,
+      categoryId: needsCounter ? undefined : draft.categoryId || undefined,
+      counterpartyId: needsCounter ? undefined : draft.counterpartyId || undefined,
       amount,
       currency: draft.currency,
       purpose: draft.purpose.trim(),
@@ -548,17 +552,18 @@ export function CashboxScreen() {
       >
         <form
           id="cash-form"
+          noValidate
           className="grid grid-cols-1 gap-3 sm:grid-cols-2"
           onSubmit={(event) => {
             event.preventDefault();
             submitCash();
           }}
         >
-          <TextField label="Дата" type="date" value={draft.txDate} onChange={(event) => patchDraft({ txDate: event.currentTarget.value })} />
-          <SelectField label="Счёт" value={draft.accountId} onChange={(event) => setAccount(event.currentTarget.value)}>
+          <TextField label="Дата" type="date" value={draft.txDate} max={state.today} error={fieldErrors.txDate} onChange={(event) => patchDraft({ txDate: event.currentTarget.value })} />
+          <SelectField label={needsCounter ? "Со счёта" : "Счёт"} value={draft.accountId} error={fieldErrors.accountId} onChange={(event) => setAccount(event.currentTarget.value)}>
             {state.accounts.map((account) => (
               <option key={account.id} value={account.id}>
-                {account.name}
+                {account.name} · {formatMoney(account.balance, account.currency)}
               </option>
             ))}
           </SelectField>
@@ -577,18 +582,19 @@ export function CashboxScreen() {
               <option value="TJS">TJS</option>
             </SelectField>
           )}
-          <NumberField label="Сумма" value={draft.amount} onChange={(event) => patchDraft({ amount: event.currentTarget.value })} autoFocus />
+          <NumberField label="Сумма" value={draft.amount} error={fieldErrors.amount} hint={amountHint} onChange={(event) => patchDraft({ amount: event.currentTarget.value })} autoComplete="off" autoFocus />
           {needsCounter ? (
             <SelectField
-              label="Второй счёт"
+              label={mode === "exchange" ? "На счёт в другой валюте" : "На счёт"}
               className="sm:col-span-2"
               value={draft.counterAccountId}
+              error={fieldErrors.counterAccountId}
               onChange={(event) => patchDraft({ counterAccountId: event.currentTarget.value })}
             >
               <option value="">Выберите счёт</option>
               {counterOptions.map((account) => (
                 <option key={account.id} value={account.id}>
-                  {account.name} · {account.currency}
+                  {account.name} · {formatMoney(account.balance, account.currency)}
                 </option>
               ))}
             </SelectField>
@@ -597,47 +603,52 @@ export function CashboxScreen() {
             <p className="sm:col-span-2 text-[12px] leading-4 text-secondary">
               {mode === "exchange"
                 ? exchangePreview
-                  ? `Спишется ${exchangePreview.outgoing} со счёта «${exchangePreview.firstName}», зачислится ${exchangePreview.incoming} на «${exchangePreview.secondName}» — ${exchangePreview.quote} Курс на ${exchangePreview.day}.`
-                  : "Сумма списывается с первого счёта. На второй зачисляется эквивалент по текущему курсу: из долларов в сомони или наоборот."
+                  ? `Спишется ${exchangePreview.outgoing} со счёта «${exchangePreview.firstName}», зачислится ${exchangePreview.incoming} на «${exchangePreview.secondName}» ${exchangePreview.quote} на ${exchangePreview.day}.`
+                  : "Сомони в доллары — по курсу продажи, доллары в сомони — по курсу покупки, на дату ордера."
                 : "Сумма списывается с первого счёта и зачисляется на второй тем же числом."}
             </p>
           ) : null}
-          <SelectField label="Объект" value={draft.projectId} onChange={(event) => patchDraft({ projectId: event.currentTarget.value })}>
-            <option value="">Без объекта</option>
-            {state.projects.map((project) => (
-              <option key={project.id} value={project.id}>
-                {project.name}
-              </option>
-            ))}
-          </SelectField>
-          <SelectField label="Статья" value={draft.categoryId} onChange={(event) => patchDraft({ categoryId: event.currentTarget.value })}>
-            <option value="">Без статьи</option>
-            {categories.map((category) => (
-              <option key={category.id} value={category.id}>
-                {category.name}
-              </option>
-            ))}
-          </SelectField>
-          <SelectField
-            label="Контрагент"
-            className="sm:col-span-2"
-            value={draft.counterpartyId}
-            onChange={(event) => patchDraft({ counterpartyId: event.currentTarget.value })}
-          >
-            <option value="">Без контрагента</option>
-            {state.counterparties.map((row) => (
-              <option key={row.id} value={row.id}>
-                {row.name}
-              </option>
-            ))}
-          </SelectField>
+          {needsCounter ? null : (
+            <>
+              <SelectField label="Объект" value={draft.projectId} onChange={(event) => patchDraft({ projectId: event.currentTarget.value })}>
+                <option value="">Без объекта</option>
+                {state.projects.map((project) => (
+                  <option key={project.id} value={project.id}>
+                    {project.name}
+                  </option>
+                ))}
+              </SelectField>
+              <SelectField label="Статья" value={draft.categoryId} onChange={(event) => patchDraft({ categoryId: event.currentTarget.value })}>
+                <option value="">Без статьи</option>
+                {categories.map((category) => (
+                  <option key={category.id} value={category.id}>
+                    {category.name}
+                  </option>
+                ))}
+              </SelectField>
+              <SelectField
+                label="Контрагент"
+                className="sm:col-span-2"
+                value={draft.counterpartyId}
+                onChange={(event) => patchDraft({ counterpartyId: event.currentTarget.value })}
+              >
+                <option value="">Без контрагента</option>
+                {state.counterparties.map((row) => (
+                  <option key={row.id} value={row.id}>
+                    {row.name}
+                  </option>
+                ))}
+              </SelectField>
+            </>
+          )}
           <TextField
             label="Назначение"
             className="sm:col-span-2"
             value={draft.purpose}
+            error={fieldErrors.purpose}
             onChange={(event) => patchDraft({ purpose: event.currentTarget.value })}
           />
-          {formError ? <p className="sm:col-span-2 text-[12px] text-bad-ink" role="alert">{formError}</p> : null}
+          {formError ? <Alert className="sm:col-span-2">{formError}</Alert> : null}
         </form>
       </Modal>
 

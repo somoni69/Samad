@@ -56,11 +56,18 @@ export class CreateRateDto {
   @Min(0.0001)
   buyUsdToTjs!: number;
 
-  /** What the client receives in dollars for one somoni; without it the office trades at the mirror of the buy quote. */
+  /** The sell price as an exchange board says it, somoni per dollar (10,95). Takes precedence over sellTjsToUsd. */
   @IsOptional()
   @Type(() => Number)
   @IsNumber({ maxDecimalPlaces: 4 })
   @Min(0.0001)
+  sellUsdToTjs?: number;
+
+  /** The stored form: dollars per somoni. Without either the office sells dollars at the buy price. */
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 8 })
+  @Min(0.00000001)
   sellTjsToUsd?: number;
 }
 
@@ -76,6 +83,12 @@ export class UpdateRateDto {
   @Type(() => Number)
   @IsNumber({ maxDecimalPlaces: 4 })
   @Min(0.0001)
+  sellUsdToTjs?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 8 })
+  @Min(0.00000001)
   sellTjsToUsd?: number;
 }
 

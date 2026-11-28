@@ -1,6 +1,21 @@
 import { BadRequestException, ConflictException, Injectable } from "@nestjs/common";
 import { prisma } from "@wedom/db";
-import { equivalents, formatMoney, housingChargeOfOrder, payrollRowOfOrder, round2, round4, sellOf } from "@wedom/shared";
+import {
+  CASH_TYPE_NAMES,
+  equivalents,
+  exchangeLegs,
+  formatMoney,
+  formatRate,
+  housingChargeOfOrder,
+  payrollRowOfOrder,
+  rateNote,
+  rateSpreadProblem,
+  round2,
+  round8,
+  sellOf,
+  sellQuoteOf,
+  type Currency,
+} from "@wedom/shared";
 import { isFutureDate } from "../common/clock";
 import { newId } from "../common/ids";
 import {
@@ -242,10 +257,11 @@ export class CashService {
 
       const quotes = await quotesOnDate(tx, tenantId, body.txDate);
       const eq = equivalents(body.amount, body.currency, quotes.buy);
-      // An exchange is a trade, not a valuation: buying dollars with somoni is priced by the office's sell quote, and
-      // the row keeps that traded price so its two legs and its rate snapshot stay mutually consistent.
-      const rate = body.type === "exchange" && body.currency === "TJS" ? round4(1 / quotes.sell) : quotes.buy;
-      const usd = rate === quotes.buy ? eq.usd : round2(body.amount / rate);
+      // An exchange is a trade, not a valuation (exchangeLegs, shared with the demo and the form's preview): dollars
+      // into somoni at the buy price, somoni into dollars at the sell price; the row keeps the traded price.
+      const legs = body.type === "exchange" ? exchangeLegs(body.amount, body.currency, quotes) : null;
+      const rate = legs ? legs.rate : quotes.buy;
+      const usd = legs ? legs.usd : eq.usd;
       if (body.type === "income") {
         await tx.account.update({ where: { id: account.id }, data: { balance: { increment: body.amount } } });
       } else {
@@ -258,17 +274,18 @@ export class CashService {
           throw new BadRequestException(`Недостаточно средств: на счёте ${formatMoney(balance, account.currency)}`);
         }
       }
+      const incoming = legs ? legs.incoming : body.amount;
       if (target) {
-        const incoming = body.type === "exchange" ? (body.currency === "USD" ? eq.tjs : usd) : body.amount;
         await tx.account.update({ where: { id: target.id }, data: { balance: { increment: incoming } } });
       }
       const after = await tx.account.findUniqueOrThrow({ where: { id: account.id }, select: { balance: true } });
 
+      const number = await nextCashNumber(tx, tenantId);
       const created = await tx.cashTransaction.create({
         data: {
           id: newId("cash"),
           tenantId,
-          number: await nextCashNumber(tx, tenantId),
+          number,
           txDate: body.txDate,
           type: body.type,
           accountId: account.id,
@@ -287,6 +304,16 @@ export class CashService {
           status: "posted",
         },
       });
+      // Who posted what: an order typed by hand had no line in the journal of actions.
+      const money = formatMoney(body.amount, body.currency as Currency);
+      const what =
+        body.type === "exchange" && target
+          ? `${money} «${account.name}» → ${formatMoney(incoming, target.currency as Currency)} «${target.name}» по ${formatRate(rate)} с. за 1 $`
+          : body.type === "transfer" && target
+            ? `${money} «${account.name}» → «${target.name}»`
+            : `${money} ${body.type === "income" ? "на" : "с"} «${account.name}»`;
+      const purpose = body.purpose.length > 80 ? `${body.purpose.slice(0, 79)}…` : body.purpose;
+      await writeAudit(tx, tenantId, actor, "post_cash", "cash", created.id, `${number} · ${CASH_TYPE_NAMES[body.type]}: ${what} · ${purpose}`);
 
       const eventType = body.type === "expense" ? "large_expense" : body.type === "income" ? "large_income" : null;
       if (eventType) {
@@ -305,59 +332,94 @@ export class CashService {
     return toPlain(result);
   }
 
-  /** Port of demoStore.addExchangeRate with an audit row: the sell quote is optional and defaults to the mirror. */
+  /** Port of demoStore.addExchangeRate with an audit row: without a sell price dollars are sold at the buy price. */
   async addRate(tenantId: string, body: CreateRateDto, actor: string, email: string): Promise<unknown> {
     const buy = body.buyUsdToTjs;
     if (!(buy > 0)) throw new BadRequestException("Курс должен быть больше нуля");
-    const sell = this.sellQuote(buy, body.sellTjsToUsd);
+    const sell = this.sellQuote(buy, body);
+    const spread = rateSpreadProblem(buy, sell);
+    if (spread) throw new BadRequestException(spread);
     const result = await prisma.$transaction(async (tx) => {
       const id = `fx-${Date.now().toString(36)}`;
       const row = await tx.exchangeRate.create({
         data: { id, tenantId, effectiveFrom: stamp(), buyUsdToTjs: buy, sellTjsToUsd: sell, createdBy: email },
       });
-      await writeAudit(tx, tenantId, actor, "exchange_rate", "rate", id, null);
-      return row;
-    });
-    return toPlain(result);
-  }
-
-  async updateRate(tenantId: string, id: string, body: UpdateRateDto, actor: string): Promise<unknown> {
-    const buy = body.buyUsdToTjs;
-    const wantsSell = body.sellTjsToUsd !== undefined;
-    if (buy === undefined && !wantsSell) throw new BadRequestException("Нужен новый курс");
-    if (buy !== undefined && !(buy > 0)) throw new BadRequestException("Курс должен быть больше нуля");
-    const result = await prisma.$transaction(async (tx) => {
-      const current = await ownedRate(tx, tenantId, id);
-      const nextBuy = buy ?? Number(current.buyUsdToTjs);
-      const nextSell = wantsSell ? this.sellQuote(nextBuy, body.sellTjsToUsd) : sellOf(nextBuy);
-      const row = await tx.exchangeRate.update({ where: { id }, data: { buyUsdToTjs: nextBuy, sellTjsToUsd: nextSell } });
-      await writeAudit(tx, tenantId, actor, "update_rate", "rate", id, `${nextBuy} / ${nextSell}`);
+      await writeAudit(tx, tenantId, actor, "exchange_rate", "rate", id, rateNote(buy, sell));
       return row;
     });
     return toPlain(result);
   }
 
   /**
-   * Both quotes are the office's own: the sell side only defaults to the mirror of the buy rate when it is left empty,
-   * and the column keeps 4 decimals, so the default is rounded the same way the stored value would be.
+   * Only the rate in effect is corrected (a typo just entered). An archived rate has already priced documents: changing
+   * it rewrote the history the journal shows. A sell price left out keeps the office's own; it used to fall back to
+   * the mirror of the buy price and silently drop the spread.
    */
-  private sellQuote(buy: number, requested: number | undefined): number {
-    if (requested === undefined) return round4(sellOf(buy));
-    if (!(requested > 0)) throw new BadRequestException("Курс продажи должен быть больше нуля");
-    return round4(requested);
+  async updateRate(tenantId: string, id: string, body: UpdateRateDto, actor: string): Promise<unknown> {
+    const buy = body.buyUsdToTjs;
+    const wantsSell = body.sellUsdToTjs !== undefined || body.sellTjsToUsd !== undefined;
+    if (buy === undefined && !wantsSell) throw new BadRequestException("Нужен новый курс");
+    if (buy !== undefined && !(buy > 0)) throw new BadRequestException("Курс должен быть больше нуля");
+    const result = await prisma.$transaction(async (tx) => {
+      const current = await ownedRate(tx, tenantId, id);
+      const live = await this.liveRate(tx, tenantId);
+      if (live?.id !== id) throw new ConflictException("Архивный курс не меняют: по нему уже посчитаны документы. Внесите новый курс");
+      const nextBuy = buy ?? Number(current.buyUsdToTjs);
+      const nextSell = wantsSell ? this.sellQuote(nextBuy, body) : Number(current.sellTjsToUsd);
+      const spread = rateSpreadProblem(nextBuy, nextSell);
+      if (spread) throw new BadRequestException(spread);
+      const row = await tx.exchangeRate.update({ where: { id }, data: { buyUsdToTjs: nextBuy, sellTjsToUsd: nextSell } });
+      await writeAudit(
+        tx,
+        tenantId,
+        actor,
+        "update_rate",
+        "rate",
+        id,
+        `${rateNote(Number(current.buyUsdToTjs), Number(current.sellTjsToUsd))} → ${rateNote(nextBuy, nextSell)}`,
+      );
+      return row;
+    });
+    return toPlain(result);
+  }
+
+  /** The sell quote from a body: a price in somoni per dollar, the stored quote itself, or the mirror of the buy price. */
+  private sellQuote(buy: number, body: { sellUsdToTjs?: number; sellTjsToUsd?: number }): number {
+    if (body.sellUsdToTjs !== undefined) {
+      if (!(body.sellUsdToTjs > 0)) throw new BadRequestException("Курс продажи должен быть больше нуля");
+      return sellQuoteOf(body.sellUsdToTjs);
+    }
+    if (body.sellTjsToUsd !== undefined) {
+      if (!(body.sellTjsToUsd > 0)) throw new BadRequestException("Курс продажи должен быть больше нуля");
+      return round8(body.sellTjsToUsd);
+    }
+    return sellOf(buy);
+  }
+
+  /** The quote in effect today: the last one entered up to the end of the day. */
+  private liveRate(db: Parameters<typeof ownedRate>[0], tenantId: string) {
+    return db.exchangeRate.findFirst({
+      where: { tenantId, effectiveFrom: { lte: `${stamp().slice(0, 10)}T23:59:59` } },
+      orderBy: [{ effectiveFrom: "desc" }, { id: "desc" }],
+    });
   }
 
   /** Documents already posted carry their own snapshot, but removing the live quote would price the next one wrongly. */
   async removeRate(tenantId: string, id: string, actor: string): Promise<unknown> {
     return prisma.$transaction(async (tx) => {
       const rate = await ownedRate(tx, tenantId, id);
-      const live = await tx.exchangeRate.findFirst({
-        where: { tenantId, effectiveFrom: { lte: `${stamp().slice(0, 10)}T23:59:59` } },
-        orderBy: [{ effectiveFrom: "desc" }, { id: "desc" }],
-      });
+      const live = await this.liveRate(tx, tenantId);
       if (live?.id === id) throw new ConflictException("Действующий курс удалить нельзя — измените его или внесите новый");
       await tx.exchangeRate.delete({ where: { id } });
-      await writeAudit(tx, tenantId, actor, "delete_rate", "rate", id, rate.effectiveFrom);
+      await writeAudit(
+        tx,
+        tenantId,
+        actor,
+        "delete_rate",
+        "rate",
+        id,
+        `${rate.effectiveFrom.slice(0, 16).replace("T", " ")}: ${rateNote(Number(rate.buyUsdToTjs), Number(rate.sellTjsToUsd))}`,
+      );
       return { id };
     });
   }

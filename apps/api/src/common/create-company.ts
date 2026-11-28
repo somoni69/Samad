@@ -1,5 +1,5 @@
 import type { Prisma } from "@wedom/db";
-import { DEFAULT_USD_TO_TJS, MODULES, round4, type Licence } from "@wedom/shared";
+import { DEFAULT_USD_TO_TJS, MODULES, sellOf, type Licence } from "@wedom/shared";
 import { newId } from "./ids";
 import { writeAudit } from "./ledger";
 import { saveLicence } from "./licence";
@@ -133,7 +133,7 @@ export async function createCompanyRecords(tx: Prisma.TransactionClient, input: 
       tenantId,
       effectiveFrom: localTimestamp(new Date()),
       buyUsdToTjs: DEFAULT_USD_TO_TJS,
-      sellTjsToUsd: round4(1 / DEFAULT_USD_TO_TJS),
+      sellTjsToUsd: sellOf(DEFAULT_USD_TO_TJS),
       createdBy: input.actor,
     },
   });

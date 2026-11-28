@@ -15,6 +15,10 @@ export function round4(value: Decimal.Value): number {
   return new Decimal(value).toDecimalPlaces(4, Decimal.ROUND_HALF_UP).toNumber();
 }
 
+export function round8(value: Decimal.Value): number {
+  return new Decimal(value).toDecimalPlaces(8, Decimal.ROUND_HALF_UP).toNumber();
+}
+
 export function add2(a: number, b: number): number {
   return round2(new Decimal(a).plus(b));
 }
@@ -33,9 +37,25 @@ export function sum2(values: number[]): number {
 
 export const DEFAULT_USD_TO_TJS = 10.85;
 
-/** The default sell quote is the mirror of the buy one, to 4 decimals, with the floor for absurd inputs. */
+/**
+ * The sell quote is stored as dollars per one somoni (≈ 0,09), with 8 decimals. People say it the other way round,
+ * somoni per dollar, as an exchange board does: 10,95 is stored as 1 / 10,95 = 0,09132420.
+ */
+export function sellQuoteOf(sellPriceTjs: number): number {
+  return sellPriceTjs > 0 ? round8(new Decimal(1).div(sellPriceTjs)) : 0;
+}
+
+/** The sell price in somoni per dollar, as an exchange board shows it: 0,09132420 reads 10,95. */
+export function sellPriceOf(sellTjsToUsd: number): number {
+  return sellTjsToUsd > 0 ? round4(new Decimal(1).div(sellTjsToUsd)) : 0;
+}
+
+/**
+ * The default sell quote mirrors the buy one: dollars are sold at the price they are bought, no spread. To 4 decimals
+ * the mirror of 10,85 was 0,0922, i.e. 10,846 — a dollar sold cheaper than bought.
+ */
 export function sellOf(buy: number): number {
-  return round2(1 / buy) === 0 ? 0.09 : round4(round2(10000 / buy) / 10000);
+  return sellQuoteOf(buy);
 }
 
 export function equivalents(amount: number, currency: Currency, usdToTjs = DEFAULT_USD_TO_TJS) {

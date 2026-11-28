@@ -1006,8 +1006,8 @@ export function quotesOnAt(state: DemoState, date: string): { buy: number; sell:
     .filter((rate) => rate.effectiveFrom.slice(0, 10) <= day)
     .sort((a, b) => a.effectiveFrom.localeCompare(b.effectiveFrom))
     .at(-1);
-  const buy = quoted?.buyUsdToTjs ?? RATE;
-  return { buy, sell: quoted?.sellTjsToUsd ?? sellOf(buy) };
+  const buy = quoted && quoted.buyUsdToTjs > 0 ? quoted.buyUsdToTjs : RATE;
+  return { buy, sell: quoted && quoted.sellTjsToUsd > 0 ? quoted.sellTjsToUsd : sellOf(buy) };
 }
 
 export { daysBetween };

@@ -1,5 +1,6 @@
 import { bucketDueDate, daysBetween, monthKey, periodLabel, shiftDays } from "../dates";
-import { add2, equivalents, formatMoney, formatQty, mul2, phoneDigits, round2, round3, round4, sellOf, sub2 } from "../money";
+import { add2, equivalents, formatMoney, formatQty, mul2, phoneDigits, round2, round3, round4, sellOf, sellQuoteOf, sub2 } from "../money";
+import { exchangeLegs, rateNote, rateSpreadProblem } from "../fx";
 import { payrollOrderLink, payrollRowOfOrder } from "../payroll";
 import { housingBillable, housingChargeOfOrder, housingOrderLink, housingPayProblem, housingPeriodProblem, housingTariffProblem } from "../housing";
 import { buildEqualSchedule } from "../schedule";
@@ -118,7 +119,8 @@ export interface DemoStore {
   toggleModule: (key: string, enabled: boolean) => Promise<ActionResult>;
   toggleRule: (id: string, active: boolean) => Promise<ActionResult>;
   setRuleThreshold: (id: string, thresholdUsd: number) => Promise<ActionResult>;
-  addExchangeRate: (buyUsdToTjs: number, sellTjsToUsd?: number) => Promise<ActionResult>;
+  /** The sell price is said in somoni per dollar (10,95); without it dollars are sold at the buy price. */
+  addExchangeRate: (buyUsdToTjs: number, sellUsdToTjs?: number) => Promise<ActionResult>;
   payPayroll: (rowId: string) => Promise<ActionResult>;
   accrueHousing: (period: string, tariff: number) => Promise<ActionResult>;
   payHousing: (chargeId: string, amount: number, accountId?: string) => Promise<ActionResult>;
@@ -763,7 +765,7 @@ export const demoStore: DemoStore = {
       if (input.type === "transfer" && target.currency !== account.currency) return fail("Перевод возможен только между счетами в одной валюте");
     }
     if ((input.type === "expense" || twoSided) && account.balance < input.amount - 0.001) {
-      return fail(`Недостаточно средств: на счёте ${account.balance.toFixed(2)} ${account.currency}`);
+      return fail(`Недостаточно средств: на счёте ${formatMoney(account.balance, account.currency)}`);
     }
     let posted = false;
     patch((draft) => {
@@ -772,10 +774,10 @@ export const demoStore: DemoStore = {
       const quotes = quotesOnAt(draft, input.txDate);
       const eq = equivalents(input.amount, input.currency, quotes.buy);
       // An exchange is a trade, not a valuation: selling somoni is priced by the office's own sell quote, and the row
-      // keeps that traded price so its two legs and its rate snapshot stay mutually consistent.
-      const sellSide = input.type === "exchange" && input.currency === "TJS";
-      const rate = sellSide ? round4(1 / quotes.sell) : quotes.buy;
-      const usd = sellSide ? round2(input.amount / rate) : eq.usd;
+      // keeps that traded price so its two legs and its rate snapshot stay mutually consistent (same as the API).
+      const legs = input.type === "exchange" ? exchangeLegs(input.amount, input.currency, quotes) : null;
+      const rate = legs ? legs.rate : quotes.buy;
+      const usd = legs ? legs.usd : eq.usd;
       const id = `cash-new-${draft.cashTx.length + 1}`;
       if (input.type === "expense") current.balance = round2(sub2(current.balance, input.amount));
       if (input.type === "income") current.balance = add2(current.balance, input.amount);
@@ -783,7 +785,7 @@ export const demoStore: DemoStore = {
         const target = draft.accounts.find((row) => row.id === input.counterAccountId);
         current.balance = round2(sub2(current.balance, input.amount));
         if (target) {
-          const incoming = input.type === "exchange" ? (input.currency === "USD" ? eq.tjs : usd) : input.amount;
+          const incoming = legs ? legs.incoming : input.amount;
           target.balance = add2(target.balance, incoming);
         }
       }
@@ -1289,10 +1291,12 @@ export const demoStore: DemoStore = {
     });
     return ok;
   },
-  addExchangeRate: async (buyUsdToTjs, sellTjsToUsd) => {
+  addExchangeRate: async (buyUsdToTjs, sellUsdToTjs) => {
     if (!(buyUsdToTjs > 0)) return fail("Курс должен быть больше нуля");
-    if (sellTjsToUsd !== undefined && !(sellTjsToUsd > 0)) return fail("Курс продажи должен быть больше нуля");
-    const sell = sellTjsToUsd === undefined ? sellOf(buyUsdToTjs) : round4(sellTjsToUsd);
+    if (sellUsdToTjs !== undefined && !(sellUsdToTjs > 0)) return fail("Курс продажи должен быть больше нуля");
+    const sell = sellUsdToTjs === undefined ? sellOf(buyUsdToTjs) : sellQuoteOf(sellUsdToTjs);
+    const spread = rateSpreadProblem(buyUsdToTjs, sell);
+    if (spread) return fail(spread);
     patch((draft) => {
       const user = draft.users.find((item) => item.id === draft.sessionUserId);
       draft.rates.push({
@@ -1309,7 +1313,7 @@ export const demoStore: DemoStore = {
         action: "exchange_rate",
         entity: "rate",
         entityId: `fx-${draft.rates.length}`,
-        reason: null,
+        reason: rateNote(buyUsdToTjs, sell),
       });
     });
     return ok;

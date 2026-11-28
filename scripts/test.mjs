@@ -154,6 +154,7 @@ async function integration() {
     report("склад: приходы, заявки, ликвидация, гонки", node([join(scripts, "tests", "warehouse-test.mjs"), API]));
     report("ведомость: начисление, выплаты, ликвидация, гонки", node([join(scripts, "tests", "payroll-test.mjs"), API]));
     report("квартплата: начисление, оплаты, ликвидация, заявки", node([join(scripts, "tests", "housing-test.mjs"), API]));
+    report("обмен валют: курсы, обе стороны, гонки, ликвидация", node([join(scripts, "tests", "exchange-test.mjs"), API]));
 
     const errors = apiLog.split("\n").filter((line) => /\bERROR\b/.test(line));
     step("в журнале API нет ошибок сервера", errors.length === 0, errors.slice(0, 3).join(" | ").slice(0, 400));

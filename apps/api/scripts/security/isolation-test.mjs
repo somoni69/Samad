@@ -219,6 +219,7 @@ await attack("cash order with foreign category", "POST", "/cash", { type: "incom
 await attack("cash order with foreign counterparty", "POST", "/cash", { type: "income", accountId: C.cashTjs.id, categoryId: C.incomeCat.id, counterpartyId: B.counterparty, amount: 1, currency: "TJS", purpose: "HACK", txDate: today });
 await attack("cash order with foreign project", "POST", "/cash", { type: "income", accountId: C.cashTjs.id, categoryId: C.incomeCat.id, projectId: B.project, amount: 1, currency: "TJS", purpose: "HACK", txDate: today });
 await attack("transfer into foreign account", "POST", "/cash", { type: "transfer", accountId: C.cashTjs.id, counterAccountId: B.bankTjs.id, amount: 100, currency: "TJS", purpose: "HACK", txDate: today });
+await attack("exchange into foreign account", "POST", "/cash", { type: "exchange", accountId: C.cashTjs.id, counterAccountId: B.cashUsd.id, amount: 1, currency: "TJS", purpose: "HACK", txDate: today });
 await attack("transfer out of foreign account", "POST", "/cash", { type: "transfer", accountId: B.cashTjs.id, counterAccountId: C.bankTjs.id, amount: 100, currency: "TJS", purpose: "HACK", txDate: today });
 await attack("own cash order -> foreign refs", "PATCH", `/cash/${C.cashOrder}`, { projectId: B.project, categoryId: B.incomeCat.id, counterpartyId: B.counterparty });
 await attack("lead with foreign project", "POST", "/leads", { clientName: "HACK", phone: "+992 90 000 00 02", source: "site", projectId: B.project, roomsLabel: "2", budget: 1, managerId: C.employeeId });
