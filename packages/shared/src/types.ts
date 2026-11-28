@@ -371,6 +371,9 @@ export interface PayrollRow {
   advance: number;
   deduction: number;
   paid: boolean;
+  /** Live CRM only: the API sends the name and current salary, since a payroll role may not read the staff list. */
+  employeeName?: string | null;
+  employeeSalaryTjs?: number | null;
 }
 
 export interface HousingCharge {

@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, Injectable } from "@nestjs/common";
 import { prisma } from "@wedom/db";
-import { equivalents, formatMoney, round2, round4, sellOf } from "@wedom/shared";
+import { equivalents, formatMoney, payrollRowOfOrder, round2, round4, sellOf } from "@wedom/shared";
 import { isFutureDate } from "../common/clock";
 import { newId } from "../common/ids";
 import {
@@ -156,8 +156,9 @@ export class CashService {
           }
         }
       }
-      if (order.id.startsWith("cash-payr-")) {
-        await tx.payrollItem.updateMany({ where: { id: order.id.slice("cash-payr-".length), tenantId }, data: { paid: false } });
+      const payrollRowId = payrollRowOfOrder(order);
+      if (payrollRowId) {
+        await tx.payrollItem.updateMany({ where: { id: payrollRowId, tenantId }, data: { paid: false } });
       }
 
       await writeAudit(tx, tenantId, actor, "liquidate_cash", "cash", id, text);

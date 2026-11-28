@@ -76,6 +76,8 @@ async function seed(t, label) {
   out.lead = idOf(must(await call("POST", "/leads", { clientName: `Лид ${label}`, phone: "+992 90 222 33 44", source: "site", projectId: out.project, roomsLabel: "2 ком.", budget: 1000, managerId: out.employeeId }), "lead"));
   out.counterparty = idOf(must(await call("POST", "/counterparties", { name: `Поставщик ${label}`, inn: "123456789", contact: "Имя", phone: "+992 90 000 00 00", specialty: "цемент" }), "counterparty"));
   out.employee2 = idOf(must(await call("POST", "/employees", { fullName: `Сотрудник ${label}`, position: "Мастер", department: "Стройка", phone: "+992 90 555 66 77", salaryTjs: 1000 }), "employee"));
+  must(await call("POST", "/payroll/accrue", { period: today.slice(0, 7) }), "payroll accrue");
+  out.payrollRow = must(await call("GET", "/payroll"), "payroll").find((row) => row.employeeId === out.employee2)?.id;
   out.task = idOf(must(await call("POST", "/tasks", { title: `Задача ${label}`, category: "reminder", bucket: "today" }), "task"));
   out.stock = idOf(must(await call("POST", "/warehouse/stocks", { projectId: out.project, material: "Цемент", unit: "т", quantity: 10, avgPriceUsd: 10, avgPriceTjs: 100 }), "stock"));
   out.requisition = idOf(must(await call("POST", "/warehouse/requisitions", { type: "writeoff", fromProjectId: out.project, toLabel: "Блок А", material: "Цемент", unit: "т", quantity: 1 }), "requisition"));
@@ -145,6 +147,11 @@ await attack("counterparty patch", "PATCH", `/counterparties/${B.counterparty}`,
 await attack("counterparty delete", "DELETE", `/counterparties/${B.counterparty}`);
 await attack("employee patch", "PATCH", `/employees/${B.employee2}`, { fullName: "HACK" });
 await attack("employee delete", "DELETE", `/employees/${B.employee2}`);
+await attack("payroll row patch", "PATCH", `/payroll/${B.payrollRow}`, { bonus: 1 });
+await attack("payroll row pay", "POST", `/payroll/${B.payrollRow}/pay`, { accountId: C.bankTjs.id });
+await attack("payroll row delete", "DELETE", `/payroll/${B.payrollRow}`);
+await attack("payroll pay from foreign account", "POST", `/payroll/${C.payrollRow}/pay`, { accountId: B.bankTjs.id });
+await attack("payroll month from foreign account", "POST", "/payroll/pay-period", { period: today.slice(0, 7), accountId: B.bankTjs.id });
 await attack("task patch", "PATCH", `/tasks/${B.task}`, { title: "HACK" });
 await attack("task assignee", "POST", `/tasks/${B.task}/assignee`, { assigneeId: C.employeeId });
 await attack("task bucket", "POST", `/tasks/${B.task}/bucket`, { bucket: "later" });
@@ -171,7 +178,7 @@ if (B.rates[0]) {
 await attack("contract read", "GET", `/contracts/${B.contract}`);
 await attack("contract terminate", "POST", `/contracts/${B.contract}/terminate`, reason);
 for (const kind of ["contract", "cash", "requisition", "reconciliation", "payroll", "receipt"]) {
-  const id = { contract: B.contract, cash: B.cashOrder, requisition: B.requisition, reconciliation: B.counterparty, payroll: B.employeeId, receipt: B.units[0] }[kind];
+  const id = { contract: B.contract, cash: B.cashOrder, requisition: B.requisition, reconciliation: B.counterparty, payroll: B.payrollRow, receipt: B.units[0] }[kind];
   await attack(`document ${kind}`, "GET", `/documents/${kind}/${id}?format=pdf`);
 }
 await attack("work patch", "PATCH", `/construction/${B.work}`, { stageName: "HACK" });
@@ -244,7 +251,7 @@ for (const path of Object.keys(before)) {
   if (before[path] !== after[path]) findings.push({ name: `victim data changed: ${path}`, status: 0, body: "" });
 }
 const afterC = JSON.stringify(await snapshot(c.call));
-const bIds = [B.project, B.block, B.client, B.lead, B.counterparty, B.employeeId, B.employee2, B.cashTjs.id, B.bankTjs.id, B.cashUsd.id, B.incomeCat.id, B.contract, B.work, ...B.units];
+const bIds = [B.project, B.block, B.client, B.lead, B.counterparty, B.employeeId, B.employee2, B.payrollRow, B.cashTjs.id, B.bankTjs.id, B.cashUsd.id, B.incomeCat.id, B.contract, B.work, ...B.units];
 for (const id of bIds) if (afterC.includes(id)) findings.push({ name: `attacker's data now references victim id ${id}`, status: 0, body: "" });
 
 console.log(log.join("\n"));

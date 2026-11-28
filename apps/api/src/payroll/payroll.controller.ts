@@ -1,7 +1,7 @@
-import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Patch, Post } from "@nestjs/common";
+import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Patch, Post, Query } from "@nestjs/common";
 import { CurrentUser, type AuthUser } from "../auth/auth-user";
 import { RequirePermission } from "../auth/require-permission.decorator";
-import { AccruePayrollDto, AdjustPayrollDto, PayPayrollDto } from "./payroll.dto";
+import { AccruePayrollDto, AdjustPayrollDto, PayPayrollDto, PayPayrollPeriodDto } from "./payroll.dto";
 import { PayrollService } from "./payroll.service";
 
 @Controller("payroll")
@@ -14,11 +14,24 @@ export class PayrollController {
     return this.payroll.list(user.tenantId);
   }
 
+  @Get("accrual")
+  @RequirePermission("payroll", "create")
+  accrualPreview(@Query("period") period: string, @CurrentUser() user: AuthUser) {
+    return this.payroll.accrualPreview(user.tenantId, typeof period === "string" ? period : "");
+  }
+
   @Post("accrue")
   @HttpCode(HttpStatus.OK)
   @RequirePermission("payroll", "create")
   accrue(@Body() body: AccruePayrollDto, @CurrentUser() user: AuthUser) {
     return this.payroll.accrue(user.tenantId, body, user.name);
+  }
+
+  @Post("pay-period")
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission("payroll", "edit")
+  payPeriod(@Body() body: PayPayrollPeriodDto, @CurrentUser() user: AuthUser) {
+    return this.payroll.payPeriod(user.tenantId, body, user.name);
   }
 
   @Patch(":id")

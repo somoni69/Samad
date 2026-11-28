@@ -1,4 +1,4 @@
-import type { DemoState } from "@wedom/shared";
+import { periodLabel, type DemoState } from "@wedom/shared";
 
 /**
  * Журнал действий хранит технические ключи (`sign_in`, `delete_lead`) и id записей. Директору они ничего не говорят:
@@ -208,8 +208,8 @@ export function auditEntityName(state: DemoState, entity: string, id: string): s
     case "payroll": {
       const row = byId(state.payroll);
       if (!row) return null;
-      const who = state.employees.find((employee) => employee.id === row.employeeId)?.fullName;
-      return [who, row.period].filter(Boolean).join(" · ") || null;
+      const who = state.employees.find((employee) => employee.id === row.employeeId)?.fullName ?? row.employeeName;
+      return [who, periodLabel(row.period)].filter(Boolean).join(" · ") || null;
     }
     default:
       return null;

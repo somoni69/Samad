@@ -34,3 +34,14 @@ export class PayPayrollDto {
   @IsNotEmpty()
   accountId?: string;
 }
+
+export class PayPayrollPeriodDto {
+  @IsString()
+  @Matches(/^\d{4}-\d{2}$/)
+  period!: string;
+
+  /** A whole month leaves one account: it is chosen, never guessed. */
+  @IsString()
+  @IsNotEmpty()
+  accountId!: string;
+}

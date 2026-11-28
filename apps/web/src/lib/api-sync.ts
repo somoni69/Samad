@@ -253,6 +253,7 @@ function adaptPayroll(r: Row): Of<"payroll"> {
   return {
     id: text(r.id), employeeId: text(r.employeeId), period: text(r.period), baseSalary: num(r.baseSalary), bonus: num(r.bonus),
     advance: num(r.advance), deduction: num(r.deduction), paid: r.paid === true,
+    employeeName: textOrNull(r.employeeName), employeeSalaryTjs: r.employeeSalaryTjs === null || r.employeeSalaryTjs === undefined ? null : num(r.employeeSalaryTjs),
   };
 }
 

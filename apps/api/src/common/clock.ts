@@ -5,12 +5,17 @@ export function todayIso(): string {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
-/** A posted document records what already happened: a date more than a day ahead (time zones) is a typo, not a plan. */
-export function isFutureDate(date: string): boolean {
+/** The business date a day ahead: the margin for a server clock that runs behind Dushanbe. */
+export function tomorrowIso(): string {
   const limit = new Date();
   limit.setDate(limit.getDate() + 1);
   const pad = (value: number) => String(value).padStart(2, "0");
-  return date.slice(0, 10) > `${limit.getFullYear()}-${pad(limit.getMonth() + 1)}-${pad(limit.getDate())}`;
+  return `${limit.getFullYear()}-${pad(limit.getMonth() + 1)}-${pad(limit.getDate())}`;
+}
+
+/** A posted document records what already happened: a date more than a day ahead (time zones) is a typo, not a plan. */
+export function isFutureDate(date: string): boolean {
+  return date.slice(0, 10) > tomorrowIso();
 }
 
 export function nowStamp(): string {

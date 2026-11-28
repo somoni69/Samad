@@ -1,5 +1,6 @@
-import { bucketDueDate, daysBetween, monthKey, shiftDays } from "../dates";
-import { add2, equivalents, formatQty, mul2, phoneDigits, round2, round3, round4, sellOf, sub2 } from "../money";
+import { bucketDueDate, daysBetween, monthKey, periodLabel, shiftDays } from "../dates";
+import { add2, equivalents, formatMoney, formatQty, mul2, phoneDigits, round2, round3, round4, sellOf, sub2 } from "../money";
+import { payrollOrderLink, payrollRowOfOrder } from "../payroll";
 import { buildEqualSchedule } from "../schedule";
 import type { ConstructionTask, Currency, DemoState, LeadStage, PaymentType, Role, RuleEvent } from "../types";
 import { findStockRow, materialKey, quantityByMaterial, sameUnit, stockChangeNote, transferDestination, transferProblem, unitMismatch } from "../warehouse";
@@ -836,8 +837,9 @@ export const demoStore: DemoStore = {
           if (contract) settleContract(draft, contract);
         }
       }
-      if (tx.id.startsWith("cash-payr-")) {
-        const row = draft.payroll.find((item) => item.id === tx.id.slice("cash-payr-".length));
+      const payrollRowId = payrollRowOfOrder(tx);
+      if (payrollRowId) {
+        const row = draft.payroll.find((item) => item.id === payrollRowId);
         if (row) row.paid = false;
       }
       draft.audit.unshift({
@@ -1308,7 +1310,7 @@ export const demoStore: DemoStore = {
     if (net <= 0) return fail("Нечего выплачивать: итог строки нулевой или отрицательный");
     const bank = state.accounts.find((item) => item.id === PAYROLL_ACCOUNT_ID);
     if (!bank) return fail("Нет банковского счёта в TJS для выплаты");
-    if (bank.balance < net - 0.001) return fail(`Недостаточно средств на счёте: есть ${bank.balance.toFixed(2)} TJS`);
+    if (bank.balance < net - 0.001) return fail(`Недостаточно средств на счёте «${bank.name}»: есть ${formatMoney(bank.balance, "TJS")}, к выплате ${formatMoney(net, "TJS")}`);
     patch((draft) => {
       const current = draft.payroll.find((item) => item.id === rowId);
       if (!current || current.paid) return;
@@ -1318,7 +1320,8 @@ export const demoStore: DemoStore = {
       const employee = draft.employees.find((item) => item.id === current.employeeId);
       const rate = rateOn(draft);
       draft.cashTx.unshift({
-        id: `cash-payr-${current.id}`,
+        // Своё id на каждую выплату: ликвидированный ордер прошлой выплаты остаётся в журнале рядом с новым.
+        id: `cash-payr-${current.id}-${draft.cashTx.length + 1}`,
         // Тот же ряд КО-NNNN, что у остальных ордеров и у API: номер из id сотрудника повторялся при второй выплате.
         number: nextCashNumber(draft),
         txDate: draft.today,
@@ -1335,11 +1338,11 @@ export const demoStore: DemoStore = {
         amountUsd: round2(net / rate),
         amountTjs: net,
         balanceAfter: account?.balance ?? 0,
-        purpose: `Зарплата ${employee?.fullName ?? ""} за ${current.period}`,
+        purpose: `Зарплата ${employee?.fullName ?? ""} за ${periodLabel(current.period)}`,
         status: "posted",
         liquidationReason: null,
         liquidatedBy: null,
-        paymentId: null,
+        paymentId: payrollOrderLink(current.id),
       });
     });
     return ok;
