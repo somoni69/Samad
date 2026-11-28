@@ -73,6 +73,17 @@ export function ownerOfUnit(state: DemoState, unitId: string) {
   return clientById(state, contract?.clientId) ?? clientById(state, `cl-${unitId}`);
 }
 
+/**
+ * Name and phone of a unit's owner for the utilities screen. The housing role reads no contracts, so the live CRM
+ * sends the owners with the utilities (`housingOwners`); without them every «Собственник» cell read «—».
+ */
+export function unitOwner(state: DemoState, unitId: string): { name: string; phone: string } | null {
+  const client = ownerOfUnit(state, unitId);
+  if (client) return { name: client.fullName, phone: client.phone };
+  const sent = state.housingOwners?.find((item) => item.unitId === unitId);
+  return sent ? { name: sent.name, phone: sent.phone } : null;
+}
+
 export function ownerName(state: DemoState, unitId: string) {
-  return ownerOfUnit(state, unitId)?.fullName ?? "";
+  return unitOwner(state, unitId)?.name ?? "";
 }

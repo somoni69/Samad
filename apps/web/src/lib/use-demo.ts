@@ -113,6 +113,8 @@ const DONE_TEXT: Record<string, string> = {
   payPayroll: "Выплата проведена",
   accrueHousing: "Квартплата начислена",
   payHousing: "Оплата квартплаты принята",
+  addHousingRequest: "Заявка жильца добавлена",
+  closeHousingRequest: "Заявка жильца закрыта",
   createContract: "Договор оформлен",
   terminateContract: "Договор аннулирован",
   addLead: "Лид добавлен",

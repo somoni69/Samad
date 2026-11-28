@@ -82,6 +82,8 @@ const ACTION_LABEL: Record<string, string> = {
   delete_housing_charge: "Удаление начисления",
   update_housing_request: "Изменение заявки жильцов",
   delete_housing_request: "Удаление заявки жильцов",
+  create_housing_request: "Новая заявка жильца",
+  close_housing_request: "Заявка жильца закрыта",
   update_lead: "Изменение лида",
   add_lead_note: "Заметка по лиду",
   delete_lead: "Удаление лида",

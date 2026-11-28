@@ -2,29 +2,59 @@
 
 import { useState, type FormEvent } from "react";
 import {
+  countText,
   formatArea,
   formatDateTime,
   formatMoney,
+  housingAccrual,
+  housingBillable,
+  housingPayProblem,
+  housingPeriodProblem,
   housingSummary,
+  housingTariffProblem,
+  mul2,
+  phoneDigits,
   sub2,
   sum2,
   type HousingCharge,
   type HousingRequest,
 } from "@wedom/shared";
-import { ActionMenu, Badge, Button, DataTable, Modal, NumberField, PageHeader, SelectField, Tabs, TextField, type DataColumn, type MenuItem } from "@wedom/ui";
+import { ActionMenu, Alert, Badge, Button, DataTable, Modal, NumberField, PageHeader, SelectField, Tabs, TextArea, TextField, focusFirstInvalid, type DataColumn, type MenuItem } from "@wedom/ui";
 import { apiDelete, apiPatch, reasonOf } from "@/lib/api-client";
 import { refreshDomains } from "@/lib/api-sync";
 import { useDataMode } from "@/lib/data-mode";
 import { useJumpApply } from "@/lib/find-param";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
 import { useCan } from "@/lib/permissions";
-import { run } from "@/lib/action-feedback";
+import { announceDone, run } from "@/lib/action-feedback";
 import { escapeHtml, openPrint } from "@/features/print/open-print";
-import { parseAmount } from "./convert";
+import { amountInput, amountInputProblem } from "./convert";
 import { downloadCsv } from "./csv";
 import { Area, Money, PhoneLinks } from "./display";
 import { dash, periodLabel } from "./labels";
-import { ownerName, ownerOfUnit, unitCaption, unitCaptionShort } from "./lookup";
+import { ownerName, unitCaption, unitCaptionShort, unitOwner } from "./lookup";
+
+const UNIT_FORMS = ["помещение", "помещения", "помещений"] as const;
+
+type RequestField = "unitId" | "phone" | "text";
+type RequestErrors = Partial<Record<RequestField, string>>;
+
+/** A resident's request needs the flat, a number to call back (9 to 15 digits, as on the server) and what happened. */
+function requestProblems(input: { unitId: string; phone: string; text: string }): RequestErrors {
+  const found: RequestErrors = {};
+  if (!input.unitId) found.unitId = "Укажите, из какой квартиры заявка";
+  const digits = phoneDigits(input.phone).length;
+  if (!input.phone.trim()) found.phone = "Укажите телефон для обратного звонка";
+  else if (digits < 9 || digits > 15) found.phone = "Телефон — от 9 до 15 цифр";
+  if (!input.text.trim()) found.text = "Опишите, что случилось";
+  return found;
+}
+
+/** A tariff typed by hand: a number above zero with at most two decimals, as the database keeps it. */
+function tariffFieldProblem(raw: string): string | null {
+  if (!raw.trim()) return "Укажите тариф";
+  return amountInputProblem(raw, "3,40") ?? housingTariffProblem(amountInput(raw));
+}
 
 interface HousingUnitRow {
   id: string;
@@ -64,20 +94,24 @@ export function HousingScreen() {
   const [payAmount, setPayAmount] = useState("");
   const [payAccountId, setPayAccountId] = useState("");
   const [payError, setPayError] = useState("");
+  const [payErrors, setPayErrors] = useState<{ amount?: string; accountId?: string }>({});
   const [accrueOpen, setAccrueOpen] = useState(false);
   const [period, setPeriod] = useState(state.today.slice(0, 7));
   const [tariff, setTariff] = useState("");
   const [accrueError, setAccrueError] = useState("");
+  const [accrueErrors, setAccrueErrors] = useState<{ period?: string; tariff?: string }>({});
   const [requestOpen, setRequestOpen] = useState(false);
   const [unitId, setUnitId] = useState("");
   const [phone, setPhone] = useState("");
   const [text, setText] = useState("");
   const [requestError, setRequestError] = useState("");
+  const [requestErrors, setRequestErrors] = useState<RequestErrors>({});
   const [receiptId, setReceiptId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [editCharge, setEditCharge] = useState<HousingCharge | null>(null);
   const [chargeTariff, setChargeTariff] = useState("");
   const [chargeError, setChargeError] = useState("");
+  const [chargeTariffError, setChargeTariffError] = useState("");
   const [chargeSaving, setChargeSaving] = useState(false);
   const [deleteCharge, setDeleteCharge] = useState<HousingCharge | null>(null);
   const [chargeDeleting, setChargeDeleting] = useState(false);
@@ -86,6 +120,7 @@ export function HousingScreen() {
   const [requestPhone, setRequestPhone] = useState("");
   const [requestText, setRequestText] = useState("");
   const [requestEditError, setRequestEditError] = useState("");
+  const [requestEditErrors, setRequestEditErrors] = useState<RequestErrors>({});
   const [requestSaving, setRequestSaving] = useState(false);
   const [deleteRequest, setDeleteRequest] = useState<HousingRequest | null>(null);
   const [requestDeleting, setRequestDeleting] = useState(false);
@@ -134,9 +169,10 @@ export function HousingScreen() {
   function openPay(charge: HousingCharge) {
     setPayId(charge.id);
     setReceiptId(charge.id);
-    setPayAmount(String(sub2(charge.charged, charge.paid)));
+    setPayAmount(String(sub2(charge.charged, charge.paid)).replace(".", ","));
     setPayAccountId(defaultPayAccount?.id ?? "");
     setPayError("");
+    setPayErrors({});
   }
 
   function printReceipt(charge: HousingCharge) {
@@ -149,7 +185,7 @@ export function HousingScreen() {
 <tr><th>Собственник</th><td>${escapeHtml(ownerName(state, charge.unitId))}</td></tr>
 <tr><th>Период</th><td>${escapeHtml(periodLabel(charge.period))}</td></tr>
 <tr><th>Площадь</th><td class="num">${escapeHtml(formatArea(charge.areaSqm))}</td></tr>
-<tr><th>Тариф</th><td class="num">${escapeHtml(formatMoney(charge.tariffPerSqm, "TJS"))}</td></tr>
+<tr><th>Тариф</th><td class="num">${escapeHtml(`${formatMoney(charge.tariffPerSqm, "TJS")} за м²`)}</td></tr>
 <tr><th>Начислено</th><td class="num right">${escapeHtml(formatMoney(charge.charged, "TJS"))}</td></tr>
 <tr><th>Оплачено</th><td class="num right">${escapeHtml(formatMoney(charge.paid, "TJS"))}</td></tr>
 <tr><th>Долг</th><td class="num right">${escapeHtml(formatMoney(debt, "TJS"))}</td></tr>
@@ -158,20 +194,23 @@ export function HousingScreen() {
     );
   }
 
+  // Сумма больше долга раньше молча урезалась до долга: кассир брал деньги, а в кассу шла меньшая сумма.
+  const payAmountProblem = payAmount.trim() ? amountInputProblem(payAmount) ?? housingPayProblem(amountInput(payAmount), payingDebt) : "Укажите сумму";
+  const payLeft = paying && !payAmountProblem ? sub2(payingDebt, amountInput(payAmount)) : null;
+
   async function submitPay() {
     if (!paying || saving) return;
-    const amount = parseAmount(payAmount);
-    const payable = amount > payingDebt ? payingDebt : amount;
-    if (!(payable > 0)) {
-      setPayError("Укажите сумму больше нуля");
-      return;
-    }
-    if (!payAccountId) {
-      setPayError("Выберите счёт зачисления");
+    const found: { amount?: string; accountId?: string } = {};
+    if (payAmountProblem) found.amount = payAmountProblem;
+    if (!payAccountId) found.accountId = payAccounts.length ? "Выберите счёт зачисления" : "Нет счёта в TJS: заведите его в разделе «Счета»";
+    if (found.amount || found.accountId) {
+      setPayErrors(found);
+      focusFirstInvalid();
       return;
     }
     setSaving(true);
-    const result = await actions.payHousing(paying.id, payable, payAccountId);
+    setPayError("");
+    const result = await actions.payHousing(paying.id, amountInput(payAmount), payAccountId);
     setSaving(false);
     if (!result.ok) {
       setPayError(result.reason);
@@ -180,27 +219,35 @@ export function HousingScreen() {
     setPayId(null);
   }
 
+  const latestCharge = [...state.housingCharges].sort((a, b) => b.period.localeCompare(a.period))[0];
+  const billable = housingBillable(state.units, state.blocks);
+  const tariffValue = tariffFieldProblem(tariff) ? 0 : amountInput(tariff);
+  const accrual = housingAccrual(billable, state.housingCharges, period, tariffValue);
+  const accrualBlocked = !housingPeriodProblem(period, state.today) && (billable.length === 0 || accrual.fresh.length === 0);
+
   function openAccrue() {
-    const latest = [...state.housingCharges].sort((a, b) => b.period.localeCompare(a.period))[0];
     setPeriod(state.today.slice(0, 7));
-    setTariff(latest ? String(latest.tariffPerSqm) : "");
+    setTariff(latestCharge ? String(latestCharge.tariffPerSqm).replace(".", ",") : "");
     setAccrueError("");
+    setAccrueErrors({});
     setAccrueOpen(true);
   }
 
   async function submitAccrue() {
     if (saving) return;
-    const value = parseAmount(tariff);
-    if (!/^\d{4}-\d{2}$/.test(period)) {
-      setAccrueError("Укажите период");
-      return;
-    }
-    if (!(value > 0)) {
-      setAccrueError("Укажите тариф больше нуля");
+    const found: { period?: string; tariff?: string } = {};
+    const periodProblem = housingPeriodProblem(period, state.today);
+    if (periodProblem) found.period = periodProblem;
+    const tariffProblem = tariffFieldProblem(tariff);
+    if (tariffProblem) found.tariff = tariffProblem;
+    if (found.period || found.tariff) {
+      setAccrueErrors(found);
+      focusFirstInvalid();
       return;
     }
     setSaving(true);
-    const result = await actions.accrueHousing(period, value);
+    setAccrueError("");
+    const result = await actions.accrueHousing(period, amountInput(tariff));
     setSaving(false);
     if (!result.ok) {
       setAccrueError(result.reason);
@@ -211,16 +258,25 @@ export function HousingScreen() {
 
   function openEditCharge(charge: HousingCharge) {
     setEditCharge(charge);
-    setChargeTariff(String(charge.tariffPerSqm));
+    setChargeTariff(String(charge.tariffPerSqm).replace(".", ","));
     setChargeError("");
+    setChargeTariffError("");
   }
+
+  const chargeTariffProblem = tariffFieldProblem(chargeTariff);
+  const chargeNext = editCharge && !chargeTariffProblem ? mul2(editCharge.areaSqm, amountInput(chargeTariff)) : null;
 
   async function submitChargeEdit(event: FormEvent) {
     event.preventDefault();
     if (!editCharge || chargeSaving) return;
-    const value = parseAmount(chargeTariff);
-    if (!(value > 0)) {
-      setChargeError("Укажите тариф больше нуля");
+    if (chargeTariffProblem) {
+      setChargeTariffError(chargeTariffProblem);
+      focusFirstInvalid();
+      return;
+    }
+    const value = amountInput(chargeTariff);
+    if (Math.abs(value - editCharge.tariffPerSqm) < 0.0001) {
+      setEditCharge(null);
       return;
     }
     setChargeSaving(true);
@@ -229,6 +285,7 @@ export function HousingScreen() {
       await apiPatch(`/housing/charges/${encodeURIComponent(editCharge.id)}`, { tariff: value });
       await refreshDomains(["housing"]);
       setEditCharge(null);
+      announceDone(`Начисление пересчитано: ${formatMoney(mul2(editCharge.areaSqm, value), "TJS")}`);
     } catch (reason) {
       setChargeError(reasonOf(reason));
     } finally {
@@ -244,6 +301,7 @@ export function HousingScreen() {
       await apiDelete(`/housing/charges/${encodeURIComponent(deleteCharge.id)}`);
       await refreshDomains(["housing"]);
       setDeleteCharge(null);
+      announceDone(`Начисление за ${periodLabel(deleteCharge.period)} удалено`);
     } catch (reason) {
       setChargeError(reasonOf(reason));
     } finally {
@@ -257,13 +315,16 @@ export function HousingScreen() {
     setRequestPhone(row.phone);
     setRequestText(row.text);
     setRequestEditError("");
+    setRequestEditErrors({});
   }
 
   async function submitRequestEdit(event: FormEvent) {
     event.preventDefault();
     if (!editRequest || requestSaving) return;
-    if (!requestUnitId || !requestText.trim() || !requestPhone.trim()) {
-      setRequestEditError("Укажите квартиру, телефон и текст заявки");
+    const found = requestProblems({ unitId: requestUnitId, phone: requestPhone, text: requestText });
+    if (Object.keys(found).length > 0) {
+      setRequestEditErrors(found);
+      focusFirstInvalid();
       return;
     }
     setRequestSaving(true);
@@ -276,6 +337,7 @@ export function HousingScreen() {
       });
       await refreshDomains(["housing"]);
       setEditRequest(null);
+      announceDone("Заявка сохранена");
     } catch (reason) {
       setRequestEditError(reasonOf(reason));
     } finally {
@@ -291,6 +353,7 @@ export function HousingScreen() {
       await apiDelete(`/housing/requests/${encodeURIComponent(deleteRequest.id)}`);
       await refreshDomains(["housing"]);
       setDeleteRequest(null);
+      announceDone("Заявка удалена");
     } catch (reason) {
       setRequestEditError(reasonOf(reason));
     } finally {
@@ -299,29 +362,25 @@ export function HousingScreen() {
   }
 
   function openRequest() {
-    const first = units[0];
-    setUnitId(first?.id ?? "");
-    setPhone(first ? (ownerOfUnit(state, first.id)?.phone ?? "") : "");
+    // Квартира не подставляется сама: первая в списке — чужая, и заявка уходила не тому собственнику.
+    setUnitId("");
+    setPhone("");
     setText("");
     setRequestError("");
+    setRequestErrors({});
     setRequestOpen(true);
   }
 
   async function submitRequest() {
     if (saving) return;
-    if (!unitId) {
-      setRequestError("Выберите квартиру");
-      return;
-    }
-    if (!text.trim()) {
-      setRequestError("Опишите заявку");
-      return;
-    }
-    if (!phone.trim()) {
-      setRequestError("Укажите телефон");
+    const found = requestProblems({ unitId, phone, text });
+    if (Object.keys(found).length > 0) {
+      setRequestErrors(found);
+      focusFirstInvalid();
       return;
     }
     setSaving(true);
+    setRequestError("");
     const result = await actions.addHousingRequest({ unitId, text: text.trim(), phone: phone.trim() });
     setSaving(false);
     if (!result.ok) {
@@ -667,7 +726,7 @@ export function HousingScreen() {
               Печать
             </Button>
             <Button onClick={() => setPayId(null)}>Отмена</Button>
-            <Button variant="primary" type="submit" form="housing-pay" disabled={saving || !payAccountId}>
+            <Button variant="primary" type="submit" form="housing-pay" disabled={saving}>
               {saving ? "Провожу…" : "Оплатить"}
             </Button>
           </>
@@ -676,6 +735,7 @@ export function HousingScreen() {
         {paying ? (
           <form
             id="housing-pay"
+            noValidate
             className="flex flex-col gap-3"
             onSubmit={(event) => {
               event.preventDefault();
@@ -684,6 +744,7 @@ export function HousingScreen() {
           >
             <div className="text-[13px] text-secondary">
               <div className="text-ink">{unitCaption(state, paying.unitId)}</div>
+              {ownerName(state, paying.unitId) ? <div>{ownerName(state, paying.unitId)}</div> : null}
               <div className="mt-2">
                 Начислено <Money value={paying.charged} currency="TJS" />
               </div>
@@ -694,16 +755,35 @@ export function HousingScreen() {
                 Долг <Money value={payingDebt} currency="TJS" />
               </div>
             </div>
-            <NumberField label="Сумма, с." value={payAmount} onChange={(event) => setPayAmount(event.currentTarget.value)} autoFocus />
-            <SelectField label="Счёт зачисления" value={payAccountId} onChange={(event) => setPayAccountId(event.currentTarget.value)}>
-              {payAccounts.length === 0 ? <option value="">Нет счёта в TJS</option> : null}
+            <NumberField
+              label="Сумма, с."
+              value={payAmount}
+              error={payErrors.amount}
+              hint={payLeft === null ? undefined : payLeft > 0 ? `Останется долг ${formatMoney(payLeft, "TJS")}` : "Месяц будет оплачен полностью"}
+              onChange={(event) => {
+                setPayAmount(event.currentTarget.value);
+                setPayErrors((prev) => ({ ...prev, amount: undefined }));
+              }}
+              autoComplete="off"
+              autoFocus
+            />
+            <SelectField
+              label="Счёт зачисления"
+              value={payAccountId}
+              placeholder={payAccounts.length ? "Выберите счёт" : "Нет счёта в TJS"}
+              error={payErrors.accountId}
+              onChange={(event) => {
+                setPayAccountId(event.currentTarget.value);
+                setPayErrors((prev) => ({ ...prev, accountId: undefined }));
+              }}
+            >
               {payAccounts.map((account) => (
                 <option key={account.id} value={account.id}>
                   {account.name}
                 </option>
               ))}
             </SelectField>
-            {payError ? <p className="text-[12px] text-bad-ink" role="alert">{payError}</p> : null}
+            {payError ? <Alert>{payError}</Alert> : null}
           </form>
         ) : null}
       </Modal>
@@ -715,7 +795,7 @@ export function HousingScreen() {
         footer={
           <>
             <Button onClick={() => setAccrueOpen(false)}>Отмена</Button>
-            <Button variant="primary" type="submit" form="housing-accrue" disabled={saving}>
+            <Button variant="primary" type="submit" form="housing-accrue" disabled={saving || accrualBlocked}>
               {saving ? "Начисляю…" : "Начислить"}
             </Button>
           </>
@@ -723,16 +803,59 @@ export function HousingScreen() {
       >
         <form
           id="housing-accrue"
+          noValidate
           className="flex flex-col gap-3"
           onSubmit={(event) => {
             event.preventDefault();
             submitAccrue();
           }}
         >
-          <TextField label="Период" type="month" value={period} onChange={(event) => setPeriod(event.currentTarget.value)} />
-          <NumberField label="Тариф, с. за м²" value={tariff} onChange={(event) => setTariff(event.currentTarget.value)} />
-          <p className="text-[12px] leading-4 text-secondary">Начисление идёт по сданным квартирам, кроме паркинга. Уже созданные строки этого периода пропускаются.</p>
-          {accrueError ? <p className="text-[12px] text-bad-ink" role="alert">{accrueError}</p> : null}
+          <TextField
+            label="Месяц"
+            type="month"
+            value={period}
+            max={state.today.slice(0, 7)}
+            error={accrueErrors.period}
+            onChange={(event) => {
+              setPeriod(event.currentTarget.value);
+              setAccrueErrors((prev) => ({ ...prev, period: undefined }));
+              setAccrueError("");
+            }}
+          />
+          <NumberField
+            label="Тариф, с. за м²"
+            value={tariff}
+            error={accrueErrors.tariff}
+            hint={latestCharge ? `Прошлый тариф ${formatMoney(latestCharge.tariffPerSqm)} с. за м², ${periodLabel(latestCharge.period)}` : undefined}
+            onChange={(event) => {
+              setTariff(event.currentTarget.value);
+              setAccrueErrors((prev) => ({ ...prev, tariff: undefined }));
+            }}
+            autoComplete="off"
+          />
+          {housingPeriodProblem(period, state.today) ? null : billable.length === 0 ? (
+            <p className="text-[13px] text-ink">Нет сданных помещений: начислять не за что. Блок отмечают сданным в разделе «Проекты».</p>
+          ) : accrual.fresh.length === 0 ? (
+            <p className="text-[13px] text-ink">Всем сданным помещениям квартплата за {periodLabel(period)} уже начислена.</p>
+          ) : (
+            <div className="grid gap-1">
+              <p className="text-[13px] text-ink">
+                Будет начислено за {periodLabel(period)}: {countText(accrual.fresh.length, UNIT_FORMS)}, <span className="num">{formatArea(accrual.area)}</span>
+                {tariffValue > 0 ? (
+                  <>
+                    , на сумму <span className="num font-medium">{formatMoney(accrual.total, "TJS")}</span>
+                  </>
+                ) : (
+                  "."
+                )}
+              </p>
+              {accrual.existing > 0 ? (
+                <p className="text-[12px] leading-5 text-secondary">Уже начислено за этот месяц: {accrual.existing} — эти строки не меняются.</p>
+              ) : null}
+            </div>
+          )}
+          <p className="text-[12px] leading-4 text-secondary">Начисление идёт по сданным помещениям, кроме паркинга, за текущий или прошедший месяц.</p>
+          {accrueError ? <Alert>{accrueError}</Alert> : null}
         </form>
       </Modal>
 
@@ -751,6 +874,7 @@ export function HousingScreen() {
       >
         <form
           id="housing-request"
+          noValidate
           className="flex flex-col gap-3"
           onSubmit={(event) => {
             event.preventDefault();
@@ -760,10 +884,13 @@ export function HousingScreen() {
           <SelectField
             label="Квартира"
             value={unitId}
+            error={requestErrors.unitId}
+            hint={unitId ? (ownerName(state, unitId) ? `Собственник: ${ownerName(state, unitId)}` : "Договора на квартиру нет: автором будет «Собственник»") : undefined}
             onChange={(event) => {
               const next = event.currentTarget.value;
               setUnitId(next);
-              setPhone(ownerOfUnit(state, next)?.phone ?? "");
+              setPhone(unitOwner(state, next)?.phone ?? "");
+              setRequestErrors((prev) => ({ ...prev, unitId: undefined, phone: undefined }));
             }}
           >
             <option value="">Выберите квартиру</option>
@@ -773,9 +900,28 @@ export function HousingScreen() {
               </option>
             ))}
           </SelectField>
-          <TextField label="Телефон" value={phone} onChange={(event) => setPhone(event.currentTarget.value)} />
-          <TextField label="Текст" value={text} onChange={(event) => setText(event.currentTarget.value)} />
-          {requestError ? <p className="text-[12px] text-bad-ink" role="alert">{requestError}</p> : null}
+          <TextField
+            label="Телефон"
+            value={phone}
+            error={requestErrors.phone}
+            inputMode="tel"
+            autoComplete="off"
+            onChange={(event) => {
+              setPhone(event.currentTarget.value);
+              setRequestErrors((prev) => ({ ...prev, phone: undefined }));
+            }}
+          />
+          <TextArea
+            label="Что случилось"
+            rows={3}
+            value={text}
+            error={requestErrors.text}
+            onChange={(event) => {
+              setText(event.currentTarget.value);
+              setRequestErrors((prev) => ({ ...prev, text: undefined }));
+            }}
+          />
+          {requestError ? <Alert>{requestError}</Alert> : null}
         </form>
       </Modal>
 
@@ -799,13 +945,28 @@ export function HousingScreen() {
         }
       >
         {editCharge ? (
-          <form id="housing-charge-edit" className="flex flex-col gap-3" onSubmit={submitChargeEdit}>
+          <form id="housing-charge-edit" noValidate className="flex flex-col gap-3" onSubmit={submitChargeEdit}>
             <p className="text-[13px] text-secondary">
               {unitCaption(state, editCharge.unitId)} · площадь <span className="num">{formatArea(editCharge.areaSqm)}</span>
             </p>
-            <NumberField label="Тариф, с. за м²" value={chargeTariff} onChange={(event) => setChargeTariff(event.currentTarget.value)} autoFocus />
+            <NumberField
+              label="Тариф, с. за м²"
+              value={chargeTariff}
+              error={chargeTariffError}
+              hint={
+                chargeNext === null || Math.abs(chargeNext - editCharge.charged) < 0.005
+                  ? `Начислено ${formatMoney(editCharge.charged, "TJS")}`
+                  : `Начислено ${formatMoney(editCharge.charged)} → ${formatMoney(chargeNext, "TJS")}`
+              }
+              onChange={(event) => {
+                setChargeTariff(event.currentTarget.value);
+                setChargeTariffError("");
+              }}
+              autoComplete="off"
+              autoFocus
+            />
             <p className="text-[12px] leading-5 text-secondary">Начисленная сумма пересчитывается по площади квартиры. Оплаченное начисление изменить нельзя.</p>
-            {chargeError ? <p className="text-[12px] text-bad-ink" role="alert">{chargeError}</p> : null}
+            {chargeError ? <Alert>{chargeError}</Alert> : null}
           </form>
         ) : null}
       </Modal>
@@ -837,7 +998,7 @@ export function HousingScreen() {
             <p className="text-[12px] leading-5 text-secondary">
               Начисление без оплат будет удалено. Если по нему уже поступали деньги, сначала ликвидируйте кассовый ордер.
             </p>
-            {chargeError ? <p className="text-[12px] text-bad-ink" role="alert">{chargeError}</p> : null}
+            {chargeError ? <Alert>{chargeError}</Alert> : null}
           </div>
         ) : null}
       </Modal>
@@ -862,8 +1023,16 @@ export function HousingScreen() {
         }
       >
         {editRequest ? (
-          <form id="housing-request-edit" className="flex flex-col gap-3" onSubmit={submitRequestEdit}>
-            <SelectField label="Квартира" value={requestUnitId} onChange={(event) => setRequestUnitId(event.currentTarget.value)}>
+          <form id="housing-request-edit" noValidate className="flex flex-col gap-3" onSubmit={submitRequestEdit}>
+            <SelectField
+              label="Квартира"
+              value={requestUnitId}
+              error={requestEditErrors.unitId}
+              onChange={(event) => {
+                setRequestUnitId(event.currentTarget.value);
+                setRequestEditErrors((prev) => ({ ...prev, unitId: undefined }));
+              }}
+            >
               <option value="">Выберите квартиру</option>
               {units.map((unit) => (
                 <option key={unit.id} value={unit.id}>
@@ -871,9 +1040,28 @@ export function HousingScreen() {
                 </option>
               ))}
             </SelectField>
-            <TextField label="Телефон" value={requestPhone} onChange={(event) => setRequestPhone(event.currentTarget.value)} />
-            <TextField label="Текст" value={requestText} onChange={(event) => setRequestText(event.currentTarget.value)} />
-            {requestEditError ? <p className="text-[12px] text-bad-ink" role="alert">{requestEditError}</p> : null}
+            <TextField
+              label="Телефон"
+              value={requestPhone}
+              error={requestEditErrors.phone}
+              inputMode="tel"
+              autoComplete="off"
+              onChange={(event) => {
+                setRequestPhone(event.currentTarget.value);
+                setRequestEditErrors((prev) => ({ ...prev, phone: undefined }));
+              }}
+            />
+            <TextArea
+              label="Что случилось"
+              rows={3}
+              value={requestText}
+              error={requestEditErrors.text}
+              onChange={(event) => {
+                setRequestText(event.currentTarget.value);
+                setRequestEditErrors((prev) => ({ ...prev, text: undefined }));
+              }}
+            />
+            {requestEditError ? <Alert>{requestEditError}</Alert> : null}
           </form>
         ) : null}
       </Modal>
@@ -904,7 +1092,7 @@ export function HousingScreen() {
             </p>
             <p className="max-h-32 overflow-y-auto text-[13px] text-secondary">{deleteRequest.text}</p>
             <p className="text-[12px] leading-5 text-secondary">Заявка будет удалена без возможности восстановления.</p>
-            {requestEditError ? <p className="text-[12px] text-bad-ink" role="alert">{requestEditError}</p> : null}
+            {requestEditError ? <Alert>{requestEditError}</Alert> : null}
           </div>
         ) : null}
       </Modal>

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import {
+  countForm,
   employeeById,
   formatMoney,
   payrollAdjustProblem,
@@ -38,7 +39,7 @@ import { useDemo, useDemoActions } from "@/lib/use-demo";
 import { useCan } from "@/lib/permissions";
 import { announceDone, run } from "@/lib/action-feedback";
 import { escapeHtml, openPrint } from "@/features/print/open-print";
-import { parseAmount } from "./convert";
+import { amountInput, amountInputProblem } from "./convert";
 import { downloadCsv } from "./csv";
 import { Money } from "./display";
 import { periodLabel } from "./labels";
@@ -55,35 +56,13 @@ interface AccrualPreview {
   withoutSalary: string[];
 }
 
-function rowsWord(count: number) {
-  const tens = count % 100;
-  const ones = count % 10;
-  if (ones === 1 && tens !== 11) return "строка";
-  if (ones >= 2 && ones <= 4 && (tens < 12 || tens > 14)) return "строки";
-  return "строк";
-}
+const rowsWord = (count: number) => countForm(count, ["строка", "строки", "строк"]);
 
 function someNames(names: string[]) {
   if (names.length <= 3) return names.join(", ");
   return `${names.slice(0, 3).join(", ")} и ещё ${names.length - 3}`;
 }
 
-/** Empty is zero; otherwise a sum in somoni with at most two decimals, as the API takes it. */
-function amountProblem(raw: string): string | null {
-  const text = raw.replace(/\s/g, "");
-  if (!text) return null;
-  if (text.startsWith("-")) return "Сумма не может быть меньше нуля";
-  if (!/^\d+(?:[.,]\d+)?$/.test(text)) return "Введите сумму числом, например 1500 или 1500,50";
-  if (!/^\d+(?:[.,]\d{1,2})?$/.test(text)) return "Не больше двух знаков после запятой";
-  return null;
-}
-
-function amountOf(raw: string) {
-  const text = raw.replace(/\s/g, "");
-  if (!text) return 0;
-  const value = parseAmount(text);
-  return Number.isFinite(value) ? value : 0;
-}
 
 export function PayrollScreen() {
   const state = useDemo();
@@ -215,9 +194,9 @@ export function PayrollScreen() {
   const adjustFigures = adjustRow
     ? {
         baseSalary: adjustRow.baseSalary,
-        bonus: amountOf(adjustValues.bonus),
-        advance: amountOf(adjustValues.advance),
-        deduction: amountOf(adjustValues.deduction),
+        bonus: amountInput(adjustValues.bonus),
+        advance: amountInput(adjustValues.advance),
+        deduction: amountInput(adjustValues.deduction),
       }
     : null;
 
@@ -225,7 +204,7 @@ export function PayrollScreen() {
     if (!adjustRow || !adjustFigures || adjusting) return;
     const found: Partial<Record<AdjustKey, string>> = {};
     for (const key of ADJUST_KEYS) {
-      const problem = amountProblem(adjustValues[key]);
+      const problem = amountInputProblem(adjustValues[key]);
       if (problem) found[key] = problem;
     }
     if (Object.keys(found).length > 0) {

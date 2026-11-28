@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, Injectable } from "@nestjs/common";
 import { prisma } from "@wedom/db";
-import { equivalents, formatMoney, payrollRowOfOrder, round2, round4, sellOf } from "@wedom/shared";
+import { equivalents, formatMoney, housingChargeOfOrder, payrollRowOfOrder, round2, round4, sellOf } from "@wedom/shared";
 import { isFutureDate } from "../common/clock";
 import { newId } from "../common/ids";
 import {
@@ -129,17 +129,14 @@ export class CashService {
       // housing charge or the payment twice.
       if (!(await reverseCashOrder(tx, order, text, actor))) alreadyLiquidated("Кассовый ордер");
 
-      if (order.paymentId?.startsWith("housing:")) {
-        const chargeId = order.paymentId.slice("housing:".length);
-        const charge = await tx.housingCharge.findFirst({
-          where: { id: chargeId, unitId: { in: await tenantUnitIds(tx, tenantId) } },
-        });
-        if (charge) {
-          await tx.housingCharge.update({
-            where: { id: charge.id },
-            data: { paid: round2(Math.max(0, Number(charge.paid) - Number(order.amount))) },
-          });
-        }
+      const chargeId = housingChargeOfOrder(order);
+      if (chargeId) {
+        // The decrement is computed by the database: two orders of one charge liquidated at once used to read the same
+        // «paid», and one of the two reductions was lost.
+        const amount = Number(order.amount);
+        const scope = { id: chargeId, unitId: { in: await tenantUnitIds(tx, tenantId) } };
+        const lowered = await tx.housingCharge.updateMany({ where: { ...scope, paid: { gte: amount } }, data: { paid: { decrement: amount } } });
+        if (lowered.count === 0) await tx.housingCharge.updateMany({ where: scope, data: { paid: 0 } });
       }
 
       if (order.paymentId) {

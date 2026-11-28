@@ -153,6 +153,7 @@ async function integration() {
     report("деньги: график, платежи, касса", node([join(scripts, "tests", "money-test.mjs"), API]));
     report("склад: приходы, заявки, ликвидация, гонки", node([join(scripts, "tests", "warehouse-test.mjs"), API]));
     report("ведомость: начисление, выплаты, ликвидация, гонки", node([join(scripts, "tests", "payroll-test.mjs"), API]));
+    report("квартплата: начисление, оплаты, ликвидация, заявки", node([join(scripts, "tests", "housing-test.mjs"), API]));
 
     const errors = apiLog.split("\n").filter((line) => /\bERROR\b/.test(line));
     step("в журнале API нет ошибок сервера", errors.length === 0, errors.slice(0, 3).join(" | ").slice(0, 400));

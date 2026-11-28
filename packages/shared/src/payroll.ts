@@ -1,6 +1,6 @@
 // Payroll rules shared by the API, the demo store and the screen: which month may be accrued, what a row may subtract,
 // how a payout's cash order points back at its row, and how an edit reads in the journal.
-import { periodLabel } from "./dates";
+import { accrualPeriodProblem, periodLabel } from "./dates";
 import { formatMoney, round2, sum2 } from "./money";
 import { payrollNet } from "./selectors";
 
@@ -30,12 +30,7 @@ export function payrollRowOfOrder(order: { id: string; paymentId: string | null 
 
 /** A payroll is accrued for a real month that has already begun: «2062-11» is a typo, not a plan. */
 export function payrollPeriodProblem(period: string, today: string): string | null {
-  const text = period.trim();
-  if (!/^\d{4}-\d{2}$/.test(text)) return "Укажите месяц";
-  const month = Number(text.slice(5, 7));
-  if (month < 1 || month > 12) return "Такого месяца нет";
-  if (text > today.slice(0, 7)) return `Месяц ${periodLabel(text)} ещё не начался: зарплату начисляют за текущий или прошедший месяц`;
-  return null;
+  return accrualPeriodProblem(period, today, "зарплату");
 }
 
 /** A row cannot leave the employee owing the company: advance and deduction stop at what was accrued. */

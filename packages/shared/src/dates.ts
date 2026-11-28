@@ -30,6 +30,19 @@ export function periodLabel(period: string): string {
   return `${name} ${year}`;
 }
 
+/**
+ * A monthly accrual (payroll, utilities) is for a real month that has already begun: «2062-11» is a typo, not a plan.
+ * `what` names the accrual in the accusative: «зарплату», «квартплату».
+ */
+export function accrualPeriodProblem(period: string, today: string, what: string): string | null {
+  const text = period.trim();
+  if (!/^\d{4}-\d{2}$/.test(text)) return "Укажите месяц";
+  const month = Number(text.slice(5, 7));
+  if (month < 1 || month > 12) return "Такого месяца нет";
+  if (text > today.slice(0, 7)) return `Месяц ${periodLabel(text)} ещё не начался: ${what} начисляют за текущий или прошедший месяц`;
+  return null;
+}
+
 /** Due date used when a task is dropped into a bucket of the deadline board. */
 export function bucketDueDate(today: string, bucket: "overdue" | "today" | "tomorrow" | "week" | "next_week" | "later"): string {
   const days = { overdue: -1, today: 0, tomorrow: 1, week: 3, next_week: 8, later: 21 }[bucket];

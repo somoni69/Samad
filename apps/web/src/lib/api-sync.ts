@@ -351,7 +351,7 @@ const GROUPS: Group[] = [
   {
     domain: "housing",
     load: async () => {
-      const rows = needed(await readAllowed<{ charges: Row[]; requests: Row[] }>("/housing", "housing"), "/housing");
+      const rows = needed(await readAllowed<{ charges: Row[]; requests: Row[]; owners?: Row[] }>("/housing", "housing"), "/housing");
       return {
         housingCharges: rows.charges.map((x) => ({
           id: text(x.id), unitId: text(x.unitId), period: text(x.period), areaSqm: num(x.areaSqm), tariffPerSqm: num(x.tariffPerSqm), charged: num(x.charged), paid: num(x.paid),
@@ -359,6 +359,7 @@ const GROUPS: Group[] = [
         housingRequests: rows.requests.map((x) => ({
           id: text(x.id), unitId: text(x.unitId), at: text(x.at), author: text(x.author), phone: text(x.phone), text: text(x.text), status: x.status as "open" | "done",
         })),
+        housingOwners: (rows.owners ?? []).map((x) => ({ unitId: text(x.unitId), name: text(x.name), phone: text(x.phone) })),
       };
     },
   },

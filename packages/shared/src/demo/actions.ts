@@ -1,6 +1,7 @@
 import { bucketDueDate, daysBetween, monthKey, periodLabel, shiftDays } from "../dates";
 import { add2, equivalents, formatMoney, formatQty, mul2, phoneDigits, round2, round3, round4, sellOf, sub2 } from "../money";
 import { payrollOrderLink, payrollRowOfOrder } from "../payroll";
+import { housingBillable, housingChargeOfOrder, housingOrderLink, housingPayProblem, housingPeriodProblem, housingTariffProblem } from "../housing";
 import { buildEqualSchedule } from "../schedule";
 import type { ConstructionTask, Currency, DemoState, LeadStage, PaymentType, Role, RuleEvent } from "../types";
 import { findStockRow, materialKey, quantityByMaterial, sameUnit, stockChangeNote, transferDestination, transferProblem, unitMismatch } from "../warehouse";
@@ -22,6 +23,16 @@ export type ImportResult = { ok: true; added: number; skipped: number } | { ok: 
 
 const ok: ActionResult = { ok: true };
 const fail = (reason: string): ActionResult => ({ ok: false, reason });
+
+/** «ЖК Образец · Блок А, кв. 12»: how a unit is named in the purpose of a cash order, as the API names it. */
+function unitPlace(state: DemoState, unitId: string): string {
+  const unit = state.units.find((item) => item.id === unitId);
+  if (!unit) return "Помещение";
+  const place = [state.projects.find((item) => item.id === unit.projectId)?.name, state.blocks.find((item) => item.id === unit.blockId)?.name]
+    .filter(Boolean)
+    .join(" · ");
+  return `${place}${place ? ", " : ""}кв. ${unit.unitNumber}`;
+}
 
 type RequestInput = { type: DemoState["requisitions"][number]["type"]; fromProjectId: string; toLabel: string; material: string; unit: string; quantity: number };
 
@@ -820,8 +831,9 @@ export const demoStore: DemoStore = {
       if (!tx) return;
       const actor = actorName();
       liquidateOrder(draft, tx, text, actor);
-      if (tx.paymentId?.startsWith("housing:")) {
-        const charge = draft.housingCharges.find((row) => row.id === tx.paymentId?.slice("housing:".length));
+      const chargeId = housingChargeOfOrder(tx);
+      if (chargeId) {
+        const charge = draft.housingCharges.find((row) => row.id === chargeId);
         if (charge) charge.paid = round2(Math.max(0, sub2(charge.paid, tx.amount)));
       }
       // The order is the cash leg of a payment or a payroll payout: cancelling it cancels that record too.
@@ -1348,16 +1360,14 @@ export const demoStore: DemoStore = {
     return ok;
   },
   accrueHousing: async (period, tariff) => {
-    if (!/^\d{4}-\d{2}$/.test(period)) return fail("Укажите период в формате ГГГГ-ММ");
-    if (!(tariff > 0)) return fail("Тариф должен быть больше нуля");
+    const problem = housingPeriodProblem(period, state.today) ?? housingTariffProblem(tariff);
+    if (problem) return fail(problem);
     // "Nothing to accrue" has two different causes and the office must be told which one it is.
-    const billable = state.units.filter((unit) => {
-      const block = state.blocks.find((item) => item.id === unit.blockId);
-      return block?.constructionStatus === "commissioned" && unit.category !== "parking";
-    });
+    const billable = housingBillable(state.units, state.blocks);
     if (billable.length === 0) return fail("Нет сданных помещений: начислять не за что");
     const already = (unitId: string) => state.housingCharges.some((row) => row.id === `h-${unitId}-${period}`);
-    if (billable.every((unit) => already(unit.id))) return fail(`Начисление за ${period} уже выполнено`);
+    const done = `За ${periodLabel(period)} квартплата уже начислена всем сданным помещениям`;
+    if (billable.every((unit) => already(unit.id))) return fail(done);
     let created = 0;
     patch((draft) => {
       for (const unit of billable) {
@@ -1375,14 +1385,14 @@ export const demoStore: DemoStore = {
         created += 1;
       }
     });
-    return created > 0 ? ok : fail(`Начисление за ${period} уже выполнено`);
+    return created > 0 ? ok : fail(done);
   },
   payHousing: async (chargeId, amount, accountId) => {
     if (!(amount > 0)) return fail("Сумма должна быть больше нуля");
     const row = state.housingCharges.find((item) => item.id === chargeId);
     if (!row) return fail("Начисление не найдено");
-    const debt = round2(sub2(row.charged, row.paid));
-    if (amount > debt + 0.001) return fail(`Сумма больше долга: осталось ${debt.toFixed(2)} TJS`);
+    const problem = housingPayProblem(amount, round2(sub2(row.charged, row.paid)));
+    if (problem) return fail(problem);
     const account = accountId
       ? state.accounts.find((item) => item.id === accountId)
       : state.accounts.find((item) => item.currency === "TJS" && item.type === "cash") ?? state.accounts.find((item) => item.currency === "TJS");
@@ -1414,18 +1424,20 @@ export const demoStore: DemoStore = {
         amountUsd: round2(amount / rate),
         amountTjs: amount,
         balanceAfter: target.balance,
-        purpose: `Квартплата за ${current.period}`,
+        purpose: `Квартплата: ${unitPlace(draft, current.unitId)} за ${periodLabel(current.period)}`,
         status: "posted",
         liquidationReason: null,
         liquidatedBy: null,
         // The cash leg points back at its charge so liquidation can reverse the paid amount.
-        paymentId: `housing:${chargeId}`,
+        paymentId: housingOrderLink(chargeId),
       });
     });
     return ok;
   },
   addHousingRequest: async (input) => {
     if (!input.text.trim()) return fail("Опишите заявку");
+    const digits = phoneDigits(input.phone).length;
+    if (digits < 9 || digits > 15) return fail("Телефон — от 9 до 15 цифр");
     patch((draft) => {
       const client = draft.clients.find((item) => item.id === `cl-${input.unitId}`);
       draft.housingRequests.unshift({

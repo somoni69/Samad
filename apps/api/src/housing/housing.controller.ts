@@ -49,14 +49,14 @@ export class HousingController {
   @Post("requests")
   @RequirePermission("housing", "create")
   addRequest(@Body() body: CreateHousingRequestDto, @CurrentUser() user: AuthUser) {
-    return this.housing.addRequest(user.tenantId, body);
+    return this.housing.addRequest(user.tenantId, body, user.name);
   }
 
   @Post("requests/:id/close")
   @HttpCode(HttpStatus.OK)
   @RequirePermission("housing", "edit")
   closeRequest(@Param("id") id: string, @CurrentUser() user: AuthUser) {
-    return this.housing.closeRequest(user.tenantId, id);
+    return this.housing.closeRequest(user.tenantId, id, user.name);
   }
 
   @Patch("requests/:id")

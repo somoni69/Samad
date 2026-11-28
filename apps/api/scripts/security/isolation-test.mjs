@@ -93,6 +93,10 @@ async function seed(t, label) {
   out.housingRequest = request.status < 300 ? idOf(request.json) ?? request.json.request?.id : null;
   // Each company has its own link address: a key already owned by another company is refused (checked in licence-admin-test).
   must(await call("PUT", `/records/link/qa-link-${label.toLowerCase()}-${stamp}`, { data: { target: "https://example.test/" } }), "record");
+  // A delivered block brings utilities charges: the last step, so nothing above meets a commissioned block.
+  must(await call("POST", `/projects/blocks/${out.block}/commission`, {}), "commission");
+  must(await call("POST", "/housing/accrue", { period: today.slice(0, 7), tariff: 2 }), "housing accrue");
+  out.charge = must(await call("GET", "/housing"), "housing").charges[0]?.id;
   return out;
 }
 
@@ -178,7 +182,7 @@ if (B.rates[0]) {
 await attack("contract read", "GET", `/contracts/${B.contract}`);
 await attack("contract terminate", "POST", `/contracts/${B.contract}/terminate`, reason);
 for (const kind of ["contract", "cash", "requisition", "reconciliation", "payroll", "receipt"]) {
-  const id = { contract: B.contract, cash: B.cashOrder, requisition: B.requisition, reconciliation: B.counterparty, payroll: B.payrollRow, receipt: B.units[0] }[kind];
+  const id = { contract: B.contract, cash: B.cashOrder, requisition: B.requisition, reconciliation: B.counterparty, payroll: B.payrollRow, receipt: B.charge }[kind];
   await attack(`document ${kind}`, "GET", `/documents/${kind}/${id}?format=pdf`);
 }
 await attack("work patch", "PATCH", `/construction/${B.work}`, { stageName: "HACK" });
@@ -194,6 +198,10 @@ if (B.housingRequest) {
   await attack("housing request close", "POST", `/housing/requests/${B.housingRequest}/close`, {});
   await attack("housing request delete", "DELETE", `/housing/requests/${B.housingRequest}`);
 }
+await attack("housing charge pay", "POST", `/housing/charges/${B.charge}/pay`, { amount: 1, accountId: C.cashTjs.id });
+await attack("housing charge patch", "PATCH", `/housing/charges/${B.charge}`, { tariff: 1 });
+await attack("housing charge delete", "DELETE", `/housing/charges/${B.charge}`);
+await attack("housing pay into foreign account", "POST", `/housing/charges/${C.charge}/pay`, { amount: 1, accountId: B.cashTjs.id });
 await attack("user patch", "PATCH", `/users/${B.user2}`, { role: "director" });
 await attack("user password reset", "POST", `/users/${B.user2}/password`, { password: `Hack-${stamp}-pass` });
 await attack("user invite", "POST", `/users/${B.user2}/invite`, {});
@@ -251,7 +259,7 @@ for (const path of Object.keys(before)) {
   if (before[path] !== after[path]) findings.push({ name: `victim data changed: ${path}`, status: 0, body: "" });
 }
 const afterC = JSON.stringify(await snapshot(c.call));
-const bIds = [B.project, B.block, B.client, B.lead, B.counterparty, B.employeeId, B.employee2, B.payrollRow, B.cashTjs.id, B.bankTjs.id, B.cashUsd.id, B.incomeCat.id, B.contract, B.work, ...B.units];
+const bIds = [B.project, B.block, B.client, B.lead, B.counterparty, B.employeeId, B.employee2, B.payrollRow, B.charge, B.cashTjs.id, B.bankTjs.id, B.cashUsd.id, B.incomeCat.id, B.contract, B.work, ...B.units];
 for (const id of bIds) if (afterC.includes(id)) findings.push({ name: `attacker's data now references victim id ${id}`, status: 0, body: "" });
 
 console.log(log.join("\n"));

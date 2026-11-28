@@ -396,6 +396,13 @@ export interface HousingRequest {
   status: "open" | "done";
 }
 
+/** Live CRM only: the owner of a billed unit, sent with the utilities since the housing role cannot read contracts. */
+export interface HousingOwner {
+  unitId: string;
+  name: string;
+  phone: string;
+}
+
 export interface AlertRule {
   id: string;
   eventType: RuleEvent;
@@ -461,6 +468,7 @@ export interface DemoState {
   payroll: PayrollRow[];
   housingCharges: HousingCharge[];
   housingRequests: HousingRequest[];
+  housingOwners?: HousingOwner[];
   rules: AlertRule[];
   smsTemplates: SmsTemplate[];
   audit: AuditEntry[];
