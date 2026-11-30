@@ -6,6 +6,33 @@
 
 Везде ниже домен `samad.example.tj` и папка `/opt/samad` — замените на свои.
 
+## Облако: Vercel (сайт) + Railway (API и база) — автовыкладка из main
+
+Каждый пуш в `main` выкладывается сам: Railway пересобирает API и **перед запуском применяет миграции базы**, Vercel
+пересобирает сайт. Настройки сборки лежат в репозитории, панели только подключают их:
+
+- `railway.json` (корень) — сборка API, `prisma migrate deploy` перед запуском новой версии, проверка `/api/health`.
+  Если миграция или проверка не прошла — новая версия не включается, работает прежняя. Пересборка только при правках
+  в `apps/api`, `packages/db`, `packages/shared` и файлах зависимостей.
+- `apps/web/vercel.json` — установка из корня монорепозитория, сборка `@wedom/shared` и сайта. Правки только в API
+  сайт не пересобирают.
+
+**Railway** → сервис API → Settings:
+- Source: репозиторий `somoni69/Samad`, ветка `main`, Auto deploy включён, **Root Directory пустой (`/`)** — сборке нужен
+  весь монорепозиторий. Config-as-code: путь `/railway.json`. Build/Start Command в панели не задавать — их задаёт файл.
+- Variables: `DATABASE_URL` (из сервиса Postgres), `NODE_ENV=production`, `JWT_SECRET`, `TRUST_PROXY=1`,
+  `WEB_ORIGIN=https://<домен сайта на Vercel>` (через запятую, если доменов несколько), почта, `ADMIN_EMAIL`, `ADMIN_PASSWORD_HASH`.
+
+**Vercel** → Add New → Project → импорт `somoni69/Samad`:
+- Root Directory: `apps/web` (Framework определится как Next.js; команды возьмутся из `apps/web/vercel.json`).
+- Settings → Git: Production Branch `main`, Commit Status включён — тогда у коммита на GitHub появится вторая галочка.
+- Environment Variables: `API_PROXY_URL=https://<адрес API на Railway>` (без `/api`) и `NEXT_PUBLIC_API_URL=/api` —
+  браузер ходит в API через домен сайта, и cookie входа работает.
+
+Если первая выкладка на Railway падает на миграции с `P3005` (база создавалась без истории миграций), один раз отметить
+уже существующие миграции как применённые: `pnpm --filter @wedom/db exec prisma migrate resolve --applied <имя папки>`
+для каждой, затем Redeploy.
+
 ## 1. Сервер
 
 ```bash
