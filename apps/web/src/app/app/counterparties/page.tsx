@@ -2,7 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { telHref, textMatches, type Counterparty } from "@wedom/shared";
-import { Alert, Button, DataTable, Modal, PageHeader, TextField, type DataColumn } from "@wedom/ui";
+import { Alert, Button, DataTable, Modal, PageHeader, TextField, focusFirstInvalid, type DataColumn } from "@wedom/ui";
 import { useCan } from "@/lib/permissions";
 import { useFindTerm } from "@/lib/find-param";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
@@ -122,6 +122,7 @@ function CounterpartyModal({
   const [deleting, setDeleting] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [error, setError] = useState("");
+  const [nameError, setNameError] = useState("");
 
   function close() {
     setError("");
@@ -132,7 +133,8 @@ function CounterpartyModal({
     event.preventDefault();
     if (saving || deleting) return;
     if (!name.trim()) {
-      setError("Укажите название.");
+      setNameError("Укажите название контрагента");
+      focusFirstInvalid();
       return;
     }
     setSaving(true);
@@ -198,8 +200,8 @@ function CounterpartyModal({
         )
       }
     >
-      <form id="counterparty-form" className="grid gap-3" onSubmit={submit}>
-        <TextField label="Название" value={name} onChange={(event) => setName(event.target.value)} autoFocus />
+      <form id="counterparty-form" noValidate className="grid gap-3" onSubmit={submit}>
+        <TextField label="Название" value={name} error={nameError} onChange={(event) => { setName(event.target.value); setNameError(""); }} autoFocus />
         <div className="grid gap-3 sm:grid-cols-2">
           <TextField label="ИНН" className="num" value={inn} onChange={(event) => setInn(event.target.value)} />
           <TextField label="Телефон" className="num" value={phone} onChange={(event) => setPhone(event.target.value)} placeholder="+992" />

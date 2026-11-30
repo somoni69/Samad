@@ -396,12 +396,15 @@ export default function InvoicesPage() {
     setMetaError("");
   }
 
+  const [metaDocError, setMetaDocError] = useState("");
+
   async function saveMeta(event: FormEvent) {
     event.preventDefault();
     if (!metaId || metaSaving) return;
     const supplierDoc = metaSupplierDoc.trim();
     if (!supplierDoc) {
-      setMetaError("Укажите входящий номер");
+      setMetaDocError("Укажите входящий номер документа поставщика");
+      focusFirstInvalid();
       return;
     }
     setMetaSaving(true);
@@ -639,7 +642,7 @@ export default function InvoicesPage() {
         <form id="liquidate-invoice" onSubmit={confirmLiquidate}>
           <TextArea label="Причина" value={reason} onChange={(event) => setReason(event.target.value)} placeholder="Почему накладная снимается" />
           <p className="mt-2 text-[12px] text-secondary">Без причины документ не снимается. Склад уменьшится на строки этой накладной.</p>
-          {liquidateError ? <p className="mt-2 text-[12px] text-bad-ink" role="alert">{liquidateError}</p> : null}
+          {liquidateError ? <Alert className="mt-2">{liquidateError}</Alert> : null}
         </form>
       </Modal>
       <Modal
@@ -665,13 +668,13 @@ export default function InvoicesPage() {
           </>
         }
       >
-        <form id="invoice-meta" className="grid gap-3" onSubmit={saveMeta}>
-          <TextField label="Входящий номер" value={metaSupplierDoc} onChange={(event) => setMetaSupplierDoc(event.target.value)} autoComplete="off" />
+        <form id="invoice-meta" noValidate className="grid gap-3" onSubmit={saveMeta}>
+          <TextField label="Входящий номер" value={metaSupplierDoc} error={metaDocError} onChange={(event) => { setMetaSupplierDoc(event.target.value); setMetaDocError(""); }} autoComplete="off" />
           <TextArea label="Примечание" rows={3} value={metaNote} onChange={(event) => setMetaNote(event.target.value)} />
           <p className="text-[12px] leading-5 text-secondary">
             Меняются только реквизиты документа. Суммы, склад и касса фиксируются при проведении, а снимаются ликвидацией.
           </p>
-          {metaError ? <p className="text-[12px] text-bad-ink" role="alert">{metaError}</p> : null}
+          {metaError ? <Alert>{metaError}</Alert> : null}
         </form>
       </Modal>
     </>

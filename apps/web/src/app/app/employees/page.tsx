@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { formatMoney, sum2, telHref, textMatches, type Employee } from "@wedom/shared";
-import { Badge, Button, DataTable, Modal, NumberField, PageHeader, SelectField, Tabs, TextField, focusFirstInvalid, type DataColumn } from "@wedom/ui";
+import { Alert, Badge, Button, DataTable, Modal, NumberField, PageHeader, SelectField, Tabs, TextField, focusFirstInvalid, type DataColumn } from "@wedom/ui";
 import { parseDecimal } from "@/features/directories/parse";
 import { apiDelete, apiPatch, reasonOf } from "@/lib/api-client";
 import { refreshDomains } from "@/lib/api-sync";
@@ -288,7 +288,7 @@ function EmployeeModal({ employee, onClose }: { employee: Employee | null; onClo
             </p>
           </>
         ) : null}
-        {error ? <p className="text-[12px] text-bad-ink" role="alert">{error}</p> : null}
+        {error ? <Alert>{error}</Alert> : null}
       </div>
     </Modal>
   );

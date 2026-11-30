@@ -2,7 +2,7 @@
 
 import { useMemo, useState, type FormEvent } from "react";
 import { employeeById, formatMoney, type Account, type AccountType, type Currency } from "@wedom/shared";
-import { Button, DataTable, Modal, PageHeader, SelectField, TextField, type DataColumn } from "@wedom/ui";
+import { Alert, Button, DataTable, Modal, PageHeader, SelectField, TextField, focusFirstInvalid, type DataColumn } from "@wedom/ui";
 import { apiDelete, apiPatch, reasonOf } from "@/lib/api-client";
 import { refreshDomains } from "@/lib/api-sync";
 import { useDataMode } from "@/lib/data-mode";
@@ -113,6 +113,7 @@ function AccountModal({ account, onClose }: { account: Account | null; onClose: 
   const [deleting, setDeleting] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [error, setError] = useState("");
+  const [nameError, setNameError] = useState("");
 
   function close() {
     setError("");
@@ -123,7 +124,8 @@ function AccountModal({ account, onClose }: { account: Account | null; onClose: 
     event?.preventDefault();
     if (saving || deleting) return;
     if (!name.trim()) {
-      setError("Укажите название счёта.");
+      setNameError("Укажите название счёта");
+      focusFirstInvalid();
       return;
     }
     setSaving(true);
@@ -197,8 +199,8 @@ function AccountModal({ account, onClose }: { account: Account | null; onClose: 
         )
       }
     >
-      <form id="account-form" className="grid gap-3" onSubmit={submit}>
-        <TextField label="Название" value={name} onChange={(event) => setName(event.target.value)} autoFocus />
+      <form id="account-form" noValidate className="grid gap-3" onSubmit={submit}>
+        <TextField label="Название" value={name} error={nameError} onChange={(event) => { setName(event.target.value); setNameError(""); }} autoFocus />
         <div className="grid gap-3 sm:grid-cols-2">
           <SelectField label="Тип" value={type} onChange={(event) => setType(event.target.value as AccountType)}>
             {(Object.keys(TYPE_LABEL) as AccountType[]).map((id) => (
@@ -218,7 +220,7 @@ function AccountModal({ account, onClose }: { account: Account | null; onClose: 
             операций и с нулевым остатком; удаление доступно при тех же условиях.
           </p>
         ) : null}
-        {error ? <p className="text-[12px] text-bad-ink" role="alert">{error}</p> : null}
+        {error ? <Alert>{error}</Alert> : null}
       </form>
     </Modal>
   );

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import type { DemoState, TaskBucket, TaskCategory } from "@wedom/shared";
-import { Button, Modal, SelectField, TextField } from "@wedom/ui";
+import { Alert, Button, Modal, SelectField, TextField, focusFirstInvalid } from "@wedom/ui";
 import { run } from "@/lib/action-feedback";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
 
@@ -41,11 +41,13 @@ export function TaskModal({ presetBucket, task, onClose }: { presetBucket?: Task
   );
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [titleError, setTitleError] = useState("");
 
   async function submit() {
     if (saving) return;
     if (!title.trim()) {
-      setError("Укажите название задачи.");
+      setTitleError("Укажите, что нужно сделать");
+      focusFirstInvalid();
       return;
     }
     setSaving(true);
@@ -89,7 +91,7 @@ export function TaskModal({ presetBucket, task, onClose }: { presetBucket?: Task
       }
     >
       <div className="grid gap-3">
-        <TextField label="Название" value={title} onChange={(event) => setTitle(event.target.value)} autoFocus />
+        <TextField label="Название" value={title} error={titleError} onChange={(event) => { setTitle(event.target.value); setTitleError(""); }} autoFocus />
         <div className="grid gap-3 sm:grid-cols-2">
           <SelectField label="Категория" value={category} onChange={(event) => setCategory(event.target.value as TaskCategory)}>
             {(Object.keys(TASK_CATEGORY_LABEL) as TaskCategory[]).map((id) => (
@@ -124,7 +126,7 @@ export function TaskModal({ presetBucket, task, onClose }: { presetBucket?: Task
             ))}
         </SelectField>
         <TextField label="Телефон" className="num" value={phone} onChange={(event) => setPhone(event.target.value)} placeholder="+992" />
-        {error ? <p className="text-[12px] text-bad-ink" role="alert">{error}</p> : null}
+        {error ? <Alert>{error}</Alert> : null}
       </div>
     </Modal>
   );

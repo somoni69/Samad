@@ -3,12 +3,12 @@
 import { useState } from "react";
 import { API_URL } from "@/lib/api-client";
 import { accountById, counterpartyById, formatDate, formatMoney, payableRows } from "@wedom/shared";
-import { Alert, ActionMenu, Button, DataTable, Modal, NumberField, PageHeader, SelectField, TextField, type DataColumn } from "@wedom/ui";
+import { Alert, ActionMenu, Button, DataTable, Modal, NumberField, PageHeader, SelectField, TextField, focusFirstInvalid, type DataColumn } from "@wedom/ui";
 import { useDataMode } from "@/lib/data-mode";
 import { useCan } from "@/lib/permissions";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
 import { downloadCsv } from "./csv";
-import { parseAmount } from "./convert";
+import { amountInput, amountInputProblem } from "./convert";
 import { Money, PhoneLinks } from "./display";
 import { formatCurrencyTotals } from "./labels";
 
@@ -59,6 +59,8 @@ export function PayablesScreen() {
   const [payAmount, setPayAmount] = useState("");
   const [payPurpose, setPayPurpose] = useState("");
   const [payError, setPayError] = useState("");
+  const [payErrors, setPayErrors] = useState<{ date?: string; account?: string; amount?: string; purpose?: string }>({});
+  const clearPay = (key: "date" | "account" | "amount" | "purpose") => setPayErrors((prev) => ({ ...prev, [key]: undefined }));
   const [paySaving, setPaySaving] = useState(false);
   // An order in somoni cannot leave a dollar account: the cash engine refuses the mismatch, so only matching accounts are offered.
   const payAccounts = payTarget ? state.accounts.filter((account) => account.currency === payTarget.currency) : [];
@@ -72,6 +74,7 @@ export function PayablesScreen() {
     setPayAmount(String(row.remaining));
     setPayPurpose(`Оплата накладной ${row.number} (${row.supplierDoc})`);
     setPayError("");
+    setPayErrors({});
   }
 
   function closePay() {
@@ -82,14 +85,24 @@ export function PayablesScreen() {
 
   async function submitPay() {
     if (!payTarget || paySaving) return;
-    const amount = parseAmount(payAmount);
-    if (!payDate) return setPayError("Укажите дату");
-    if (!payAccount) return setPayError("Выберите счёт");
-    if (!(amount > 0)) return setPayError("Укажите сумму больше нуля");
-    if (amount > payTarget.remaining + 0.001) {
-      return setPayError(`Остаток по накладной — ${formatMoney(payTarget.remaining, payTarget.currency)}`);
+    const amount = amountInput(payAmount);
+    const found: { date?: string; account?: string; amount?: string; purpose?: string } = {};
+    if (!payDate) found.date = "Укажите дату";
+    else if (payDate > state.today) found.date = "Дата ордера не может быть в будущем";
+    if (!payAccount) found.account = payAccounts.length ? "Выберите счёт" : `Нет счёта в ${payTarget.currency}`;
+    const format = payAmount.trim() ? amountInputProblem(payAmount) : "Укажите сумму";
+    if (format) found.amount = format;
+    else if (!(amount > 0)) found.amount = "Сумма должна быть больше нуля";
+    else if (amount > payTarget.remaining + 0.001) found.amount = `Больше остатка по накладной: ${formatMoney(payTarget.remaining, payTarget.currency)}`;
+    // Расход больше остатка счёта сервер отклонит — форма говорит это у поля заранее.
+    else if (payAccount && payAccount.balance < amount - 0.001) found.amount = `На счёте «${payAccount.name}» ${formatMoney(payAccount.balance, payAccount.currency)}`;
+    if (!payPurpose.trim()) found.purpose = "Укажите назначение";
+    if (Object.values(found).some(Boolean)) {
+      setPayErrors(found);
+      focusFirstInvalid();
+      return;
     }
-    if (!payPurpose.trim()) return setPayError("Укажите назначение");
+    if (!payAccount) return;
     setPaySaving(true);
     const result = await actions.postCash({
       type: "expense",
@@ -263,6 +276,7 @@ export function PayablesScreen() {
         {payTarget ? (
           <form
             id="payable-form"
+            noValidate
             className="grid grid-cols-1 gap-3 sm:grid-cols-2"
             onSubmit={(event) => {
               event.preventDefault();
@@ -273,16 +287,16 @@ export function PayablesScreen() {
               {payTarget.supplier || "Поставщик"} · {payTarget.projectName || "без объекта"} · остаток{" "}
               <span className="num text-ink">{formatMoney(payTarget.remaining, payTarget.currency)}</span>
             </div>
-            <TextField label="Дата" type="date" value={payDate} onChange={(event) => setPayDate(event.currentTarget.value)} />
-            <SelectField label="Счёт" value={payAccountId} onChange={(event) => setPayAccountId(event.currentTarget.value)}>
+            <TextField label="Дата" type="date" value={payDate} max={state.today} error={payErrors.date} onChange={(event) => { setPayDate(event.currentTarget.value); clearPay("date"); }} />
+            <SelectField label="Счёт" value={payAccountId} error={payErrors.account} onChange={(event) => { setPayAccountId(event.currentTarget.value); clearPay("account"); clearPay("amount"); }}>
               {payAccounts.map((account) => (
                 <option key={account.id} value={account.id}>
-                  {account.name} · {account.currency}
+                  {account.name} · {formatMoney(account.balance, account.currency)}
                 </option>
               ))}
             </SelectField>
-            <NumberField label="Сумма" value={payAmount} onChange={(event) => setPayAmount(event.currentTarget.value)} autoFocus />
-            <TextField label="Назначение" value={payPurpose} onChange={(event) => setPayPurpose(event.currentTarget.value)} />
+            <NumberField label="Сумма" value={payAmount} error={payErrors.amount} onChange={(event) => { setPayAmount(event.currentTarget.value); clearPay("amount"); }} autoComplete="off" autoFocus />
+            <TextField label="Назначение" value={payPurpose} error={payErrors.purpose} onChange={(event) => { setPayPurpose(event.currentTarget.value); clearPay("purpose"); }} />
             <p className="text-[12px] leading-5 text-secondary sm:col-span-2">
               Проводится расходный кассовый ордер. Оплата уменьшает долг от старших накладных поставщика в той же валюте.
             </p>

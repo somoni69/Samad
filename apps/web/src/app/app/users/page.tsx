@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { MIN_PASSWORD, MODULES, NAV_GROUPS, employeeById, ROLE_LABEL, telHref, type Role } from "@wedom/shared";
-import { Badge, Button, Checkbox, DataTable, Modal, PageHeader, Panel, SelectField, Tabs, TextField, type DataColumn } from "@wedom/ui";
+import { Alert, Badge, Button, Checkbox, DataTable, Modal, PageHeader, Panel, SelectField, Tabs, TextField, focusFirstInvalid, type DataColumn } from "@wedom/ui";
 import { ACTIONS, cellOf, usePermissions, type ActionId, type PermissionMatrix } from "@/lib/permissions";
 import { apiDelete, apiInviteUser, apiPatch, apiPost, reasonOf } from "@/lib/api-client";
 import { refreshDomains, refreshPermissions } from "@/lib/api-sync";
@@ -346,6 +346,8 @@ function UserModal({ user, isSelf, onClose }: { user: UserRow | null; isSelf: bo
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [note, setNote] = useState("");
   const [error, setError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<{ fullName?: string; email?: string; password?: string }>({});
+  const clearField = (key: "fullName" | "email" | "password") => setFieldErrors((prev) => ({ ...prev, [key]: undefined }));
 
   function close() {
     setError("");
@@ -354,8 +356,14 @@ function UserModal({ user, isSelf, onClose }: { user: UserRow | null; isSelf: bo
 
   async function submit() {
     if (saving || deleting || resetting) return;
-    if (!email.trim()) {
-      setError("Укажите почту для входа.");
+    const found: { fullName?: string; email?: string; password?: string } = {};
+    if (!user && !fullName.trim()) found.fullName = "Укажите ФИО сотрудника";
+    if (!email.trim()) found.email = "Укажите почту для входа";
+    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) found.email = "Почта выглядит как name@company.tj";
+    if (!user && password.length < MIN_PASSWORD) found.password = `Пароль — не короче ${MIN_PASSWORD} символов`;
+    if (found.fullName || found.email || found.password) {
+      setFieldErrors(found);
+      focusFirstInvalid();
       return;
     }
     setSaving(true);
@@ -448,8 +456,8 @@ function UserModal({ user, isSelf, onClose }: { user: UserRow | null; isSelf: bo
       }
     >
       <div className="grid gap-3">
-        {user ? null : <TextField label="ФИО" value={fullName} onChange={(event) => setFullName(event.target.value)} autoFocus />}
-        <TextField label="Почта" value={email} onChange={(event) => setEmail(event.target.value)} autoComplete="off" />
+        {user ? null : <TextField label="ФИО" value={fullName} error={fieldErrors.fullName} onChange={(event) => { setFullName(event.target.value); clearField("fullName"); }} autoFocus />}
+        <TextField label="Почта" type="email" value={email} error={fieldErrors.email} onChange={(event) => { setEmail(event.target.value); clearField("email"); }} autoComplete="off" />
         <div className="grid gap-3 sm:grid-cols-2">
           <TextField label="Телефон" className="num" value={phone} onChange={(event) => setPhone(event.target.value)} placeholder="+992" />
           {user ? null : <TextField label="Должность" value={position} onChange={(event) => setPosition(event.target.value)} />}
@@ -501,18 +509,18 @@ function UserModal({ user, isSelf, onClose }: { user: UserRow | null; isSelf: bo
               label="Пароль для входа"
               type="password"
               value={password}
-              onChange={(event) => setPassword(event.target.value)}
+              error={fieldErrors.password}
+              onChange={(event) => {
+                setPassword(event.target.value);
+                clearField("password");
+              }}
               autoComplete="new-password"
               hint={`Не короче ${MIN_PASSWORD} символов. Сотрудник сможет сменить его в меню профиля.`}
             />
           </>
         )}
         {note ? <p className="text-[12px] text-ink">{note}</p> : null}
-        {error ? (
-          <p className="text-[12px] text-bad-ink" role="alert">
-            {error}
-          </p>
-        ) : null}
+        {error ? <Alert>{error}</Alert> : null}
       </div>
     </Modal>
   );

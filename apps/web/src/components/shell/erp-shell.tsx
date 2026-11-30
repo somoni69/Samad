@@ -26,7 +26,7 @@ import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { getScope, loadScope, setScope, subscribeScope } from "@/lib/project-scope";
 import { usePermissions } from "@/lib/permissions";
 import { RouteWarmup } from "@/components/shell/route-warmup";
-import { Button, Modal, Select, TableFitProvider, TextField, usePresence } from "@wedom/ui";
+import { Alert, Button, Modal, Select, TableFitProvider, TextField, focusFirstInvalid, usePresence } from "@wedom/ui";
 import { apiHealthy, apiRevokeOtherSessions } from "@/lib/api-client";
 import { clearActionMessage, clearNotice, useActionMessage, useActionNotice } from "@/lib/action-feedback";
 import { demoOnlyDomains, hydrate, isApiBacked, sliceVersion, subscribeSlice, unloadedDomains } from "@/lib/api-sync";
@@ -871,16 +871,21 @@ function PasswordModal({ onClose }: { onClose: () => void }) {
   const [repeat, setRepeat] = useState("");
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
+  const [fields, setFields] = useState<{ current?: string; next?: string; repeat?: string }>({});
 
   async function submit() {
-    if (next !== repeat) {
-      setError("Новый пароль и повтор не совпадают");
+    if (saving) return;
+    const found: { current?: string; next?: string; repeat?: string } = {};
+    if (!current) found.current = "Введите текущий пароль";
+    if (next.length < MIN_PASSWORD) found.next = `Не короче ${MIN_PASSWORD} символов`;
+    else if (next === current) found.next = "Новый пароль совпадает с текущим";
+    if (!found.next && next !== repeat) found.repeat = "Повтор не совпадает с новым паролем";
+    if (found.current || found.next || found.repeat) {
+      setFields(found);
+      focusFirstInvalid();
       return;
     }
-    if (next.length < MIN_PASSWORD) {
-      setError(`Пароль должен быть не короче ${MIN_PASSWORD} символов`);
-      return;
-    }
+    setError("");
     setSaving(true);
     const result = await actions.changePassword(current, next);
     setSaving(false);
@@ -906,14 +911,10 @@ function PasswordModal({ onClose }: { onClose: () => void }) {
       }
     >
       <div className="grid gap-3">
-        <TextField label="Текущий пароль" type="password" value={current} onChange={(event) => setCurrent(event.target.value)} autoComplete="current-password" autoFocus />
-        <TextField label="Новый пароль" type="password" value={next} onChange={(event) => setNext(event.target.value)} autoComplete="new-password" hint={`Не короче ${MIN_PASSWORD} символов`} />
-        <TextField label="Повторите новый" type="password" value={repeat} onChange={(event) => setRepeat(event.target.value)} autoComplete="new-password" />
-        {error ? (
-          <p className="text-[12px] text-bad-ink" role="alert">
-            {error}
-          </p>
-        ) : null}
+        <TextField label="Текущий пароль" type="password" value={current} error={fields.current} onChange={(event) => { setCurrent(event.target.value); setFields((prev) => ({ ...prev, current: undefined })); }} autoComplete="current-password" autoFocus />
+        <TextField label="Новый пароль" type="password" value={next} error={fields.next} onChange={(event) => { setNext(event.target.value); setFields((prev) => ({ ...prev, next: undefined, repeat: undefined })); }} autoComplete="new-password" hint={`Не короче ${MIN_PASSWORD} символов`} />
+        <TextField label="Повторите новый" type="password" value={repeat} error={fields.repeat} onChange={(event) => { setRepeat(event.target.value); setFields((prev) => ({ ...prev, repeat: undefined })); }} autoComplete="new-password" />
+        {error ? <Alert>{error}</Alert> : null}
       </div>
     </Modal>
   );

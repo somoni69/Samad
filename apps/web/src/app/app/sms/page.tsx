@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import type { SmsTemplate } from "@wedom/shared";
-import { Button, DataTable, Modal, PageHeader, Panel, SelectField, TextArea, TextField, type DataColumn } from "@wedom/ui";
+import { Alert, Button, DataTable, Modal, PageHeader, Panel, SelectField, TextArea, TextField, focusFirstInvalid, type DataColumn } from "@wedom/ui";
 import { apiDelete, apiPatch, reasonOf } from "@/lib/api-client";
 import { refreshDomains } from "@/lib/api-sync";
 import { useDataMode } from "@/lib/data-mode";
@@ -111,6 +111,7 @@ function SmsModal({ template, onClose }: { template: SmsTemplate | null; onClose
   const [deleting, setDeleting] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [error, setError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<{ name?: string; body?: string }>({});
 
   function close() {
     setError("");
@@ -120,7 +121,8 @@ function SmsModal({ template, onClose }: { template: SmsTemplate | null; onClose
   async function submit() {
     if (saving || deleting) return;
     if (!name.trim() || !body.trim()) {
-      setError("Укажите название и текст.");
+      setFieldErrors({ name: name.trim() ? undefined : "Укажите название шаблона", body: body.trim() ? undefined : "Напишите текст сообщения" });
+      focusFirstInvalid();
       return;
     }
     setSaving(true);
@@ -195,16 +197,16 @@ function SmsModal({ template, onClose }: { template: SmsTemplate | null; onClose
       }
     >
       <div className="grid gap-3">
-        <TextField label="Название" value={name} onChange={(event) => setName(event.target.value)} autoFocus />
+        <TextField label="Название" value={name} error={fieldErrors.name} onChange={(event) => { setName(event.target.value); setFieldErrors((prev) => ({ ...prev, name: undefined })); }} autoFocus />
         <SelectField label="Канал" value={channel} onChange={(event) => setChannel(event.target.value as Channel)}>
           <option value="sms">SMS</option>
           <option value="whatsapp">WhatsApp</option>
         </SelectField>
-        <TextArea label="Текст" value={body} onChange={(event) => setBody(event.target.value)} />
+        <TextArea label="Текст" value={body} error={fieldErrors.body} onChange={(event) => { setBody(event.target.value); setFieldErrors((prev) => ({ ...prev, body: undefined })); }} />
         <p className="text-[12px] text-muted">
           Переменные: <span className="num text-ink">{VARIABLES.join(" ")}</span>
         </p>
-        {error ? <p className="text-[12px] text-bad-ink" role="alert">{error}</p> : null}
+        {error ? <Alert>{error}</Alert> : null}
       </div>
     </Modal>
   );

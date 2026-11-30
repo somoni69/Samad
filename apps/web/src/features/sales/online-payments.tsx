@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { clientById, formatDate, formatMoney } from "@wedom/shared";
-import { Badge, Button, Modal, NumberField, SelectField, TextField } from "@wedom/ui";
+import { Alert, Badge, Button, Modal, NumberField, SelectField, TextField, focusFirstInvalid } from "@wedom/ui";
 import { run } from "@/lib/action-feedback";
 import { useRecords } from "@/lib/records";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
@@ -35,15 +35,20 @@ export function OnlinePaymentsModal({ open, onClose }: { open: boolean; onClose:
   const [reference, setReference] = useState("");
   const [accountByKey, setAccountByKey] = useState<Record<string, string>>({});
   const [error, setError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<{ contract?: string; amount?: string }>({});
 
   const contracts = state.contracts.filter((row) => row.status === "active");
   const items = [...records.items].reverse();
 
   async function add() {
     const contract = contracts.find((row) => row.id === contractId);
-    const value = Number(amount.replace(",", "."));
+    const value = Number(amount.replace(/\s/g, "").replace(",", "."));
     if (!contract || !(value > 0)) {
-      setError("Выберите договор и укажите сумму.");
+      setFieldErrors({
+        contract: contract ? undefined : "Выберите договор",
+        amount: value > 0 ? undefined : amount.trim() ? "Сумма должна быть числом больше нуля" : "Укажите сумму перевода",
+      });
+      focusFirstInvalid();
       return;
     }
     try {
@@ -99,7 +104,7 @@ export function OnlinePaymentsModal({ open, onClose }: { open: boolean; onClose:
       <p className="mb-3 text-[12px] leading-4 text-muted">Платёжный шлюз не подключён: здесь записи о переводах, о которых сообщил клиент. «Принять» проводит обычный платёж по договору.</p>
       {can.edit ? (
         <div className="mb-3 grid gap-2 sm:grid-cols-[1fr_120px_1fr_auto] sm:items-end">
-        <SelectField label="Договор" value={contractId} onChange={(event) => setContractId(event.target.value)}>
+        <SelectField label="Договор" value={contractId} error={fieldErrors.contract} onChange={(event) => { setContractId(event.target.value); setFieldErrors((prev) => ({ ...prev, contract: undefined })); }}>
           <option value="">Выберите</option>
           {contracts.slice(0, 200).map((row) => (
             <option key={row.id} value={row.id}>
@@ -107,14 +112,14 @@ export function OnlinePaymentsModal({ open, onClose }: { open: boolean; onClose:
             </option>
           ))}
         </SelectField>
-        <NumberField label="Сумма" value={amount} onChange={(event) => setAmount(event.target.value)} />
+        <NumberField label="Сумма" value={amount} error={fieldErrors.amount} onChange={(event) => { setAmount(event.target.value); setFieldErrors((prev) => ({ ...prev, amount: undefined })); }} />
         <TextField label="Номер перевода" value={reference} onChange={(event) => setReference(event.target.value)} />
         <Button variant="primary" onClick={add}>
           Добавить
         </Button>
         </div>
       ) : null}
-      {error ? <p className="mb-2 text-[12px] text-bad-ink" role="alert">{error}</p> : null}
+      {error ? <Alert className="mb-2">{error}</Alert> : null}
       {items.length === 0 ? <p className="py-6 text-center text-[13px] text-secondary">Записей нет</p> : null}
       <ul className="grid gap-2">
         {items.map((row) => (

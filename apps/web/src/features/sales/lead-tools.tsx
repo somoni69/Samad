@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { formatDate, projectById, type LeadStage } from "@wedom/shared";
-import { Button, DataTable, Modal, Panel, SelectField, TextArea, TextField, type DataColumn } from "@wedom/ui";
+import { Alert, Button, DataTable, Modal, Panel, SelectField, TextArea, TextField, focusFirstInvalid, type DataColumn } from "@wedom/ui";
 import { API_URL } from "@/lib/api-client";
 import { useDataMode } from "@/lib/data-mode";
 import { useRecords, type RecordRow } from "@/lib/records";
@@ -38,6 +38,7 @@ export function CampaignsPanel() {
   const [copied, setCopied] = useState("");
   const [copyError, setCopyError] = useState("");
   const [markError, setMarkError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<{ title?: string; text?: string }>({});
 
   useEffect(() => {
     if (!copied) return;
@@ -59,7 +60,8 @@ export function CampaignsPanel() {
 
   async function create() {
     if (!title.trim() || !text.trim()) {
-      setError("Укажите название и текст.");
+      setFieldErrors({ title: title.trim() ? undefined : "Укажите название рассылки", text: text.trim() ? undefined : "Напишите текст сообщения" });
+      focusFirstInvalid();
       return;
     }
     try {
@@ -128,7 +130,7 @@ export function CampaignsPanel() {
         }
       >
         <div className="grid grid-cols-2 gap-2">
-          <TextField className="col-span-2" label="Название" value={title} onChange={(event) => setTitle(event.target.value)} />
+          <TextField className="col-span-2" label="Название" value={title} error={fieldErrors.title} onChange={(event) => { setTitle(event.target.value); setFieldErrors((prev) => ({ ...prev, title: undefined })); }} />
           <SelectField label="Канал" value={channel} onChange={(event) => setChannel(event.target.value)}>
             {CHANNELS.map((item) => (
               <option key={item}>{item}</option>
@@ -142,8 +144,8 @@ export function CampaignsPanel() {
               </option>
             ))}
           </SelectField>
-          <TextArea className="col-span-2" label="Текст" rows={4} value={text} onChange={(event) => setText(event.target.value)} />
-          {error ? <p className="col-span-2 text-[12px] text-bad-ink" role="alert">{error}</p> : null}
+          <TextArea className="col-span-2" label="Текст" rows={4} value={text} error={fieldErrors.text} onChange={(event) => { setText(event.target.value); setFieldErrors((prev) => ({ ...prev, text: undefined })); }} />
+          {error ? <Alert className="col-span-2">{error}</Alert> : null}
         </div>
       </Modal>
     </Panel>

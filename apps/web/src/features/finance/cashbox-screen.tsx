@@ -78,6 +78,7 @@ export function CashboxScreen() {
   const [liquidateId, setLiquidateId] = useState<string | null>(null);
   const [reason, setReason] = useState("");
   const [liquidateError, setLiquidateError] = useState("");
+  const [reasonError, setReasonError] = useState("");
   const [accountFilter, setAccountFilter] = useState("");
   const [typeFilter, setTypeFilter] = useState<"" | CashType>("");
   const [projectFilter, setProjectFilter] = useState("");
@@ -245,7 +246,8 @@ export function CashboxScreen() {
   async function submitLiquidation() {
     if (!liquidateId || saving) return;
     if (!reason.trim()) {
-      setLiquidateError("Укажите причину ликвидации");
+      setReasonError("Укажите причину ликвидации: она остаётся в журнале");
+      focusFirstInvalid();
       return;
     }
     setSaving(true);
@@ -682,6 +684,7 @@ export function CashboxScreen() {
         {target ? (
           <form
             id="liquidate-form"
+            noValidate
             className="flex flex-col gap-3"
             onSubmit={(event) => {
               event.preventDefault();
@@ -697,8 +700,8 @@ export function CashboxScreen() {
               </div>
               <div className="mt-1">{target.purpose}</div>
             </div>
-            <TextField label="Причина" value={reason} onChange={(event) => setReason(event.currentTarget.value)} autoFocus />
-            {liquidateError ? <p className="text-[12px] text-bad-ink" role="alert">{liquidateError}</p> : null}
+            <TextField label="Причина" value={reason} error={reasonError} onChange={(event) => { setReason(event.currentTarget.value); setReasonError(""); }} autoFocus />
+            {liquidateError ? <Alert>{liquidateError}</Alert> : null}
           </form>
         ) : null}
       </Modal>

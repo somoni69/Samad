@@ -9,7 +9,7 @@ import {
   projectById,
   type GanttRow,
 } from "@wedom/shared";
-import { ActionMenu, Button, Modal, NumberField, PageHeader, Panel, Select, SelectField, Switch, Tabs, TextArea, TextField } from "@wedom/ui";
+import { ActionMenu, Alert, Button, Modal, NumberField, PageHeader, Panel, Select, SelectField, Switch, Tabs, TextArea, TextField, focusFirstInvalid } from "@wedom/ui";
 import { Icon } from "@/components/icons/icon";
 import { run } from "@/lib/action-feedback";
 import { useFindTerm, useJumpApply } from "@/lib/find-param";
@@ -88,6 +88,11 @@ export default function SchedulePage() {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [draft, setDraft] = useState<WorkDraft>(draftFromRow(null, state.today));
   const [error, setError] = useState("");
+  const [workErrors, setWorkErrors] = useState<{ name?: string; planStart?: string; planEnd?: string; pct?: string }>({});
+  const patchWork = (partial: Partial<WorkDraft>) => {
+    setDraft((prev) => ({ ...prev, ...partial }));
+    setWorkErrors((prev) => Object.fromEntries(Object.entries(prev).filter(([key]) => !(key in partial))));
+  };
   const [full, setFull] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   // Палитра нашла работу по названию. Она живёт в одном блоке, а экран показывает один блок и часто —
@@ -98,7 +103,12 @@ export default function SchedulePage() {
     if (jump.find) setMode("list");
   });
 
-  const block = state.blocks.find((item) => item.id === blockId) ?? state.blocks[0] ?? null;
+  // Пока блок не выбран, открывается первый, где уже есть работы: первым по алфавиту шёл пустой прототип.
+  const block =
+    state.blocks.find((item) => item.id === blockId) ??
+    state.blocks.find((item) => state.construction.some((task) => task.blockId === item.id)) ??
+    state.blocks[0] ??
+    null;
   const model = block ? ganttModel(state, block.id) : null;
   const stage = model?.rows.find((row) => row.id === stageId) ?? null;
   const forecast = block ? forecastCompletion(block) : null;
@@ -110,6 +120,7 @@ export default function SchedulePage() {
     setConfirmDelete(false);
     setDraft(draftFromRow(row, state.today));
     setError("");
+    setWorkErrors({});
   }
 
   function chooseBlock(id: string) {
@@ -123,8 +134,15 @@ export default function SchedulePage() {
   async function submitWork(event: FormEvent) {
     event.preventDefault();
     const pct = creating ? 0 : parsePct(draft.pct);
-    if (pct === null) {
-      setError("От 0 до 100.");
+    const found: { name?: string; planStart?: string; planEnd?: string; pct?: string } = {};
+    if (!draft.name.trim()) found.name = "Укажите работу";
+    if (!draft.planStart) found.planStart = "Укажите начало";
+    if (!draft.planEnd) found.planEnd = "Укажите окончание";
+    else if (draft.planStart && draft.planEnd < draft.planStart) found.planEnd = "Окончание раньше начала";
+    if (pct === null) found.pct = "Готовность — от 0 до 100";
+    if (Object.values(found).some(Boolean) || pct === null) {
+      setWorkErrors(found);
+      focusFirstInvalid(event.currentTarget);
       return;
     }
     const afterId = draft.afterId || null;
@@ -314,7 +332,7 @@ export default function SchedulePage() {
 
           {stage ? (
             <Panel className="mt-3 px-3 py-3">
-              <form key={stage.id} className="grid gap-3 md:grid-cols-3" onSubmit={submitWork}>
+              <form key={stage.id} noValidate className="grid gap-3 md:grid-cols-3" onSubmit={submitWork}>
                 <div className="flex flex-wrap items-center justify-between gap-2 md:col-span-3">
                   <div className="min-w-0 text-[13px] font-medium text-ink">{stage.name}</div>
                   {can.edit ? (
@@ -332,10 +350,10 @@ export default function SchedulePage() {
                     )
                   ) : null}
                 </div>
-                <TextField label="Работа" value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} disabled={!can.edit} maxLength={120} />
-                <TextField label="План: начало" type="date" value={draft.planStart} onChange={(event) => setDraft({ ...draft, planStart: event.target.value })} disabled={!can.edit} />
-                <TextField label="План: окончание" type="date" value={draft.planEnd} onChange={(event) => setDraft({ ...draft, planEnd: event.target.value })} disabled={!can.edit} />
-                <NumberField label="Готовность, %" value={draft.pct} onChange={(event) => setDraft({ ...draft, pct: event.target.value })} disabled={!can.edit} maxLength={6} />
+                <TextField label="Работа" value={draft.name} error={workErrors.name} onChange={(event) => patchWork({ name: event.target.value })} disabled={!can.edit} maxLength={120} />
+                <TextField label="План: начало" type="date" value={draft.planStart} error={workErrors.planStart} onChange={(event) => patchWork({ planStart: event.target.value })} disabled={!can.edit} />
+                <TextField label="План: окончание" type="date" value={draft.planEnd} error={workErrors.planEnd} onChange={(event) => patchWork({ planEnd: event.target.value })} disabled={!can.edit} />
+                <NumberField label="Готовность, %" value={draft.pct} error={workErrors.pct} onChange={(event) => patchWork({ pct: event.target.value })} disabled={!can.edit} maxLength={6} />
                 <TextArea
                   label="Заметка"
                   className="md:col-span-2"
@@ -371,24 +389,25 @@ export default function SchedulePage() {
                     </Button>
                   ) : null}
                   <Button onClick={() => openEditor(null)}>Закрыть</Button>
-                  {error ? <p className="w-full text-[12px] text-bad-ink" role="alert">{error}</p> : null}
+                  {error ? <Alert className="w-full">{error}</Alert> : null}
                 </div>
               </form>
             </Panel>
           ) : creating ? (
             <Panel className="mt-3 px-3 py-3">
-              <form className="grid gap-3 md:grid-cols-3" onSubmit={submitWork}>
+              <form noValidate className="grid gap-3 md:grid-cols-3" onSubmit={submitWork}>
                 <div className="text-[13px] font-medium text-ink md:col-span-3">Новая работа</div>
                 <TextField
                   label="Работа"
                   value={draft.name}
-                  onChange={(event) => setDraft({ ...draft, name: event.target.value })}
+                  error={workErrors.name}
+                  onChange={(event) => patchWork({ name: event.target.value })}
                   placeholder="Например: Каркас 1–5 этажи"
                   maxLength={120}
                   autoFocus
                 />
-                <TextField label="План: начало" type="date" value={draft.planStart} onChange={(event) => setDraft({ ...draft, planStart: event.target.value })} />
-                <TextField label="План: окончание" type="date" value={draft.planEnd} onChange={(event) => setDraft({ ...draft, planEnd: event.target.value })} />
+                <TextField label="План: начало" type="date" value={draft.planStart} error={workErrors.planStart} onChange={(event) => patchWork({ planStart: event.target.value })} />
+                <TextField label="План: окончание" type="date" value={draft.planEnd} error={workErrors.planEnd} onChange={(event) => patchWork({ planEnd: event.target.value })} />
                 <MoreFields>
                   <div className="flex min-w-0 flex-col gap-1.5">
                     <span className="text-[12px] font-medium leading-4 text-secondary">После работы</span>
@@ -410,7 +429,7 @@ export default function SchedulePage() {
                     Сохранить
                   </Button>
                   <Button onClick={() => setCreating(false)}>Отменить</Button>
-                  {error ? <p className="w-full text-[12px] text-bad-ink" role="alert">{error}</p> : null}
+                  {error ? <Alert className="w-full">{error}</Alert> : null}
                 </div>
               </form>
             </Panel>

@@ -14,22 +14,7 @@ import {
   type Unit,
   type UnitCategory,
 } from "@wedom/shared";
-import {
-  ActionMenu,
-  Alert,
-  Badge,
-  Button,
-  DataTable,
-  Modal,
-  NumberField,
-  PageHeader,
-  Select,
-  SelectField,
-  STATUS_LABEL,
-  TextArea,
-  TextField,
-  type DataColumn,
-} from "@wedom/ui";
+import { ActionMenu, Alert, Badge, Button, DataTable, Modal, NumberField, PageHeader, Select, SelectField, STATUS_LABEL, TextArea, TextField, type DataColumn, focusFirstInvalid } from "@wedom/ui";
 import { parseDecimal, parseInteger } from "@/features/directories/parse";
 import { Money } from "@/features/finance/display";
 import { apiDelete, apiPatch, apiPost, reasonOf } from "@/lib/api-client";
@@ -597,6 +582,8 @@ function ProjectModal({ project, onClose }: { project: Project | null; onClose: 
   const [deleting, setDeleting] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [error, setError] = useState("");
+  const [errors, setErrors] = useState<Record<string, string | undefined>>({});
+  const clear = (key: string) => setErrors((prev) => (prev[key] ? { ...prev, [key]: undefined } : prev));
 
   function close() {
     setError("");
@@ -606,7 +593,8 @@ function ProjectModal({ project, onClose }: { project: Project | null; onClose: 
   async function submit() {
     if (saving || deleting) return;
     if (!name.trim() || !address.trim()) {
-      setError("Укажите название и адрес.");
+      setErrors({ name: name.trim() ? undefined : "Укажите название ЖК", address: address.trim() ? undefined : "Укажите адрес" });
+      focusFirstInvalid();
       return;
     }
     setSaving(true);
@@ -681,15 +669,15 @@ function ProjectModal({ project, onClose }: { project: Project | null; onClose: 
       }
     >
       <div className="grid gap-3">
-        <TextField label="Название" value={name} onChange={(event) => setName(event.target.value)} autoFocus />
-        <TextField label="Адрес" value={address} onChange={(event) => setAddress(event.target.value)} />
+        <TextField label="Название" value={name} error={errors.name} onChange={(event) => { setName(event.target.value); clear("name"); }} autoFocus />
+        <TextField label="Адрес" value={address} error={errors.address} onChange={(event) => { setAddress(event.target.value); clear("address"); }} />
         {project ? (
           <p className="text-[12px] leading-5 text-secondary">
             Название печатается в договорах и отчётах. Удаление доступно пустому объекту: без блоков, кассовых ордеров, склада, накладных,
             требований, имущества, задач и лидов.
           </p>
         ) : null}
-        {error ? <p className="text-[12px] text-bad-ink" role="alert">{error}</p> : null}
+        {error ? <Alert>{error}</Alert> : null}
       </div>
     </Modal>
   );
@@ -718,6 +706,8 @@ function BlockModal({
   const [deleting, setDeleting] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [error, setError] = useState("");
+  const [errors, setErrors] = useState<Record<string, string | undefined>>({});
+  const clear = (key: string) => setErrors((prev) => (prev[key] ? { ...prev, [key]: undefined } : prev));
 
   const geometryLocked = block !== null && unitCount > 0;
 
@@ -730,10 +720,18 @@ function BlockModal({
     if (saving || deleting) return;
     const floorCount = parseInteger(floors);
     const entranceCount = parseInteger(entrances);
-    if (!projectId || !name.trim() || floorCount == null || floorCount < 1 || entranceCount == null || entranceCount < 1) {
-      setError("Укажите объект, название, этажи и подъезды.");
+    const found: Record<string, string | undefined> = {
+      projectId: projectId ? undefined : "Выберите ЖК",
+      name: name.trim() ? undefined : "Укажите название блока, например «А»",
+      floors: floorCount != null && floorCount >= 1 ? undefined : "Целое число этажей, от 1",
+      entrances: entranceCount != null && entranceCount >= 1 ? undefined : "Целое число подъездов, от 1",
+    };
+    if (Object.values(found).some(Boolean)) {
+      setErrors(found);
+      focusFirstInvalid();
       return;
     }
+    if (floorCount == null || entranceCount == null) return;
     setSaving(true);
     setError("");
     try {
@@ -809,28 +807,36 @@ function BlockModal({
       }
     >
       <div className="grid gap-3">
-        <SelectField label="ЖК" value={projectId} disabled={block !== null} onChange={(event) => setProjectId(event.target.value)}>
+        <SelectField label="ЖК" value={projectId} error={errors.projectId} disabled={block !== null} onChange={(event) => { setProjectId(event.target.value); clear("projectId"); }}>
           {projects.map((project) => (
             <option key={project.id} value={project.id}>
               {project.name}
             </option>
           ))}
         </SelectField>
-        <TextField label="Название" value={name} onChange={(event) => setName(event.target.value)} autoFocus={block === null} />
+        <TextField label="Название" value={name} error={errors.name} onChange={(event) => { setName(event.target.value); clear("name"); }} autoFocus={block === null} />
         <div className="grid gap-3 sm:grid-cols-2">
           <NumberField
             label="Этажей"
             inputMode="numeric"
             value={floors}
+            error={errors.floors}
             disabled={geometryLocked}
-            onChange={(event) => setFloors(event.target.value)}
+            onChange={(event) => {
+              setFloors(event.target.value);
+              clear("floors");
+            }}
           />
           <NumberField
             label="Подъездов"
             inputMode="numeric"
             value={entrances}
+            error={errors.entrances}
             disabled={geometryLocked}
-            onChange={(event) => setEntrances(event.target.value)}
+            onChange={(event) => {
+              setEntrances(event.target.value);
+              clear("entrances");
+            }}
           />
         </div>
         {live ? (
@@ -846,7 +852,7 @@ function BlockModal({
             Блок можно удалить только пустым: без помещений и без построенного графика работ.
           </p>
         ) : null}
-        {error ? <p className="text-[12px] text-bad-ink" role="alert">{error}</p> : null}
+        {error ? <Alert>{error}</Alert> : null}
       </div>
     </Modal>
   );
@@ -877,6 +883,8 @@ function UnitModal({
   const [deleting, setDeleting] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [error, setError] = useState("");
+  const [errors, setErrors] = useState<Record<string, string | undefined>>({});
+  const clear = (key: string) => setErrors((prev) => (prev[key] ? { ...prev, [key]: undefined } : prev));
 
   function close() {
     setError("");
@@ -890,10 +898,21 @@ function UnitModal({
     const roomCount = parseInteger(rooms);
     const areaSqm = parseDecimal(area);
     const pricePerSqm = parseDecimal(price);
-    if (!blockId || !unitNumber.trim() || entranceNo == null || entranceNo < 1 || floorNo == null || floorNo < 1 || roomCount == null || areaSqm == null || areaSqm <= 0 || pricePerSqm == null || pricePerSqm <= 0) {
-      setError("Заполните блок, подъезд, этаж, номер, комнаты, площадь и цену.");
+    const found: Record<string, string | undefined> = {
+      blockId: blockId ? undefined : "Выберите блок",
+      entrance: entranceNo != null && entranceNo >= 1 ? undefined : "Номер подъезда, от 1",
+      floor: floorNo != null && floorNo >= 1 ? undefined : "Этаж, от 1",
+      unitNumber: unitNumber.trim() ? undefined : "Укажите номер помещения",
+      rooms: roomCount != null ? undefined : "Целое число комнат, 0 — без комнат",
+      area: areaSqm != null && areaSqm > 0 ? undefined : "Площадь больше нуля, например 54,3",
+      price: pricePerSqm != null && pricePerSqm > 0 ? undefined : "Цена за м² больше нуля",
+    };
+    if (Object.values(found).some(Boolean)) {
+      setErrors(found);
+      focusFirstInvalid();
       return;
     }
+    if (entranceNo == null || floorNo == null || roomCount == null || areaSqm == null || pricePerSqm == null) return;
     setSaving(true);
     setError("");
     try {
@@ -989,8 +1008,12 @@ function UnitModal({
           label="Блок"
           className="sm:col-span-2"
           value={blockId}
+          error={errors.blockId}
           disabled={unit !== null}
-          onChange={(event) => setBlockId(event.target.value)}
+          onChange={(event) => {
+            setBlockId(event.target.value);
+            clear("blockId");
+          }}
         >
           {blocks.map((block) => (
             <option key={block.id} value={block.id}>
@@ -998,9 +1021,9 @@ function UnitModal({
             </option>
           ))}
         </SelectField>
-        <NumberField label="Подъезд" inputMode="numeric" value={entrance} onChange={(event) => setEntrance(event.target.value)} />
-        <NumberField label="Этаж" inputMode="numeric" value={floor} onChange={(event) => setFloor(event.target.value)} />
-        <TextField label="Номер" className="num" value={unitNumber} onChange={(event) => setUnitNumber(event.target.value)} autoFocus={unit === null} />
+        <NumberField label="Подъезд" inputMode="numeric" value={entrance} error={errors.entrance} onChange={(event) => { setEntrance(event.target.value); clear("entrance"); }} />
+        <NumberField label="Этаж" inputMode="numeric" value={floor} error={errors.floor} onChange={(event) => { setFloor(event.target.value); clear("floor"); }} />
+        <TextField label="Номер" className="num" value={unitNumber} error={errors.unitNumber} onChange={(event) => { setUnitNumber(event.target.value); clear("unitNumber"); }} autoFocus={unit === null} />
         <SelectField label="Категория" value={category} onChange={(event) => setCategory(event.target.value as UnitCategory)}>
           {(Object.keys(CATEGORY_LABEL) as UnitCategory[]).map((id) => (
             <option key={id} value={id}>
@@ -1008,9 +1031,9 @@ function UnitModal({
             </option>
           ))}
         </SelectField>
-        <NumberField label="Комнат" inputMode="numeric" value={rooms} onChange={(event) => setRooms(event.target.value)} />
-        <NumberField label="Площадь, м²" value={area} onChange={(event) => setArea(event.target.value)} />
-        <NumberField label="Цена за м²" value={price} onChange={(event) => setPrice(event.target.value)} />
+        <NumberField label="Комнат" inputMode="numeric" value={rooms} error={errors.rooms} onChange={(event) => { setRooms(event.target.value); clear("rooms"); }} />
+        <NumberField label="Площадь, м²" value={area} error={errors.area} onChange={(event) => { setArea(event.target.value); clear("area"); }} />
+        <NumberField label="Цена за м²" value={price} error={errors.price} onChange={(event) => { setPrice(event.target.value); clear("price"); }} />
         <SelectField label="Валюта" value={currency} onChange={(event) => setCurrency(event.target.value as Currency)}>
           <option value="USD">USD</option>
           <option value="TJS">TJS</option>
@@ -1033,6 +1056,8 @@ function ImportModal({ blockId, blockLabel, onClose }: { blockId: string; blockL
   const [text, setText] = useState("");
   const [fileName, setFileName] = useState("");
   const [error, setError] = useState("");
+  const [errors, setErrors] = useState<Record<string, string | undefined>>({});
+  const clear = (key: string) => setErrors((prev) => (prev[key] ? { ...prev, [key]: undefined } : prev));
   const [reading, setReading] = useState(false);
   const [report, setReport] = useState<{ added: number; skipped: number } | null>(null);
 
@@ -1122,7 +1147,7 @@ function ImportModal({ blockId, blockLabel, onClose }: { blockId: string; blockL
           placeholder={"1;2;901;apartment;2;45,5;1200;USD\n1;2;902;parking;0;13,5;620;TJS"}
           onChange={(event) => replaceText(event.target.value)}
         />
-        {error ? <p className="text-[12px] text-bad-ink" role="alert">{error}</p> : null}
+        {error ? <Alert>{error}</Alert> : null}
         {report ? (
           <p className="text-[13px] text-ink">
             Добавлено: <span className="num">{report.added}</span>. Пропущено: <span className="num">{report.skipped}</span>.

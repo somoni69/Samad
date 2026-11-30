@@ -2,7 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import type { CashCategory } from "@wedom/shared";
-import { Button, DataTable, Modal, PageHeader, SelectField, Tabs, TextField, type DataColumn } from "@wedom/ui";
+import { Alert, Button, DataTable, Modal, PageHeader, SelectField, Tabs, TextField, focusFirstInvalid, type DataColumn } from "@wedom/ui";
 import { apiDelete, apiPatch, reasonOf } from "@/lib/api-client";
 import { refreshDomains } from "@/lib/api-sync";
 import { useDataMode } from "@/lib/data-mode";
@@ -106,6 +106,7 @@ function CategoryModal({ preset, category, onClose }: { preset: Kind; category: 
   const [deleting, setDeleting] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [error, setError] = useState("");
+  const [nameError, setNameError] = useState("");
 
   function close() {
     setError("");
@@ -116,7 +117,8 @@ function CategoryModal({ preset, category, onClose }: { preset: Kind; category: 
     event?.preventDefault();
     if (saving || deleting) return;
     if (!name.trim()) {
-      setError("Укажите название статьи.");
+      setNameError("Укажите название статьи");
+      focusFirstInvalid();
       return;
     }
     setSaving(true);
@@ -190,8 +192,8 @@ function CategoryModal({ preset, category, onClose }: { preset: Kind; category: 
         )
       }
     >
-      <form id="category-form" className="grid gap-3" onSubmit={submit}>
-        <TextField label="Название" value={name} onChange={(event) => setName(event.target.value)} autoFocus />
+      <form id="category-form" noValidate className="grid gap-3" onSubmit={submit}>
+        <TextField label="Название" value={name} error={nameError} onChange={(event) => { setName(event.target.value); setNameError(""); }} autoFocus />
         <SelectField label="Вид" value={kind} onChange={(event) => setKind(event.target.value as Kind)}>
           <option value="income">Приход</option>
           <option value="expense">Расход</option>
@@ -201,7 +203,7 @@ function CategoryModal({ preset, category, onClose }: { preset: Kind; category: 
             Вид статьи нельзя изменить, если по ней уже есть операции; удаление тоже доступно только для неиспользуемой статьи.
           </p>
         ) : null}
-        {error ? <p className="text-[12px] text-bad-ink" role="alert">{error}</p> : null}
+        {error ? <Alert>{error}</Alert> : null}
       </form>
     </Modal>
   );
