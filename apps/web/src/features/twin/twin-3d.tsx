@@ -2819,7 +2819,7 @@ export default function Twin3D() {
       ) : null}
 
       {/* Top Architectural Workbench Bar: Blocks + Filters + Camera Viewpoints + Insolation */}
-      <div className="grid gap-2 border border-line bg-surface p-2.5" style={{ borderRadius: "var(--r-ctl)" }}>
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-2 border border-line bg-surface p-2.5" style={{ borderRadius: "var(--r-ctl)" }}>
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-2">
           <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Быстрый выбор блока">
             <button type="button" className={chip(!selected)} style={{ borderRadius: "var(--r-ctl)" }} onClick={reset}>
@@ -2843,7 +2843,7 @@ export default function Twin3D() {
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5">
-            <div className="flex items-center gap-1" role="group" aria-label="Фильтр по комнатам">
+            <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Фильтр по комнатам">
               <span className="mr-0.5 text-[12px] text-secondary">Комнаты:</span>
               {([
                 ["", "Все"],
@@ -2862,7 +2862,7 @@ export default function Twin3D() {
                 </button>
               ))}
             </div>
-            <div className="flex items-center gap-1" role="group" aria-label="Фильтр по статусу">
+            <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Фильтр по статусу">
               <span className="ml-1 mr-0.5 text-[12px] text-secondary">Статус:</span>
               <button type="button" className={chip(statusFilter === "")} style={{ borderRadius: "var(--r-ctl)" }} onClick={() => setStatusFilter("")}>
                 Все
@@ -2885,7 +2885,7 @@ export default function Twin3D() {
 
         <div className="flex flex-wrap items-center justify-between gap-2 text-[12px]">
           <div className="flex flex-wrap items-center gap-2">
-            <div className="flex items-center gap-1" role="group" aria-label="Ракурсы камеры">
+            <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Ракурсы камеры">
               <span className="mr-0.5 text-secondary">Ракурс:</span>
               {VIEWPOINTS.map((vp) => (
                 <button
@@ -2905,7 +2905,7 @@ export default function Twin3D() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <div className="flex items-center gap-1" role="group" aria-label="Время суток">
+            <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Время суток">
               {(["day", "evening", "night"] as const).map((item) => (
                 <button key={item} type="button" className={chip(time === item)} style={{ borderRadius: "var(--r-ctl)" }} aria-pressed={time === item} onClick={() => pickTime(item)}>
                   {item === "day" ? "День" : item === "evening" ? "Вечер" : "Ночь"}
@@ -2926,7 +2926,7 @@ export default function Twin3D() {
               />
               <span className="num w-10 text-right text-[11px] font-medium text-ink">{formatHour(solarHour)}</span>
             </label>
-            <div className="flex items-center gap-1" role="group" aria-label="Погода">
+            <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Погода">
               {(["clear", "rain", "snow"] as const).map((item) => (
                 <button key={item} type="button" className={chip(weather === item)} style={{ borderRadius: "var(--r-ctl)" }} aria-pressed={weather === item} onClick={() => setWeather(item)}>
                   {item === "clear" ? "Ясно" : item === "rain" ? "Дождь" : "Снег"}
@@ -2937,7 +2937,7 @@ export default function Twin3D() {
               <Checkbox checked={availability} onChange={setAvailability} label="Наличие на фасаде" />
               <Checkbox checked={labels} onChange={setLabels} label="Подписи" />
             </div>
-            <div className="flex items-center gap-1" role="group" aria-label="Качество">
+            <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Качество">
               <span className="text-secondary">Графика:</span>
               {(["high", "medium", "low"] as const).map((item) => (
                 <button key={item} type="button" className={chip(quality === item)} style={{ borderRadius: "var(--r-ctl)" }} aria-pressed={quality === item} onClick={() => setQuality(item)}>

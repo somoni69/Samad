@@ -1403,10 +1403,14 @@ html:has(.erp-theme) [data-scrolled] > .wedom-table [data-pin] { box-shadow: 1px
 }
 
 /* Телефон: строки таблицы становятся карточками. */
-.wedom-cards { display: grid; gap: 8px; margin: 0; padding: 8px; list-style: none; }
-.wedom-card { padding: 12px; border: 1px solid var(--c-rule); border-radius: var(--radius-panel); background: var(--c-paper); }
+.wedom-cards { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin: 0; padding: 8px; list-style: none; }
+.wedom-card { min-width: 0; padding: 12px; border: 1px solid var(--c-rule); border-radius: var(--radius-panel); background: var(--c-paper); }
 .wedom-card[data-clickable] { cursor: pointer; }
 .wedom-card-title { color: var(--c-ink); font-size: 15px; font-weight: 600; line-height: 20px; overflow-wrap: anywhere; }
+/* Заголовок карточки переносится: строка таблицы держит имя в одну линию, на телефоне это выталкивало страницу вбок. */
+.wedom-card-title .whitespace-nowrap { white-space: normal; }
+/* Значение строки с бейджами и текстом переносится целиком; сами бейджи остаются в одну строку. */
+.wedom-card-line dd > .whitespace-nowrap { flex-wrap: wrap; justify-content: flex-end; white-space: normal; }
 .wedom-card-sub { margin-top: 2px; color: var(--c-ink-3); font-size: 13px; line-height: 18px; }
 .wedom-card-lines { display: grid; gap: 2px; margin: 8px 0 0; }
 .wedom-card-line { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 28px; font-size: 14px; }

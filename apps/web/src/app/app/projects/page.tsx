@@ -472,7 +472,7 @@ export default function ProjectsPage() {
                 <span className="text-[13px] text-secondary">{group.project.address}</span>
                 {group.project.status === "active" ? null : <Badge tone="neutral">Архив</Badge>}
                 {single ? (
-                  <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2 text-[13px] text-secondary md:border-l md:border-line md:pl-3">{blockMeta(single.block)}</div>
+                  <div className="flex min-w-0 basis-full flex-wrap items-center gap-2 text-[13px] text-secondary md:basis-0 md:flex-1 md:border-l md:border-line md:pl-3">{blockMeta(single.block)}</div>
                 ) : null}
                 {live && can.edit && group.blocks.length === 0 ? (
                   <span className="ml-auto">
