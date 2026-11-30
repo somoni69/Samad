@@ -286,7 +286,8 @@ export function GanttChart({
           ) : null}
         </div>
 
-        <div ref={scrollRef} className="overflow-x-auto overscroll-x-contain bg-surface">
+        {/* isolate: закреплённая колонка (z-20/z-30) не должна вылезать поверх шапки приложения при прокрутке. */}
+        <div ref={scrollRef} className="isolate overflow-x-auto overscroll-x-contain bg-surface">
           <div style={{ width: contentWidth, minWidth }}>
             <div className={cn(GRID, "border-b border-line bg-canvas")} style={{ height: HEAD }}>
               <div className="sticky left-0 z-30 flex items-center justify-between border-r border-line bg-canvas px-3">

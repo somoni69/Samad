@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   formatDate,
   forecastCompletion,
@@ -113,6 +113,15 @@ export default function SchedulePage() {
   const stage = model?.rows.find((row) => row.id === stageId) ?? null;
   const forecast = block ? forecastCompletion(block) : null;
   const delayed = (block?.delayDays ?? 0) > 0;
+
+  // Телефон: форма работы стоит под длинной диаграммой — после выбора работы прокручиваем к ней, иначе нажатие выглядит пустым.
+  const editorRef = useRef<HTMLDivElement>(null);
+  const editorKey = stage ? stage.id : creating ? "new" : "";
+  useEffect(() => {
+    if (!editorKey || !window.matchMedia("(max-width: 767px)").matches) return;
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    editorRef.current?.scrollIntoView({ block: "start", behavior: reduce ? "auto" : "smooth" });
+  }, [editorKey]);
 
   function openEditor(row: GanttRow | null) {
     setStageId(row?.id ?? null);
@@ -330,6 +339,7 @@ export default function SchedulePage() {
             </Panel>
           )}
 
+          <div ref={editorRef} className="scroll-mt-28" aria-hidden="true" />
           {stage ? (
             <Panel className="mt-3 px-3 py-3">
               <form key={stage.id} noValidate className="grid gap-3 md:grid-cols-3" onSubmit={submitWork}>
