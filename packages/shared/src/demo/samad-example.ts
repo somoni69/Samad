@@ -1,12 +1,12 @@
 import type { Block, Project, Unit } from "../types";
 
 /**
- * ЖК Paradise Hall (прототип цифрового двойника). Публичные факты amar.tj: застройщик «Файз иншоот», 6 блоков
- * (А, Б, В по 17 этажей; Г, Д, Е по 18), по 2 подъезда, квартиры с 3 этажа. Планировки - реальные типы с
- * amar.tj (23 объявления, 16 типов площадей; чертежи лежат в apps/web/public/twin-private/plans). Раскладка
- * типов по этажам модельная; номера и статусы - ПРИМЕР, не данные застройщика. Цена 0 = «договорная».
+ * ЖК SAMAD — пример для цифрового двойника и 3D-карты: 6 блоков (А, Б, В по 17 этажей; Г, Д, Е по 18), по 2 подъезда,
+ * квартиры с 3 этажа, 16 типовых площадей (чертежи — apps/web/public/twin-private/plans, вне git). Раскладка по этажам
+ * модельная; номера и статусы — ПРИМЕР. Цена 0 = «договорная».
+ * Id «prj-paradise» оставлен прежним: на него уже ссылаются блоки, помещения и записи в базе.
  */
-export const PARADISE_PROJECT_ID = "prj-paradise";
+export const SAMAD_PROJECT_ID = "prj-paradise";
 
 const BLOCKS: { code: string; letter: string; floors: number }[] = [
   { code: "a", letter: "А", floors: 17 },
@@ -17,7 +17,7 @@ const BLOCKS: { code: string; letter: string; floors: number }[] = [
   { code: "e", letter: "Е", floors: 18 },
 ];
 
-/** Реальные планировки с amar.tj (комнаты, площадь). 48.73 м² на сайте - только этажи 3-11. */
+/** Типовые планировки (комнаты, площадь). 48.73 м² — только этажи 3-11. */
 const PLANS: { rooms: 1 | 2 | 3; area: number }[] = [
   { rooms: 1, area: 48.73 },
   { rooms: 1, area: 56.34 },
@@ -40,7 +40,7 @@ const PLANS: { rooms: 1 | 2 | 3; area: number }[] = [
 const plan = (area: number) => PLANS.find((item) => item.area === area)!;
 
 /** Квартиры этажа: [подъезд 1, подъезд 2], в подъезде 4 квартиры. Все 16 типов встречаются в каждом
- *  блоке за любые 5 подряд этажей. Наборы площадей - из объявлений amar.tj. */
+ *  блоке за любые 5 подряд этажей. */
 const FLOOR_MIX: number[][][] = [
   [[48.73, 56.34, 88.85, 115.64], [56.95, 57.89, 94.59, 117.91]],
   [[56.4, 60.86, 96.81, 115.64], [70.71, 73.8, 96.81, 130.91]],
@@ -53,11 +53,11 @@ const FLOOR_MIX: number[][][] = [
  *  Площади - пример в диапазоне объявлений о коммерции; номера - «буква блока» + Т + номер. */
 const SHOPS = [68.4, 112.6, 54.3];
 
-export function paradiseHallExample(): { project: Project; blocks: Block[]; units: Unit[] } {
-  const project = { id: PARADISE_PROJECT_ID, name: "Paradise Hall (прототип)", address: "г. Душанбе, ул. Каххорова, 133 · данные квартир - пример", status: "active" } as Project;
+export function samadExample(): { project: Project; blocks: Block[]; units: Unit[] } {
+  const project = { id: SAMAD_PROJECT_ID, name: "ЖК SAMAD", address: "г. Душанбе · данные квартир — пример", status: "active" } as Project;
   const blocks: Block[] = BLOCKS.map((item, index) => ({
     id: `blk-ph-${item.code}`,
-    projectId: PARADISE_PROJECT_ID,
+    projectId: SAMAD_PROJECT_ID,
     name: `Блок ${item.letter}`,
     floors: item.floors,
     entrances: 2,
@@ -93,7 +93,7 @@ export function paradiseHallExample(): { project: Project; blocks: Block[]; unit
           units.push({
             id: `unt-${block.id}-${number}`,
             blockId: block.id,
-            projectId: PARADISE_PROJECT_ID,
+            projectId: SAMAD_PROJECT_ID,
             entrance,
             floor,
             unitNumber: number,
@@ -116,7 +116,7 @@ export function paradiseHallExample(): { project: Project; blocks: Block[]; unit
       units.push({
         id: `unt-${block.id}-shop-${index + 1}`,
         blockId: block.id,
-        projectId: PARADISE_PROJECT_ID,
+        projectId: SAMAD_PROJECT_ID,
         entrance: 1,
         floor: 1,
         unitNumber: `${letter}Т${index + 1}`,

@@ -173,7 +173,7 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const closeMenuRef = useRef<HTMLButtonElement>(null);
   const lastKey = `${LAST_SECTION_KEY}.${isCrm ? "crm" : "app"}`;
-  const hasParadise = state.projects.some((item) => item.id === "proj-3");
+  const hasSamadExample = state.projects.some((item) => item.id === "proj-3");
   // Menu search: a non-empty query unhides every matching item, ignoring collapsed groups.
   const needle = query.trim().toLowerCase();
   // Служебные пункты CRM живут под чужим ключом прав: «Журнал действий» — это reports, «Компания» и «Активные сессии» — users.
@@ -186,8 +186,8 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
   const allGroups = NAV_GROUPS.map((group) => ({
     ...group,
     items: navModules.filter((item) => item.group === group.id && moduleVisible(item))
-      // 3D-карта наследует права шахматки; в /crm она есть, только когда в данных есть Paradise Hall.
-      .flatMap((item) => (item.key === "chess" && (!isCrm || hasParadise) ? [item, TWIN_ITEM] : [item])),
+      // 3D-карта наследует права шахматки; в /crm она есть, только когда в данных есть ЖК SAMAD.
+      .flatMap((item) => (item.key === "chess" && (!isCrm || hasSamadExample) ? [item, TWIN_ITEM] : [item])),
   })).filter((group) => group.items.length > 0);
   const generalGroup = allGroups.find((group) => group.id === "general");
 
@@ -270,7 +270,7 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
     return () => window.removeEventListener("keydown", onKey);
   }, [paletteOpen, state.sessionUserId]);
 
-  // Keep the header selector in sync when a page switches the complex (3D map "Показать Paradise Hall").
+  // Keep the header selector in sync when a page switches the complex (3D map "Показать ЖК SAMAD").
   useEffect(() => subscribeScope(() => setProject(getScope())), []);
 
   useEffect(() => {

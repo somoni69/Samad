@@ -5,7 +5,7 @@ import { Canvas, useFrame, useThree, type ThreeEvent } from "@react-three/fiber"
 import { Billboard, CameraControls, Environment, Lightformer } from "@react-three/drei";
 import { Bloom, EffectComposer, N8AO, SMAA, Vignette } from "@react-three/postprocessing";
 import * as THREE from "three";
-import { PARADISE_PROJECT_ID, formatArea, formatMoney, unitTotal, type Unit, type UnitStatus } from "@wedom/shared";
+import { SAMAD_PROJECT_ID, formatArea, formatMoney, unitTotal, type Unit, type UnitStatus } from "@wedom/shared";
 import { Badge, Button, Checkbox, STATUS_LABEL } from "@wedom/ui";
 import { RESERVED_HATCH, UNIT_PAINT } from "@/features/sales/labels";
 import { UnitDialog } from "@/features/sales/unit-dialog";
@@ -13,8 +13,8 @@ import { useDemo } from "@/lib/use-demo";
 import { getScope, setScope, subscribeScope } from "@/lib/project-scope";
 
 /**
- * Procedural 3D district map of Paradise Hall (prototype). The facade follows the developer's renders
- * (amar.tj / paradisehall.tj): crisp white vertical pilasters, warm bronze/terracotta spandrel bands,
+ * Procedural 3D district map of ЖК SAMAD (example). The facade follows the reference renders:
+ * crisp white vertical pilasters, warm bronze/terracotta spandrel bands,
  * graphite panoramic glazing, corner architectural portal crowns, and rooftop solar arrays.
  * Clicking a block or floor opens the floating 3D floor plate with schematic apartment layouts.
  */
@@ -53,7 +53,7 @@ const PLACES: Record<string, { x: number; z: number; letter: string }> = {
   "blk-ph-e": { x: 45, z: -38, letter: "Е" },
 };
 
-/** Чертежи застройщика с amar.tj (twin-private/plans, вне git). Ключ - площадь квартиры. */
+/** Чертежи планировок (twin-private/plans, вне git). Ключ - площадь квартиры. */
 const PLAN_IMG: Record<number, string> = {
   48.73: "plan-48.73-a.png",
   51.18: "plan-51.18.png",
@@ -114,7 +114,7 @@ function noiseTexture(base: string, spread: number, seed: number, repeat: number
   return texture;
 }
 
-/** Tile = 4 bays (12 m) x 1 floor at 1024x256 resolution. Follows the Paradise Hall renders (dusk/night/side):
+/** Tile = 4 bays (12 m) x 1 floor at 1024x256 resolution. Follows the reference renders (dusk/night/side):
  *  crisp white vertical pilasters with subtle architectural grooves, warm bronze/terracotta spandrel panels,
  *  deep graphite aluminum frames, and floor-to-ceiling multi-pane panoramic glazing. */
 function drawFacade(g: CanvasRenderingContext2D, mode: "color" | "pbr") {
@@ -1252,7 +1252,7 @@ function floorCells(units: Unit[]): FlatCell[] {
   return cells;
 }
 
-/** Схема торгового помещения в чертёжном стиле. Чертежей коммерции на amar.tj нет, поэтому пропорции
+/** Схема торгового помещения в чертёжном стиле. Чертежей коммерции нет, поэтому пропорции
  *  считаем сами: глубина витрины 6,8 м, ширина = площадь / глубина, с/у и подсобка у входной стены. */
 function ShopPlan({ unit }: { unit: Unit }) {
   const depth = 6.8;
@@ -1388,7 +1388,7 @@ function tileTexture(base: string, seed: number) {
 type RoomKind = "hall" | "bath" | "wc" | "store" | "living" | "bed" | "loggia";
 type FlatRoom = { kind: RoomKind; x0: number; x1: number; z0: number; z1: number };
 
-/** Зонирование квартиры по чертежам застройщика (amar.tj): прихожая у входа, рядом мокрая группа
+/** Зонирование квартиры по чертежам планировок: прихожая у входа, рядом мокрая группа
  *  (ванная, с/у, кладовая/постирочная), дальше кухня-гостиная-столовая, у фасада спальни
  *  (по числу комнат), за фасадной стеной лоджия. Ориентация: v=0 у подъездного коридора, v=1 у фасада. */
 function flatLayout(cell: FlatCell) {
@@ -2600,7 +2600,7 @@ export default function Twin3D() {
   const dataBlocks = useMemo<BlockInfo[]>(
     () =>
       state.blocks
-        .filter((block) => block.projectId === PARADISE_PROJECT_ID && PLACES[block.id])
+        .filter((block) => block.projectId === SAMAD_PROJECT_ID && PLACES[block.id])
         .map((block) => ({ id: block.id, name: block.name, floors: block.floors, ...PLACES[block.id] })),
     [state.blocks],
   );
@@ -2609,8 +2609,8 @@ export default function Twin3D() {
     () => (hasData ? dataBlocks : Object.entries(PLACES).map(([id, place]) => ({ id, name: `Блок ${place.letter}`, floors: "АБВ".includes(place.letter) ? 17 : 18, ...place }))),
     [hasData, dataBlocks],
   );
-  const otherScope = Boolean(scope) && scope !== PARADISE_PROJECT_ID;
-  const units = useMemo(() => state.units.filter((unit) => unit.projectId === PARADISE_PROJECT_ID), [state.units]);
+  const otherScope = Boolean(scope) && scope !== SAMAD_PROJECT_ID;
+  const units = useMemo(() => state.units.filter((unit) => unit.projectId === SAMAD_PROJECT_ID), [state.units]);
   const apartments = useMemo(() => units.filter((unit) => unit.category !== "commercial"), [units]);
   const shops = useMemo(() => units.filter((unit) => unit.category === "commercial"), [units]);
 
@@ -2761,7 +2761,7 @@ export default function Twin3D() {
       : solarHour < 10.5
         ? "Солнце с востока (парковка)"
         : solarHour < 15.5
-          ? "Солнце с юга (ул. Каххорова)"
+          ? "Солнце с юга (со стороны улицы)"
           : "Солнце с запада (закат)";
 
   return (
@@ -2964,7 +2964,7 @@ export default function Twin3D() {
             <div className="font-medium text-ink">
               <span className="num">{formatHour(solarHour)}</span> · {sunSideLabel}
             </div>
-            <div className="text-[10px] text-secondary">Юг: ул. Каххорова (А–Б–В) · Север: Канал (Г–Д–Е)</div>
+            <div className="text-[10px] text-secondary">Юг: улица (А–Б–В) · Север: канал (Г–Д–Е)</div>
           </div>
         </div>
 
@@ -2973,12 +2973,12 @@ export default function Twin3D() {
             {otherScope ? (
               <>
                 <div className="text-ink">В меню выбран другой ЖК — показана архитектурная модель без статусов квартир.</div>
-                <Button variant="primary" className="mt-2 w-full" onClick={() => setScope(PARADISE_PROJECT_ID)}>
-                  Показать Paradise Hall
+                <Button variant="primary" className="mt-2 w-full" onClick={() => setScope(SAMAD_PROJECT_ID)}>
+                  Показать ЖК SAMAD
                 </Button>
               </>
             ) : (
-              <div>Данных Paradise Hall нет в этой базе — модель показана без статусов квартир.</div>
+              <div>Данных ЖК SAMAD нет в этой базе — модель показана без статусов квартир.</div>
             )}
           </div>
         ) : null}
@@ -3330,7 +3330,7 @@ export default function Twin3D() {
       </div>
 
       <p className="text-[12px] text-muted">
-        Архитектура комплекса по материалам застройщика (г. Душанбе, ул. Каххорова, 133): белые вертикальные пилоны, терракотовые пояса, угловые порталы кровли с солнечными панелями и двухэтажный торговый подиум «Маркази Савдо». Управление: левая кнопка мыши — вращение, правая — панорама, колесо — масштаб, клавиши ↑/↓ — поэтажный 3D-срез башни.
+        Архитектура комплекса ЖК SAMAD (г. Душанбе): белые вертикальные пилоны, терракотовые пояса, угловые порталы кровли с солнечными панелями и двухэтажный торговый подиум «Маркази Савдо». Управление: левая кнопка мыши — вращение, правая — панорама, колесо — масштаб, клавиши ↑/↓ — поэтажный 3D-срез башни.
       </p>
 
       <UnitDialog unitId={unitId} present={false} onClose={() => setUnitId(null)} />

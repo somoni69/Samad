@@ -1,4 +1,4 @@
-import { paradiseHallExample } from "./paradise";
+import { samadExample } from "./samad-example";
 import { addMonths, daysBetween } from "../dates";
 import { MODULES } from "../modules";
 import { add2, equivalents, mul2, round2, round3, sellOf, sub2, DEFAULT_USD_TO_TJS } from "../money";
@@ -796,7 +796,7 @@ export function createInitialState(): DemoState {
       devices: index === 0 ? 2 : 1,
     }));
 
-  const paradise = paradiseHallExample();
+  const samad = samadExample();
   const modules: Record<string, boolean> = {};
   for (const item of MODULES) modules[item.key] = true;
 
@@ -817,9 +817,9 @@ export function createInitialState(): DemoState {
       status: "active",
     },
     modules,
-    projects: [...projects, paradise.project],
-    blocks: [...blocks, ...paradise.blocks],
-    units: [...units, ...paradise.units],
+    projects: [...projects, samad.project],
+    blocks: [...blocks, ...samad.blocks],
+    units: [...units, ...samad.units],
     employees,
     users,
     clients,

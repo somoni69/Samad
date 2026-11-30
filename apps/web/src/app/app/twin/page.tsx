@@ -11,7 +11,7 @@ const Twin3D = dynamic(() => import("@/features/twin/twin-3d"), {
       className="grid place-items-center border border-line bg-surface text-[13px] text-secondary animate-pulse"
       style={{ borderRadius: "var(--r-ctl)", height: "min(78vh, 800px)", minHeight: 480 }}
     >
-      Загружаем 3D-макет Paradise Hall…
+      Загружаем 3D-макет ЖК SAMAD…
     </div>
   ),
 });
@@ -20,8 +20,8 @@ export default function TwinPage() {
   return (
     <div>
       <PageHeader
-        title="3D-карта · Paradise Hall"
-        description="Цифровой макет жилого комплекса (г. Душанбе, ул. Каххорова, 133): выберите блок, этаж или торговую витрину подиума, чтобы открыть планировки и статусы помещений."
+        title="3D-карта · ЖК SAMAD"
+        description="Цифровой макет жилого комплекса ЖК SAMAD (г. Душанбе): выберите блок, этаж или торговую витрину подиума, чтобы открыть планировки и статусы помещений."
       />
       <Twin3D />
     </div>

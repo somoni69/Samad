@@ -1,12 +1,12 @@
-/** Adds the example project Paradise Hall (prototype) to an existing database without touching other rows. Idempotent. */
+/** Adds the example project ЖК SAMAD to an existing database without touching other rows. Idempotent. */
 import { PrismaClient } from "@prisma/client";
-import { paradiseHallExample } from "@wedom/shared";
+import { samadExample } from "@wedom/shared";
 
 const prisma = new PrismaClient();
 
 async function main() {
   const tenant = (await prisma.tenant.findUnique({ where: { id: process.env.TENANT_ID ?? "ten-demo" } })) ?? (await prisma.tenant.findFirstOrThrow({ orderBy: { id: "asc" } }));
-  const { project, blocks, units } = paradiseHallExample();
+  const { project, blocks, units } = samadExample();
   const before = await prisma.unit.count();
   await prisma.$transaction(async (tx) => {
     await tx.project.upsert({ where: { id: project.id }, update: {}, create: { id: project.id, tenantId: tenant.id, name: project.name, address: project.address, status: project.status } });
@@ -36,7 +36,7 @@ async function main() {
     }
   });
   const after = await prisma.unit.count();
-  console.log(JSON.stringify({ tenant: tenant.id, unitsBefore: before, unitsAfter: after, added: after - before, paradiseUnits: await prisma.unit.count({ where: { projectId: project.id } }) }));
+  console.log(JSON.stringify({ tenant: tenant.id, unitsBefore: before, unitsAfter: after, added: after - before, exampleUnits: await prisma.unit.count({ where: { projectId: project.id } }) }));
 }
 
 main().finally(() => prisma.$disconnect());
