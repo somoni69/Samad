@@ -86,6 +86,7 @@ export default function WarehousePage() {
       {
         id: "project",
         header: "ЖК",
+        card: "sub",
         cell: (row) => row.projectName,
         sortValue: (row) => row.projectName,
         footer: () => "Итого",
@@ -93,6 +94,7 @@ export default function WarehousePage() {
       {
         id: "material",
         header: "Материал",
+        card: "title",
         cell: (row) => row.material,
         sortValue: (row) => row.material,
       },

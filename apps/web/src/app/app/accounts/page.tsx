@@ -60,6 +60,7 @@ export default function AccountsPage() {
       {
         id: "cashiers",
         header: "Кассиры",
+        card: "detail",
         cell: (row) => {
           const names = row.cashierIds.map((id) => employeeById(state, id)?.fullName).filter((name): name is string => Boolean(name));
           return names.length ? names.join(", ") : "—";

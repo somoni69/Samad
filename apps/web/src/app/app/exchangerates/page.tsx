@@ -28,6 +28,7 @@ const COLUMNS: DataColumn<RateRow>[] = [
     id: "at",
     header: "Дата и время",
     numeric: true,
+    card: "title",
     width: "168px",
     sortValue: (row) => row.effectiveFrom,
     cell: (row) => formatDateTime(row.effectiveFrom),

@@ -140,7 +140,7 @@ function isTab(id: string): id is ReportTab {
 function ProjectReport({ view, rate }: { view: Currency; rate: number }) {
   const model = projectModel(useDemo(), view, rate);
   const columns: DataColumn<ProjectLine>[] = [
-    { id: "label", header: "Объект", footer: () => "Итого", cell: (row) => <span className="whitespace-nowrap">{row.label}</span> },
+    { id: "label", header: "Объект", card: "title", footer: () => "Итого", cell: (row) => <span className="whitespace-nowrap">{row.label}</span> },
     { id: "fundCount", header: "Фонд, шт", numeric: true, sortValue: (row) => row.fundCount, footer: () => <Count value={model.totals.fundCount} />, cell: (row) => <Count value={row.fundCount} /> },
     // Площади рядом со штуками — второй слой: 12 колонок не помещались на ноутбуке, «Долг» уезжал за край.
     // Они открываются из «Колонок» и всегда попадают в выгрузку.
@@ -186,8 +186,8 @@ function CategoryReport({ view, from, to }: { view: Currency; from: string; to: 
   const model = categoryFlowModel(useDemo(), view, from, to);
   const kindLabel = (kind: CategoryLine["kind"]) => (kind === "income" ? "приход" : kind === "expense" ? "расход" : "смешанная");
   const columns: DataColumn<CategoryLine>[] = [
-    { id: "label", header: "Статья", footer: () => "Итого", cell: (row) => <span className="whitespace-nowrap">{row.label}</span> },
-    { id: "kind", header: "Тип", width: "128px", cell: (row) => kindLabel(row.kind) },
+    { id: "label", header: "Статья", card: "title", footer: () => "Итого", cell: (row) => <span className="whitespace-nowrap">{row.label}</span> },
+    { id: "kind", header: "Тип", width: "128px", card: "sub", cell: (row) => kindLabel(row.kind) },
     { id: "income", header: `Приход, ${view}`, numeric: true, sortValue: (row) => row.income, footer: () => <Money value={model.totals.income} currency={view} />, cell: (row) => <Money value={row.income} currency={view} /> },
     { id: "expense", header: `Расход, ${view}`, numeric: true, sortValue: (row) => row.expense, footer: () => <Money value={model.totals.expense} currency={view} />, cell: (row) => <Money value={row.expense} currency={view} /> },
     { id: "net", header: `Сальдо, ${view}`, numeric: true, sortValue: (row) => row.net, footer: () => <Money value={model.totals.net} currency={view} />, cell: (row) => <Money value={row.net} currency={view} /> },
@@ -209,19 +209,19 @@ function CategoryReport({ view, from, to }: { view: Currency; from: string; to: 
 function SettlementReport({ view, rate }: { view: Currency; rate: number }) {
   const model = settlementModel(useDemo(), view, rate);
   const kindColumns: DataColumn<(typeof model.kinds)[number]>[] = [
-    { id: "kind", header: "Тип", footer: () => "Итого", cell: (row) => row.kind },
-    { id: "count", header: "Документов", numeric: true, footer: () => <Count value={model.kinds.reduce((acc, row) => acc + row.count, 0)} />, cell: (row) => <Count value={row.count} /> },
-    { id: "amount", header: `Остаток, ${view}`, numeric: true, footer: () => <Money value={model.debtTotal} currency={view} />, cell: (row) => <Money value={row.amount} currency={view} /> },
+    { id: "kind", header: "Тип", card: "title", footer: () => "Итого", cell: (row) => row.kind },
+    { id: "count", header: "Документов", numeric: true, card: "value", footer: () => <Count value={model.kinds.reduce((acc, row) => acc + row.count, 0)} />, cell: (row) => <Count value={row.count} /> },
+    { id: "amount", header: `Остаток, ${view}`, numeric: true, card: "value", footer: () => <Money value={model.debtTotal} currency={view} />, cell: (row) => <Money value={row.amount} currency={view} /> },
   ];
   const payableColumns: DataColumn<(typeof model.payables)[number]>[] = [
-    { id: "supplier", header: "Поставщик", footer: () => "Итого", cell: (row) => row.supplier || "—" },
-    { id: "project", header: "Объект", cell: (row) => row.projectName || "—" },
-    { id: "date", header: "Дата", cell: (row) => <span className="num whitespace-nowrap">{formatDate(row.date)}</span> },
-    { id: "doc", header: "Документ", cell: (row) => row.doc },
-    { id: "currency", header: "Валюта", cell: (row) => row.currency },
-    { id: "amount", header: "Начислено", numeric: true, cell: (row) => <Money value={row.amount} currency={row.currency} /> },
-    { id: "paid", header: "Оплачено", numeric: true, cell: (row) => <Money value={row.paid} currency={row.currency} /> },
-    { id: "remaining", header: "Остаток", numeric: true, cell: (row) => <Money value={row.remaining} currency={row.currency} /> },
+    { id: "supplier", header: "Поставщик", card: "title", footer: () => "Итого", cell: (row) => row.supplier || "—" },
+    { id: "project", header: "Объект", card: "sub", cell: (row) => row.projectName || "—" },
+    { id: "date", header: "Дата", card: "value", cell: (row) => <span className="num whitespace-nowrap">{formatDate(row.date)}</span> },
+    { id: "doc", header: "Документ", card: "detail", cell: (row) => row.doc },
+    { id: "currency", header: "Валюта", card: "detail", cell: (row) => row.currency },
+    { id: "amount", header: "Начислено", numeric: true, card: "detail", cell: (row) => <Money value={row.amount} currency={row.currency} /> },
+    { id: "paid", header: "Оплачено", numeric: true, card: "detail", cell: (row) => <Money value={row.paid} currency={row.currency} /> },
+    { id: "remaining", header: "Остаток", numeric: true, card: "value", cell: (row) => <Money value={row.remaining} currency={row.currency} /> },
     {
       id: "view",
       header: `Остаток, ${view}`,
@@ -250,9 +250,9 @@ function SettlementReport({ view, rate }: { view: Currency; rate: number }) {
 function StockReport({ view, rate }: { view: Currency; rate: number }) {
   const model = stockModel(useDemo(), view, rate);
   const stockColumns: DataColumn<StockLine>[] = [
-    { id: "project", header: "Объект", footer: () => "Итого", cell: (row) => row.project },
-    { id: "material", header: "Материал", sortValue: (row) => row.material, cell: (row) => row.material },
-    { id: "unit", header: "Ед.", width: "72px", cell: (row) => row.unit },
+    { id: "project", header: "Объект", card: "sub", footer: () => "Итого", cell: (row) => row.project },
+    { id: "material", header: "Материал", card: "title", sortValue: (row) => row.material, cell: (row) => row.material },
+    { id: "unit", header: "Ед.", width: "72px", card: "detail", cell: (row) => row.unit },
     { id: "qty", header: "Количество", numeric: true, sortValue: (row) => row.quantity, cell: (row) => <Qty value={row.quantity} /> },
     { id: "price", header: `Цена, ${view}`, numeric: true, sortValue: (row) => row.price, cell: (row) => <Money value={row.price} currency={view} /> },
     {
@@ -265,11 +265,11 @@ function StockReport({ view, rate }: { view: Currency; rate: number }) {
     },
   ];
   const assetColumns: DataColumn<AssetLine>[] = [
-    { id: "name", header: "Наименование", footer: () => "Итого", cell: (row) => row.name },
-    { id: "no", header: "Инв. номер", cell: (row) => <span className="num">{row.inventoryNo}</span> },
-    { id: "mol", header: "МОЛ", cell: (row) => row.mol },
-    { id: "location", header: "Место", cell: (row) => row.location },
-    { id: "project", header: "Объект", cell: (row) => row.project },
+    { id: "name", header: "Наименование", card: "title", footer: () => "Итого", cell: (row) => row.name },
+    { id: "no", header: "Инв. номер", card: "detail", cell: (row) => <span className="num">{row.inventoryNo}</span> },
+    { id: "mol", header: "МОЛ", card: "detail", cell: (row) => row.mol },
+    { id: "location", header: "Место", card: "detail", cell: (row) => row.location },
+    { id: "project", header: "Объект", card: "sub", cell: (row) => row.project },
     { id: "book", header: `Баланс, ${view}`, numeric: true, sortValue: (row) => row.book, footer: () => <Money value={model.bookTotal} currency={view} />, cell: (row) => <Money value={row.book} currency={view} /> },
     { id: "dep", header: `Износ, ${view}`, numeric: true, sortValue: (row) => row.depreciation, footer: () => <Money value={model.depreciationTotal} currency={view} />, cell: (row) => <Money value={row.depreciation} currency={view} /> },
     { id: "left", header: `Остаток, ${view}`, numeric: true, sortValue: (row) => row.residual, footer: () => <Money value={model.residualTotal} currency={view} />, cell: (row) => <Money value={row.residual} currency={view} /> },
