@@ -100,7 +100,8 @@ const BEFORE = month(-1);
 expect("до сдачи блока начислять не за что", (await call("POST", "/housing/accrue", { period: NOW, tariff: 3.4 })).status, 400);
 must(await call("POST", `/projects/blocks/${block}/commission`, {}), "commission");
 expect("месяц 13 отклонён", (await call("POST", "/housing/accrue", { period: `${NOW.slice(0, 4)}-13`, tariff: 3.4 })).status, 400);
-const ahead = await call("POST", "/housing/accrue", { period: month(1), tariff: 3.4 });
+// Two months ahead: on the last day of a month the server already accepts the next one (a day of margin for time zones).
+const ahead = await call("POST", "/housing/accrue", { period: month(2), tariff: 3.4 });
 expect("месяц, который не начался, отклонён", [ahead.status, /ещё не начался/.test(String(ahead.json.message))], [400, true]);
 const fine = await call("POST", "/housing/accrue", { period: NOW, tariff: 3.375 });
 expect("тариф с тремя знаками отклонён (база хранит два)", [fine.status, /двух знаков/.test(String(fine.json.message))], [400, true]);

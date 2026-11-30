@@ -1,6 +1,21 @@
 import { Injectable, NotFoundException } from "@nestjs/common";
 import { prisma } from "@wedom/db";
-import { add2, amountInWords, formatArea, formatDate, formatMoney, formatQty, mul2, round2, sub2, sum2, type Currency } from "@wedom/shared";
+import {
+  add2,
+  amountInWords,
+  formatArea,
+  formatDate,
+  formatMoney,
+  formatQty,
+  housingChargeOfOrder,
+  mul2,
+  payrollOrderLink,
+  payrollRowOfOrder,
+  round2,
+  sub2,
+  sum2,
+  type Currency,
+} from "@wedom/shared";
 import { todayIso } from "../common/clock";
 import { tenantUnitIds } from "../common/tenant-scope";
 import type { PrintDoc } from "./document";
@@ -9,6 +24,8 @@ const CATEGORY: Record<string, string> = { apartment: "Квартира", pentho
 const CASH_TYPE: Record<string, string> = { income: "Приход", expense: "Расход", exchange: "Обмен", transfer: "Перевод" };
 const REQ_TYPE: Record<string, string> = { writeoff: "Списание", transfer: "Перемещение", purchase: "Закупка" };
 const PAYMENT_TYPE: Record<string, string> = { down: "Первый взнос", installment: "Рассрочка", full: "Полная оплата", reserve: "Бронь" };
+const CONTRACT_STATUS: Record<string, string> = { active: "Действует", completed: "Оплачен полностью", terminated: "Расторгнут" };
+const REQ_STATUS: Record<string, string> = { open: "Открыта, не отпущена", issued: "Отпущена", cancelled: "Отменена" };
 const MONTHS = ["январь", "февраль", "март", "апрель", "май", "июнь", "июль", "август", "сентябрь", "октябрь", "ноябрь", "декабрь"];
 
 function periodLabel(period: string): string {
@@ -51,6 +68,7 @@ export class DocumentsService {
     const currency = contract.currency as Currency;
     const premise = [unit.block.name, `подъезд ${unit.entrance}`, `этаж ${unit.floor}`, CATEGORY[unit.category] ?? unit.category, `№ ${unit.unitNumber}`].filter(Boolean).join(", ");
     const number = contract.number;
+    const paid = sum2(payments.map((row) => num(row.amount)));
     return {
       title: `ДДУ ${number}`,
       heading: "Договор долевого участия",
@@ -63,7 +81,10 @@ export class DocumentsService {
         ["Помещение", premise],
         ["Сумма", formatMoney(num(contract.totalAmount), currency)],
         ["Взнос", formatMoney(num(contract.downPayment), currency)],
-        ["Выплачено", formatMoney(sum2(payments.map((row) => num(row.amount))), currency)],
+        ["Выплачено", formatMoney(paid, currency)],
+        ["Остаток", formatMoney(Math.max(0, round2(sub2(num(contract.totalAmount), paid))), currency)],
+        // A terminated contract printed later looked like a valid one.
+        ["Статус", CONTRACT_STATUS[contract.status] ?? contract.status],
       ],
       table: {
         head: ["Дата", "План", "Оплачено"],
@@ -155,6 +176,8 @@ export class DocumentsService {
       }
     }
     if (party) details.push(["Контрагент", party.name]);
+    const person = await this.personOfOrder(tx, tenantId);
+    if (person) details.push(person);
     if (project) details.push(["Объект", project.name]);
     if (category) details.push(["Статья", category.name]);
     details.push(["Сумма", formatMoney(num(tx.amount), currency)]);
@@ -171,6 +194,44 @@ export class DocumentsService {
     };
   }
 
+  /**
+   * Who handed the money over or took it: a buyer's payment, a salary, a refund or a flat's utilities. An order generated
+   * by a document printed without a person, and a ПКО without «Принято от» is not something a cashier signs.
+   */
+  private async personOfOrder(
+    tx: { id: string; type: string; paymentId: string | null; contractId: string | null },
+    tenantId: string,
+  ): Promise<[string, string] | null> {
+    const payrollId = payrollRowOfOrder(tx);
+    if (payrollId) {
+      const row = await prisma.payrollItem.findFirst({ where: { id: payrollId, tenantId }, select: { employeeId: true } });
+      const employee = row ? await prisma.employee.findFirst({ where: { id: row.employeeId, tenantId }, select: { fullName: true } }) : null;
+      return employee ? ["Выдано", employee.fullName] : null;
+    }
+    const chargeId = housingChargeOfOrder(tx);
+    if (chargeId) {
+      const charge = await prisma.housingCharge.findFirst({ where: { id: chargeId, unitId: { in: await tenantUnitIds(prisma, tenantId) } }, select: { unitId: true } });
+      if (!charge) return null;
+      const owner = await prisma.contract.findFirst({
+        where: { tenantId, unitId: charge.unitId, status: { not: "terminated" } },
+        orderBy: { signedDate: "desc" },
+        select: { client: { select: { fullName: true } } },
+      });
+      const unit = await prisma.unit.findFirst({ where: { id: charge.unitId }, select: { unitNumber: true } });
+      return ["Принято от", [owner?.client.fullName, unit ? `кв. ${unit.unitNumber}` : null].filter(Boolean).join(", ") || "Собственник"];
+    }
+    if (tx.paymentId) {
+      const payment = await prisma.clientPayment.findFirst({ where: { id: tx.paymentId, tenantId }, select: { clientId: true } });
+      const client = payment ? await prisma.client.findFirst({ where: { id: payment.clientId, tenantId }, select: { fullName: true } }) : null;
+      return client ? ["Принято от", client.fullName] : null;
+    }
+    if (tx.id.startsWith("cash-refund-") && tx.contractId) {
+      const contract = await prisma.contract.findFirst({ where: { id: tx.contractId, tenantId }, select: { client: { select: { fullName: true } } } });
+      return contract ? ["Выдано", contract.client.fullName] : null;
+    }
+    return null;
+  }
+
   /** Расчётный листок: what the employee is paid for the period and what was withheld. */
   private async payroll(id: string, tenantId: string): Promise<PrintDoc> {
     const item = await prisma.payrollItem.findFirst({ where: { id, tenantId } });
@@ -181,6 +242,13 @@ export class DocumentsService {
     });
     const net = round2(num(item.baseSalary) + num(item.bonus) - num(item.advance) - num(item.deduction));
     const name = employee?.fullName ?? "Сотрудник";
+    const payout = item.paid
+      ? await prisma.cashTransaction.findFirst({
+          where: { tenantId, status: "posted", OR: [{ paymentId: payrollOrderLink(item.id) }, { id: `cash-payr-${item.id}`, paymentId: null }] },
+          orderBy: { txDate: "desc" },
+          select: { number: true, txDate: true },
+        })
+      : null;
     return {
       title: `Расчётный листок ${name} ${periodLabel(item.period)}`,
       heading: "Расчётный листок",
@@ -193,7 +261,7 @@ export class DocumentsService {
         ["Аванс", formatMoney(num(item.advance), "TJS")],
         ["Удержание", formatMoney(num(item.deduction), "TJS")],
         ["К выплате", formatMoney(net, "TJS")],
-        ["Статус", item.paid ? "Выплачено" : "Не выплачено"],
+        ["Статус", item.paid ? (payout ? `Выплачено: ${payout.number} от ${formatDate(payout.txDate)}` : "Выплачено") : "Не выплачено"],
       ],
       footer: ["Сотрудник ____________________          Бухгалтер ____________________"],
     };
@@ -203,13 +271,14 @@ export class DocumentsService {
     const unitIds = await tenantUnitIds(prisma, tenantId);
     const charge = await prisma.housingCharge.findFirst({ where: { id, unitId: { in: unitIds } } });
     if (!charge) throw new NotFoundException("Начисление не найдено");
-    const [unit, contract] = await Promise.all([
+    const [unit, contract, tenant] = await Promise.all([
       prisma.unit.findFirst({ where: { id: charge.unitId, block: { project: { tenantId } } }, include: { block: { include: { project: true } } } }),
       prisma.contract.findFirst({
         where: { tenantId, unitId: charge.unitId, status: { not: "terminated" } },
         orderBy: { signedDate: "desc" },
         select: { client: { select: { fullName: true } } },
       }),
+      prisma.tenant.findUnique({ where: { id: tenantId }, select: { name: true } }),
     ]);
     const place = unit ? [unit.block.project.name, unit.block.name].filter(Boolean).join(" · ") : "";
     const caption = unit ? `${place}${place ? ", " : ""}кв. ${unit.unitNumber}, подъезд ${unit.entrance}, эт. ${unit.floor}` : charge.unitId;
@@ -220,11 +289,12 @@ export class DocumentsService {
       title: `Квитанция ${period}`,
       heading: "Квитанция",
       rows: [
+        ["Организация", tenant?.name ?? "—"],
         ["Квартира", caption],
-        ["Собственник", contract?.client.fullName ?? ""],
+        ["Собственник", contract?.client.fullName || "—"],
         ["Период", period],
         ["Площадь", formatArea(num(charge.areaSqm))],
-        ["Тариф", formatMoney(num(charge.tariffPerSqm), "TJS")],
+        ["Тариф", `${formatMoney(num(charge.tariffPerSqm), "TJS")} за м²`],
         ["Начислено", formatMoney(charged, "TJS")],
         ["Оплачено", formatMoney(paid, "TJS")],
         ["Долг", formatMoney(sub2(charged, paid), "TJS")],
@@ -290,7 +360,10 @@ export class DocumentsService {
     const [unit, account, paidRows] = await Promise.all([
       prisma.unit.findFirst({ where: { id: payment.unitId, block: { project: { tenantId } } }, include: { block: { include: { project: true } } } }),
       order ? prisma.account.findFirst({ where: { id: order.accountId, tenantId }, select: { name: true } }) : null,
-      contract ? prisma.clientPayment.findMany({ where: { contractId: contract.id, status: "posted" }, select: { amount: true } }) : [],
+      // As of the payment's own date: a receipt printed again months later must repeat what the buyer was given.
+      contract
+        ? prisma.clientPayment.findMany({ where: { contractId: contract.id, status: "posted", paidAt: { lte: payment.paidAt } }, select: { amount: true } })
+        : [],
     ]);
     const amount = num(payment.amount);
     const rows: [string, string][] = [
@@ -308,8 +381,9 @@ export class DocumentsService {
     if (order) rows.push(["Кассовый ордер", `${order.number}${account ? `, ${account.name}` : ""}`]);
     if (contract) {
       const paid = sum2(paidRows.map((row) => num(row.amount)));
-      rows.push(["Оплачено по договору", formatMoney(paid, currency)]);
-      rows.push(["Остаток по договору", formatMoney(Math.max(0, round2(sub2(num(contract.totalAmount), paid))), currency)]);
+      const asOf = formatDate(payment.paidAt);
+      rows.push([`Оплачено по договору на ${asOf}`, formatMoney(paid, currency)]);
+      rows.push([`Остаток по договору на ${asOf}`, formatMoney(Math.max(0, round2(sub2(num(contract.totalAmount), paid))), currency)]);
     }
     if (payment.status === "liquidated") rows.push(["Статус", `Ликвидирован: ${payment.liquidationReason ?? "причина не указана"}`]);
     return {
@@ -375,11 +449,25 @@ export class DocumentsService {
   private async requisition(id: string, tenantId: string): Promise<PrintDoc> {
     const row = await prisma.requisition.findFirst({ where: { id, tenantId }, include: { lines: true } });
     if (!row) throw new NotFoundException("Заявка не найдена");
-    const from = await prisma.project.findFirst({ where: { id: row.fromProjectId, tenantId }, select: { name: true } });
+    const [from, tenant] = await Promise.all([
+      prisma.project.findFirst({ where: { id: row.fromProjectId, tenantId }, select: { name: true } }),
+      prisma.tenant.findUnique({ where: { id: tenantId }, select: { name: true } }),
+    ]);
+    // A cancelled request printed exactly like a valid one: the status is on the paper now.
+    const status = REQ_STATUS[row.status] ?? row.status;
+    const issued = row.status === "issued" && num(row.amountTjs) > 0 ? [`Сумма по средней цене: ${formatMoney(num(row.amountTjs), "TJS")}`] : [];
     return {
-      title: row.number,
-      heading: row.number,
-      lines: [`Дата: ${formatDate(row.date)}`, `Тип: ${REQ_TYPE[row.type] ?? row.type}`, `Откуда: ${from?.name ?? "—"}`, `Куда: ${row.toLabel}`],
+      title: `Заявка ${row.number}`,
+      heading: `Заявка на склад ${row.number}`,
+      lines: [
+        `Организация: ${tenant?.name ?? "—"}`,
+        `Дата: ${formatDate(row.date)}`,
+        `Тип: ${REQ_TYPE[row.type] ?? row.type}`,
+        `Откуда: ${from?.name ?? "—"}`,
+        `Куда: ${row.toLabel}`,
+        `Статус: ${status}${row.status === "issued" && row.issuedBy ? `, отпустил ${row.issuedBy}` : ""}`,
+        ...issued,
+      ],
       table: {
         head: ["N", "Материал", "Ед.", "Кол-во"],
         right: [3],

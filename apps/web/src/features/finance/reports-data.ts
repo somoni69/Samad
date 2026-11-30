@@ -1,6 +1,7 @@
 import {
   add2,
   cashflow,
+  constructionFact,
   debtRows,
   formatArea,
   formatDate,
@@ -431,11 +432,8 @@ export interface FactModel {
 }
 
 export function factModel(state: DemoState): FactModel {
-  const factTjs = new Map<string, number>();
-  for (const tx of state.cashTx) {
-    if (tx.type !== "expense" || tx.status !== "posted" || !tx.projectId) continue;
-    factTjs.set(tx.projectId, add2(factTjs.get(tx.projectId) ?? 0, tx.amountTjs));
-  }
+  // Refunds to buyers and upkeep of delivered houses carry a project too, but they are not construction.
+  const factTjs = constructionFact(state);
 
   // Cash orders carry projectId only, so both plan and fact are reported per project: repeating the
   // project's fact on every block would make per-row variances and their sum disagree with the total.
@@ -480,6 +478,10 @@ export function forecastModel(state: DemoState, view: Currency) {
       label: periodLabel(row.month),
       amount: view === "USD" ? row.usd : row.tjs,
     })),
+    // Months after the twelfth are one row: the total must equal what the buyers still owe by schedule.
+    ...((view === "USD" ? forecast.later.usd : forecast.later.tjs) > 0
+      ? [{ id: "later", label: "Позже", amount: view === "USD" ? forecast.later.usd : forecast.later.tjs }]
+      : []),
   ];
   return { rows, total: sum2(rows.map((row) => row.amount)) };
 }
@@ -529,8 +531,22 @@ export function accountsModel(state: DemoState, from = "", to = "") {
 
 export function accountsCsv(model: ReturnType<typeof accountsModel>) {
   const money = (value: number, currency: Currency) => formatMoney(value, currency);
+  // Totals per currency: the print and the file used to stop at the last account, without the line the screen shows.
+  const totals = (["USD", "TJS"] as const)
+    .map((currency) => ({ currency, rows: model.rows.filter((row) => row.currency === currency) }))
+    .filter((group) => group.rows.length > 0)
+    .map((group) => [
+      `Итого ${group.currency}`,
+      "",
+      group.currency,
+      money(sum2(group.rows.map((row) => row.opening)), group.currency),
+      money(sum2(group.rows.map((row) => row.inflow)), group.currency),
+      money(sum2(group.rows.map((row) => row.outflow)), group.currency),
+      money(sum2(group.rows.map((row) => row.closing)), group.currency),
+    ]);
   return [
     ["Счёт", "Тип", "Валюта", "Остаток на начало", "Приход", "Расход", "Остаток на конец"],
     ...model.rows.map((row) => [row.name, row.type, row.currency, money(row.opening, row.currency), money(row.inflow, row.currency), money(row.outflow, row.currency), money(row.closing, row.currency)]),
+    ...totals,
   ];
 }

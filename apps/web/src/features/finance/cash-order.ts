@@ -1,4 +1,4 @@
-import { amountInWords, formatDate, formatMoney, type CashTransaction, type DemoState } from "@wedom/shared";
+import { amountInWords, formatDate, formatMoney, housingChargeOfOrder, payrollRowOfOrder, type CashTransaction, type DemoState } from "@wedom/shared";
 import { escapeHtml } from "@/features/print/open-print";
 import { CASH_TYPE_LABEL } from "./labels";
 import { accountLabel, categoryLabel, counterpartyLabel, projectLabel } from "./lookup";
@@ -13,6 +13,34 @@ export function cashOrderTitle(tx: CashTransaction): string {
   if (tx.type === "income") return `ПКО ${tx.number}`;
   if (tx.type === "expense") return `РКО ${tx.number}`;
   return `${CASH_TYPE_LABEL[tx.type]} ${tx.number}`;
+}
+
+/** Who handed the money over or took it, as the server form says it: a buyer, an employee, a flat's owner. */
+function personOfOrder(state: DemoState, tx: CashTransaction): [string, string] | null {
+  const payrollId = payrollRowOfOrder(tx);
+  if (payrollId) {
+    const row = state.payroll.find((item) => item.id === payrollId);
+    const name = row ? state.employees.find((item) => item.id === row.employeeId)?.fullName ?? row.employeeName : null;
+    return name ? ["Выдано", name] : null;
+  }
+  const chargeId = housingChargeOfOrder(tx);
+  if (chargeId) {
+    const charge = state.housingCharges.find((item) => item.id === chargeId);
+    const unit = charge ? state.units.find((item) => item.id === charge.unitId) : undefined;
+    const owner = charge ? state.housingOwners?.find((item) => item.unitId === charge.unitId)?.name : undefined;
+    return ["Принято от", [owner, unit ? `кв. ${unit.unitNumber}` : null].filter(Boolean).join(", ") || "Собственник"];
+  }
+  if (tx.paymentId) {
+    const payment = state.payments.find((item) => item.id === tx.paymentId);
+    const client = payment ? state.clients.find((item) => item.id === payment.clientId) : undefined;
+    return client ? ["Принято от", client.fullName] : null;
+  }
+  if (tx.id.startsWith("cash-refund-") && tx.contractId) {
+    const contract = state.contracts.find((item) => item.id === tx.contractId);
+    const client = contract ? state.clients.find((item) => item.id === contract.clientId) : undefined;
+    return client ? ["Выдано", client.fullName] : null;
+  }
+  return null;
 }
 
 /** The offline fallback of the server PDF: same fields, so paper looks the same with or without the API. */
@@ -34,6 +62,8 @@ export function cashOrderHtml(state: DemoState, tx: CashTransaction): string {
   }
   const party = counterpartyLabel(state, tx.counterpartyId);
   if (party) rows.push(["Контрагент", party]);
+  const person = personOfOrder(state, tx);
+  if (person) rows.push(person);
   const project = projectLabel(state, tx.projectId);
   if (project) rows.push(["Объект", project]);
   const category = categoryLabel(state, tx.categoryId);

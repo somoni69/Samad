@@ -340,9 +340,18 @@ export function moneyForecast(state: DemoState) {
       map.set(month, row);
     }
   }
+  // Twelve months are shown one by one; everything due later is one row. Cutting the tail off made the total
+  // smaller than the debt on long installment plans.
+  const months = [...map.values()].sort((a, b) => a.month.localeCompare(b.month));
+  const later = { usd: 0, tjs: 0 };
+  for (const row of months.slice(12)) {
+    later.usd = add2(later.usd, row.usd);
+    later.tjs = add2(later.tjs, row.tjs);
+  }
   return {
-    rows: [...map.values()].sort((a, b) => a.month.localeCompare(b.month)).slice(0, 12),
+    rows: months.slice(0, 12),
     overdue,
+    later,
   };
 }
 
@@ -491,19 +500,41 @@ export function stockValue(state: DemoState) {
   return { usd, tjs };
 }
 
-export function housingSummary(state: DemoState) {
-  const charged = sum2(state.housingCharges.map((row) => row.charged));
-  const collected = sum2(state.housingCharges.map((row) => row.paid));
-  // Live tenants create their own category ids, so the house-maintenance expense is matched by name.
-  const houseCategoryIds = new Set(
+/** Live tenants create their own category ids, so the house-maintenance expense is matched by name. */
+export function houseCategoryIds(state: DemoState): Set<string> {
+  const ids = new Set(
     state.categories
       .filter((category) => category.name.trim().toLocaleLowerCase("ru") === "обслуживание дома")
       .map((category) => category.id),
   );
-  houseCategoryIds.add("cat-house");
+  ids.add("cat-house");
+  return ids;
+}
+
+/**
+ * What a ЖК actually spent on construction, in somoni: posted expense orders of the project. A refund to a buyer of a
+ * terminated contract carries the project too, and so does upkeep of a delivered house; neither is construction, and
+ * both used to inflate «Бюджет стройки».
+ */
+export function constructionFact(state: DemoState): Map<string, number> {
+  const house = houseCategoryIds(state);
+  const fact = new Map<string, number>();
+  for (const tx of state.cashTx) {
+    if (tx.type !== "expense" || tx.status !== "posted" || !tx.projectId) continue;
+    if (tx.contractId || tx.id.startsWith("cash-refund-")) continue;
+    if (house.has(tx.categoryId ?? "")) continue;
+    fact.set(tx.projectId, add2(fact.get(tx.projectId) ?? 0, tx.amountTjs));
+  }
+  return fact;
+}
+
+export function housingSummary(state: DemoState) {
+  const charged = sum2(state.housingCharges.map((row) => row.charged));
+  const collected = sum2(state.housingCharges.map((row) => row.paid));
+  const house = houseCategoryIds(state);
   const spent = sum2(
     state.cashTx
-      .filter((tx) => tx.status === "posted" && tx.type === "expense" && houseCategoryIds.has(tx.categoryId ?? ""))
+      .filter((tx) => tx.status === "posted" && tx.type === "expense" && house.has(tx.categoryId ?? ""))
       .map((tx) => tx.amountTjs),
   );
   return { charged, collected, spent, debt: round2(sub2(charged, collected)) };

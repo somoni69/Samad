@@ -10,7 +10,7 @@ import { renderPdf } from "./render-pdf";
 export class DocumentsController {
   constructor(private readonly documents: DocumentsService) {}
 
-  /** GET /documents/:kind/:id?format=pdf|docx - kind: contract, reconciliation (id = counterparty, ?period=YYYY-MM), cash (ПКО/РКО), receipt (housing charge), requisition, invoice (приходная накладная), payment (квитанция клиенту), refund (возврат покупателю, id = ордер возврата). */
+  /** GET /documents/:kind/:id?format=pdf|docx|json (json: the same fields, for checks and integrations) - kind: contract, reconciliation (id = counterparty, ?period=YYYY-MM), cash (ПКО/РКО), receipt (housing charge), requisition, invoice (приходная накладная), payment (квитанция клиенту), refund (возврат покупателю, id = ордер возврата). */
   @Get(":kind/:id")
   @UseGuards(DocumentExportGuard)
   async get(
@@ -22,8 +22,13 @@ export class DocumentsController {
     @Res() res: Response,
   ) {
     const type = format ?? "pdf";
-    if (type !== "pdf" && type !== "docx") throw new BadRequestException("Формат должен быть pdf или docx");
+    if (type !== "pdf" && type !== "docx" && type !== "json") throw new BadRequestException("Формат должен быть pdf, docx или json");
     const doc = await this.documents.build(kind, id, user.tenantId, period);
+    if (type === "json") {
+      res.setHeader("Cache-Control", "no-store");
+      res.json(doc);
+      return;
+    }
     const buffer = type === "pdf" ? await renderPdf(doc) : await renderDocx(doc);
     res.setHeader("Content-Type", type === "pdf" ? "application/pdf" : "application/vnd.openxmlformats-officedocument.wordprocessingml.document");
     res.setHeader("Content-Disposition", `inline; filename*=UTF-8''${encodeURIComponent(doc.title)}.${type}`);

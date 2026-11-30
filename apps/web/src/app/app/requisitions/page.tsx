@@ -99,9 +99,11 @@ export default function RequisitionsPage() {
           `<tr><td class="num">${index + 1}</td><td>${escapeHtml(line.material)}</td><td>${escapeHtml(line.unit)}</td><td class="num right">${escapeHtml(formatQty(line.quantity))}</td></tr>`,
       )
       .join("");
+    // Статус на бумаге: отменённая заявка печаталась так же, как действующая.
+    const statusText = row.status === "issued" ? "Отпущена" : row.status === "cancelled" ? "Отменена" : "Открыта, не отпущена";
     openPrint(
-      row.number,
-      `<h1>${escapeHtml(row.number)}</h1><p>Дата: ${escapeHtml(formatDate(row.date))}<br>Тип: ${escapeHtml(TYPE_LABEL[row.type])}<br>Откуда: ${escapeHtml(fromName)}<br>Куда: ${escapeHtml(row.toLabel)}</p><table><thead><tr><th>N</th><th>Материал</th><th>Ед.</th><th class="right">Кол-во</th></tr></thead><tbody>${body}</tbody></table>`,
+      `Заявка ${row.number}`,
+      `<h1>Заявка на склад ${escapeHtml(row.number)}</h1><p>Организация: ${escapeHtml(state.tenant.name)}<br>Дата: ${escapeHtml(formatDate(row.date))}<br>Тип: ${escapeHtml(TYPE_LABEL[row.type])}<br>Откуда: ${escapeHtml(fromName)}<br>Куда: ${escapeHtml(row.toLabel)}<br>Статус: ${escapeHtml(statusText)}</p><table><thead><tr><th>N</th><th>Материал</th><th>Ед.</th><th class="right">Кол-во</th></tr></thead><tbody>${body}</tbody></table>`,
       { kind: "requisition", id: row.id },
     );
   }
