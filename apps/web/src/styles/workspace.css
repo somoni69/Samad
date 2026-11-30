@@ -1424,6 +1424,9 @@ html:has(.erp-theme) [data-scrolled] > .wedom-table [data-pin] { box-shadow: 1px
 /* Телефон: всё нажимаемое не меньше 40px. */
 @media (max-width: 767px) {
   .wedom-card button, .wedom-card a[href] { min-height: 40px; }
+  /* Ссылка внутри текста строчная: min-height на ней не работает без inline-flex. */
+  .wedom-card a[href] { display: inline-flex; align-items: center; }
+  .task-phone { min-height: 40px; }
   /* Счета и суммы — полосой вбок, чтобы карточки операций начинались выше. */
   html:has(.erp-theme) .kpi-ledger { display: flex; overflow-x: auto; scrollbar-width: none; }
   html:has(.erp-theme) .kpi-ledger::-webkit-scrollbar { display: none; }

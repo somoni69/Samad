@@ -1170,7 +1170,7 @@ function Complex({
                 z={20}
                 text={`Блок ${block.letter} · своб. ${freeIn(block.id)}`}
                 onClick={() => onSelect(block.id)}
-                className={`num whitespace-nowrap border px-2.5 py-1 text-[12px] font-medium transition-colors ${isSelected ? "border-ink bg-ink text-canvas" : "border-strong bg-surface text-ink hover:border-ink"}`}
+                className={`num min-h-10 whitespace-nowrap border px-2.5 py-1 text-[12px] md:min-h-0 font-medium transition-colors ${isSelected ? "border-ink bg-ink text-canvas" : "border-strong bg-surface text-ink hover:border-ink"}`}
                 style={{ borderRadius: "var(--r-ctl)" }}
               />
             ) : null}
@@ -2912,7 +2912,7 @@ export default function Twin3D() {
                 </button>
               ))}
             </div>
-            <label className="flex h-8 items-center gap-2 border border-field bg-canvas px-2.5" style={{ borderRadius: "var(--r-ctl)" }} title="Инсоляция: движение солнца с востока (06:00) через юг (13:00) на запад (19:30)">
+            <label className="flex h-10 items-center gap-2 border border-field bg-canvas px-2.5 md:h-8" style={{ borderRadius: "var(--r-ctl)" }} title="Инсоляция: движение солнца с востока (06:00) через юг (13:00) на запад (19:30)">
               <span className="text-[11px] text-secondary">Инсоляция:</span>
               <input
                 type="range"
@@ -2921,7 +2921,7 @@ export default function Twin3D() {
                 step={0.5}
                 value={solarHour}
                 onChange={(e) => onSolarChange(Number(e.target.value))}
-                className="h-1.5 w-20 cursor-pointer accent-ink"
+                className="h-6 w-24 cursor-pointer accent-ink md:h-1.5 md:w-20"
                 aria-label="Время инсоляции"
               />
               <span className="num w-10 text-right text-[11px] font-medium text-ink">{formatHour(solarHour)}</span>

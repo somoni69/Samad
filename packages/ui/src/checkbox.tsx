@@ -13,7 +13,7 @@ type ToggleProps = Omit<InputHTMLAttributes<HTMLInputElement>, "type" | "checked
 
 const wrap = "inline-flex min-w-0 cursor-pointer items-center gap-2";
 /** Область нажатия расширяется padding'ом и возвращается на место отрицательным margin'ом: размер строки не меняется. */
-const hitArea = "inline-flex shrink-0 items-center justify-center p-2.5 -m-2.5 md:p-1.5 md:-m-1.5";
+const hitArea = "inline-flex shrink-0 items-center justify-center p-3 -m-3 md:p-1.5 md:-m-1.5";
 const labelText = "text-[13px] leading-5 text-ink";
 const motion =
   "transition-[background-color,border-color,box-shadow,transform] duration-[var(--motion-fast,140ms)] ease-[var(--ease-out,cubic-bezier(0.2,0,0,1))]";

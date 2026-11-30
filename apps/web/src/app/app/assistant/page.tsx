@@ -51,7 +51,7 @@ export default function AssistantPage() {
                   <span className="min-w-0 truncate text-[13px] font-medium text-ink">{step.title}</span>
                   <span className="text-[12px] font-medium text-ok-ink">сделано</span>
                   {link ? (
-                    <Link href={appHref(link.href)} className="ml-auto shrink-0 text-[13px] font-medium text-navy">
+                    <Link href={appHref(link.href)} className="ml-auto inline-flex min-h-10 shrink-0 items-center text-[13px] font-medium text-navy md:min-h-0">
                       Открыть
                     </Link>
                   ) : null}
