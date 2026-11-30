@@ -157,7 +157,7 @@ export function Modal({
   if (!present) return null;
   return createPortal(
     <div
-      className="wedom-modal fixed inset-0 z-50 flex items-start justify-center overflow-hidden bg-scrim px-3 py-3 sm:px-6 sm:py-8"
+      className="wedom-modal fixed inset-0 z-50 flex items-start justify-center overflow-hidden bg-scrim sm:px-6 sm:py-8"
       data-state={open ? "open" : "closed"}
       role="presentation"
       onPointerDown={(event) => {
@@ -176,7 +176,7 @@ export function Modal({
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className="wedom-dialog flex max-h-[calc(100vh-1.5rem)] w-full max-w-xl flex-col overflow-hidden border border-line bg-surface outline-none supports-[height:100dvh]:max-h-[calc(100dvh-1.5rem)] sm:max-h-[calc(100vh-4rem)] sm:supports-[height:100dvh]:max-h-[calc(100dvh-4rem)]"
+        className="wedom-dialog flex h-full max-h-screen w-full max-w-xl flex-col overflow-hidden bg-surface outline-none supports-[height:100dvh]:h-[100dvh] supports-[height:100dvh]:max-h-[100dvh] sm:h-auto sm:border sm:border-line sm:supports-[height:100dvh]:h-auto sm:max-h-[calc(100vh-4rem)] sm:supports-[height:100dvh]:max-h-[calc(100dvh-4rem)]"
         style={{ borderRadius: "var(--radius-panel, 2px)", boxShadow: "var(--shadow-popover, 0 16px 40px -18px oklch(0.23 0.01 70 / 0.35))" }}
       >
         <div className="flex shrink-0 items-center justify-between gap-3 border-b border-line px-4 py-2 sm:px-5">
@@ -193,7 +193,7 @@ export function Modal({
           </button>
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-surface px-4 py-5 sm:px-5">{children}</div>
-        {footer ? <div className="flex max-h-[40vh] shrink-0 flex-wrap items-center justify-end gap-2 overflow-y-auto border-t border-line bg-canvas px-4 py-3 sm:px-5">{footer}</div> : null}
+        {footer ? <div className="wedom-dialog-foot flex max-h-[40vh] shrink-0 flex-wrap items-center justify-end gap-2 overflow-y-auto border-t border-line bg-canvas px-4 py-3 pb-[max(12px,env(safe-area-inset-bottom))] sm:px-5 sm:pb-3">{footer}</div> : null}
       </div>
     </div>,
     document.body,
