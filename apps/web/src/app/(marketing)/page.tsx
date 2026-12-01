@@ -5,7 +5,7 @@ import Link from "next/link";
 import { clientById, contractFacts, formatDate, formatMoney, scheduleStatus, telHref, unitById } from "@wedom/shared";
 import { useSampleState } from "@/features/marketing/sample-state";
 import { DotField } from "@/features/marketing/dot-field";
-import { PackageTabs } from "@/features/marketing/package-tabs";
+import { PackageList } from "@/features/marketing/package-list";
 import { SALES_PHONE } from "@/features/marketing/site-pieces";
 
 /* Лендинг v3: чёрный лист, простой гротеск, волосяные линии и ячейки в рамках.
@@ -111,7 +111,7 @@ export default function HomePage() {
           <h2 id="packages-title">Четыре пакета. Одна база.</h2>
           <p className="mkt-lede">Берёте только нужные. Проекты, сотрудники, пользователи и права входят в каждую лицензию.</p>
         </div>
-        <PackageTabs state={state} />
+        <PackageList />
       </section>
 
       <section className="mkt-wrap mkt-v3-section" aria-labelledby="money-title">
