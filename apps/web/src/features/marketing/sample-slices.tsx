@@ -130,28 +130,39 @@ function Swatch({ status }: { status: string }) {
   );
 }
 
-/** Hero side panel on /chessboard: the four statuses with their counts. */
+/** Hero side panel on /chessboard: the block as a strip of cells, then the four statuses with counts and shares. */
 export function ChessStats() {
   const state = useSampleState();
   const units = sampleUnits(state);
   const counts = statusCounts(units);
+  const total = units.length || 1;
+  // Ячейки в порядке статусов: полоса читается как доля каждого.
+  const strip = STATUSES.flatMap((status) => Array.from({ length: counts[status] }, () => status));
   return (
-    <div className="border border-strong p-5">
-      <div className="flex items-baseline justify-between text-[13px]">
+    <div className="mkt-chess-stats">
+      <div className="flex items-baseline justify-between gap-3 text-[13px]">
         <span className="font-medium text-ink">Блок А на примере</span>
-        <span className="num text-secondary">{units.length} помещ.</span>
+        <span className="text-muted">{units.length} помещений</span>
       </div>
-      <div className="mt-4 grid grid-cols-2 gap-px border border-line bg-line" style={{ borderRadius: 2, overflow: "hidden" }}>
-        {STATUSES.map((status) => (
-          <div key={status} className="bg-canvas px-4 py-3">
-            <div className="flex items-center gap-2 text-[12px] text-secondary">
-              <Swatch status={status} />
-              {STATUS_LABEL[status]}
-            </div>
-            <div className="num mt-1.5 text-[24px] font-medium leading-none text-ink">{counts[status]}</div>
-          </div>
+      <div className="mkt-chess-strip" aria-hidden>
+        {strip.map((status, i) => (
+          <i key={i} data-s={status} />
         ))}
       </div>
+      <dl>
+        {STATUSES.map((status) => (
+          <div key={status}>
+            <dt>
+              <i data-s={status} aria-hidden />
+              {STATUS_LABEL[status]}
+            </dt>
+            <dd>
+              {counts[status]}
+              <span>{Math.round((counts[status] / total) * 100)}%</span>
+            </dd>
+          </div>
+        ))}
+      </dl>
     </div>
   );
 }

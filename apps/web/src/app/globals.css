@@ -1849,3 +1849,26 @@ tfoot td.num {
 @layer components {
   .mkt-page-hero + section .mkt-figures { border-top: 0; padding-top: 0; }
 }
+
+/* Панель шахматки на /chessboard: полоса ячеек-квартир и четыре статуса строками. Цвета — как точки на главной. */
+@layer components {
+  .mkt-chess-stats { display: grid; gap: 1.25rem; padding: 1.25rem; border: 1px solid var(--c-rule); background: var(--c-paper-2); }
+  .mkt-chess-strip { display: grid; grid-template-columns: repeat(14, minmax(0, 1fr)); gap: 3px; }
+  .mkt-chess-strip i { aspect-ratio: 1.4; }
+  .mkt-chess-stats i[data-s="available"] { background: oklch(0.36 0.012 264); }
+  .mkt-chess-stats i[data-s="reserved"] { background: oklch(0.8 0.12 78); }
+  .mkt-chess-stats i[data-s="installment"] { background: oklch(0.66 0.13 255); }
+  .mkt-chess-stats i[data-s="sold"] { background: var(--c-accent); }
+  .mkt-chess-stats dl > div {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 1rem;
+    padding-block: 0.55rem;
+    border-top: 1px solid var(--c-rule);
+  }
+  .mkt-chess-stats dt { display: inline-flex; align-items: center; gap: 0.6rem; font-size: 0.875rem; color: var(--c-ink-2); }
+  .mkt-chess-stats dt i { width: 9px; height: 9px; }
+  .mkt-chess-stats dd { font-size: 1.25rem; font-weight: 500; color: var(--c-ink); font-variant-numeric: tabular-nums; }
+  .mkt-chess-stats dd span { margin-left: 0.6rem; font-size: 0.8125rem; font-weight: 400; color: var(--c-ink-3); }
+}
