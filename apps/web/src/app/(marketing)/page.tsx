@@ -10,7 +10,6 @@ import {
   contractFacts,
   formatDate,
   formatMoney,
-  licenseOf,
   scheduleStatus,
   unitById,
 } from "@wedom/shared";
@@ -34,7 +33,6 @@ export default function HomePage() {
   const phoneHomes = homes.filter((unit) => PHONE_BLOCKS.includes(unit.blockId)).length;
   const soldHomes = homes.filter((unit) => unit.status === "sold" || unit.status === "installment").length;
   const freeHomes = homes.filter((unit) => unit.status === "available").length;
-  const license = licenseOf(state);
   const income = state.cashTx
     .filter((tx) => tx.status === "posted" && tx.type === "income" && tx.contractId)
     .sort((a, b) => b.txDate.localeCompare(a.txDate))[0];
@@ -64,9 +62,6 @@ export default function HomePage() {
             <div className="mt-7 flex flex-wrap items-center gap-x-6 gap-y-3">
               <Link href="/crm/contact" className="mkt-btn mkt-btn-solid">
                 Оставить заявку <Arrow />
-              </Link>
-              <Link href="/pricing" className="mkt-link">
-                Посчитать лицензию
               </Link>
             </div>
             <p className="mt-4 text-[0.875rem] text-muted">Менеджер покажет Samad на ваших объектах и откроет доступ компании.</p>
@@ -261,11 +256,10 @@ export default function HomePage() {
       <section className="mkt-doc mkt-wrap pt-0" aria-labelledby="modules-title">
         <div className="border-t border-line pt-12">
           <h2 id="modules-title" className="max-w-[20ch]">
-            {MODULE_COUNT} разделов — и все входят в цену
+            {MODULE_COUNT} разделов в одной базе
           </h2>
           <p className="mkt-lede mt-5 max-w-[60ch]">
-            Отдельной платы за модуль нет. Администратор включает те разделы, которыми пользуется компания; на счёт это не
-            влияет.
+            Администратор включает те разделы, которыми пользуется компания, остальные не мешают в меню.
           </p>
         </div>
         <div className="mkt-index">
@@ -283,32 +277,6 @@ export default function HomePage() {
         </div>
       </section>
 
-      <section className="mkt-doc mkt-wrap pt-0" aria-labelledby="price-title">
-        <div className="mkt-price">
-          <div>
-            <h2 id="price-title" className="sr-only">
-              Тариф
-            </h2>
-            <p className="mkt-display mkt-stat">{license.pricePerUnit}</p>
-            <p className="mt-3 max-w-[24ch] text-[1.125rem] text-secondary">сомони в год за одну квартиру в строящемся блоке</p>
-          </div>
-          <div>
-            <p className="mkt-lede max-w-[58ch]">
-              Квартиры сданного блока не оплачиваются. Сотрудники и модули — без доплаты. В примере сдан ЖК Пример, поэтому его{" "}
-              <span className="num">{license.commissionedUnits}</span> квартир в расчёт не попадают: к оплате{" "}
-              <span className="num">{formatMoney(license.annual, "TJS")}</span> в год.
-            </p>
-            <div className="mt-7 flex flex-wrap items-center gap-x-6 gap-y-3">
-              <Link href="/pricing" className="mkt-btn mkt-btn-solid">
-                Посчитать свою цену <Arrow />
-              </Link>
-              <Link href="/pricing-details" className="mkt-link">
-                Разбор на примерах
-              </Link>
-            </div>
-          </div>
-        </div>
-      </section>
     </main>
   );
 }

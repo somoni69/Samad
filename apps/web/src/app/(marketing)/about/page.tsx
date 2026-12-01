@@ -150,9 +150,6 @@ export default function AboutPage() {
       </Section>
       <CtaBand title="Подключите свою компанию" text="Оставьте заявку: менеджер покажет Samad на ваших объектах и откроет доступ.">
         <ActionLink href="/crm/contact" tone="inverse">Оставить заявку</ActionLink>
-        <ActionLink href="/pricing" tone="outline-inverse">
-          Посмотреть тариф
-        </ActionLink>
       </CtaBand>
     </main>
   );

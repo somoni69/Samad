@@ -74,12 +74,6 @@ export function MigrationSteps() {
           </li>
         ))}
       </ol>
-      <div className="mt-6">
-        <p className="max-w-[70ch] text-[14px] leading-6 text-muted">
-          Перенос входит в подключение: <span className="num text-secondary">5 900 с.</span> один раз. Дальше вы платите
-          только годовую лицензию.
-        </p>
-      </div>
     </div>
   );
 }

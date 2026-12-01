@@ -16,8 +16,6 @@ export const SITE_PAGES = [
   { href: "/buyer-portal", label: "Кабинет покупателя", group: "product" },
   { href: "/property-management", label: "Управляющей компании", group: "company" },
   { href: "/region-tj", label: "Застройщику в Таджикистане", group: "company" },
-  { href: "/pricing", label: "Тариф и калькулятор", group: "company" },
-  { href: "/pricing-details", label: "Разбор тарифа", group: "company" },
   { href: "/changelog", label: "Журнал обновлений", group: "info" },
   { href: "/about", label: "О нас", group: "info" },
 ] as const;

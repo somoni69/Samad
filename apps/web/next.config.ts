@@ -63,6 +63,9 @@ const nextConfig: NextConfig = {
       { source: "/app/:path*", destination: "/crm/:path*", permanent: false },
       { source: "/demo", destination: "/crm", permanent: false },
       { source: "/demo/:path*", destination: "/crm/:path*", permanent: false },
+      // Prices are discussed at a meeting, not on the site: old tariff links lead to the request form.
+      { source: "/pricing", destination: "/crm/contact", permanent: false },
+      { source: "/pricing-details", destination: "/crm/contact", permanent: false },
     ];
   },
   // The API already sends these; the pages must not stay behind (clickjacking, MIME sniffing).

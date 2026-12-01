@@ -44,8 +44,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <ErrorListener />
         <script
           dangerouslySetInnerHTML={{
-            // Static hosts serve exact paths, so a deep link such as /pricing only resolves
-            // when the home fallback document is redirected to the exported /pricing.html.
+            // Static hosts serve exact paths, so a deep link such as /about only resolves
+            // when the home fallback document is redirected to the exported /about.html.
             __html: `(function(){var p=location.pathname;if(p==="/"||/\\.html$/.test(p))return;if(!document.querySelector("[data-wedom-home]"))return;location.replace(p+".html"+location.search+location.hash)})();`,
           }}
         />

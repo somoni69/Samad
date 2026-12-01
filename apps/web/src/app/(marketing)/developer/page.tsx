@@ -75,16 +75,13 @@ export default function DeveloperPage() {
       </Section>
       <Section
         title="Объекты на примере"
-        intro="Сданный корпус остаётся в архиве и в квартплате. В лицензию стройки он уже не входит."
+        intro="Сданный корпус остаётся в архиве и переходит в квартплату."
         band
       >
         <DeveloperBlocks />
       </Section>
       <CtaBand title="Подключите свою компанию" text="Оставьте заявку: менеджер покажет Samad на ваших объектах и откроет доступ.">
         <ActionLink href="/crm/contact" tone="inverse">Оставить заявку</ActionLink>
-        <ActionLink href="/pricing" tone="outline-inverse">
-          Посмотреть тариф
-        </ActionLink>
       </CtaBand>
     </main>
   );

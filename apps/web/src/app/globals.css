@@ -1352,17 +1352,6 @@ tfoot td.num {
     .mkt-index a { min-height: 2.5rem; }
   }
 
-  /* Тариф: одна крупная цифра и честное пояснение. */
-  .mkt-price {
-    display: grid;
-    gap: var(--sp-lg);
-    padding-top: var(--sp-xl);
-    border-top: 1px solid var(--c-rule);
-  }
-  @media (min-width: 1024px) {
-    .mkt-price { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); align-items: end; }
-  }
-
   /* Смена страницы при клиентской навигации: короткое проявление, без сдвига. */
   .mkt-page {
     animation: mkt-page-in var(--motion-slow) var(--ease-emph) both;
