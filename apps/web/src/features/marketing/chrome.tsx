@@ -10,15 +10,85 @@ import { Arrow, Icon } from "@/features/marketing/frame";
 
 /** Все страницы сайта: лист «Меню» и карта сайта в подвале. */
 export const SITE_PAGES = [
-  { href: "/developer", label: "Программа для застройщика", group: "product" },
-  { href: "/chessboard", label: "Шахматка продаж", group: "product" },
-  { href: "/installments", label: "Учёт рассрочки", group: "product" },
-  { href: "/buyer-portal", label: "Кабинет покупателя", group: "product" },
-  { href: "/property-management", label: "Управляющей компании", group: "company" },
-  { href: "/region-tj", label: "Застройщику в Таджикистане", group: "company" },
-  { href: "/changelog", label: "Журнал обновлений", group: "info" },
-  { href: "/about", label: "О нас", group: "info" },
+  { href: "/developer", label: "Программа для застройщика", short: "Застройщику", group: "product" },
+  { href: "/chessboard", label: "Шахматка продаж", short: "Шахматка", group: "product" },
+  { href: "/installments", label: "Учёт рассрочки", short: "Рассрочка", group: "product" },
+  { href: "/buyer-portal", label: "Кабинет покупателя", short: "Кабинет покупателя", group: "product" },
+  { href: "/property-management", label: "Управляющей компании", short: "Управляющей компании", group: "company" },
+  { href: "/region-tj", label: "Застройщику в Таджикистане", short: "Застройщику в Таджикистане", group: "company" },
+  { href: "/changelog", label: "Журнал обновлений", short: "Журнал обновлений", group: "info" },
+  { href: "/about", label: "О нас", short: "О нас", group: "info" },
 ] as const;
+
+/** На широком экране страницы «Продукта» стоят в шапке ссылками, остальные — в списке «Ещё». */
+const HEADER_LINKS = SITE_PAGES.filter((page) => page.group === "product");
+const HEADER_MORE = SITE_PAGES.filter((page) => page.group !== "product");
+
+/**
+ * «Ещё» в шапке: список открывается нажатием (и наведением мыши), закрывается Escape, щелчком мимо
+ * и переходом по ссылке. Фокус после Escape возвращается на кнопку.
+ */
+function HeaderMore({ pathname }: { pathname: string }) {
+  const [open, setOpen] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  const current = HEADER_MORE.some((page) => page.href === pathname);
+
+  useEffect(() => setOpen(false), [pathname]);
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (event: PointerEvent) => {
+      if (!root.current?.contains(event.target as Node)) setOpen(false);
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      setOpen(false);
+      button.current?.focus();
+    };
+    document.addEventListener("pointerdown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  return (
+    <div
+      ref={root}
+      className="mkt-more"
+      data-open={open}
+      onMouseEnter={() => {
+        if (window.matchMedia("(hover: hover)").matches) setOpen(true);
+      }}
+      onMouseLeave={() => {
+        if (window.matchMedia("(hover: hover)").matches) setOpen(false);
+      }}
+    >
+      <button
+        ref={button}
+        type="button"
+        aria-expanded={open}
+        aria-controls="site-more"
+        data-current={current || undefined}
+        // С мышью список уже открыт наведением: нажатие его не закрывает. На касание — переключает.
+        onClick={() => setOpen((value) => (window.matchMedia("(hover: hover)").matches ? true : !value))}
+      >
+        Ещё
+        <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+          <path d="m6 9 6 6 6-6" />
+        </svg>
+      </button>
+      <div id="site-more" className="mkt-more-list" hidden={!open}>
+        {HEADER_MORE.map((page) => (
+          <Link key={page.href} href={page.href} aria-current={pathname === page.href ? "page" : undefined} onClick={() => setOpen(false)}>
+            {page.label}
+          </Link>
+        ))}
+      </div>
+    </div>
+  );
+}
 
 const FOOTER_GROUPS = [
   { id: "product", label: "Продукт" },
@@ -100,21 +170,25 @@ export function SiteHeader() {
           <Link href="/" aria-label="Samad — главная" className="inline-flex h-11 items-center">
             <Wordmark size={24} onDark />
           </Link>
-          <nav aria-label="Главные разделы" className="mkt-topnav mr-auto hidden lg:flex">
-            {SITE_PAGES.slice(1, 5).map((page) => (
+          <nav aria-label="Разделы сайта" className="mkt-topnav mr-auto hidden lg:flex">
+            {HEADER_LINKS.map((page) => (
               <Link key={page.href} href={page.href} aria-current={pathname === page.href ? "page" : undefined}>
-                {page.label}
+                {page.short}
               </Link>
             ))}
+            <HeaderMore pathname={pathname} />
           </nav>
           <div className="flex items-center gap-2 sm:gap-4">
             <a href={telHref(SALES_PHONE)} className="num hidden text-[0.875rem] text-secondary transition-colors duration-180 hover:text-ink xl:inline">
               {SALES_PHONE}
             </a>
+            <Link href="/crm/login" className="mkt-topnav-login hidden lg:inline-flex">
+              Войти
+            </Link>
             <button
               ref={menuButton}
               type="button"
-              className="mkt-menu-btn"
+              className="mkt-menu-btn lg:hidden"
               aria-expanded={open}
               aria-controls="site-menu"
               aria-haspopup="dialog"
