@@ -102,11 +102,12 @@ export function AdminShell({ children }: { children: ReactNode }) {
     if (me) refreshCounts();
   }, [me, refreshCounts]);
 
-  // A manager works with connection requests only: every other section of the panel answers 403 for this account.
+  // A manager works with companies and connection requests: the journal, failures and accounts answer 403 for this account.
   const manager = me?.role === "manager";
+  const managerPage = path === "/crm/admin" || path === "/crm/admin/requests";
   useEffect(() => {
-    if (manager && path !== "/crm/admin/requests") router.replace("/crm/admin/requests");
-  }, [manager, path, router]);
+    if (manager && !managerPage) router.replace("/crm/admin/requests");
+  }, [manager, managerPage, router]);
 
   // Меню профиля закрывается щелчком мимо и клавишей Escape.
   useEffect(() => {
@@ -130,10 +131,11 @@ export function AdminShell({ children }: { children: ReactNode }) {
   useEffect(() => setProfileOpen(false), [path]);
 
   const requestsItem: NavItem = { href: "/crm/admin/requests", label: "Заявки", icon: "chat-text", count: counts.requests };
+  const companiesItem: NavItem = { href: "/crm/admin", label: "Компании", icon: "buildings" };
   const nav: NavItem[] = manager
-    ? [requestsItem]
+    ? [companiesItem, requestsItem]
     : [
-        { href: "/crm/admin", label: "Компании", icon: "buildings" },
+        companiesItem,
         requestsItem,
         { href: "/crm/admin/journal", label: "Журнал", icon: "clock-counter-clockwise" },
         { href: "/crm/admin/errors", label: "Ошибки", icon: "warning-circle", count: counts.errors },
@@ -250,7 +252,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
         </div>
 
         <main id="workspace" tabIndex={-1} className="min-w-0 flex-1 px-4 py-5 outline-none md:px-7 md:py-6">
-          {me && !(manager && path !== "/crm/admin/requests") ? (
+          {me && !(manager && !managerPage) ? (
             <AdminContext.Provider value={{ me, counts, refreshCounts }}>
               <TableFitProvider>{children}</TableFitProvider>
             </AdminContext.Provider>

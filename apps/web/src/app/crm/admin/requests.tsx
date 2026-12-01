@@ -55,9 +55,7 @@ const LAYOUT_KEY = "samad.admin.requests.layout";
 export function RequestsScreen() {
   const router = useRouter();
   const guard = useAdminGuard();
-  const { refreshCounts, me } = useAdmin();
-  // Менеджер подключает компанию, а лицензию после него настраивает администратор.
-  const manager = me.role === "manager";
+  const { refreshCounts } = useAdmin();
   const [data, setData] = useState<AdminRequests | null>(null);
   const [error, setError] = useState("");
   const [view, setView] = useState<View>("open");
@@ -135,7 +133,7 @@ export function RequestsScreen() {
         <Button className={rowButton} disabled={disabled} onClick={() => void update(row, { status: "in_work" }, "Заявка снова в работе")}>
           Вернуть
         </Button>
-      ) : row.tenantId && !manager ? (
+      ) : row.tenantId ? (
         <Button className={rowButton} onClick={() => router.push(`/crm/admin?licence=${encodeURIComponent(row.tenantId!)}`)}>
           Компания
         </Button>
@@ -319,7 +317,7 @@ export function RequestsScreen() {
             refreshCounts();
             void load();
             // Пробная лицензия — только начало: на странице компаний сразу откроется окно лицензии.
-            if (!manager) router.push(`/crm/admin?licence=${encodeURIComponent(created.tenantId)}`);
+            router.push(`/crm/admin?licence=${encodeURIComponent(created.tenantId)}`);
           }}
         />
       ) : null}

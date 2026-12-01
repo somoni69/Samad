@@ -6,7 +6,7 @@ import { announceDone } from "@/lib/action-feedback";
 import { apiGet, apiPatch, apiPost, reasonOf } from "@/lib/api-client";
 import { adminTime, useAdmin, useAdminGuard } from "./admin-shell";
 
-/** "admin": the whole panel. "manager": connection requests only. */
+/** "admin": the whole panel. "manager": companies and connection requests. */
 export type AdminRole = "admin" | "manager";
 
 export const ROLE_TEXT: Record<AdminRole, string> = { admin: "Администратор", manager: "Менеджер" };
@@ -140,7 +140,7 @@ export function AdminsScreen() {
             items={[
               row.role === "manager"
                 ? { label: "Сделать администратором", disabled: busy, onSelect: () => void change(row, { role: "admin" }, `${row.email} теперь администратор`) }
-                : { label: "Сделать менеджером", disabled: busy, onSelect: () => void change(row, { role: "manager" }, `${row.email} теперь менеджер: только заявки`) },
+                : { label: "Сделать менеджером", disabled: busy, onSelect: () => void change(row, { role: "manager" }, `${row.email} теперь менеджер: компании и заявки`) },
               { label: "Новый пароль", disabled: busy, onSelect: () => void change(row, { resetPassword: true }, "") },
               row.active
                 ? { label: "Отключить", tone: "danger" as const, disabled: busy, onSelect: () => void change(row, { active: false }, `${row.email} отключён`) }
@@ -155,7 +155,7 @@ export function AdminsScreen() {
     <>
       <PageHeader
         title="Администраторы"
-        description="Каждый входит своей почтой и паролем. Администратор видит всю панель, менеджер — только заявки на подключение. Добавляет и отключает учётные записи только владелец."
+        description="Каждый входит своей почтой и паролем. Администратор видит всю панель, менеджер — компании и заявки на подключение, без журнала и ошибок. Добавляет и отключает учётные записи только владелец."
         actions={
           <Button variant="primary" onClick={() => setAdding(true)}>
             Добавить учётную запись
@@ -246,7 +246,7 @@ function AddAdminModal({ onClose, onAdded }: { onClose: () => void; onAdded: (ma
           <TextField label="Имя" value={name} onChange={(event) => setName(event.target.value)} />
         </div>
         <SelectField label="Роль" value={role} onChange={(event) => setRole(event.target.value as AdminRole)}>
-          <option value="manager">Менеджер — только заявки на подключение</option>
+          <option value="manager">Менеджер — компании и заявки</option>
           <option value="admin">Администратор — вся панель</option>
         </SelectField>
         <p className="text-[12px] leading-4 text-secondary">Пароль сгенерируется и покажется один раз. Передайте его лично.</p>

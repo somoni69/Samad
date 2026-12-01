@@ -164,7 +164,7 @@ const silentId = silent.json?.id ?? silent.json?.user?.id;
 expect("director sets a password", (await byPhone("POST", `/users/${silentId}/password`, { password: `Qa-${stamp}-fore` })).status, 200);
 expect("set password: signs in", (await client()("POST", "/auth/login", { login: noPassword, password: `Qa-${stamp}-fore` })).status, 200);
 
-// 4a. A manager of Samad works with connection requests only: no companies list, licences, failures, journal or accounts.
+// 4a. A manager of Samad works with connection requests and companies: no failures, journal or accounts.
 const managerEmail = `qa-contact-manager-${stamp}@example.test`;
 const made = await admin("POST", "/admin/admins", { email: managerEmail, name: "QA Менеджер", role: "manager" });
 expect("owner adds a manager", [made.status, made.json?.admin?.role].join("|"), "201|manager");
@@ -176,9 +176,11 @@ expect("manager: role in /auth/me", (await manager("GET", "/admin/auth/me")).jso
 expect("manager reads requests", (await manager("GET", "/admin/requests")).status, 200);
 const middle = mine[1];
 expect("manager takes a request into work", (await manager("PATCH", `/admin/requests/${middle.id}`, { status: "in_work" })).json?.status, "in_work");
+expect("manager reads companies", (await manager("GET", "/admin/tenants")).status, 200);
+const managerSeats = await manager("PATCH", `/admin/tenants/${tenantId}`, { seatLimit: 7 });
+expect("manager changes a licence", [managerSeats.status, managerSeats.json?.seatLimit].join("|"), "200|7");
+await manager("PATCH", `/admin/tenants/${tenantId}`, { seatLimit: 3 });
 for (const [label, method, path, body] of [
-  ["companies list", "GET", "/admin/tenants"],
-  ["licence change", "PATCH", `/admin/tenants/${tenantId}`, { seatLimit: 99 }],
   ["failures", "GET", "/admin/errors"],
   ["journal", "GET", "/admin/actions"],
   ["accounts", "GET", "/admin/admins"],
@@ -188,7 +190,7 @@ const managerCompany = await manager("POST", "/admin/tenants", { company: `QA-CO
 expect("manager connects a company from the request", managerCompany.status, 201);
 expect("request closed by the manager", ((await manager("GET", "/admin/requests")).json?.rows ?? []).find((row) => row.id === middle.id)?.handledBy, managerEmail);
 expect("owner turns the manager into an administrator", (await admin("PATCH", `/admin/admins/${made.json?.admin?.id}`, { role: "admin" })).json?.admin?.role, "admin");
-expect("now the companies list opens", (await manager("GET", "/admin/tenants")).status, 200);
+expect("now the journal opens", (await manager("GET", "/admin/actions")).status, 200);
 
 // 5. The administrators' journal has every step.
 const acts = (await admin("GET", "/admin/actions")).json?.rows ?? [];

@@ -31,7 +31,7 @@ export function adminAccount(): AdminAccount | null {
   return { email, passwordHash };
 }
 
-/** "admin" sees the whole panel; "manager" handles connection requests only. The owner is always "admin". */
+/** "admin" sees the whole panel; "manager" handles connection requests and companies. The owner is always "admin". */
 export type AdminRole = "admin" | "manager";
 
 export const ADMIN_ROLES: AdminRole[] = ["admin", "manager"];

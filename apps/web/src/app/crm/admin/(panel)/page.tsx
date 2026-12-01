@@ -75,7 +75,7 @@ function seatsText(row: TenantRow): string {
 
 /**
  * Admin panel of Samad: every customer company with its packages, seats, status and prices.
- * It has its own entrance (/crm/admin/login: password and an authenticator code): a customer's CRM session does not open it.
+ * It has its own entrance (/crm/admin/login: e-mail and password): a customer's CRM session does not open it.
  * The owner (ADMIN_EMAIL on the API) also manages Samad's other administrators here.
  */
 export default function AdminPage() {

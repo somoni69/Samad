@@ -23,7 +23,7 @@ export class PlatformAdminGuard implements CanActivate {
   }
 }
 
-/** Companies, licences, failures and the journal: full administrators only, not a manager. */
+/** Failures and the journal: full administrators only, not a manager. */
 @Injectable()
 export class PlatformFullAdminGuard extends PlatformAdminGuard {
   async canActivate(context: ExecutionContext): Promise<boolean> {

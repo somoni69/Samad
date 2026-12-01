@@ -30,7 +30,7 @@ class CreateAdminDto {
   @MaxLength(120)
   name!: string;
 
-  /** "manager" works with connection requests only. Absent means a full administrator. */
+  /** "manager" works with connection requests and companies. Absent means a full administrator. */
   @IsOptional()
   @IsIn(ADMIN_ROLES, { message: "Роль: admin или manager" })
   role?: AdminRole;
@@ -195,14 +195,15 @@ export class AdminController {
     return this.admin.resolveErrors(id, request.admin!.email, ip);
   }
 
+  /** Companies and licences: administrators and managers. */
   @Get("tenants")
-  @UseGuards(PlatformFullAdminGuard)
+  @UseGuards(PlatformAdminGuard)
   list() {
     return this.admin.list();
   }
 
   @Patch("tenants/:id")
-  @UseGuards(PlatformFullAdminGuard)
+  @UseGuards(PlatformAdminGuard)
   update(@Param("id") id: string, @Body() body: UpdateLicenceDto, @Req() request: AdminRequest, @Ip() ip: string) {
     return this.admin.update(id, body, request.adminEmail ?? "admin", ip);
   }
