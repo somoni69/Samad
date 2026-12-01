@@ -18,7 +18,6 @@ export const SITE_PAGES = [
   { href: "/installments", label: "Учёт рассрочки", short: "Рассрочка", group: "product" },
   { href: "/property-management", label: "Управляющей компании", short: "Управляющей компании", group: "company" },
   { href: "/region-tj", label: "Застройщику в Таджикистане", short: "Застройщику в Таджикистане", group: "company" },
-  { href: "/changelog", label: "Журнал обновлений", short: "Журнал обновлений", group: "info" },
   { href: "/about", label: "О нас", short: "О нас", group: "info" },
 ] as const;
 
