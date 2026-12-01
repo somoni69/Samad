@@ -33,7 +33,6 @@ import {
 } from "@wedom/ui";
 import { apiDelete, apiGet, apiPatch, apiPost, reasonOf } from "@/lib/api-client";
 import { refreshDomains } from "@/lib/api-sync";
-import { useDataMode } from "@/lib/data-mode";
 import { useFindTerm, useJumpApply } from "@/lib/find-param";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
 import { useCan } from "@/lib/permissions";
@@ -67,7 +66,6 @@ function someNames(names: string[]) {
 export function PayrollScreen() {
   const state = useDemo();
   const actions = useDemoActions();
-  const live = useDataMode() === "live";
   const [tab, setTab] = useState("all");
   const [range, setRange] = useState({ from: "", to: "" });
 
@@ -119,7 +117,7 @@ export function PayrollScreen() {
 
   // Предпросмотр начисления считает сервер: список сотрудников бухгалтеру не виден.
   useEffect(() => {
-    if (!accrueOpen || !live || payrollPeriodProblem(period, state.today)) {
+    if (!accrueOpen || payrollPeriodProblem(period, state.today)) {
       setPreview(null);
       setPreviewError("");
       return;
@@ -137,7 +135,7 @@ export function PayrollScreen() {
     return () => {
       alive = false;
     };
-  }, [accrueOpen, live, period, state.today]);
+  }, [accrueOpen, period, state.today]);
 
   function openAccrue() {
     setPeriod(state.today.slice(0, 7));
@@ -409,7 +407,7 @@ export function PayrollScreen() {
       width: "190px",
       // Главное действие на виду, редкие — в меню: строка остаётся в одну линию.
       cell: (row) => {
-        const editable = !row.paid && can.edit && live;
+        const editable = !row.paid && can.edit;
         const items: MenuItem[] = [
           ...(editable ? [{ label: "Изменить", onSelect: () => openAdjust(row) }] : []),
           ...(can.export ? [{ label: "Печать листка", onSelect: () => printSlip(row) }] : []),
@@ -429,7 +427,7 @@ export function PayrollScreen() {
         return (
           <span className="inline-flex items-center gap-1.5">
             {!row.paid && can.edit ? (
-              <Button className="h-11 px-2.5 md:h-7" onClick={() => (live ? openPay(row) : void run(actions.payPayroll(row.id)))}>
+              <Button className="h-11 px-2.5 md:h-7" onClick={() => openPay(row)}>
                 Выплатить
               </Button>
             ) : null}
@@ -502,7 +500,7 @@ export function PayrollScreen() {
       <PageHeader
         title="Ведомость"
         actions={
-          live && (can.create || can.edit) ? (
+          (can.create || can.edit) ? (
             <>
               {can.create ? (
                 <Button variant="primary" onClick={openAccrue}>

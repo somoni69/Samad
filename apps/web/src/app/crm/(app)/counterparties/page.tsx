@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Screen from "@/app/app/counterparties/page";
+import Screen from "@/screens/counterparties";
 import { CrmScreenGuard } from "../crm-guard";
 
 export const metadata: Metadata = { title: "Контрагенты" };

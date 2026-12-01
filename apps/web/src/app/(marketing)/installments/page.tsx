@@ -23,7 +23,7 @@ export default function InstallmentsPage() {
         lead="График строится от остатка после первоначального взноса. Отклонение видно по договору. Напоминание уходит в SMS или WhatsApp. Договор живёт в долларах или в сомони."
         actions={
           <>
-            <ActionLink href="/app/contracts">Открыть договоры</ActionLink>
+            <ActionLink href="/crm/contact">Оставить заявку</ActionLink>
             <ActionLink href="/buyer-portal" tone="secondary">
               Кабинет покупателя
             </ActionLink>
@@ -68,10 +68,8 @@ export default function InstallmentsPage() {
         </p>
       </Section>
       <InstallmentLive />
-      <CtaBand title="Откройте договоры в демо" text="Графики, отклонения и печать договора: расчёты настоящие, вход по почте сотрудника.">
-        <ActionLink href="/app/contracts" tone="inverse">
-          Открыть договоры
-        </ActionLink>
+      <CtaBand title="Подключите свою компанию" text="Оставьте заявку: менеджер покажет Samad на ваших объектах и откроет доступ.">
+        <ActionLink href="/crm/contact" tone="inverse">Оставить заявку</ActionLink>
         <ActionLink href="/pricing" tone="outline-inverse">
           Посмотреть тариф
         </ActionLink>

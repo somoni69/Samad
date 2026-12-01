@@ -35,7 +35,7 @@ export default function ChessboardPage() {
         lead="Три режима одного фонда: сетка для менеджера, фасад для показа и полный экран для телевизора в офисе продаж."
         actions={
           <>
-            <ActionLink href="/app/chess">Открыть шахматку</ActionLink>
+            <ActionLink href="/crm/contact">Оставить заявку</ActionLink>
             <ActionLink href="/developer" tone="secondary">
               Сценарий застройщика
             </ActionLink>
@@ -57,13 +57,11 @@ export default function ChessboardPage() {
           ))}
         </CardGrid>
       </Section>
-      <Section title="ЖК Демо-Парк, блок А" intro="Цифры взяты из демо-стенда. Полный фасад и полный экран открываются в шахматке." band>
+      <Section title="Пример: ЖК Демо-Парк, блок А" intro="Цифры учебные. Полный фасад и полный экран открываются в шахматке." band>
         <ChessSlice />
       </Section>
-      <CtaBand title="Откройте шахматку в демо" text="Свободная ячейка открывает бронь или договор.">
-        <ActionLink href="/app/chess" tone="inverse">
-          Открыть шахматку
-        </ActionLink>
+      <CtaBand title="Подключите свою компанию" text="Оставьте заявку: менеджер покажет Samad на ваших объектах и откроет доступ.">
+        <ActionLink href="/crm/contact" tone="inverse">Оставить заявку</ActionLink>
         <ActionLink href="/pricing" tone="outline-inverse">
           Посмотреть тариф
         </ActionLink>

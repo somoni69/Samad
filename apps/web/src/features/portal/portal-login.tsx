@@ -4,17 +4,15 @@ import { Button, TextField } from "@wedom/ui";
 import { Photo } from "@/components/media/photo";
 import { useState, type FormEvent } from "react";
 import { portalLogin } from "@/lib/portal-session";
-import { useDemoActions } from "@/lib/use-demo";
 
 export function PortalLogin() {
-  const actions = useDemoActions();
   const [phone, setPhone] = useState("");
   const [code, setCode] = useState("");
   const [reason, setReason] = useState<string | null>(null);
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const result = (await portalLogin(phone, code)) ?? (await actions.loginPortal(phone));
+    const result = await portalLogin(phone, code);
     setReason(result.ok ? null : result.reason);
   }
 
@@ -25,7 +23,7 @@ export function PortalLogin() {
           Вход в кабинет покупателя
         </h1>
         <p className="mt-3 text-[14px] leading-[1.55] text-secondary">
-          Введите телефон и код доступа, который выдаёт офис. В демо-песочнице код не нужен.
+          Введите телефон и код доступа, который выдаёт офис.
         </p>
         <form className="mt-7 flex flex-col gap-3" onSubmit={onSubmit}>
           <TextField
@@ -55,7 +53,7 @@ export function PortalLogin() {
               setCode(event.target.value.replace(/\D/g, "").slice(0, 6));
               if (reason) setReason(null);
             }}
-            hint="6 цифр. В демо-режиме оставьте пустым."
+            hint="6 цифр, которые выдал офис."
           />
           {reason ? (
             <p className="text-[13px] leading-5 text-bad-ink" role="alert">

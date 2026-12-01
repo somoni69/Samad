@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
 import { ASSISTANT_STEPS, NAV_GROUPS, telHref, whatsappHref } from "@wedom/shared";
-import { ActionLink, Card, CardGrid, CtaBand, Icon, IconTile, MODULE_COUNT, MarketingHero, Section, TextLink, type IconName } from "@/features/marketing/frame";
+import { ActionLink, Card, CardGrid, CtaBand, Icon, IconTile, MODULE_COUNT, MarketingHero, Section, type IconName } from "@/features/marketing/frame";
 
 export const metadata: Metadata = {
   title: "О нас",
-  description: "Samad: учёт застройщика от таблиц Excel до одной базы. Демо-контакты стенда.",
+  description: "Samad: учёт застройщика от таблиц Excel до одной базы. Контакты отдела продаж.",
 };
 
 const DEMO_PHONE = "+992 07 079 77 88";
@@ -15,7 +15,7 @@ const ROLES = [
   ["Разбор таблиц", "Сверяет Excel с шахматкой: подъезд, этаж, номер, площадь, цена, валюта."],
   ["Печатные формы", "Подключает шаблон договора и квитанции, который принёс застройщик."],
   ["Роли доступа", "Директор, бухгалтер, кассир, менеджер, снабженец, кладовщик, прораб, управляющий."],
-  ["Первые недели", "Смотрит, где сотрудники расходятся с регламентом, на демо-объектах Душанбе."],
+  ["Первые недели", "Смотрит, где сотрудники расходятся с регламентом, на своих объектах."],
 ] as const;
 
 const PRINCIPLES: { icon: IconName; title: string; text: string }[] = [
@@ -46,10 +46,8 @@ export default function AboutPage() {
         lead="Samad собирает шахматку, договоры, кассу в сомони и долларах, стройку и квартплату сданного дома в одну базу."
         actions={
           <>
-            <ActionLink href="/app/today">Открыть демо</ActionLink>
-            <ActionLink href="/app/assistant" tone="secondary">
-              Порядок запуска
-            </ActionLink>
+            <ActionLink href="/crm/contact">Оставить заявку</ActionLink>
+            <ActionLink href="/crm/login" tone="secondary">Войти в CRM</ActionLink>
           </>
         }
         aside={
@@ -100,7 +98,7 @@ export default function AboutPage() {
           </div>
         </div>
       </Section>
-      <Section title="Порядок запуска" intro="Тот же чек-лист, что открывается в помощнике демо." split>
+      <Section title="Порядок запуска" intro="Тот же чек-лист, что открывается в помощнике CRM." split>
         <ol className="border-t border-strong">
           {ASSISTANT_STEPS.map((step, index) => (
             <li key={step.title} className="flex gap-4 border-b border-line py-4 md:py-5">
@@ -114,9 +112,6 @@ export default function AboutPage() {
             </li>
           ))}
         </ol>
-        <div className="mt-3">
-          <TextLink href="/app/assistant">Открыть помощник в демо</TextLink>
-        </div>
       </Section>
       <Section title="Команда внедрения" intro="Запуск описан по ролям. Имена сотрудников на сайте не публикуются." band>
         <CardGrid cols={2}>
@@ -133,7 +128,7 @@ export default function AboutPage() {
           ))}
         </CardGrid>
       </Section>
-      <Section title="Демо-контакты">
+      <Section title="Контакты">
         <CardGrid cols={3}>
           {CONTACTS.map((contact) => (
             <a
@@ -151,13 +146,11 @@ export default function AboutPage() {
           ))}
         </CardGrid>
         <p className="mt-4 max-w-2xl text-[14px] leading-6 text-secondary">
-          Это контакты демо-стенда, не карточка зарегистрированной компании. ИНН и юридический адрес здесь не указаны.
+          Это контакты отдела продаж Samad. ИНН и юридический адрес здесь не указаны.
         </p>
       </Section>
-      <CtaBand title="Откройте демо" text="Демо заполнено объектами: вход по почте сотрудника, пароль не нужен.">
-        <ActionLink href="/app/today" tone="inverse">
-          Открыть демо
-        </ActionLink>
+      <CtaBand title="Подключите свою компанию" text="Оставьте заявку: менеджер покажет Samad на ваших объектах и откроет доступ.">
+        <ActionLink href="/crm/contact" tone="inverse">Оставить заявку</ActionLink>
         <ActionLink href="/pricing" tone="outline-inverse">
           Посмотреть тариф
         </ActionLink>

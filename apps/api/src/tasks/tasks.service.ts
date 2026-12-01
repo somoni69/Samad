@@ -84,7 +84,7 @@ export class TasksService {
       await writeAudit(tx, tenantId, actor.name, "add_task", "task", id, body.title);
       const audience = assigneeId ? (await userOfEmployee(tx, assigneeId)).filter((entry) => entry !== `user:${actor.id}`) : [];
       if (audience.length > 0) {
-        await notify(tx, tenantId, { author: actor.name, title: "Назначена задача", body: body.title, href: "/app/today", audience });
+        await notify(tx, tenantId, { author: actor.name, title: "Назначена задача", body: body.title, href: "/crm/today", audience });
       }
       return toPlain(row);
     });
@@ -102,7 +102,7 @@ export class TasksService {
       await writeAudit(tx, tenantId, actor.name, "assign_task", "task", id, employee.fullName);
       const audience = (await userOfEmployee(tx, assigneeId)).filter((entry) => entry !== `user:${actor.id}`);
       if (audience.length > 0) {
-        await notify(tx, tenantId, { author: actor.name, title: "Назначена задача", body: row.title, href: "/app/today", audience });
+        await notify(tx, tenantId, { author: actor.name, title: "Назначена задача", body: row.title, href: "/crm/today", audience });
       }
       return toPlain(row);
     });
@@ -131,7 +131,7 @@ export class TasksService {
         const audience = (await userOfEmployee(tx, body.assigneeId)).filter((entry) => entry !== `user:${actor.id}`);
         const title = (data.title as string) ?? current.title;
         if (audience.length > 0) {
-          await notify(tx, tenantId, { author: actor.name, title: "Назначена задача", body: title, href: "/app/today", audience });
+          await notify(tx, tenantId, { author: actor.name, title: "Назначена задача", body: title, href: "/crm/today", audience });
         }
       }
       const row = await tx.workTask.update({ where: { id }, data });

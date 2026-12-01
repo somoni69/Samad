@@ -81,7 +81,7 @@ export function Elevation({ state, ids, className = "" }: { state: DemoState; id
   const hatchId = `elev-hatch-${uid}`;
   const earthId = `elev-earth-${uid}`;
   const towers = towersOf(state, ids);
-  // Нет ни одной башни (на лендинге под живой сессией CRM в состоянии нет блоков демо): Math.max() пустого
+  // Нет ни одной башни (на лендинге под живой сессией CRM в состоянии нет блоков примера): Math.max() пустого
   // списка даёт -Infinity, и браузер сыплет ошибками про отрицательные размеры SVG.
   if (towers.length === 0) return null;
   const widthOf =(tower: Tower) =>
@@ -98,7 +98,7 @@ export function Elevation({ state, ids, className = "" }: { state: DemoState; id
       viewBox={`0 0 ${total} ${height}`}
       preserveAspectRatio="xMinYMax meet"
       role="group"
-      aria-label="Фасады жилых комплексов демо-стенда. Каждое окно — квартира, заливка — её статус."
+      aria-label="Фасады жилых комплексов на примере. Каждое окно — квартира, заливка — её статус."
       style={{ "--hatch": `url(#${hatchId})` } as CSSProperties}
     >
       <defs>
@@ -133,10 +133,10 @@ export function Elevation({ state, ids, className = "" }: { state: DemoState; id
         return (
           <Link
             key={tower.id}
-            href="/app/chess"
+            href="/chessboard"
             className="elev-block"
             style={{ "--b": towerIx } as CSSProperties}
-            aria-label={`${tower.title}, ${tower.block}: продано ${soldShare}%, свободно ${tower.free}. Открыть шахматку`}
+            aria-label={`${tower.title}, ${tower.block}: продано ${soldShare}%, свободно ${tower.free}. Как устроена шахматка`}
           >
             <rect x={x} y={top} width={width} height={ground - top} className="elev-body" pathLength={1} />
             <line x1={x - 5} y1={top} x2={x + width + 5} y2={top} className="elev-roof" />

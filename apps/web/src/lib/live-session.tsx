@@ -6,7 +6,6 @@ import { Button } from "@wedom/ui";
 import { Wordmark } from "@/components/brand/wordmark";
 import { apiMe, hasSession, isSessionError, reasonOf } from "@/lib/api-client";
 import { activeSlice, hydrate, setLiveBase } from "@/lib/api-sync";
-import { DataModeProvider } from "@/lib/data-mode";
 import { setProfileLicence } from "@/lib/licence";
 import { createLiveBase } from "@/lib/live-state";
 import { getScope, setScope } from "@/lib/project-scope";
@@ -39,7 +38,7 @@ export function LiveSession({ children }: { children: ReactNode }) {
         router.replace(`/crm/login?next=${encodeURIComponent(pathRef.current)}`);
         return;
       }
-      // A complex picked in the demo must not silently filter the company's real projects.
+      // A complex saved in this browser that the company does not have must not silently filter its projects.
       const scope = getScope();
       if (scope && !(activeSlice()?.projects ?? []).some((project) => project.id === scope)) setScope("");
       setStatus("ready");
@@ -69,7 +68,7 @@ export function LiveSession({ children }: { children: ReactNode }) {
   useEffect(() => () => setLiveBase(null), []);
 
   if (status === "ready") {
-    return <DataModeProvider mode="live">{children}</DataModeProvider>;
+    return <>{children}</>;
   }
 
   return (

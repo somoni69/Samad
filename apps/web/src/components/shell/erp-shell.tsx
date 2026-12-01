@@ -6,7 +6,6 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalS
 import { Icon } from "@/components/icons/icon";
 import {
   CRM_MODULES,
-  DEMO_PASSWORD,
   MIN_PASSWORD,
   MODULES,
   NAV_GROUPS,
@@ -17,7 +16,6 @@ import {
   licenseOf,
   unreadCount,
   type ModuleDef,
-  type Role,
 } from "@wedom/shared";
 import { Wordmark } from "@/components/brand/wordmark";
 import { NavIcon } from "@/components/shell/nav-icons";
@@ -27,18 +25,15 @@ import { getScope, loadScope, setScope, subscribeScope } from "@/lib/project-sco
 import { usePermissions } from "@/lib/permissions";
 import { RouteWarmup } from "@/components/shell/route-warmup";
 import { Alert, Button, Modal, Select, TableFitProvider, TextField, focusFirstInvalid, usePresence } from "@wedom/ui";
-import { apiHealthy, apiRevokeOtherSessions } from "@/lib/api-client";
+import { apiRevokeOtherSessions } from "@/lib/api-client";
 import { clearActionMessage, clearNotice, useActionMessage, useActionNotice } from "@/lib/action-feedback";
-import { demoOnlyDomains, hydrate, isApiBacked, sliceVersion, subscribeSlice, unloadedDomains } from "@/lib/api-sync";
+import { hydrate, sliceVersion, subscribeSlice, unloadedDomains } from "@/lib/api-sync";
 import { apiSearch } from "@/lib/search";
 import { MODULE_HINTS } from "@/lib/module-hints";
-import { useDataMode } from "@/lib/data-mode";
 import { LicenceNotice } from "@/components/shell/licence-notice";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
 
-const ROLES = Object.keys(ROLE_LABEL) as Role[];
-
-const TWIN_ITEM: ModuleDef = { key: "twin", title: "3D-карта", href: "/app/twin", group: "sales", toggleable: false };
+const TWIN_ITEM: ModuleDef = { key: "twin", title: "3D-карта", href: "/crm/twin", group: "sales", toggleable: false };
 const NAV_GROUP_KEY = "wedom.nav.group";
 const LAST_SECTION_KEY = "wedom.nav.last";
 
@@ -133,12 +128,9 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const state = useDemo();
   const actions = useDemoActions();
-  const live = useDataMode() === "live";
-  const base = path.startsWith("/crm") ? "/crm" : path.startsWith("/demo") ? "/demo" : "/app";
-  const isCrm = base === "/crm";
-  // Живая CRM знает ещё три служебных раздела; демо-зона /app их не видит.
-  const navModules = useMemo(() => (isCrm ? [...MODULES, ...CRM_MODULES] : MODULES), [isCrm]);
-  const hrefs = useMemo(() => navModules.map((item) => item.href.replace("/app", base)), [navModules, base]);
+  const base = "/crm";
+  const navModules = useMemo(() => [...MODULES, ...CRM_MODULES], []);
+  const hrefs = useMemo(() => navModules.map((item) => item.href), [navModules]);
   const rate = currentRate(state);
   const license = licenseOf(state);
   const unread = unreadCount(state);
@@ -146,11 +138,6 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
   // Красное число — критические непрочитанные, а не все непрочитанные: подпись называет обе цифры, иначе 45 у колокольчика
   // читалось как «непрочитанных: 45» при 70 на странице уведомлений.
   const notifyHint = unread === 0 ? "" : critical > 0 ? `критических: ${critical}, непрочитанных: ${unread}` : `непрочитанных: ${unread}`;
-  const [email, setEmail] = useState("director@samad.demo");
-  const [password, setPassword] = useState("");
-  const [loginError, setLoginError] = useState("");
-  const [signingIn, setSigningIn] = useState(false);
-  const [apiUp, setApiUp] = useState<boolean | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const perms = usePermissions();
@@ -172,13 +159,12 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
   const profileHeaderButtonRef = useRef<HTMLButtonElement>(null);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const closeMenuRef = useRef<HTMLButtonElement>(null);
-  const lastKey = `${LAST_SECTION_KEY}.${isCrm ? "crm" : "app"}`;
+  const lastKey = `${LAST_SECTION_KEY}.crm`;
   const hasSamadExample = state.projects.some((item) => item.id === "proj-3");
   // Menu search: a non-empty query unhides every matching item, ignoring collapsed groups.
   const needle = query.trim().toLowerCase();
   // Служебные пункты CRM живут под чужим ключом прав: «Журнал действий» — это reports, «Компания» и «Активные сессии» — users.
   const moduleVisible = (item: ModuleDef) => perms.canView(state.role, item.permissionKey ?? item.key) && (item.toggleable ? state.modules[item.key] !== false : true);
-  const toBase = (item: ModuleDef): ModuleDef => ({ ...item, href: item.href.replace("/app", base) });
   const homeItem: ModuleDef = { key: "home", title: "Главная", href: base, group: "general", toggleable: false };
   // «Главная» совпадает только с самой собой, остальные разделы — и с вложенными адресами.
   const isHere = (item: ModuleDef) => (item.key === "home" ? path === base : path === item.href || path.startsWith(`${item.href}/`));
@@ -186,22 +172,22 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
   const allGroups = NAV_GROUPS.map((group) => ({
     ...group,
     items: navModules.filter((item) => item.group === group.id && moduleVisible(item))
-      // 3D-карта наследует права шахматки; в /crm она есть, только когда в данных есть ЖК SAMAD.
-      .flatMap((item) => (item.key === "chess" && (!isCrm || hasSamadExample) ? [item, TWIN_ITEM] : [item])),
+      // 3D-карта наследует права шахматки и есть, только когда в данных есть ЖК SAMAD.
+      .flatMap((item) => (item.key === "chess" && hasSamadExample ? [item, TWIN_ITEM] : [item])),
   })).filter((group) => group.items.length > 0);
   const generalGroup = allGroups.find((group) => group.id === "general");
 
   // Во вкладках «Главной» дела идут перед уведомлениями: это то, с чего начинается рабочий день.
-  const generalItems = (generalGroup?.items ?? []).map(toBase).sort((a, b) => Number(b.key === "today") - Number(a.key === "today"));
+  const generalItems = (generalGroup?.items ?? []).sort((a, b) => Number(b.key === "today") - Number(a.key === "today"));
   const hubs: Hub[] = [
     { id: "general", label: HUB_LABEL.general, icon: HUB_ICON.general, items: [{ ...homeItem, title: "Обзор" }, ...generalItems] },
     ...allGroups
       .filter((group) => group.id !== "general")
-      .map((group) => ({ id: group.id, label: HUB_LABEL[group.id] ?? group.title, icon: HUB_ICON[group.id] ?? "home", items: group.items.map(toBase) })),
+      .map((group) => ({ id: group.id, label: HUB_LABEL[group.id] ?? group.title, icon: HUB_ICON[group.id] ?? "home", items: group.items })),
   ];
-  const twinResolved = toBase(TWIN_ITEM);
+  const twinResolved = TWIN_ITEM;
   const activeHub = hubs.find((hub) => hub.items.some(isHere)) ?? (isHere(twinResolved) ? hubs.find((hub) => hub.id === "sales") : undefined);
-  const activeModule = navModules.map(toBase).find(isHere) ?? (isHere(twinResolved) ? TWIN_ITEM : undefined);
+  const activeModule = navModules.find(isHere) ?? (isHere(twinResolved) ? TWIN_ITEM : undefined);
   const tabs = activeHub && activeHub.items.length > 1 ? activeHub.items : [];
   // Отметки активного входа (колонка) и активной вкладки не мигают при переходе, а переезжают.
   const railNavRef = useRef<HTMLElement>(null);
@@ -233,24 +219,18 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
     .filter((group) => group.items.length > 0);
   const totalMatches = navGroups.reduce((sum, group) => sum + group.items.length, 0);
   const paletteGroups = [
-    { id: "general", title: generalGroup?.title ?? "Общее", items: [homeItem, ...(generalGroup?.items ?? []).map(toBase)] },
-    ...allGroups.filter((group) => group.id !== "general").map((group) => ({ ...group, items: group.items.map(toBase) })),
+    { id: "general", title: generalGroup?.title ?? "Общее", items: [homeItem, ...(generalGroup?.items ?? [])] },
+    ...allGroups.filter((group) => group.id !== "general").map((group) => ({ ...group, items: group.items })),
   ];
 
   // Re-renders whenever the API slice changes: the status line and the role switcher depend on it.
   useSyncExternalStore(subscribeSlice, sliceVersion, sliceVersion);
   const actionError = useActionMessage();
   const doneNotice = useActionNotice();
-  const apiBacked = isApiBacked();
-  const demoOnly = demoOnlyDomains();
   const unloaded = unloadedDomains();
   const moduleKey = path.split("/")[2] ?? "";
   const hint = MODULE_HINTS[moduleKey];
   const userEmail = state.users.find((user) => user.id === state.sessionUserId)?.email ?? "—";
-
-  useEffect(() => {
-    void apiHealthy().then(setApiUp);
-  }, []);
 
   // Ctrl+K / ⌘K opens the palette; in the CRM it finds records as well as sections.
   useEffect(() => {
@@ -306,7 +286,7 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
   }
 
   function renderNavItem(item: ModuleDef) {
-    const href = item.href.replace("/app", base);
+    const href = item.href;
     const active = path === href || path.startsWith(`${href}/`);
     const unreadSuffix = item.key === "notifications" && notifyHint ? `, ${notifyHint}` : "";
     return (
@@ -446,46 +426,9 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
   }, [menuOpen]);
 
   if (!state.sessionUserId) {
-    if (live) {
-      return (
-        <div className="flex min-h-screen items-center justify-center bg-canvas px-4">
-          <p className="text-[13px] text-secondary" role="status" aria-live="polite">Восстанавливаю сессию…</p>
-        </div>
-      );
-    }
     return (
       <div className="flex min-h-screen items-center justify-center bg-canvas px-4">
-        <form
-          className="auth-in w-full max-w-sm border border-line bg-surface p-6"
-          style={{ borderRadius: "var(--r-ctl)", boxShadow: "var(--shadow-popover)" }}
-          onSubmit={async (event) => {
-            event.preventDefault();
-            if (signingIn) return;
-            setSigningIn(true);
-            setLoginError("");
-            const result = await actions.login(email, password);
-            setSigningIn(false);
-            if (!result.ok) setLoginError(result.reason);
-          }}
-        >
-          <Wordmark size={28} />
-          <h1 className="mt-4 text-[20px] font-semibold tracking-[-0.02em] text-ink">Вход в Samad</h1>
-          <p className="mt-1 text-[13px] leading-5 text-secondary">
-            {apiUp === false
-              ? `API не запущен: работают учебные данные в этом браузере. Почта сотрудника — director@samad.demo, пароль — ${DEMO_PASSWORD}.`
-              : "Войдите почтой сотрудника и паролем. Пароль выдаёт директор на экране «Пользователи и роли»."}
-          </p>
-          <TextField className="mt-4" label="Почта" value={email} onChange={(event) => setEmail(event.target.value)} autoComplete="username" />
-          <TextField className="mt-3" label="Пароль" type="password" value={password} onChange={(event) => setPassword(event.target.value)} autoComplete="current-password" />
-          {loginError ? (
-            <p className="mt-2 text-[13px] text-bad-ink" role="alert">
-              {loginError}
-            </p>
-          ) : null}
-          <Button type="submit" variant="primary" className="mt-4 w-full" disabled={signingIn}>
-            {signingIn ? "Проверяю…" : "Войти"}
-          </Button>
-        </form>
+        <p className="text-[13px] text-secondary" role="status" aria-live="polite">Восстанавливаю сессию…</p>
       </div>
     );
   }
@@ -542,18 +485,6 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
             <span>Лицензия · {license.activeUnits} кв.</span>
             <span className="num font-medium text-ink">{license.annual.toLocaleString("ru-RU")} с.</span>
           </div>
-          {apiBacked || live ? null : (
-            <label className="mt-2 flex flex-col gap-1 px-1 text-[12px] text-secondary">
-              Роль демо
-              <Select value={state.role} onChange={(event) => actions.setRole(event.target.value as Role)}>
-                {ROLES.map((role) => (
-                  <option key={role} value={role}>
-                    {ROLE_LABEL[role]}
-                  </option>
-                ))}
-              </Select>
-            </label>
-          )}
           {hint ? (
             <button type="button" onClick={() => { setProfileOpen(false); setHintOpen(true); }} className="mt-1 flex h-10 w-full items-center rounded-ctl px-2 text-left text-[13px] text-ink transition-colors duration-100 hover:bg-subtle">
               Памятка по разделу
@@ -565,32 +496,23 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
           <button type="button" onClick={() => setPasswordOpen(true)} className="mt-2 h-11 w-full border border-line text-[13px] text-ink transition-colors duration-100 hover:bg-canvas md:h-8" style={{ borderRadius: "var(--r-ctl)" }}>
             Сменить пароль
           </button>
-          {apiBacked || live ? (
-            <>
-              <button
-                type="button"
-                onClick={() => {
-                  void apiRevokeOtherSessions()
-                    .then((result) => {
-                      setSessionsNote(result.revoked > 0 ? `Закрыто входов: ${result.revoked}` : "Других входов не было");
-                    })
-                    .catch(() => {
-                      setSessionsNote("Не удалось закрыть другие входы");
-                    });
-                }}
-                className="mt-2 h-11 w-full border border-line text-[13px] text-ink transition-colors duration-100 hover:bg-canvas md:h-8"
-                style={{ borderRadius: "var(--r-ctl)" }}
-              >
-                Завершить другие входы
-              </button>
-              {sessionsNote ? <p className="mt-1 px-1 text-[12px] text-secondary">{sessionsNote}</p> : null}
-            </>
-          ) : null}
-          {apiBacked || live ? null : (
-            <button type="button" onClick={() => actions.reset()} className="mt-2 h-11 w-full border border-line text-[13px] text-ink transition-colors duration-100 hover:bg-canvas md:h-8" style={{ borderRadius: "var(--r-ctl)" }}>
-              Сбросить демо
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={() => {
+              void apiRevokeOtherSessions()
+                .then((result) => {
+                  setSessionsNote(result.revoked > 0 ? `Закрыто входов: ${result.revoked}` : "Других входов не было");
+                })
+                .catch(() => {
+                  setSessionsNote("Не удалось закрыть другие входы");
+                });
+            }}
+            className="mt-2 h-11 w-full border border-line text-[13px] text-ink transition-colors duration-100 hover:bg-canvas md:h-8"
+            style={{ borderRadius: "var(--r-ctl)" }}
+          >
+            Завершить другие входы
+          </button>
+          {sessionsNote ? <p className="mt-1 px-1 text-[12px] text-secondary">{sessionsNote}</p> : null}
           <button type="button" onClick={() => actions.logout()} className="mt-2 h-11 w-full text-[13px] text-secondary transition-colors duration-100 hover:bg-canvas hover:text-ink md:h-8" style={{ borderRadius: "var(--r-ctl)" }}>
             Выйти
           </button>
@@ -664,7 +586,7 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
           {navGroups.map((group) => {
             const collapsed = !needle && openGroup !== group.id;
             const activeGroup = group.items.some((item) => {
-              const href = item.href.replace("/app", base);
+              const href = item.href;
               return path === href || path.startsWith(`${href}/`);
             });
             return (
@@ -736,7 +658,7 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
             className="erp-search"
           >
             <Icon name="magnifying-glass" size={15} aria-hidden />
-            <span className="erp-search-text">{isCrm ? "Поиск разделов и записей" : "Поиск разделов"}</span>
+            <span className="erp-search-text">Поиск разделов и записей</span>
             <kbd className="erp-search-kbd">Ctrl K</kbd>
           </button>
           {canNotify ? (
@@ -814,14 +736,9 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
                 </nav>
               </div>
             ) : null}
-            {live && unloaded.length > 0 ? (
+            {unloaded.length > 0 ? (
               <div role="status" className="border-b border-line px-4 py-2 text-[12px] leading-4 text-muted print:hidden md:px-8">
                 {`Данные разделов «${unloaded.join(", ")}» не загрузились — список показан не полный, числа могут быть занижены. Нажмите «Обновить»; если повторится — перелогиньтесь.`}
-              </div>
-            ) : null}
-            {!live && (!apiBacked || demoOnly.length > 0) ? (
-              <div className="border-b border-line px-4 py-2 text-[12px] leading-4 text-muted print:hidden md:px-8">
-                {!apiBacked ? "Учебные данные в этом браузере: API не подключён. Сброс — в меню профиля." : `Часть разделов осталась на учебных данных: ${demoOnly.join(", ")}.`}
               </div>
             ) : null}
             {actionError ? (
@@ -845,7 +762,7 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
               </Modal>
             ) : null}
             <main id="workspace" tabIndex={-1} className="px-4 py-5 outline-none md:px-7 md:py-6">
-              {live ? <LicenceNotice /> : null}
+              <LicenceNotice />
               <TableFitProvider>{children}</TableFitProvider>
             </main>
           </div>
@@ -858,7 +775,7 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
         onClose={() => setPaletteOpen(false)}
         groups={paletteGroups}
         currentPath={path}
-        search={isCrm ? apiSearch : undefined}
+        search={apiSearch}
       />
     </div>
   );

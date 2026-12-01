@@ -14,7 +14,6 @@ import {
   type Currency,
 } from "@wedom/shared";
 import { ActionMenu, Alert, Badge, Button, DataTable, Filters, KpiGrid, Modal, NumberField, PageHeader, PeriodFilter, Select, SelectField, Tabs, TextField, focusFirstInvalid, type DataColumn, type MenuItem } from "@wedom/ui";
-import { useDataMode } from "@/lib/data-mode";
 import { useFindTerm } from "@/lib/find-param";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
 import { useCan } from "@/lib/permissions";
@@ -70,7 +69,6 @@ function statusLabel(tx: CashTransaction): string {
 export function CashboxScreen() {
   const state = useDemo();
   const actions = useDemoActions();
-  const live = useDataMode() === "live";
   const [mode, setMode] = useState<CashType | null>(null);
   const [draft, setDraft] = useState<CashDraft>(EMPTY_DRAFT);
   const [formError, setFormError] = useState("");
@@ -124,7 +122,7 @@ export function CashboxScreen() {
   // Живой обмен: второй счёт выбирается только в подходящей валюте — отказ сервера становится невозможным.
   const counterOptions = state.accounts.filter((account) => {
     if (account.id === draft.accountId) return false;
-    if (!live || !needsCounter) return true;
+    if (!needsCounter) return true;
     const first = accountById(state, draft.accountId);
     if (!first) return true;
     return mode === "exchange" ? account.currency !== first.currency : account.currency === first.currency;
@@ -186,7 +184,7 @@ export function CashboxScreen() {
     setDraft((prev) => {
       let counterAccountId = prev.counterAccountId === accountId ? "" : prev.counterAccountId;
       // В живом контуре второй счёт обязан подходить под тип операции — при смене первого сбрасываем неподходящий.
-      if (live && counterAccountId && account && needsCounter) {
+      if (counterAccountId && account && needsCounter) {
         const counter = accountById(state, counterAccountId);
         const fits = mode === "exchange" ? counter?.currency !== account.currency : counter?.currency === account.currency;
         if (!fits) counterAccountId = "";
@@ -416,7 +414,7 @@ export function CashboxScreen() {
         if (row.status !== "posted") return "—";
         // Две кнопки в каждой строке занимали 220 px и повторялись по 50 раз на странице: теперь одно меню.
         const items: MenuItem[] = [];
-        if (live && can.edit && isManualOrder(row)) items.push({ label: "Изменить", onSelect: () => setEditTarget(row) });
+        if (can.edit && isManualOrder(row)) items.push({ label: "Изменить", onSelect: () => setEditTarget(row) });
         if (can.liquidate) {
           items.push({
             label: "Ликвидировать",
@@ -438,11 +436,7 @@ export function CashboxScreen() {
       },
     },
   ];
-  // № ордера — live only: it is what the printed ПКО/РКО, the audit log and the bank statement quote, and the
-  // CSV already carries it. The demo journal keeps its original columns.
-  const columns = allColumns.filter(
-    (column) => (column.id !== "number" || live) && (column.id !== "action" || can.liquidate || (live && can.edit)),
-  );
+  const columns = allColumns.filter((column) => column.id !== "action" || can.liquidate || can.edit);
 
   // Два ежедневных действия остаются на виду, редкие и выгрузки — под «Ещё».
   const moreActions: MenuItem[] = [
@@ -569,21 +563,7 @@ export function CashboxScreen() {
               </option>
             ))}
           </SelectField>
-          {live ? (
-            <TextField label="Валюта ордера" value={draft.currency} disabled hint="Валюта следует за счётом" />
-          ) : (
-            <SelectField
-              label="Валюта ордера"
-              value={draft.currency}
-              onChange={(event) => {
-                const value = event.currentTarget.value;
-                if (value === "USD" || value === "TJS") patchDraft({ currency: value });
-              }}
-            >
-              <option value="USD">USD</option>
-              <option value="TJS">TJS</option>
-            </SelectField>
-          )}
+          <TextField label="Валюта ордера" value={draft.currency} disabled hint="Валюта следует за счётом" />
           <NumberField label="Сумма" value={draft.amount} error={fieldErrors.amount} hint={amountHint} onChange={(event) => patchDraft({ amount: event.currentTarget.value })} autoComplete="off" autoFocus />
           {needsCounter ? (
             <SelectField

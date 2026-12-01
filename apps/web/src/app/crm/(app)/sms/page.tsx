@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Screen from "@/app/app/sms/page";
+import Screen from "@/screens/sms";
 import { CrmScreenGuard } from "../crm-guard";
 
 export const metadata: Metadata = { title: "SMS шаблоны" };

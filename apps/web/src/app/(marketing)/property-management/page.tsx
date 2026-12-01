@@ -15,7 +15,7 @@ export default function PropertyManagementPage() {
         lead="Сданный дом выходит из лицензии застройщика и остаётся в квартплате. Начисление идёт за квадратный метр, оплата закрывает строку, заявка жильца живёт отдельным списком."
         actions={
           <>
-            <ActionLink href="/app/housing">Открыть квартплату</ActionLink>
+            <ActionLink href="/crm/contact">Оставить заявку</ActionLink>
             <ActionLink href="/pricing" tone="secondary">
               Почему сданный дом стоит 0
             </ActionLink>
@@ -28,10 +28,8 @@ export default function PropertyManagementPage() {
       >
         <HousingSlice />
       </Section>
-      <CtaBand title="Откройте квартплату в демо" text="Сданный дом уже в демо: начисления, оплаты, квитанции и заявки жильцов.">
-        <ActionLink href="/app/housing" tone="inverse">
-          Открыть квартплату
-        </ActionLink>
+      <CtaBand title="Подключите свою компанию" text="Оставьте заявку: менеджер покажет Samad на ваших объектах и откроет доступ.">
+        <ActionLink href="/crm/contact" tone="inverse">Оставить заявку</ActionLink>
         <ActionLink href="/pricing" tone="outline-inverse">
           Почему сданный дом стоит 0
         </ActionLink>

@@ -22,9 +22,7 @@ export default function PricingPage() {
         actions={
           <>
             <ActionLink href="#calc">Посчитать лицензию</ActionLink>
-            <ActionLink href="/app/today" tone="secondary">
-              Открыть демо
-            </ActionLink>
+            <ActionLink href="/crm/login" tone="secondary">Войти в CRM</ActionLink>
           </>
         }
         aside={
@@ -96,10 +94,8 @@ export default function PricingPage() {
           <TextLink href="/pricing-details">Разбор на цифрах: 80 и 200 квартир, затем сдача корпуса</TextLink>
         </div>
       </Section>
-      <CtaBand title="Проверьте расчёт на демо" text="Демо заполнено объектами: вход по почте сотрудника, пароль не нужен.">
-        <ActionLink href="/app/today" tone="inverse">
-          Открыть демо
-        </ActionLink>
+      <CtaBand title="Подключите свою компанию" text="Оставьте заявку: менеджер покажет Samad на ваших объектах и откроет доступ.">
+        <ActionLink href="/crm/contact" tone="inverse">Оставить заявку</ActionLink>
         <ActionLink href="#calc" tone="outline-inverse">
           Посчитать лицензию
         </ActionLink>

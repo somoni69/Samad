@@ -45,9 +45,7 @@ export default function PricingDetailsPage() {
         actions={
           <>
             <ActionLink href="/pricing#calc">Открыть калькулятор</ActionLink>
-            <ActionLink href="/app/today" tone="secondary">
-              Открыть демо
-            </ActionLink>
+            <ActionLink href="/crm/login" tone="secondary">Войти в CRM</ActionLink>
           </>
         }
       />
@@ -143,9 +141,7 @@ export default function PricingDetailsPage() {
         <ActionLink href="/pricing#calc" tone="inverse">
           Открыть калькулятор
         </ActionLink>
-        <ActionLink href="/app/today" tone="outline-inverse">
-          Открыть демо
-        </ActionLink>
+        <ActionLink href="/crm/login" tone="outline-inverse">Войти в CRM</ActionLink>
       </CtaBand>
     </main>
   );

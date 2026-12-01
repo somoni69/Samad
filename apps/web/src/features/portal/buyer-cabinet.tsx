@@ -21,7 +21,6 @@ import {
 import { Badge, Button, DataTable, PageHeader, type BadgeTone, type DataColumn } from "@wedom/ui";
 import { useMemo } from "react";
 import { portalLogout } from "@/lib/portal-session";
-import { useDemo, useDemoActions } from "@/lib/use-demo";
 
 const HOUSING_CURRENCY = "TJS" as const;
 
@@ -292,14 +291,8 @@ function ContractView({ state, contract }: { state: DemoState; contract: Contrac
   );
 }
 
-export function BuyerCabinet({ clientId, portalState }: { clientId: string; portalState?: DemoState }) {
-  const demoState = useDemo();
-  const state = portalState ?? demoState;
-  const actions = useDemoActions();
-  const logout = () => {
-    portalLogout();
-    actions.logoutPortal();
-  };
+export function BuyerCabinet({ clientId, portalState: state }: { clientId: string; portalState: DemoState }) {
+  const logout = () => portalLogout();
   const client = clientById(state, clientId);
   const contracts = useMemo(
     () =>

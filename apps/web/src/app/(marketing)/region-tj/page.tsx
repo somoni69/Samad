@@ -15,7 +15,7 @@ export default function RegionPage() {
         lead="Касса ведёт сомони и доллары отдельными счетами. Интерфейс на русском. Напоминание о взносе уходит через SMS или WhatsApp. Текст договора на этой странице не публикуется."
         actions={
           <>
-            <ActionLink href="/app/exchangerates">Открыть курс</ActionLink>
+            <ActionLink href="/crm/contact">Оставить заявку</ActionLink>
             <ActionLink href="/installments" tone="secondary">
               Рассрочка в двух валютах
             </ActionLink>
@@ -32,10 +32,8 @@ export default function RegionPage() {
           <RegionSlice />
         </div>
       </Section>
-      <CtaBand title="Проверьте курс и кассу в демо" text="Обмен, перевод и журнал курсов: всё считается по настоящим правилам.">
-        <ActionLink href="/app/cashbox" tone="inverse">
-          Открыть кассу
-        </ActionLink>
+      <CtaBand title="Подключите свою компанию" text="Оставьте заявку: менеджер покажет Samad на ваших объектах и откроет доступ.">
+        <ActionLink href="/crm/contact" tone="inverse">Оставить заявку</ActionLink>
         <ActionLink href="/pricing" tone="outline-inverse">
           Посмотреть тариф
         </ActionLink>

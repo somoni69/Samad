@@ -175,7 +175,7 @@ export class CashService {
 
       await writeAudit(tx, tenantId, actor, "liquidate_cash", "cash", id, text);
       if (await ruleActive(tx, tenantId, "cash_order_liquidated")) {
-        await writeNotification(tx, tenantId, actor, "Ликвидирован кассовый ордер", `${order.number}: ${text}`, "/app/cashbox");
+        await writeNotification(tx, tenantId, actor, "Ликвидирован кассовый ордер", `${order.number}: ${text}`, "/crm/cashbox");
       }
       return tx.cashTransaction.findUniqueOrThrow({ where: { id } });
     });
@@ -323,7 +323,7 @@ export class CashService {
             tx, tenantId, actor,
             body.type === "expense" ? "Крупный расход" : "Крупный приход",
             body.purpose,
-            body.type === "expense" ? "/app/cashbox" : "/app/receipts",
+            body.type === "expense" ? "/crm/cashbox" : "/crm/receipts",
           );
         }
       }

@@ -15,7 +15,6 @@ import {
 import { Alert, Badge, Button, Modal, NumberField, SelectField, TextArea, TextField, focusFirstInvalid } from "@wedom/ui";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
 import { useCan } from "@/lib/permissions";
-import { useDataMode } from "@/lib/data-mode";
 import { ContractRefund } from "@/features/sales/contract-refund";
 import { CATEGORY_LABEL, CONTRACT_LABEL, SCHEDULE_LABEL, SCHEDULE_TONE } from "@/features/sales/labels";
 import { PhoneActions } from "@/features/sales/phone-actions";
@@ -54,7 +53,6 @@ function ContractBody({
   const can = useCan("income");
   const canContract = useCan("contracts");
   const canTasks = useCan("today");
-  const live = useDataMode() === "live";
   const contract = state.contracts.find((item) => item.id === contractId);
   const [amount, setAmount] = useState("");
   const [paidAt, setPaidAt] = useState(state.today);
@@ -270,15 +268,14 @@ function ContractBody({
       ) : (
         <p className="text-[13px] text-secondary">{contract.status === "completed" ? "Договор закрыт." : "Договор расторгнут."}</p>
       )}
-      {live && contract.status === "terminated" ? <ContractRefund contract={contract} paid={facts.paid} clientName={client?.fullName ?? ""} /> : null}
+      {contract.status === "terminated" ? <ContractRefund contract={contract} paid={facts.paid} clientName={client?.fullName ?? ""} /> : null}
       {contract.status === "active" && canContract.liquidate ? (
         <div className="border-t border-line pt-3">
           {terminateOpen ? (
             <div className="flex flex-col gap-2">
               <p className="text-[12px] leading-4 text-secondary">
-                {live
-                  ? "Платежи по договору останутся в истории, помещение вернётся в продажу. Деньги покупателю возвращают после расторжения: «Оформить возврат» в этом окне. Действие необратимо."
-                  : "Платежи по договору останутся в истории, помещение вернётся в продажу. Действие необратимо."}
+                Платежи по договору останутся в истории, помещение вернётся в продажу. Деньги покупателю возвращают после
+                расторжения: «Оформить возврат» в этом окне. Действие необратимо.
               </p>
               <TextArea
                 rows={2}

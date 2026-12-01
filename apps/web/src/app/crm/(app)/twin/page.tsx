@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Screen from "@/app/app/twin/page";
+import Screen from "@/screens/twin";
 import { CrmScreenGuard } from "../crm-guard";
 
 export const metadata: Metadata = { title: "3D-карта" };

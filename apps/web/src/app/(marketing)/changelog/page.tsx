@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
 import { formatDate, RELEASES } from "@wedom/shared";
-import { ActionLink, CtaBand, MarketingHero, Section, TextLink } from "@/features/marketing/frame";
+import { ActionLink, CtaBand, MarketingHero, Section } from "@/features/marketing/frame";
 
 export const metadata: Metadata = {
   title: "Журнал обновлений",
-  description: "Инженерный журнал Samad со ссылками в демо-стенд.",
+  description: "Инженерный журнал Samad: что изменилось в программе.",
 };
 
 const EXTRA = [
@@ -16,8 +16,6 @@ const EXTRA = [
       "Расход выше порога в долларах попадает в уведомление директору.",
       "Порог, ликвидация платежа и просрочка рассрочки стоят на одном экране.",
     ],
-    href: "/app/rules",
-    link: "Открыть правила в демо",
   },
   {
     version: "0.9.3",
@@ -27,8 +25,6 @@ const EXTRA = [
       "Комнатность и статус сужают сетку и не меняют карточку квартиры.",
       "Режим во весь экран оставляет фонд для панели в офисе продаж.",
     ],
-    href: "/app/chess",
-    link: "Открыть шахматку в демо",
   },
   {
     version: "0.9.1",
@@ -38,8 +34,6 @@ const EXTRA = [
       "Приход, расход, обмен и перевод пишут остаток счёта сразу после операции.",
       "Перевод между кассой, сейфом и расчётным счётом виден отдельным типом.",
     ],
-    href: "/app/cashbox",
-    link: "Открыть кассу в демо",
   },
 ] as const;
 
@@ -51,13 +45,11 @@ export default function ChangelogPage() {
     <main>
       <MarketingHero
         title="Журнал обновлений"
-        lead="Короткие инженерные записи. У трёх пунктов есть прямой переход в демо: правила, шахматка и касса."
+        lead="Короткие инженерные записи: что изменилось в правилах, шахматке и кассе."
         actions={
           <>
-            <ActionLink href="/app/rules">Открыть правила</ActionLink>
-            <ActionLink href="/app/chess" tone="secondary">
-              Открыть шахматку
-            </ActionLink>
+            <ActionLink href="/crm/contact">Оставить заявку</ActionLink>
+            <ActionLink href="/crm/login" tone="secondary">Войти в CRM</ActionLink>
           </>
         }
         aside={
@@ -96,20 +88,13 @@ export default function ChangelogPage() {
                     {point}
                   </p>
                 ))}
-                {"href" in entry ? (
-                  <div className="mt-2">
-                    <TextLink href={entry.href}>{entry.link}</TextLink>
-                  </div>
-                ) : null}
               </div>
             </li>
           ))}
         </ol>
       </Section>
-      <CtaBand title="Посмотрите изменения в демо" text="Правила, шахматка и касса в демо: вход по почте сотрудника, пароль не нужен.">
-        <ActionLink href="/app/today" tone="inverse">
-          Открыть демо
-        </ActionLink>
+      <CtaBand title="Подключите свою компанию" text="Оставьте заявку: менеджер покажет Samad на ваших объектах и откроет доступ.">
+        <ActionLink href="/crm/contact" tone="inverse">Оставить заявку</ActionLink>
         <ActionLink href="/pricing" tone="outline-inverse">
           Посмотреть тариф
         </ActionLink>

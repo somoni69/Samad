@@ -29,7 +29,7 @@ const FOOTER_GROUPS = [
 ] as const;
 
 /**
- * Шапка N9: логотип у левой кромки; справа телефон (широкий экран), «Меню» и одна кнопка «Открыть демо».
+ * Шапка N9: логотип у левой кромки; справа телефон (широкий экран), «Меню» и одна кнопка «Оставить заявку».
  * Прозрачная над первым экраном, после 8px прокрутки — сплошной лист с волосяной линией.
  * «Меню» открывает лист со всеми страницами: Escape, «Закрыть» и переход по ссылке закрывают его,
  * страница под листом не прокручивается, фокус возвращается на кнопку «Меню».
@@ -118,8 +118,8 @@ export function SiteHeader() {
               <i aria-hidden />
               Меню
             </button>
-            <Link href="/app/today" className="mkt-btn mkt-btn-solid mkt-btn-sm hidden sm:inline-flex">
-              Открыть демо
+            <Link href="/crm/contact" className="mkt-btn mkt-btn-solid mkt-btn-sm hidden sm:inline-flex">
+              Оставить заявку
             </Link>
           </div>
         </div>
@@ -150,8 +150,8 @@ export function SiteHeader() {
             ))}
           </div>
           <div className="mt-10 flex flex-wrap items-center gap-3">
-            <Link href="/app/today" className="mkt-btn mkt-btn-solid">
-              Открыть демо <Arrow />
+            <Link href="/crm/contact" className="mkt-btn mkt-btn-solid">
+              Оставить заявку <Arrow />
             </Link>
             <Link href="/crm/login" className="mkt-btn mkt-btn-line">
               Войти в CRM
@@ -211,17 +211,12 @@ export function SiteFooter() {
                     <Link href={page.href}>{page.label}</Link>
                   </li>
                 ))}
-                {group.id === "info" ? (
-                  <li>
-                    <Link href="/app/today">Демо без регистрации</Link>
-                  </li>
-                ) : null}
               </ul>
             </nav>
           ))}
         </div>
         <div className="mkt-foot-line">
-          <span>© 2026 Samad · цифры в демо учебные</span>
+          <span>© 2026 Samad · цифры на сайте учебные</span>
           <div className="flex flex-wrap items-center gap-x-6">
             <a href="https://www.webrand.tj/">Студия WeBrand</a>
             <TopButton />

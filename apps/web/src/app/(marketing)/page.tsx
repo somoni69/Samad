@@ -19,7 +19,7 @@ import { Photo } from "@/components/media/photo";
 import { Elevation } from "@/features/marketing/elevation";
 import { Arrow, MODULE_COUNT } from "@/features/marketing/frame";
 
-/* Hallmark · genre: editorial · macrostructure: Map / Diagram — первый экран занимает чертёж фасадов из живых данных демо.
+/* Hallmark · genre: editorial · macrostructure: Map / Diagram — первый экран занимает чертёж фасадов из учебных данных.
  * theme: custom «Проект» (обсидиан, изумрудная линия) · nav: N9 · footer: Ft1. */
 
 const ALL_BLOCKS = ["blk-park-b", "blk-park-a", "blk-sample", "blk-park-c", "blk-example"];
@@ -62,8 +62,8 @@ export default function HomePage() {
               база вместо таблиц Excel и кассовых тетрадей.
             </p>
             <div className="mt-7 flex flex-wrap items-center gap-x-6 gap-y-3">
-              <Link href="/app/today" className="mkt-btn mkt-btn-solid">
-                Открыть демо <Arrow />
+              <Link href="/crm/contact" className="mkt-btn mkt-btn-solid">
+                Оставить заявку <Arrow />
               </Link>
               <Link href="/pricing" className="mkt-link">
                 Посчитать лицензию
@@ -77,11 +77,11 @@ export default function HomePage() {
           <figcaption className="mkt-figure-head">
             {/* Подпись описывает ровно то, что нарисовано: на телефоне чертёж показывает 3 блока из 5. */}
             <span className="hidden min-[900px]:inline">
-              Фасады демо-стенда: {ALL_BLOCKS.length} блоков, <span className="num">{homes.length}</span> квартир. Каждое окно —
+              Фасады на примере: {ALL_BLOCKS.length} блоков, <span className="num">{homes.length}</span> квартир. Каждое окно —
               квартира.
             </span>
             <span className="min-[900px]:hidden">
-              Фасады демо-стенда: {PHONE_BLOCKS.length} блока из {ALL_BLOCKS.length}, <span className="num">{phoneHomes}</span> квартир.
+              Фасады на примере: {PHONE_BLOCKS.length} блока из {ALL_BLOCKS.length}, <span className="num">{phoneHomes}</span> квартир.
               Каждое окно — квартира.
             </span>
             <span>Масштаб условный · этаж 3,0 м</span>
@@ -115,7 +115,7 @@ export default function HomePage() {
                 <tbody>
                   <tr>
                     <td>Объект</td>
-                    <td>Демо-стенд Samad</td>
+                    <td>Пример Samad</td>
                   </tr>
                   <tr>
                     <td>Лист</td>
@@ -141,8 +141,8 @@ export default function HomePage() {
                   </tr>
                 </tbody>
               </table>
-              <Link href="/app/chess" className="mkt-btn mkt-btn-line mkt-btn-sm justify-self-start">
-                Открыть шахматку <Arrow />
+              <Link href="/chessboard" className="mkt-btn mkt-btn-line mkt-btn-sm justify-self-start">
+                Как устроена шахматка <Arrow />
               </Link>
             </div>
           </div>
@@ -236,7 +236,7 @@ export default function HomePage() {
                 />
               </div>
               {income ? (
-                <div className="mkt-receipt" aria-label="Приходный кассовый ордер из демо">
+                <div className="mkt-receipt" aria-label="Приходный кассовый ордер на примере">
                   <b>ПРИХОДНЫЙ КАССОВЫЙ ОРДЕР</b>
                   <br />№ {income.number} от {formatDate(income.txDate)}
                   <hr />
@@ -294,7 +294,7 @@ export default function HomePage() {
           </div>
           <div>
             <p className="mkt-lede max-w-[58ch]">
-              Квартиры сданного блока не оплачиваются. Сотрудники и модули — без доплаты. В демо сдан ЖК Пример, поэтому его{" "}
+              Квартиры сданного блока не оплачиваются. Сотрудники и модули — без доплаты. В примере сдан ЖК Пример, поэтому его{" "}
               <span className="num">{license.commissionedUnits}</span> квартир в расчёт не попадают: к оплате{" "}
               <span className="num">{formatMoney(license.annual, "TJS")}</span> в год.
             </p>

@@ -4,7 +4,6 @@ import { useEffect, useState } from "react";
 import { formatDate, projectById, type LeadStage } from "@wedom/shared";
 import { Alert, Button, DataTable, Modal, Panel, SelectField, TextArea, TextField, focusFirstInvalid, type DataColumn } from "@wedom/ui";
 import { API_URL } from "@/lib/api-client";
-import { useDataMode } from "@/lib/data-mode";
 import { useRecords, type RecordRow } from "@/lib/records";
 import { useDemo } from "@/lib/use-demo";
 import { LEAD_STAGES, STAGE_LABEL } from "./labels";
@@ -155,7 +154,6 @@ export function CampaignsPanel() {
 /** Link generator: builds a URL with source tags for ads and keeps the list. In the CRM each link is handed out as a short redirector whose clicks the API counts. */
 export function LinksPanel() {
   const state = useDemo();
-  const live = useDataMode() === "live";
   const records = useRecords<TrackedLink>("link");
   const [title, setTitle] = useState("");
   const [source, setSource] = useState(SOURCES[0]);
@@ -166,7 +164,7 @@ export function LinksPanel() {
   const url = `${origin}/?utm_source=${encodeURIComponent(source)}&utm_campaign=${encodeURIComponent(title.trim() || "campaign")}${projectId ? `&project=${encodeURIComponent(projectId)}` : ""}`;
   /** The address given to the buyer: the API counts the hit and forwards it to the campaign page above. */
   const shortUrl = (row: RecordRow<TrackedLink>) => `${API_URL}/links/${encodeURIComponent(row.key)}`;
-  const shareUrl = (row: RecordRow<TrackedLink>) => (live ? shortUrl(row) : row.data.url);
+  const shareUrl = (row: RecordRow<TrackedLink>) => shortUrl(row);
 
   useEffect(() => {
     if (!copiedKey) return;
@@ -187,17 +185,15 @@ export function LinksPanel() {
     { id: "title", header: "Название", sortValue: (row) => row.data.title, cell: (row) => row.data.title },
     { id: "source", header: "Источник", cell: (row) => row.data.source },
     { id: "project", header: "ЖК", cell: (row) => projectById(state, row.data.projectId)?.name ?? "Все" },
-    ...(live
-      ? [{
-          id: "clicks",
-          header: "Переходы",
-          sortValue: (row) => row.data.clicks ?? 0,
-          cell: (row: RecordRow<TrackedLink>) => (
-            <span className="num" title={row.data.clickedAt ? `Последний переход ${formatDate(row.data.clickedAt)}` : "Переходов ещё не было"}>{row.data.clicks ?? 0}</span>
-          ),
-        } satisfies DataColumn<RecordRow<TrackedLink>>]
-      : []),
-    { id: "url", header: "Ссылка", cell: (row) => <span className="num block max-w-[360px] truncate" title={live ? `Ведёт на ${row.data.url}` : row.data.url}>{shareUrl(row)}</span> },
+    {
+      id: "clicks",
+      header: "Переходы",
+      sortValue: (row) => row.data.clicks ?? 0,
+      cell: (row) => (
+        <span className="num" title={row.data.clickedAt ? `Последний переход ${formatDate(row.data.clickedAt)}` : "Переходов ещё не было"}>{row.data.clicks ?? 0}</span>
+      ),
+    },
+    { id: "url", header: "Ссылка", cell: (row) => <span className="num block max-w-[360px] truncate" title={`Ведёт на ${row.data.url}`}>{shareUrl(row)}</span> },
     {
       id: "copy",
       header: "",
@@ -213,15 +209,12 @@ export function LinksPanel() {
     <Panel className="p-3">
       <div className="mb-3 flex items-start justify-between gap-3">
         <p className="max-w-2xl text-[12px] leading-4 text-muted">
-          {live
-            ? "Генератор ссылок с метками источника. Покупателю выдавайте короткую ссылку из таблицы: сервер считает переход и откроет страницу с метками."
-            : "Генератор ссылок с метками источника для рекламы. Переходы здесь не считаются: метки видны в аналитике сайта."}
+          Генератор ссылок с метками источника. Покупателю выдавайте короткую ссылку из таблицы: сервер считает переход и
+          откроет страницу с метками.
         </p>
-        {live ? (
-          <Button variant="secondary" className="h-11 shrink-0 px-2 md:h-7" onClick={() => void records.reload()}>
-            Обновить счётчики
-          </Button>
-        ) : null}
+        <Button variant="secondary" className="h-11 shrink-0 px-2 md:h-7" onClick={() => void records.reload()}>
+          Обновить счётчики
+        </Button>
       </div>
       <div className="mb-3 grid gap-2 sm:grid-cols-[1fr_160px_200px_auto] sm:items-end">
         <TextField label="Название кампании" value={title} onChange={(event) => setTitle(event.target.value)} />
@@ -257,7 +250,7 @@ export function LinksPanel() {
       <p className="num mb-1 break-all border border-line bg-canvas px-2 py-1.5 text-[12px] text-secondary" style={{ borderRadius: "var(--r-ctl)" }}>
         {url}
       </p>
-      {live ? <p className="mb-3 text-[12px] leading-4 text-muted">Короткая ссылка для выдачи появится в таблице сразу после сохранения — по ней и считается переход.</p> : null}
+      <p className="mb-3 text-[12px] leading-4 text-muted">Короткая ссылка для выдачи появится в таблице сразу после сохранения — по ней и считается переход.</p>
       {linkError ? <p className="mb-3 text-[12px] text-bad-ink" role="alert">{linkError}</p> : null}
       <DataTable exportName="links" rows={[...records.items].reverse()} columns={columns} getRowId={(row) => row.key} empty="Ссылок пока нет" />
     </Panel>

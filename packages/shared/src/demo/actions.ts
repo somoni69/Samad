@@ -558,7 +558,7 @@ export const demoStore: DemoStore = {
         author: actorName(),
         title: "Договор расторгнут",
         body: `${current.number}: ${text}`,
-        href: "/app/contracts",
+        href: "/crm/contracts",
         critical: false,
         rule: false,
       });
@@ -696,7 +696,7 @@ export const demoStore: DemoStore = {
           author: actorName(),
           title: "Крупный приход",
           body: `Платёж ${eq.usd.toFixed(2)} USD выше порога.`,
-          href: "/app/income",
+          href: "/crm/income",
           critical: true,
           rule: true,
         });
@@ -742,7 +742,7 @@ export const demoStore: DemoStore = {
           author: actorName(),
           title: "Ликвидирован платёж",
           body: text,
-          href: "/app/income",
+          href: "/crm/income",
           critical: true,
           rule: true,
         });
@@ -814,10 +814,10 @@ export const demoStore: DemoStore = {
       });
       posted = true;
       if (input.type === "expense" && ruleOn(draft, "large_expense")?.thresholdUsd != null && eq.usd >= (ruleOn(draft, "large_expense")?.thresholdUsd ?? 0)) {
-        notify(draft, { author: actorName(), title: "Крупный расход", body: input.purpose, href: "/app/cashbox", critical: true, rule: true });
+        notify(draft, { author: actorName(), title: "Крупный расход", body: input.purpose, href: "/crm/cashbox", critical: true, rule: true });
       }
       if (input.type === "income" && ruleOn(draft, "large_income")?.thresholdUsd != null && eq.usd >= (ruleOn(draft, "large_income")?.thresholdUsd ?? 0)) {
-        notify(draft, { author: actorName(), title: "Крупный приход", body: input.purpose, href: "/app/receipts", critical: true, rule: true });
+        notify(draft, { author: actorName(), title: "Крупный приход", body: input.purpose, href: "/crm/receipts", critical: true, rule: true });
       }
     });
     return posted ? ok : fail("Счёт не найден");
@@ -866,7 +866,7 @@ export const demoStore: DemoStore = {
         reason: text,
       });
       if (ruleOn(draft, "cash_order_liquidated")) {
-        notify(draft, { author: actor, title: "Ликвидирован кассовый ордер", body: `${tx.number}: ${text}`, href: "/app/cashbox", critical: true, rule: true });
+        notify(draft, { author: actor, title: "Ликвидирован кассовый ордер", body: `${tx.number}: ${text}`, href: "/crm/cashbox", critical: true, rule: true });
       }
     });
     return ok;
@@ -1171,7 +1171,7 @@ export const demoStore: DemoStore = {
         entityId: id,
         reason: text,
       });
-      notify(draft, { author: actorName(), title: "Ликвидирована накладная", body: text, href: "/app/invoices", critical: true, rule: true });
+      notify(draft, { author: actorName(), title: "Ликвидирована накладная", body: text, href: "/crm/invoices", critical: true, rule: true });
     });
     return ok;
   },
@@ -1256,7 +1256,7 @@ export const demoStore: DemoStore = {
       const block = draft.blocks.find((row) => row.id === blockId);
       if (!block) return;
       block.lastVerifiedAt = draft.today;
-      notify(draft, { author: actorName(), title: "График проверен", body: `${block.name}: без изменений`, href: "/app/schedule", critical: false, rule: false });
+      notify(draft, { author: actorName(), title: "График проверен", body: `${block.name}: без изменений`, href: "/crm/schedule", critical: false, rule: false });
     });
     return ok;
   },
@@ -1944,7 +1944,7 @@ export const demoStore: DemoStore = {
         prevEnd = end;
       }
       syncBlockFromWorks(draft, blockId);
-      notify(draft, { author: actorName(), title: "Типовой график добавлен", body: `${block?.name ?? "Блок"}: девять работ по типовому набору`, href: "/app/schedule", critical: false, rule: false });
+      notify(draft, { author: actorName(), title: "Типовой график добавлен", body: `${block?.name ?? "Блок"}: девять работ по типовому набору`, href: "/crm/schedule", critical: false, rule: false });
     });
     return ok;
   },

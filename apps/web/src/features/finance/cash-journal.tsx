@@ -11,7 +11,6 @@ import {
 } from "@wedom/shared";
 import { Alert, ActionMenu, Badge, Button, DataTable, Filters, Modal, NumberField, PageHeader, PeriodFilter, SelectField, Tabs, TextField, type DataColumn, type MenuItem } from "@wedom/ui";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
-import { useDataMode } from "@/lib/data-mode";
 import { useFindTerm, useJumpApply } from "@/lib/find-param";
 import { useCan } from "@/lib/permissions";
 import { escapeHtml, openPrint } from "@/features/print/open-print";
@@ -54,7 +53,6 @@ export function CashJournal({
 }) {
   const state = useDemo();
   const actions = useDemoActions();
-  const live = useDataMode() === "live";
   const can = useCan(kind === "income" ? "receipts" : "expenses");
   const findTerm = useFindTerm();
   const cashCan = useCan("cashbox");
@@ -182,7 +180,7 @@ export function CashJournal({
   }
 
   // Печать и ликвидация — одно меню: две кнопки в каждой строке занимали 230 px и уводили «Сумму» за экран.
-  const canLiquidate = live && cashCan.liquidate;
+  const canLiquidate = cashCan.liquidate;
   const actionColumn: DataColumn<CashTransaction> = {
     id: "action",
     header: "Действия",
@@ -190,7 +188,7 @@ export function CashJournal({
     cell: (row) => {
       const items: MenuItem[] = [];
       if (can.export) items.push({ label: "Печать", onSelect: () => printOrder(row) });
-      if (live && cashCan.edit && row.status === "posted" && isManualOrder(row)) items.push({ label: "Изменить", onSelect: () => setEditTarget(row) });
+      if (cashCan.edit && row.status === "posted" && isManualOrder(row)) items.push({ label: "Изменить", onSelect: () => setEditTarget(row) });
       if (canLiquidate && row.status === "posted") {
         items.push({
           label: "Ликвидировать",
@@ -298,7 +296,7 @@ export function CashJournal({
         </span>
       ),
     },
-    ...(can.export || canLiquidate || (live && cashCan.edit) ? [actionColumn] : []),
+    ...(can.export || canLiquidate || (cashCan.edit) ? [actionColumn] : []),
   ];
 
   function exportCsv() {
@@ -383,7 +381,7 @@ export function CashJournal({
       ) : null}
       {/* Право на раздел и право на кассу — разные ячейки матрицы: «Приходы» можно открыть, не открывая «Кассу».
           Тогда журнал пуст не потому, что ордеров нет, а потому, что их не отдали — это надо сказать вслух. */}
-      {live && !cashCan.view ? (
+      {!cashCan.view ? (
         <p className="mb-2 text-[12px] text-secondary" role="status">
           Ордера читаются из журнала кассы, а раздел «Касса» вам не открыт. Попросите директора открыть его —
           тогда здесь появятся проведённые документы.
@@ -396,7 +394,7 @@ export function CashJournal({
         columns={columns}
         getRowId={(row) => row.id}
         empty={
-          live && !cashCan.view
+          !cashCan.view
             ? "Журнал кассы недоступен"
             : tab === "liquidated"
               ? "Нет ликвидированных"

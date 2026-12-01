@@ -217,7 +217,7 @@ export class InvoicesService {
       }
 
       await writeAudit(tx, tenantId, actor, "liquidate_invoice", "invoice", id, text);
-      await writeNotification(tx, tenantId, actor, "Ликвидирована накладная", text, "/app/invoices");
+      await writeNotification(tx, tenantId, actor, "Ликвидирована накладная", text, "/crm/invoices");
       return tx.supplierInvoice.findUniqueOrThrow({ where: { id }, include: { lines: true } });
     });
     return toPlain(result);

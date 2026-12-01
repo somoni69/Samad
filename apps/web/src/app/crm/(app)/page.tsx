@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import HomePage from "@/app/app/page";
+import HomePage from "@/screens/home";
 
 export const metadata: Metadata = { title: "Главная" };
 

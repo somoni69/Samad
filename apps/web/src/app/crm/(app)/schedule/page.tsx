@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Screen from "@/app/app/schedule/page";
+import Screen from "@/screens/schedule";
 import { CrmScreenGuard } from "../crm-guard";
 
 export const metadata: Metadata = { title: "График стройки" };

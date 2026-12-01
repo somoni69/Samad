@@ -4,7 +4,6 @@ import { useState } from "react";
 import { API_URL } from "@/lib/api-client";
 import { accountById, counterpartyById, formatDate, formatMoney, payableRows } from "@wedom/shared";
 import { Alert, ActionMenu, Button, DataTable, Modal, NumberField, PageHeader, SelectField, TextField, focusFirstInvalid, type DataColumn } from "@wedom/ui";
-import { useDataMode } from "@/lib/data-mode";
 import { useCan } from "@/lib/permissions";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
 import { downloadCsv } from "./csv";
@@ -48,11 +47,10 @@ export function PayablesScreen() {
   const rows = payableRows(state).filter((row) => !month || row.date.startsWith(month)).slice().sort((a, b) => b.date.localeCompare(a.date) || a.supplier.localeCompare(b.supplier, "ru"));
   const actions = useDemoActions();
   const canPay = useCan("cashbox").create;
-  const live = useDataMode() === "live";
   // Кредиторка растёт из накладных склада: без права на склад начислений просто нет, и фраза «нет долгов
   // поставщикам» была бы неправдой — так видит главбух, которому открыли «Кредиторку», но не открыли «Склад».
   const warehouseCan = useCan("warehouse");
-  const noInvoices = live && !warehouseCan.view;
+  const noInvoices = !warehouseCan.view;
   const [payTarget, setPayTarget] = useState<Payable | null>(null);
   const [payAccountId, setPayAccountId] = useState("");
   const [payDate, setPayDate] = useState("");

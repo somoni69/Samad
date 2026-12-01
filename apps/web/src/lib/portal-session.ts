@@ -1,11 +1,11 @@
 "use client";
 
 // Buyer cabinet (/lk) over the API. Separate from the staff session: its own token (sessionStorage "wedom.portal.token"),
-// its own data, built only from GET /portal/me which the API scopes to the signed-in buyer. When the API is down the
-// cabinet falls back to the demoStore, like the rest of the app.
-import { demoStore, type ActionResult, type DemoState } from "@wedom/shared";
+// its own data, built only from GET /portal/me which the API scopes to the signed-in buyer.
+import type { ActionResult, DemoState } from "@wedom/shared";
 import { useSyncExternalStore } from "react";
 import { API_URL, apiHealthy, errorReason } from "@/lib/api-client";
+import { emptyState } from "@/lib/live-state";
 
 const KEY = "wedom.portal.token";
 
@@ -60,7 +60,7 @@ const s = (v: unknown) => (typeof v === "string" ? v : v == null ? "" : String(v
 const n = (v: unknown) => (typeof v === "number" ? v : Number(v ?? 0) || 0);
 
 function build(me: Me): PortalView {
-  const base = demoStore.getState();
+  const base = emptyState();
   const state = {
     ...base,
     today: me.today,
@@ -114,14 +114,12 @@ async function load(): Promise<boolean> {
   }
 }
 
-/** null = API unavailable (caller falls back to demoStore.loginPortal); otherwise the API's verdict. */
-export async function portalLogin(phone: string, code: string): Promise<ActionResult | null> {
-  if (!(await apiHealthy())) return null;
+/** The API's verdict on the buyer's phone and access code. */
+export async function portalLogin(phone: string, code: string): Promise<ActionResult> {
+  if (!(await apiHealthy())) return { ok: false, reason: "Сервер недоступен. Повторите попытку." };
   try {
     const response = await fetch(`${API_URL}/portal/login`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ phone, code }) });
     if (!response.ok) {
-      // A refusal must reach the buyer. Returning null here would retry against the demo state and open
-      // a cabinet the server just denied.
       return { ok: false, reason: errorReason(await response.json().catch(() => null), response.status) };
     }
     writeToken(((await response.json()) as { token: string }).token);

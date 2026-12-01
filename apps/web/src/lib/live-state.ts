@@ -78,3 +78,29 @@ export function createLiveBase(profile: ApiProfile): DemoState {
     portalSessions: [],
   };
 }
+
+/** A state with no company and no rows: the frame before data arrives, and the base of the buyer cabinet. */
+export function emptyState(): DemoState {
+  return {
+    today: new Date().toLocaleDateString("en-CA"),
+    role: "director",
+    sessionUserId: null,
+    portalClientId: null,
+    tenant: {
+      id: "",
+      name: "",
+      inn: "",
+      city: "",
+      baseCurrency: "TJS",
+      secondaryCurrency: "USD",
+      tariffPerUnit: 0,
+      minAnnualFee: 0,
+      status: "active",
+    },
+    modules: {},
+    projects: [], blocks: [], units: [], employees: [], users: [], clients: [], leads: [], contracts: [],
+    scheduleItems: [], payments: [], accounts: [], categories: [], counterparties: [], cashTx: [], rates: [],
+    stocks: [], invoices: [], requisitions: [], tasks: [], notifications: [], construction: [], assets: [], payroll: [],
+    housingCharges: [], housingRequests: [], rules: [], smsTemplates: [], audit: [], portalSessions: [],
+  };
+}

@@ -52,9 +52,18 @@ const nextConfig: NextConfig = {
   // A dev server may be running in this directory; the export must not share its .next cache.
   ...(staticExport ? { output: "export" as const, images: { unoptimized: true } } : {}),
   async rewrites() {
+    if (staticExport || !apiProxyTarget) return [];
+    return [{ source: "/api/:path*", destination: `${apiProxyTarget}/api/:path*` }];
+  },
+  // The built-in demo (/app, /demo) is gone: old links and bookmarks open the same section of the CRM.
+  async redirects() {
     if (staticExport) return [];
-    const demo = [{ source: "/demo", destination: "/app/today" }, { source: "/demo/:path*", destination: "/app/:path*" }];
-    return apiProxyTarget ? [{ source: "/api/:path*", destination: `${apiProxyTarget}/api/:path*` }, ...demo] : demo;
+    return [
+      { source: "/app", destination: "/crm", permanent: false },
+      { source: "/app/:path*", destination: "/crm/:path*", permanent: false },
+      { source: "/demo", destination: "/crm", permanent: false },
+      { source: "/demo/:path*", destination: "/crm/:path*", permanent: false },
+    ];
   },
   // The API already sends these; the pages must not stay behind (clickjacking, MIME sniffing).
   // Next marks prerendered pages with Cache-Control: s-maxage=31536000 — a shared cache (CDN, proxy)

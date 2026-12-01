@@ -17,9 +17,7 @@ export default function BuyerPortalPage() {
         actions={
           <>
             <ActionLink href="/lk">Открыть кабинет</ActionLink>
-            <ActionLink href="/app/client-portal" tone="secondary">
-              Ссылка и QR для офиса
-            </ActionLink>
+            <ActionLink href="/crm/login" tone="secondary">Войти в CRM</ActionLink>
           </>
         }
       />
@@ -33,16 +31,14 @@ export default function BuyerPortalPage() {
           <PortalQr />
         </div>
       </Section>
-      <Section title="Карточка из демо" band>
+      <Section title="Карточка покупателя на примере" band>
         <BuyerSlice />
       </Section>
-      <CtaBand title="Печатайте QR и открывайте кабинет" text="Кабинет покупателя работает в демо: телефон из договора, пароль не нужен.">
+      <CtaBand title="Печатайте QR и открывайте кабинет" text="Покупатель входит по телефону из договора и коду доступа, который выдаёт офис.">
         <ActionLink href="/lk" tone="inverse">
           Открыть кабинет
         </ActionLink>
-        <ActionLink href="/app/client-portal" tone="outline-inverse">
-          Ссылка и QR для офиса
-        </ActionLink>
+        <ActionLink href="/crm/login" tone="outline-inverse">Войти в CRM</ActionLink>
       </CtaBand>
     </main>
   );

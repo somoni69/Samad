@@ -98,7 +98,7 @@ export class NotificationsService {
           author: "Система",
           title: "Просрочена рассрочка",
           body: `${first.contract.number}: ${rows.length} плат., ${debt.toFixed(2)} ${first.contract.currency}, с ${first.dueDate}`,
-          href: "/app/debts",
+          href: "/crm/debts",
           critical: true,
           rule: true,
           audience: [...forRoles("director", "accountant", "sales_head"), ...(await userOfEmployee(tx, first.contract.managerId))],

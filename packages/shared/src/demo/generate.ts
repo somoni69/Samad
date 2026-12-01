@@ -776,11 +776,11 @@ export function createInitialState(): DemoState {
   ];
 
   const notifications: AppNotification[] = [
-    { id: "nt-1", at: "2026-10-14T11:24:00", author: "Юсупов Комрон Саидович", title: "Ликвидирован платёж", body: "Платёж отменён. Причина: ошибочно проведён кассиром.", href: "/app/income", critical: true, rule: true, read: false },
-    { id: "nt-2", at: "2026-10-09T16:10:00", author: "Система", title: "Крупный расход", body: "Аренда крана 1 800,00 $ превышает порог 1 000 $.", href: "/app/cashbox", critical: true, rule: true, read: false },
-    { id: "nt-3", at: "2026-10-15T08:00:00", author: "Система", title: "Новые просрочки по рассрочке", body: "Есть договоры с отклонением от графика. Откройте дебиторку.", href: "/app/debts", critical: true, rule: true, read: false },
-    { id: "nt-4", at: "2026-10-15T09:05:00", author: "Мирзоев Бахтиёр Саидович", title: "Заявка на склад", body: "ЗС-015 ждёт снабжение: песок на котлован ЖК Образец.", href: "/app/requisitions", critical: false, rule: false, read: false },
-    { id: "nt-5", at: "2026-10-12T13:40:00", author: "Каримова Мадина Шерзодовна", title: "График блока А проверен", body: "Прораб подтвердил ход стройки. Отставание +24 дня.", href: "/app/schedule", critical: false, rule: false, read: true },
+    { id: "nt-1", at: "2026-10-14T11:24:00", author: "Юсупов Комрон Саидович", title: "Ликвидирован платёж", body: "Платёж отменён. Причина: ошибочно проведён кассиром.", href: "/crm/income", critical: true, rule: true, read: false },
+    { id: "nt-2", at: "2026-10-09T16:10:00", author: "Система", title: "Крупный расход", body: "Аренда крана 1 800,00 $ превышает порог 1 000 $.", href: "/crm/cashbox", critical: true, rule: true, read: false },
+    { id: "nt-3", at: "2026-10-15T08:00:00", author: "Система", title: "Новые просрочки по рассрочке", body: "Есть договоры с отклонением от графика. Откройте дебиторку.", href: "/crm/debts", critical: true, rule: true, read: false },
+    { id: "nt-4", at: "2026-10-15T09:05:00", author: "Мирзоев Бахтиёр Саидович", title: "Заявка на склад", body: "ЗС-015 ждёт снабжение: песок на котлован ЖК Образец.", href: "/crm/requisitions", critical: false, rule: false, read: false },
+    { id: "nt-5", at: "2026-10-12T13:40:00", author: "Каримова Мадина Шерзодовна", title: "График блока А проверен", body: "Прораб подтвердил ход стройки. Отставание +24 дня.", href: "/crm/schedule", critical: false, rule: false, read: true },
   ];
 
   const audit = [

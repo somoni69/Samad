@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Screen from "@/app/app/notifications/page";
+import Screen from "@/screens/notifications";
 import { CrmScreenGuard } from "../crm-guard";
 
 export const metadata: Metadata = { title: "Уведомления" };

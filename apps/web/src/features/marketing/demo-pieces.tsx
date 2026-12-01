@@ -1,5 +1,5 @@
-import { RELEASES, formatDate, telHref, whatsappHref } from "@wedom/shared";
-import { ActionLink, Icon, IconTile, TextLink, type IconName } from "@/features/marketing/frame";
+import { telHref, whatsappHref } from "@wedom/shared";
+import { ActionLink, Icon, IconTile, type IconName } from "@/features/marketing/frame";
 import { CopyPhone } from "@/features/marketing/chrome";
 
 export const DEMO_PHONE = "+992 07 079 77 88";
@@ -87,41 +87,6 @@ export function MigrationSteps() {
 
 /* Не верьте на слово, откройте. */
 
-const DEMO_LINKS: { href: string; title: string; text: string }[] = [
-  { href: "/app/today", title: "Сводка компании", text: "Дела, касса, продажи по блокам, платежи за месяц и заявки склада на одном экране." },
-  { href: "/app/chess", title: "Шахматка и договоры", text: "Квартиры по статусам, бронь и договор из свободной ячейки, график по договору." },
-  { href: "/lk", title: "Кабинет покупателя", text: "Остаток долга, дата ближайшего взноса и ход стройки, как их видит клиент." },
-];
-
-export function DemoOpenCards() {
-  return (
-    <div className="grid gap-x-10 md:grid-cols-2">
-      {DEMO_LINKS.map((item, index) => {
-        const featured = index === 0;
-        return (
-          <div key={item.href} className={featured ? "md:col-span-2" : ""}>
-            <a
-              href={item.href}
-              className={`group flex min-h-11 min-w-0 flex-col border-t border-strong py-5 transition-colors duration-[180ms] ease-out hover:border-ink ${
-                featured ? "md:flex-row md:items-center md:justify-between md:gap-8" : ""
-              }`}
-            >
-              <span className={`min-w-0 ${featured ? "md:max-w-xl" : ""}`}>
-                <span className="flex items-center justify-between gap-3">
-                  <span className={`${featured ? "text-[19px]" : "text-[16px]"} font-semibold tracking-[-0.01em] text-ink transition-colors duration-[180ms] group-hover:text-accent`}>{item.title}</span>
-                  <Icon name="arrow" size={featured ? 18 : 16} className="shrink-0 text-muted transition-transform duration-[180ms] ease-out group-hover:translate-x-1" />
-                </span>
-                <span className={`mt-1.5 block text-[15px] leading-7 text-secondary ${featured ? "md:text-[16px]" : ""}`}>{item.text}</span>
-              </span>
-              <span className="num mt-2 shrink-0 text-[12px] text-muted md:mt-0">{item.href}</span>
-            </a>
-          </div>
-        );
-      })}
-    </div>
-  );
-}
-
 /* Контакты перед подвалом: телефон копируется одним нажатием. */
 
 const CONTACTS: { icon: IconName; label: string; value: string; href: string; mono?: boolean }[] = [
@@ -163,7 +128,7 @@ export function ContactsStrip() {
       </div>
       <div className="mt-3">
         <p className="text-[13px] leading-6 text-secondary">
-          Это контакты демо-стенда, не карточка зарегистрированной компании: ИНН и юридический адрес здесь не публикуются.
+          Это контакты отдела продаж Samad: ИНН и юридический адрес здесь не публикуются.
         </p>
       </div>
     </div>
@@ -171,49 +136,6 @@ export function ContactsStrip() {
 }
 
 /* Новости на главной: две свежие записи журнала. */
-
-const NEWS_LINKS: Record<string, { href: string; link: string }> = {
-  "0.9.4": { href: "/app/rules", link: "Открыть правила в демо" },
-  "0.9.2": { href: "/app/chess", link: "Открыть шахматку в демо" },
-  "0.9.0": { href: "/app/cashbox", link: "Открыть кассу в демо" },
-};
-
-export function HomeNews() {
-  const news = [...RELEASES].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 2);
-  return (
-    <div className="grid gap-x-10 gap-y-2 md:grid-cols-2">
-      {news.map((entry) => {
-        const extra = NEWS_LINKS[entry.version];
-        return (
-          <div key={entry.version} className="h-full">
-            <article className="flex h-full min-w-0 flex-col border-t border-strong py-5">
-              <div className="flex items-baseline gap-3">
-                <span className="num text-[13px] text-muted">{formatDate(entry.date)}</span>
-                <span className="num border border-line px-2 py-0.5 text-[11px] text-secondary">
-                  {entry.version}
-                </span>
-              </div>
-              <h3 className="mt-2 text-[18px] font-semibold tracking-[-0.01em] text-ink">{entry.title}</h3>
-              <ul className="mt-2 space-y-1.5">
-                {entry.points.map((point) => (
-                  <li key={point} className="flex gap-2.5 text-[15px] leading-7 text-secondary">
-                    <span className="mt-3 h-px w-3 shrink-0 bg-strong" aria-hidden />
-                    {point}
-                  </li>
-                ))}
-              </ul>
-              {extra ? (
-                <div className="mt-3">
-                  <TextLink href={extra.href}>{extra.link}</TextLink>
-                </div>
-              ) : null}
-            </article>
-          </div>
-        );
-      })}
-    </div>
-  );
-}
 
 /** Компактный призыв под списком: заголовок слева, кнопка справа. */
 export function SectionCta({ title, href, label }: { title: string; href: string; label: string }) {

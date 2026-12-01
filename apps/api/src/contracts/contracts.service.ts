@@ -154,7 +154,7 @@ export class ContractsService {
         author: actor,
         title: "Создан договор",
         body: `${number}: ${client.fullName}`,
-        href: "/app/contracts",
+        href: "/crm/contracts",
         audience: [...forRoles("director", "sales_head"), ...(await userOfEmployee(tx, body.managerId))],
       });
       return contract;
@@ -184,7 +184,7 @@ export class ContractsService {
         author: actor,
         title: "Договор расторгнут",
         body: `${contract.number}: ${text}`,
-        href: "/app/contracts",
+        href: "/crm/contracts",
         audience: [...forRoles("director", "sales_head"), ...(await userOfEmployee(tx, contract.managerId))],
       });
       return tx.contract.findUniqueOrThrow({ where: { id } });
@@ -262,7 +262,7 @@ export class ContractsService {
         author: actor,
         title: "Возврат покупателю",
         body: `${contract.number}: ${formatMoney(body.amount, currency)}`,
-        href: "/app/contracts",
+        href: "/crm/contracts",
         audience: [...forRoles("director", "accountant"), ...(await userOfEmployee(tx, contract.managerId))],
       });
       return order;

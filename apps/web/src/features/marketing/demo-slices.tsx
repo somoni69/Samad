@@ -134,7 +134,7 @@ export function ChessStats() {
   return (
     <div className="border border-strong p-5">
       <div className="flex items-baseline justify-between text-[13px]">
-        <span className="font-medium text-ink">Блок А демо-стенда</span>
+        <span className="font-medium text-ink">Блок А на примере</span>
         <span className="num text-secondary">{units.length} помещ.</span>
       </div>
       <div className="mt-4 grid grid-cols-2 gap-px border border-line bg-line" style={{ borderRadius: 2, overflow: "hidden" }}>
@@ -156,7 +156,7 @@ export function ChessSlice() {
   const state = useDemo();
   const units = demoUnits(state);
   if (!units.length) {
-    return <p className="text-[14px] text-secondary">В демо нет помещений блока А.</p>;
+    return <p className="text-[14px] text-secondary">В примере нет помещений блока А.</p>;
   }
 
   const counts = statusCounts(units);
@@ -262,9 +262,8 @@ export function ChessSlice() {
         </table>
       </Sheet>
       <p className="text-[13px] text-secondary">
-        Интерактивный фасад в демо показывает ту же сводку по этажу. Режим на весь экран прячет меню.
+        Интерактивный фасад в CRM показывает ту же сводку по этажу. Режим на весь экран прячет меню.
       </p>
-      <TextLink href="/app/chess">Открыть шахматку в демо</TextLink>
     </div>
   );
 }
@@ -279,11 +278,11 @@ export function InstallmentLive() {
   return (
     <>
       <Section
-        title="Отклонение в демо"
+        title="Отклонение на примере"
         intro="Отклонение равно оплаченному минус то, что уже должно было поступить: первоначальный взнос и строки графика с наступившей датой. Минус это долг. Курс в договоре зафиксирован на день подписи."
         band
       >
-        {sample ? <ContractCard sample={sample} /> : <p className="text-[14px] text-secondary">В демо нет активного договора.</p>}
+        {sample ? <ContractCard sample={sample} /> : <p className="text-[14px] text-secondary">В примере нет активного договора.</p>}
       </Section>
       <Section
         title="SMS и WhatsApp"
@@ -300,9 +299,6 @@ export function InstallmentLive() {
             </li>
           ))}
         </ul>
-        <div className="mt-4">
-          <TextLink href="/app/contracts">Открыть договоры в демо</TextLink>
-        </div>
       </Section>
     </>
   );
@@ -392,7 +388,7 @@ export function BuyerSlice() {
     }) ?? ranked[0];
 
   if (!contract) {
-    return <p className="text-[14px] text-secondary">В демо нет покупателя с открытым кабинетом.</p>;
+    return <p className="text-[14px] text-secondary">В примере нет покупателя с открытым кабинетом.</p>;
   }
 
   const client = clientById(state, contract.clientId);
@@ -404,7 +400,7 @@ export function BuyerSlice() {
   return (
     <div className="space-y-4">
       <p className="max-w-2xl text-[14px] leading-6 text-secondary">
-        Карточка демо-стенда. Покупатель входит на /lk по телефону из договора. Паспорт и ИНН на этой странице не показываем.
+        Карточка на примере. Покупатель входит на /lk по телефону из договора и коду из офиса. Паспорт и ИНН на этой странице не показываем.
       </p>
       <Sheet>
         <table className="w-full text-left text-[13px]">
@@ -517,7 +513,6 @@ export function HousingSlice() {
           </tbody>
         </table>
       </Sheet>
-      <TextLink href="/app/housing">Открыть квартплату в демо</TextLink>
     </div>
   );
 }
@@ -560,10 +555,6 @@ export function RegionSlice() {
           </tbody>
         </table>
       </Sheet>
-      <div className="flex flex-wrap gap-4">
-        <TextLink href="/app/exchangerates">Открыть курс в демо</TextLink>
-        <TextLink href="/app/sms">Открыть SMS-шаблоны</TextLink>
-      </div>
     </div>
   );
 }

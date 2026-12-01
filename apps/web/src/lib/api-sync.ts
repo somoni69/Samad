@@ -1,6 +1,6 @@
 "use client";
 
-// Read slices come from the API per domain; a domain that could not be loaded stays on demoStore data.
+// Read slices come from the API per domain; a domain that could not be loaded stays empty.
 // Writes go to the API whenever every domain they touch is API-backed. A refused write is reported with the
 // server's reason and is NOT applied locally, so the screen never shows a change the database does not have.
 import {
@@ -18,7 +18,6 @@ import {
   apiDelete,
   apiGet,
   apiHealthy,
-  apiLogin,
   apiLogout,
   apiMe,
   apiPatch,
@@ -42,7 +41,7 @@ type DomainKey =
   | "clients" | "leads" | "notifications" | "cash" | "payments" | "structure" | "contracts" | "warehouse"
   | "housing" | "payroll" | "settings" | "people" | "construction" | "assets" | "counterparties" | "tasks" | "audit";
 
-/** Shown in the top bar when part of the screen is fed by demo data instead of the database. */
+/** Shown in the top bar when a section could not be loaded from the database. */
 const DOMAIN_LABEL: Record<DomainKey, string> = {
   clients: "клиенты", leads: "лиды", notifications: "уведомления", cash: "касса", payments: "платежи",
   structure: "структура ЖК", contracts: "договоры", warehouse: "склад", housing: "квартплата", payroll: "ведомость",
@@ -52,6 +51,7 @@ const DOMAIN_LABEL: Record<DomainKey, string> = {
 
 const ok: ActionResult = { ok: true };
 const fail = (reason: string): ActionResult => ({ ok: false, reason });
+const UNAVAILABLE = "Раздел сейчас недоступен. Обновите страницу и повторите.";
 
 // Raw API rows -> DemoState shapes (extra DB fields such as tenantId are dropped, money is already numeric).
 type Row = Record<string, unknown>;
@@ -297,11 +297,10 @@ const GROUPS: Group[] = [
     domain: "cash",
     load: async () => {
       const cash = needed(await readAllowed<{ accounts: Row[]; categories: Row[]; transactions: Row[]; rates: Row[] }>("/cash", "cashbox"), "/cash");
-      const demoAccounts = demoStore.getState().accounts;
       return {
         accounts: cash.accounts.map((a) => ({
           id: text(a.id), name: text(a.name), type: a.type as Of<"accounts">["type"], currency: a.currency as Of<"accounts">["currency"],
-          balance: num(a.balance), cashierIds: demoAccounts.find((d) => d.id === text(a.id))?.cashierIds ?? [],
+          balance: num(a.balance), cashierIds: [],
         })),
         categories: cash.categories.map((x) => ({ id: text(x.id), kind: x.kind as "income" | "expense", name: text(x.name), parentId: textOrNull(x.parentId) })),
         cashTx: cash.transactions.map(adaptCashTx),
@@ -396,25 +395,20 @@ const GROUPS: Group[] = [
 
 const GROUP_BY_DOMAIN = new Map(GROUPS.map((group) => [group.domain, group]));
 
-/** Notification links are stored for /app; the same rows must point into /crm for the live shell. */
+/** Older notification rows still point at /app; they must open the same section in /crm. */
 function withCrmNotificationHrefs(rows: DemoState["notifications"]): DemoState["notifications"] {
-  if (!liveBase) return rows;
   return rows.map((item) => (item.href.startsWith("/app") ? { ...item, href: `/crm${item.href.slice("/app".length)}` } : item));
 }
 
 let slice: Partial<DemoState> | null = null;
 let apiDomains = new Set<DomainKey>();
-let missingDomains: DomainKey[] = [];
 /** Domains that failed to load for a reason other than rights: the screen is showing less than the company has. */
 let failedDomains: DomainKey[] = [];
 let permissions: PermissionMap | null = null;
 let version = 0;
 const listeners = new Set<() => void>();
 
-/**
- * The CRM runs on the same screens as the demo, but its base state holds only the signed-in
- * company and empty collections: nothing from the demo seed may leak into real data.
- */
+/** The signed-in company with empty collections; every row on screen comes from the API slice on top of it. */
 let liveBase: DemoState | null = null;
 
 function bump() {
@@ -446,20 +440,6 @@ export function liveBaseState(): DemoState | null {
   return liveBase;
 }
 
-export function isLiveMode(): boolean {
-  return liveBase !== null;
-}
-
-/** True while the screens are showing database data rather than the built-in demo state. */
-export function isApiBacked(): boolean {
-  return slice !== null || liveBase !== null;
-}
-
-/** Domains that stayed on demo data although a session exists; the shell warns about them. */
-export function demoOnlyDomains(): string[] {
-  return missingDomains.map((domain) => DOMAIN_LABEL[domain]);
-}
-
 /**
  * Sections whose data did not arrive for a reason other than rights. In the CRM an empty list then means
  * "could not load", not "the company has nothing" — the difference the user must not guess.
@@ -468,7 +448,7 @@ export function unloadedDomains(): string[] {
   return failedDomains.map((domain) => DOMAIN_LABEL[domain]);
 }
 
-/** Rights the server resolved for this session; null in demo mode, where the local matrix decides. */
+/** Rights the server resolved for this session; null until they arrive, when the local matrix decides. */
 export function serverPermissions(): PermissionMap | null {
   return permissions;
 }
@@ -492,7 +472,7 @@ function startNotificationPoll() {
   }, 30_000);
 }
 
-/** Loads every domain this session may read; a domain that refuses or fails stays empty in the CRM and on demo data in /app. */
+/** Loads every domain this session may read; a domain that refuses or fails stays empty. */
 export async function hydrate(healthChecked = false, knownProfile?: { permissions?: PermissionMap }): Promise<void> {
   if (!hasSession()) return;
   if (!healthChecked && !slice && !(await apiHealthy())) return;
@@ -520,11 +500,9 @@ export async function hydrate(healthChecked = false, knownProfile?: { permission
   );
   const next: Partial<DemoState> = {};
   const loaded = new Set<DomainKey>();
-  const missing: DomainKey[] = [];
   const failed: DomainKey[] = [];
   for (const result of results) {
     if (!result.part) {
-      missing.push(result.domain);
       if (!result.refused) failed.push(result.domain);
       continue;
     }
@@ -534,7 +512,6 @@ export async function hydrate(healthChecked = false, knownProfile?: { permission
   if (next.notifications) next.notifications = withCrmNotificationHrefs(next.notifications);
   slice = loaded.size > 0 ? next : null;
   apiDomains = loaded;
-  missingDomains = slice ? missing : [];
   failedDomains = slice ? failed : [];
   if (loaded.size > 0) startNotificationPoll();
   bump();
@@ -602,19 +579,15 @@ function canRoute(domains: DomainKey[]): boolean {
 }
 
 /**
- * One write: to the API when the data it touches is database-backed, otherwise to the demo store.
- * The CRM never falls back to demo mutations: an unreachable section refuses the write and says so.
+ * One write, always to the API. An unreachable section refuses the write and says so.
  * A server refusal is returned as-is and nothing is changed locally.
  */
 function write(
   key: string,
   domains: DomainKey[],
-  api: (() => Promise<unknown>) | null,
-  local: () => ActionResult | Promise<ActionResult>,
+  api: () => Promise<unknown>,
 ): Promise<ActionResult> {
-  if (!api || !canRoute(domains)) {
-    return Promise.resolve(isLiveMode() ? fail("Раздел сейчас недоступен. Обновите страницу и повторите.") : local());
-  }
+  if (!canRoute(domains)) return Promise.resolve(fail(UNAVAILABLE));
   if (inflight.has(key)) return Promise.resolve(fail("Операция уже выполняется, дождитесь результата"));
   inflight.add(key);
   return api()
@@ -639,51 +612,49 @@ function wrap(store: DemoStore): DemoStore {
   out.getState = () => (slice ? ({ ...baseState(), ...slice } as DemoState) : baseState());
 
   out.markNotificationRead = (id: string) =>
-    write(`markNotificationRead:${id}`, ["notifications"], () => apiPost(`/notifications/${encodeURIComponent(id)}/read`, {}), () => store.markNotificationRead(id));
-  out.markAllRead = () => write("markAllRead", ["notifications"], () => apiPost("/notifications/read-all", {}), () => store.markAllRead());
+    write(`markNotificationRead:${id}`, ["notifications"], () => apiPost(`/notifications/${encodeURIComponent(id)}/read`, {}));
+  out.markAllRead = () => write("markAllRead", ["notifications"], () => apiPost("/notifications/read-all", {}));
   out.clearReadNotifications = () =>
-    write("clearReadNotifications", ["notifications"], () => apiPost("/notifications/clear-read", {}), () => store.clearReadNotifications());
+    write("clearReadNotifications", ["notifications"], () => apiPost("/notifications/clear-read", {}));
 
   out.toggleTask = (id: string) =>
-    write(`toggleTask:${id}`, ["tasks"], () => apiPost(`/tasks/${encodeURIComponent(id)}/toggle`, {}), () => store.toggleTask(id));
+    write(`toggleTask:${id}`, ["tasks"], () => apiPost(`/tasks/${encodeURIComponent(id)}/toggle`, {}));
   out.moveTask = (id: string, bucket: Parameters<DemoStore["moveTask"]>[1]) =>
-    write(`moveTask:${id}:${bucket}`, ["tasks"], () => apiPost(`/tasks/${encodeURIComponent(id)}/bucket`, { bucket }), () => store.moveTask(id, bucket));
-  out.addTask = (input: Parameters<DemoStore["addTask"]>[0]) => write("addTask", ["tasks"], () => apiPost("/tasks", input), () => store.addTask(input));
+    write(`moveTask:${id}:${bucket}`, ["tasks"], () => apiPost(`/tasks/${encodeURIComponent(id)}/bucket`, { bucket }));
+  out.addTask = (input: Parameters<DemoStore["addTask"]>[0]) => write("addTask", ["tasks"], () => apiPost("/tasks", input));
   out.assignTask = (id: string, assigneeId: string) =>
-    write(`assignTask:${id}:${assigneeId}`, ["tasks"], () => apiPost(`/tasks/${encodeURIComponent(id)}/assignee`, { assigneeId }), () => store.assignTask(id, assigneeId));
+    write(`assignTask:${id}:${assigneeId}`, ["tasks"], () => apiPost(`/tasks/${encodeURIComponent(id)}/assignee`, { assigneeId }));
   out.editTask = (id: string, input: Parameters<DemoStore["editTask"]>[1]) =>
-    write(`editTask:${id}`, ["tasks"], () => apiPatch(`/tasks/${encodeURIComponent(id)}`, input), () => store.editTask(id, input));
+    write(`editTask:${id}`, ["tasks"], () => apiPatch(`/tasks/${encodeURIComponent(id)}`, input));
   out.removeTask = (id: string) =>
-    write(`removeTask:${id}`, ["tasks"], () => apiDelete(`/tasks/${encodeURIComponent(id)}`), () => store.removeTask(id));
+    write(`removeTask:${id}`, ["tasks"], () => apiDelete(`/tasks/${encodeURIComponent(id)}`));
 
-  out.addLead = (input: Parameters<DemoStore["addLead"]>[0]) => write("addLead", ["leads"], () => apiPost("/leads", input), () => store.addLead(input));
+  out.addLead = (input: Parameters<DemoStore["addLead"]>[0]) => write("addLead", ["leads"], () => apiPost("/leads", input));
   out.updateLead = (id: string, input: Parameters<DemoStore["updateLead"]>[1]) =>
-    write(`updateLead:${id}`, ["leads"], () => apiPatch(`/leads/${encodeURIComponent(id)}`, input), () => store.updateLead(id, input));
-  out.deleteLead = (id: string) => write(`deleteLead:${id}`, ["leads"], () => apiDelete(`/leads/${encodeURIComponent(id)}`), () => store.deleteLead(id));
+    write(`updateLead:${id}`, ["leads"], () => apiPatch(`/leads/${encodeURIComponent(id)}`, input));
+  out.deleteLead = (id: string) => write(`deleteLead:${id}`, ["leads"], () => apiDelete(`/leads/${encodeURIComponent(id)}`));
   out.moveLead = (id: string, stage: string) =>
-    write(`moveLead:${id}:${stage}`, ["leads"], () => apiPost(`/leads/${encodeURIComponent(id)}/stage`, { stage }), () => store.moveLead(id, stage as Parameters<DemoStore["moveLead"]>[1]));
+    write(`moveLead:${id}:${stage}`, ["leads"], () => apiPost(`/leads/${encodeURIComponent(id)}/stage`, { stage }));
 
   out.addClient = (input: Parameters<DemoStore["addClient"]>[0]) => {
     const clash = current("clients").some((client) => client.phone === input.phone)
       || (input.passportSeries !== "" && current("clients").some((client) => client.passportSeries === input.passportSeries));
     if (clash) return Promise.resolve(fail("Клиент с таким телефоном или паспортом уже есть"));
-    return write("addClient", ["clients"], () => apiPost("/clients", input), () => store.addClient(input));
+    return write("addClient", ["clients"], () => apiPost("/clients", input));
   };
   out.updateClient = (id: string, input: Parameters<DemoStore["updateClient"]>[1]) => {
     const clash = current("clients").some(
       (client) => client.id !== id && (client.phone === input.phone || (input.passportSeries !== "" && client.passportSeries === input.passportSeries)),
     );
     if (clash) return Promise.resolve(fail("Клиент с таким телефоном или паспортом уже есть"));
-    return write(`updateClient:${id}`, ["clients"], () => apiPatch(`/clients/${encodeURIComponent(id)}`, input), () => store.updateClient(id, input));
+    return write(`updateClient:${id}`, ["clients"], () => apiPatch(`/clients/${encodeURIComponent(id)}`, input));
   };
-  out.deleteClient = (id: string) => write(`deleteClient:${id}`, ["clients"], () => apiDelete(`/clients/${encodeURIComponent(id)}`), () => store.deleteClient(id));
+  out.deleteClient = (id: string) => write(`deleteClient:${id}`, ["clients"], () => apiDelete(`/clients/${encodeURIComponent(id)}`));
   out.closePortalSession = (clientId: string) =>
-    write(`closePortalSession:${clientId}`, ["clients"], () => apiPost(`/portal/sessions/${encodeURIComponent(clientId)}/close`, {}), () => store.closePortalSession(clientId));
+    write(`closePortalSession:${clientId}`, ["clients"], () => apiPost(`/portal/sessions/${encodeURIComponent(clientId)}/close`, {}));
   out.issuePortalAccess = async (clientId: string) => {
     if (!canRoute(["clients"])) {
-      return isLiveMode()
-        ? { ok: false as const, reason: "Раздел сейчас недоступен. Обновите страницу и повторите." }
-        : store.issuePortalAccess(clientId);
+      return { ok: false as const, reason: UNAVAILABLE };
     }
     try {
       const result = await apiPost<{ code?: string }>(`/portal/clients/${encodeURIComponent(clientId)}/access`, {});
@@ -695,30 +666,29 @@ function wrap(store: DemoStore): DemoStore {
     }
   };
 
-  out.bookUnit = (unitId: string) => write(`bookUnit:${unitId}`, ["structure"], () => apiPost(`/units/${encodeURIComponent(unitId)}/book`, {}), () => store.bookUnit(unitId));
-  out.addProject = (input: Parameters<DemoStore["addProject"]>[0]) => write("addProject", ["structure"], () => apiPost("/projects", input), () => store.addProject(input));
+  out.bookUnit = (unitId: string) => write(`bookUnit:${unitId}`, ["structure"], () => apiPost(`/units/${encodeURIComponent(unitId)}/book`, {}));
+  out.addProject = (input: Parameters<DemoStore["addProject"]>[0]) => write("addProject", ["structure"], () => apiPost("/projects", input));
   out.addBlock = (input: Parameters<DemoStore["addBlock"]>[0]) =>
-    write("addBlock", ["structure"], () => apiPost(`/projects/${encodeURIComponent(input.projectId)}/blocks`, { name: input.name, floors: input.floors, entrances: input.entrances }), () => store.addBlock(input));
-  out.addUnit = (input: Parameters<DemoStore["addUnit"]>[0]) => write("addUnit", ["structure"], () => apiPost("/units", input), () => store.addUnit(input));
+    write("addBlock", ["structure"], () => apiPost(`/projects/${encodeURIComponent(input.projectId)}/blocks`, { name: input.name, floors: input.floors, entrances: input.entrances }));
+  out.addUnit = (input: Parameters<DemoStore["addUnit"]>[0]) => write("addUnit", ["structure"], () => apiPost("/units", input));
   out.setPlannedBudget = (blockId: string, plannedBudgetTjs: number) =>
-    write(`setPlannedBudget:${blockId}`, ["structure"], () => apiPost(`/projects/blocks/${encodeURIComponent(blockId)}/planned-budget`, { plannedBudgetTjs }), () => store.setPlannedBudget(blockId, plannedBudgetTjs));
+    write(`setPlannedBudget:${blockId}`, ["structure"], () => apiPost(`/projects/blocks/${encodeURIComponent(blockId)}/planned-budget`, { plannedBudgetTjs }));
   out.setShowProgress = (blockId: string, value: boolean) =>
-    write(`setShowProgress:${blockId}`, ["structure"], () => apiPost(`/projects/blocks/${encodeURIComponent(blockId)}/show-progress`, { value }), () => store.setShowProgress(blockId, value));
+    write(`setShowProgress:${blockId}`, ["structure"], () => apiPost(`/projects/blocks/${encodeURIComponent(blockId)}/show-progress`, { value }));
   out.verifyBlock = (blockId: string) =>
-    write(`verifyBlock:${blockId}`, ["structure", "notifications"], () => apiPost(`/projects/blocks/${encodeURIComponent(blockId)}/verify`, {}), () => store.verifyBlock(blockId));
+    write(`verifyBlock:${blockId}`, ["structure", "notifications"], () => apiPost(`/projects/blocks/${encodeURIComponent(blockId)}/verify`, {}));
   out.setFacadeImage = (blockId: string, dataUrl: string | null) => {
     if (dataUrl && dataUrl.length > 3_000_000) return Promise.resolve(fail("Файл больше 3 МБ. Попробуйте другой рендер."));
-    return write(`setFacadeImage:${blockId}`, ["structure"], () => apiPost(`/projects/blocks/${encodeURIComponent(blockId)}/facade`, { dataUrl }), () => store.setFacadeImage(blockId, dataUrl));
+    return write(`setFacadeImage:${blockId}`, ["structure"], () => apiPost(`/projects/blocks/${encodeURIComponent(blockId)}/facade`, { dataUrl }));
   };
   out.setFacadeFit = (blockId: string, fit: { top: number; bottom: number }) =>
     write(
       `setFacadeFit:${blockId}`,
       ["structure"],
       () => apiPost(`/projects/blocks/${encodeURIComponent(blockId)}/facade-fit`, fit),
-      () => store.setFacadeFit(blockId, fit),
     );
   out.importUnits = async (input: Parameters<DemoStore["importUnits"]>[0]): Promise<ImportResult> => {
-    if (!canRoute(["structure"])) return store.importUnits(input);
+    if (!canRoute(["structure"])) return { ok: false, reason: UNAVAILABLE };
     try {
       const result = await apiPost<{ added: number; skipped: number }>("/units/import", input);
       await hydrate(true);
@@ -730,7 +700,7 @@ function wrap(store: DemoStore): DemoStore {
   };
 
   out.createContract = async (input: Parameters<DemoStore["createContract"]>[0]): Promise<ContractResult> => {
-    if (!canRoute(CONTRACT_DOMAINS)) return store.createContract(input);
+    if (!canRoute(CONTRACT_DOMAINS)) return { ok: false, reason: UNAVAILABLE };
     const unit = current("units").find((row) => row.id === input.unitId);
     const client = current("clients").find((row) => row.id === input.clientId);
     if (!unit) return { ok: false, reason: "Помещение не найдено" };
@@ -746,109 +716,91 @@ function wrap(store: DemoStore): DemoStore {
   };
 
   out.postPayment = (input: Parameters<DemoStore["postPayment"]>[0]) =>
-    write("postPayment", CONTRACT_DOMAINS, () => apiPost("/payments", input), () => store.postPayment(input));
+    write("postPayment", CONTRACT_DOMAINS, () => apiPost("/payments", input));
   out.liquidatePayment = (id: string, reason: string) =>
-    write(`liquidatePayment:${id}`, [...CONTRACT_DOMAINS, "audit"], () => apiPost(`/payments/${encodeURIComponent(id)}/liquidate`, { reason }), () => store.liquidatePayment(id, reason));
+    write(`liquidatePayment:${id}`, [...CONTRACT_DOMAINS, "audit"], () => apiPost(`/payments/${encodeURIComponent(id)}/liquidate`, { reason }));
   out.terminateContract = (id: string, reason: string) =>
-    write(`terminateContract:${id}`, ["contracts", "structure"], () => apiPost(`/contracts/${encodeURIComponent(id)}/terminate`, { reason }), () => store.terminateContract(id, reason));
+    write(`terminateContract:${id}`, ["contracts", "structure"], () => apiPost(`/contracts/${encodeURIComponent(id)}/terminate`, { reason }));
 
-  out.postCash = (input: Parameters<DemoStore["postCash"]>[0]) => write("postCash", CASH_DOMAINS, () => apiPost("/cash", input), () => store.postCash(input));
+  out.postCash = (input: Parameters<DemoStore["postCash"]>[0]) => write("postCash", CASH_DOMAINS, () => apiPost("/cash", input));
   out.liquidateCash = (id: string, reason: string) =>
-    write(`liquidateCash:${id}`, ["cash", "housing", "audit", "notifications"], () => apiPost(`/cash/${encodeURIComponent(id)}/liquidate`, { reason }), () => store.liquidateCash(id, reason));
+    write(`liquidateCash:${id}`, ["cash", "housing", "audit", "notifications"], () => apiPost(`/cash/${encodeURIComponent(id)}/liquidate`, { reason }));
   out.addExchangeRate = (buyUsdToTjs: number, sellUsdToTjs?: number) =>
     write(
       `addExchangeRate:${buyUsdToTjs}:${sellUsdToTjs ?? ""}`,
       ["cash", "audit"],
       () => apiPost("/cash/rates", { buyUsdToTjs, ...(sellUsdToTjs !== undefined ? { sellUsdToTjs } : {}) }),
-      () => store.addExchangeRate(buyUsdToTjs, sellUsdToTjs),
     );
-  out.addAccount = (input: Parameters<DemoStore["addAccount"]>[0]) => write("addAccount", ["cash"], () => apiPost("/cash/accounts", input), () => store.addAccount(input));
-  out.addCategory = (input: Parameters<DemoStore["addCategory"]>[0]) => write("addCategory", ["cash"], () => apiPost("/cash/categories", input), () => store.addCategory(input));
+  out.addAccount = (input: Parameters<DemoStore["addAccount"]>[0]) => write("addAccount", ["cash"], () => apiPost("/cash/accounts", input));
+  out.addCategory = (input: Parameters<DemoStore["addCategory"]>[0]) => write("addCategory", ["cash"], () => apiPost("/cash/categories", input));
 
-  out.payPayroll = (rowId: string) => write(`payPayroll:${rowId}`, ["payroll", "cash"], () => apiPost(`/payroll/${encodeURIComponent(rowId)}/pay`, {}), () => store.payPayroll(rowId));
+  out.payPayroll = (rowId: string) => write(`payPayroll:${rowId}`, ["payroll", "cash"], () => apiPost(`/payroll/${encodeURIComponent(rowId)}/pay`, {}));
 
-  out.addRequisition = (input: Parameters<DemoStore["addRequisition"]>[0]) => write("addRequisition", ["warehouse"], () => apiPost("/warehouse/requisitions", input), () => store.addRequisition(input));
+  out.addRequisition = (input: Parameters<DemoStore["addRequisition"]>[0]) => write("addRequisition", ["warehouse"], () => apiPost("/warehouse/requisitions", input));
   out.updateRequisition = (id: string, input: Parameters<DemoStore["updateRequisition"]>[1]) =>
-    write(`updateRequisition:${id}`, ["warehouse"], () => apiPatch(`/warehouse/requisitions/${encodeURIComponent(id)}`, input), () => store.updateRequisition(id, input));
+    write(`updateRequisition:${id}`, ["warehouse"], () => apiPatch(`/warehouse/requisitions/${encodeURIComponent(id)}`, input));
   out.deleteRequisition = (id: string) =>
-    write(`deleteRequisition:${id}`, ["warehouse"], () => apiDelete(`/warehouse/requisitions/${encodeURIComponent(id)}`), () => store.deleteRequisition(id));
+    write(`deleteRequisition:${id}`, ["warehouse"], () => apiDelete(`/warehouse/requisitions/${encodeURIComponent(id)}`));
   out.issueRequisition = (id: string) =>
-    write(`issueRequisition:${id}`, ["warehouse"], () => apiPost(`/warehouse/requisitions/${encodeURIComponent(id)}/issue`, {}), () => store.issueRequisition(id));
+    write(`issueRequisition:${id}`, ["warehouse"], () => apiPost(`/warehouse/requisitions/${encodeURIComponent(id)}/issue`, {}));
   out.cancelRequisition = (id: string) =>
-    write(`cancelRequisition:${id}`, ["warehouse"], () => apiPost(`/warehouse/requisitions/${encodeURIComponent(id)}/cancel`, {}), () => store.cancelRequisition(id));
-  out.addStock = (input: Parameters<DemoStore["addStock"]>[0]) => write("addStock", ["warehouse"], () => apiPost("/warehouse/stocks", input), () => store.addStock(input));
+    write(`cancelRequisition:${id}`, ["warehouse"], () => apiPost(`/warehouse/requisitions/${encodeURIComponent(id)}/cancel`, {}));
+  out.addStock = (input: Parameters<DemoStore["addStock"]>[0]) => write("addStock", ["warehouse"], () => apiPost("/warehouse/stocks", input));
   out.updateStock = (id: string, input: Parameters<DemoStore["updateStock"]>[1]) =>
-    write(`updateStock:${id}`, ["warehouse"], () => apiPatch(`/warehouse/stocks/${encodeURIComponent(id)}`, input), () => store.updateStock(id, input));
+    write(`updateStock:${id}`, ["warehouse"], () => apiPatch(`/warehouse/stocks/${encodeURIComponent(id)}`, input));
   out.deleteStock = (id: string) =>
-    write(`deleteStock:${id}`, ["warehouse"], () => apiDelete(`/warehouse/stocks/${encodeURIComponent(id)}`), () => store.deleteStock(id));
-  out.postInvoice = (input: Parameters<DemoStore["postInvoice"]>[0]) => write("postInvoice", ["warehouse", "cash"], () => apiPost("/invoices", input), () => store.postInvoice(input));
+    write(`deleteStock:${id}`, ["warehouse"], () => apiDelete(`/warehouse/stocks/${encodeURIComponent(id)}`));
+  out.postInvoice = (input: Parameters<DemoStore["postInvoice"]>[0]) => write("postInvoice", ["warehouse", "cash"], () => apiPost("/invoices", input));
   out.updateInvoice = (id: string, input: Parameters<DemoStore["updateInvoice"]>[1]) =>
-    write(`updateInvoice:${id}`, ["warehouse"], () => apiPatch(`/invoices/${encodeURIComponent(id)}`, input), () => store.updateInvoice(id, input));
+    write(`updateInvoice:${id}`, ["warehouse"], () => apiPatch(`/invoices/${encodeURIComponent(id)}`, input));
   out.liquidateInvoice = (id: string, reason: string) =>
-    write(`liquidateInvoice:${id}`, ["warehouse", "cash", "audit", "notifications"], () => apiPost(`/invoices/${encodeURIComponent(id)}/liquidate`, { reason }), () => store.liquidateInvoice(id, reason));
+    write(`liquidateInvoice:${id}`, ["warehouse", "cash", "audit", "notifications"], () => apiPost(`/invoices/${encodeURIComponent(id)}/liquidate`, { reason }));
 
-  out.accrueHousing = (period: string, tariff: number) => write(`accrueHousing:${period}`, ["housing"], () => apiPost("/housing/accrue", { period, tariff }), () => store.accrueHousing(period, tariff));
+  out.accrueHousing = (period: string, tariff: number) => write(`accrueHousing:${period}`, ["housing"], () => apiPost("/housing/accrue", { period, tariff }));
   out.payHousing = (chargeId: string, amount: number, accountId?: string) =>
     write(
       `payHousing:${chargeId}`,
       ["housing", "cash"],
       () => apiPost(`/housing/charges/${encodeURIComponent(chargeId)}/pay`, { amount, accountId }),
-      () => store.payHousing(chargeId, amount, accountId),
     );
-  out.addHousingRequest = (input: Parameters<DemoStore["addHousingRequest"]>[0]) => write("addHousingRequest", ["housing"], () => apiPost("/housing/requests", input), () => store.addHousingRequest(input));
+  out.addHousingRequest = (input: Parameters<DemoStore["addHousingRequest"]>[0]) => write("addHousingRequest", ["housing"], () => apiPost("/housing/requests", input));
   out.closeHousingRequest = (id: string) =>
-    write(`closeHousingRequest:${id}`, ["housing"], () => apiPost(`/housing/requests/${encodeURIComponent(id)}/close`, {}), () => store.closeHousingRequest(id));
+    write(`closeHousingRequest:${id}`, ["housing"], () => apiPost(`/housing/requests/${encodeURIComponent(id)}/close`, {}));
 
-  out.addAsset = (input: Parameters<DemoStore["addAsset"]>[0]) => write("addAsset", ["assets"], () => apiPost("/assets", input), () => store.addAsset(input));
-  out.addCounterparty = (input: Parameters<DemoStore["addCounterparty"]>[0]) => write("addCounterparty", ["counterparties"], () => apiPost("/counterparties", input), () => store.addCounterparty(input));
+  out.addAsset = (input: Parameters<DemoStore["addAsset"]>[0]) => write("addAsset", ["assets"], () => apiPost("/assets", input));
+  out.addCounterparty = (input: Parameters<DemoStore["addCounterparty"]>[0]) => write("addCounterparty", ["counterparties"], () => apiPost("/counterparties", input));
   out.updateCounterparty = (id: string, input: Parameters<DemoStore["updateCounterparty"]>[1]) =>
-    write(`updateCounterparty:${id}`, ["counterparties"], () => apiPatch(`/counterparties/${encodeURIComponent(id)}`, input), () => store.updateCounterparty(id, input));
+    write(`updateCounterparty:${id}`, ["counterparties"], () => apiPatch(`/counterparties/${encodeURIComponent(id)}`, input));
   out.deleteCounterparty = (id: string) =>
-    write(`deleteCounterparty:${id}`, ["counterparties"], () => apiDelete(`/counterparties/${encodeURIComponent(id)}`), () => store.deleteCounterparty(id));
-  out.addEmployee = (input: Parameters<DemoStore["addEmployee"]>[0]) => write("addEmployee", ["people"], () => apiPost("/employees", input), () => store.addEmployee(input));
-  out.addUser = (input: Parameters<DemoStore["addUser"]>[0]) => write("addUser", ["people"], () => apiPost("/users", input), () => store.addUser(input));
+    write(`deleteCounterparty:${id}`, ["counterparties"], () => apiDelete(`/counterparties/${encodeURIComponent(id)}`));
+  out.addEmployee = (input: Parameters<DemoStore["addEmployee"]>[0]) => write("addEmployee", ["people"], () => apiPost("/employees", input));
+  out.addUser = (input: Parameters<DemoStore["addUser"]>[0]) => write("addUser", ["people"], () => apiPost("/users", input));
 
   out.updateConstruction = (id: string, progressPct: number) =>
-    write(`updateConstruction:${id}`, ["construction", "structure"], () => apiPost(`/construction/${encodeURIComponent(id)}/progress`, { progressPct }), () => store.updateConstruction(id, progressPct));
+    write(`updateConstruction:${id}`, ["construction", "structure"], () => apiPost(`/construction/${encodeURIComponent(id)}/progress`, { progressPct }));
   out.addWork = (input: Parameters<DemoStore["addWork"]>[0]) =>
-    write("addWork", ["construction", "structure"], () => apiPost("/construction", input), () => store.addWork(input));
+    write("addWork", ["construction", "structure"], () => apiPost("/construction", input));
   out.updateWork = (id: string, input: Parameters<DemoStore["updateWork"]>[1]) =>
-    write(`updateWork:${id}`, ["construction", "structure"], () => apiPatch(`/construction/${encodeURIComponent(id)}`, input), () => store.updateWork(id, input));
+    write(`updateWork:${id}`, ["construction", "structure"], () => apiPatch(`/construction/${encodeURIComponent(id)}`, input));
   out.deleteWork = (id: string) =>
-    write(`deleteWork:${id}`, ["construction", "structure"], () => apiDelete(`/construction/${encodeURIComponent(id)}`), () => store.deleteWork(id));
+    write(`deleteWork:${id}`, ["construction", "structure"], () => apiDelete(`/construction/${encodeURIComponent(id)}`));
   out.moveWork = (id: string, deltaDays: number) =>
-    write(`moveWork:${id}:${deltaDays}`, ["construction", "structure"], () => apiPost(`/construction/${encodeURIComponent(id)}/move`, { deltaDays }), () => store.moveWork(id, deltaDays));
+    write(`moveWork:${id}:${deltaDays}`, ["construction", "structure"], () => apiPost(`/construction/${encodeURIComponent(id)}/move`, { deltaDays }));
   out.setBlockForeman = (blockId: string, employeeId: string | null) =>
-    write(`setBlockForeman:${blockId}:${employeeId ?? ""}`, ["structure"], () => apiPost(`/projects/blocks/${encodeURIComponent(blockId)}/foreman`, { employeeId }), () => store.setBlockForeman(blockId, employeeId));
+    write(`setBlockForeman:${blockId}:${employeeId ?? ""}`, ["structure"], () => apiPost(`/projects/blocks/${encodeURIComponent(blockId)}/foreman`, { employeeId }));
   out.addTypicalSchedule = (blockId: string) =>
-    write(`addTypicalSchedule:${blockId}`, ["construction", "structure"], () => apiPost(`/construction/blocks/${encodeURIComponent(blockId)}/typical`, {}), () => store.addTypicalSchedule(blockId));
+    write(`addTypicalSchedule:${blockId}`, ["construction", "structure"], () => apiPost(`/construction/blocks/${encodeURIComponent(blockId)}/typical`, {}));
 
   out.toggleModule = (key: string, enabled: boolean) =>
-    write(`toggleModule:${key}`, ["settings"], () => apiPost(`/settings/modules/${encodeURIComponent(key)}`, { enabled }), () => store.toggleModule(key, enabled));
+    write(`toggleModule:${key}`, ["settings"], () => apiPost(`/settings/modules/${encodeURIComponent(key)}`, { enabled }));
   out.toggleRule = (id: string, active: boolean) =>
-    write(`toggleRule:${id}`, ["settings"], () => apiPost(`/settings/rules/${encodeURIComponent(id)}`, { active }), () => store.toggleRule(id, active));
+    write(`toggleRule:${id}`, ["settings"], () => apiPost(`/settings/rules/${encodeURIComponent(id)}`, { active }));
   out.setRuleThreshold = (id: string, thresholdUsd: number) =>
-    write(`setRuleThreshold:${id}`, ["settings"], () => apiPost(`/settings/rules/${encodeURIComponent(id)}`, { thresholdUsd }), () => store.setRuleThreshold(id, thresholdUsd));
-  out.addSmsTemplate = (input: Parameters<DemoStore["addSmsTemplate"]>[0]) => write("addSmsTemplate", ["settings"], () => apiPost("/settings/sms-templates", input), () => store.addSmsTemplate(input));
-
-  out.login = async (email: string, password: string): Promise<ActionResult> => {
-    if (await apiHealthy()) {
-      try {
-        const session = await apiLogin(email, password);
-        store.signIn({ id: session.user.id, email: session.user.email, role: session.user.role as Parameters<DemoStore["signIn"]>[0]["role"], name: session.user.name });
-        await hydrate(true);
-        return ok;
-      } catch (error) {
-        markSession(false);
-        return fail(reasonOf(error));
-      }
-    }
-    // No API on this machine: the built-in demo state stays the data source, and it is labelled as such.
-    return store.login(email, password);
-  };
+    write(`setRuleThreshold:${id}`, ["settings"], () => apiPost(`/settings/rules/${encodeURIComponent(id)}`, { thresholdUsd }));
+  out.addSmsTemplate = (input: Parameters<DemoStore["addSmsTemplate"]>[0]) => write("addSmsTemplate", ["settings"], () => apiPost("/settings/sms-templates", input));
 
   out.changePassword = async (current: string, next: string): Promise<ActionResult> => {
-    if (!hasSession()) return store.changePassword(current, next);
+    if (!hasSession()) return fail("Сессия закончилась. Войдите снова.");
     try {
       await apiChangePassword(current, next);
       return ok;
@@ -861,7 +813,6 @@ function wrap(store: DemoStore): DemoStore {
     const finish = () => {
       slice = null;
       apiDomains = new Set();
-      missingDomains = [];
       failedDomains = [];
       permissions = null;
       markSession(false);
@@ -871,15 +822,6 @@ function wrap(store: DemoStore): DemoStore {
     };
     if (hasSession()) void apiLogout().finally(finish);
     else finish();
-  };
-
-  out.reset = () => {
-    // The database is not reset by this button: it only clears the local demo state and the loaded slice.
-    store.reset();
-    slice = null;
-    apiDomains = new Set();
-    missingDomains = [];
-    bump();
   };
 
   return out as unknown as DemoStore;
@@ -896,27 +838,6 @@ export function addLeadContactNote(
     `addLeadNote:${leadId}`,
     ["leads"],
     () => apiPost(`/leads/${encodeURIComponent(leadId)}/notes`, input),
-    () => fail("История контактов доступна только в CRM"),
   );
 }
 
-// The session cookie survives reloads but the in-memory slice does not. The CRM restores its own
-// session before mounting screens, so only the demo area probes the cookie here.
-if (typeof window !== "undefined" && !window.location.pathname.startsWith("/crm")) {
-  const restore = async () => {
-    try {
-      const profile = await apiMe();
-      demoStore.signIn({
-        id: profile.id,
-        email: profile.email,
-        role: profile.role as Parameters<DemoStore["signIn"]>[0]["role"],
-        name: profile.name,
-      });
-      await hydrate(true, profile);
-    } catch {
-      markSession(false);
-    }
-  };
-  if (document.readyState === "complete") setTimeout(restore, 0);
-  else window.addEventListener("load", restore, { once: true });
-}

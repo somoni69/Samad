@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Screen from "@/app/app/contracts/page";
+import Screen from "@/screens/contracts";
 import { CrmScreenGuard } from "../crm-guard";
 
 export const metadata: Metadata = { title: "Договоры" };

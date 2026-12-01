@@ -1,61 +1,25 @@
 "use client";
 
-import { demoStore, type ActionResult, type DemoState, type DemoStore } from "@wedom/shared";
+import type { ActionResult, DemoState, DemoStore } from "@wedom/shared";
 import { useSyncExternalStore } from "react";
 import { announceDone } from "@/lib/action-feedback";
 import { getScope, subscribeScope, scopeState } from "@/lib/project-scope";
+import { emptyState } from "@/lib/live-state";
 import { activeSlice, liveBaseState, sliceVersion, subscribeSlice, syncedStore } from "@/lib/api-sync";
-import { useDataMode } from "@/lib/data-mode";
 
-let cache: { base: DemoState; version: number; scope: string; value: DemoState } | null = null;
 let liveCache: { base: DemoState; version: number; scope: string; value: DemoState } | null = null;
 
 function subscribe(listener: () => void) {
-  const offDemo = demoStore.subscribe(listener);
   const offSlice = subscribeSlice(listener);
   const offScope = subscribeScope(listener);
   return () => {
-    offDemo();
     offSlice();
     offScope();
   };
 }
 
-function getDemoSnapshot(): DemoState {
-  const base = demoStore.getState();
-  const slice = activeSlice();
-  const scope = getScope();
-  if (!slice && !scope) return base;
-  const version = slice ? sliceVersion() : -1;
-  if (cache && cache.base === base && cache.version === version && cache.scope === scope) return cache.value;
-  const value = scopeState(slice ? { ...base, ...slice } : base, scope);
-  cache = { base, version, scope, value };
-  return value;
-}
-
 /** Placeholder only for the frame before LiveSession installs the company; no demo row ever reaches it. */
-const EMPTY_LIVE: DemoState = {
-  today: new Date().toLocaleDateString("en-CA"),
-  role: "director",
-  sessionUserId: null,
-  portalClientId: null,
-  tenant: {
-    id: "",
-    name: "",
-    inn: "",
-    city: "",
-    baseCurrency: "TJS",
-    secondaryCurrency: "USD",
-    tariffPerUnit: 0,
-    minAnnualFee: 0,
-    status: "active",
-  },
-  modules: {},
-  projects: [], blocks: [], units: [], employees: [], users: [], clients: [], leads: [], contracts: [],
-  scheduleItems: [], payments: [], accounts: [], categories: [], counterparties: [], cashTx: [], rates: [],
-  stocks: [], invoices: [], requisitions: [], tasks: [], notifications: [], construction: [], assets: [], payroll: [],
-  housingCharges: [], housingRequests: [], rules: [], smsTemplates: [], audit: [], portalSessions: [],
-};
+const EMPTY_LIVE: DemoState = emptyState();
 
 function getLiveSnapshot(): DemoState {
   const base = liveBaseState();
@@ -65,7 +29,7 @@ function getLiveSnapshot(): DemoState {
   const scope = getScope();
   if (liveCache && liveCache.base === base && liveCache.version === version && liveCache.scope === scope) return liveCache.value;
   const merged = slice ? ({ ...base, ...slice } as DemoState) : base;
-  // A scope saved in the demo area may point at a demo project that does not exist in this company.
+  // A saved scope may point at a project that does not exist in this company.
   const projectKnown = !scope || merged.projects.some((project) => project.id === scope);
   const value = projectKnown ? scopeState(merged, scope) : merged;
   liveCache = { base, version, scope, value };
@@ -74,10 +38,7 @@ function getLiveSnapshot(): DemoState {
 
 const unavailable = (reason: string): Promise<ActionResult> => Promise.resolve({ ok: false, reason });
 
-/**
- * The same screens run in both areas. Live mode keeps every read and write on the API and
- * disables the demo-only actions (role switch, reset, demo sign-in) instead of hiding a local change.
- */
+/** Actions that only made sense for the built-in demo (role switch, reset, local sign-in) do nothing. */
 const liveActions = new Proxy(syncedStore, {
   get(target, property, receiver) {
     if (property === "setRole" || property === "reset" || property === "signIn") return () => undefined;
@@ -88,12 +49,7 @@ const liveActions = new Proxy(syncedStore, {
 }) as DemoStore;
 
 export function useDemo(): DemoState {
-  const mode = useDataMode();
-  return useSyncExternalStore(
-    subscribe,
-    mode === "live" ? getLiveSnapshot : getDemoSnapshot,
-    mode === "live" ? getLiveSnapshot : demoStore.getState,
-  );
+  return useSyncExternalStore(subscribe, getLiveSnapshot, getLiveSnapshot);
 }
 
 /**
@@ -148,9 +104,7 @@ function announcing(store: DemoStore): DemoStore {
 }
 
 const announcingLive = announcing(liveActions);
-const announcingDemo = announcing(syncedStore);
 
 export function useDemoActions(): DemoStore {
-  const mode = useDataMode();
-  return mode === "live" ? announcingLive : announcingDemo;
+  return announcingLive;
 }

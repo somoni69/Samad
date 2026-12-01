@@ -22,7 +22,6 @@ import {
 import { ActionMenu, Alert, Badge, Button, DataTable, Modal, NumberField, PageHeader, SelectField, Tabs, TextArea, TextField, focusFirstInvalid, type DataColumn, type MenuItem } from "@wedom/ui";
 import { apiDelete, apiPatch, reasonOf } from "@/lib/api-client";
 import { refreshDomains } from "@/lib/api-sync";
-import { useDataMode } from "@/lib/data-mode";
 import { useJumpApply } from "@/lib/find-param";
 import { useDemo, useDemoActions } from "@/lib/use-demo";
 import { useCan } from "@/lib/permissions";
@@ -71,7 +70,6 @@ interface HousingUnitRow {
 export function HousingScreen() {
   const state = useDemo();
   const actions = useDemoActions();
-  const live = useDataMode() === "live";
   const summary = housingSummary(state);
   // House-maintenance spending is recognised by the category name, so a tenant without that article must not read 0 as "nothing was spent".
   const houseTracked = state.categories.some((category) => category.name.trim().toLocaleLowerCase("ru") === "обслуживание дома");
@@ -483,17 +481,15 @@ export function HousingScreen() {
       if (!can.edit) return "—";
       const items: MenuItem[] = [];
       if (row.status === "open") items.push({ label: "Закрыть заявку", onSelect: () => void run(actions.closeHousingRequest(row.id)) });
-      if (live) {
-        items.push({ label: "Изменить", onSelect: () => openEditRequest(row) });
-        items.push({
-          label: "Удалить",
-          tone: "danger",
-          onSelect: () => {
-            setRequestEditError("");
-            setDeleteRequest(row);
-          },
-        });
-      }
+      items.push({ label: "Изменить", onSelect: () => openEditRequest(row) });
+      items.push({
+        label: "Удалить",
+        tone: "danger",
+        onSelect: () => {
+          setRequestEditError("");
+          setDeleteRequest(row);
+        },
+      });
       return items.length ? <ActionMenu className="h-11 px-2 text-[12px] md:h-7" items={items} /> : "—";
     },
   };
@@ -593,7 +589,7 @@ export function HousingScreen() {
       width: "90px",
       card: "actions",
       cell: (row) =>
-        live && can.edit && row.paid <= 0 ? (
+        can.edit && row.paid <= 0 ? (
           <ActionMenu
             className="h-11 px-2 text-[12px] md:h-7"
             items={[
@@ -689,7 +685,7 @@ export function HousingScreen() {
         label="Вид квартплаты"
         tabs={[
           { id: "charges", label: "Квартиры и оплаты" },
-          ...(live ? [{ id: "list", label: "Начисления", count: flatCharges.length }] : []),
+          { id: "list", label: "Начисления", count: flatCharges.length },
           { id: "requests", label: "Заявки жильцов" },
         ]}
         value={tab}

@@ -119,13 +119,13 @@ export class PaymentsService {
 
       const rule = await tx.alertRule.findFirst({ where: { tenantId, eventType: "large_income", active: true } });
       if (rule?.thresholdUsd != null && eq.usd >= Number(rule.thresholdUsd)) {
-        await writeNotification(tx, tenantId, actor, "Крупный приход", `Платёж ${eq.usd.toFixed(2)} USD выше порога.`, "/app/income");
+        await writeNotification(tx, tenantId, actor, "Крупный приход", `Платёж ${eq.usd.toFixed(2)} USD выше порога.`, "/crm/income");
       }
       await notify(tx, tenantId, {
         author: actor,
         title: "Платёж получен",
         body: `${contract.number}: ${body.amount.toFixed(2)} ${currency}`,
-        href: "/app/income",
+        href: "/crm/income",
         audience: [...forRoles("director", "accountant"), ...(await userOfEmployee(tx, contract.managerId))],
       });
       return payment;
@@ -207,7 +207,7 @@ export class PaymentsService {
 
       await writeAudit(tx, tenantId, actor, "liquidate_payment", "payment", id, text);
       if (await ruleActive(tx, tenantId, "payment_liquidated")) {
-        await writeNotification(tx, tenantId, actor, "Ликвидирован платёж", text, "/app/income");
+        await writeNotification(tx, tenantId, actor, "Ликвидирован платёж", text, "/crm/income");
       }
       return tx.clientPayment.findUniqueOrThrow({ where: { id } });
     });

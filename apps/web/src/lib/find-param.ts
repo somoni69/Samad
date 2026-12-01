@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState } from "react";
 import { setScope } from "@/lib/project-scope";
-import { useDataMode } from "@/lib/data-mode";
 
 /**
  * Ctrl+K hands a found record to its screen through the URL: /crm/clients?find=Иванов, and for one flat also
@@ -36,13 +35,10 @@ function fromLocation(): Jump {
   return parseQuery(window.location.search);
 }
 
-/** Live mode only: the demo never receives a jump, so /app screens keep their own filters and selectors. */
 export function useJump(): Jump {
-  const mode = useDataMode();
   const [jump, setJump] = useState<Jump>(NO_JUMP);
 
   useEffect(() => {
-    if (mode !== "live") return;
     // Закреплённый в сайдбаре ЖК сужает все разделы: запись из другого комплекса исчезла бы со списка, хотя
     // палитра её нашла. Переход, который привязан к ЖК (помещение, блок), переставляет закрепление на него,
     // любой другой — снимает.
@@ -62,9 +58,9 @@ export function useJump(): Jump {
       window.removeEventListener(JUMP_EVENT, onJump);
       window.removeEventListener("popstate", onPop);
     };
-  }, [mode]);
+  }, []);
 
-  return mode === "live" ? jump : NO_JUMP;
+  return jump;
 }
 
 export function useFindTerm(): string {

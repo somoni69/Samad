@@ -14,15 +14,6 @@ export interface RecordRow<T> {
 
 const EVENT = "wedom:records";
 
-function readLocal<T>(kind: RecordKind): RecordRow<T>[] {
-  try {
-    return JSON.parse(window.localStorage.getItem(`wedom.rec.${kind}`) ?? "[]") as RecordRow<T>[];
-  } catch {
-    return [];
-  }
-}
-
-import { useDataMode } from "@/lib/data-mode";
 import { serverPermissions } from "@/lib/api-sync";
 
 /**
@@ -46,7 +37,6 @@ function kindReadable(kind: RecordKind): boolean {
 }
 
 export function useRecords<T>(kind: RecordKind) {
-  const live = useDataMode() === "live";
   const [items, setItems] = useState<RecordRow<T>[]>([]);
   const [ready, setReady] = useState(false);
   const [remote, setRemote] = useState(false);
@@ -62,25 +52,13 @@ export function useRecords<T>(kind: RecordKind) {
         setReady(true);
         return;
       } catch {
-        // The CRM never shows browser-storage leftovers as if they were company data.
-        if (live) {
-          setRemote(false);
-          setItems([]);
-          setReady(true);
-          return;
-        }
+        // Falls through: the CRM never shows browser-storage leftovers as if they were company data.
       }
     }
-    if (live) {
-      setRemote(false);
-      setItems([]);
-      setReady(true);
-      return;
-    }
     setRemote(false);
-    setItems(readLocal<T>(kind));
+    setItems([]);
     setReady(true);
-  }, [kind, live]);
+  }, [kind]);
 
   useEffect(() => {
     void reload();
@@ -97,17 +75,12 @@ export function useRecords<T>(kind: RecordKind) {
       if (remote) {
         if (key) await apiPut(`/records/${kind}/${encodeURIComponent(key)}`, { data });
         else await apiPost(`/records/${kind}`, { data });
-      } else if (live) {
-        throw new Error("Сервер недоступен: запись не сохранена.");
       } else {
-        const list = readLocal<T>(kind);
-        const id = key ?? `loc-${Date.now().toString(36)}`;
-        const next = list.some((row) => row.key === id) ? list.map((row) => (row.key === id ? { ...row, data } : row)) : [...list, { key: id, data, createdAt: new Date().toISOString() }];
-        window.localStorage.setItem(`wedom.rec.${kind}`, JSON.stringify(next));
+        throw new Error("Сервер недоступен: запись не сохранена.");
       }
       window.dispatchEvent(new CustomEvent(EVENT, { detail: kind }));
     },
-    [kind, remote, live],
+    [kind, remote],
   );
 
   return { items, ready, remote, save, reload };

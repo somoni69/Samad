@@ -148,7 +148,7 @@ export function debtRows(state: DemoState): DebtRow[] {
       days: facts.daysOverdue,
       dueNow: facts.overdue > 0 ? facts.overdue : facts.nextAmount,
       remaining: facts.remaining,
-      href: "/app/contracts",
+      href: "/crm/contracts",
     });
   }
   for (const invoice of payableRows(state)) {
@@ -169,7 +169,7 @@ export function debtRows(state: DemoState): DebtRow[] {
       days: Math.max(0, daysBetween(invoice.date, state.today)),
       dueNow: invoice.remaining,
       remaining: invoice.remaining,
-      href: "/app/payables",
+      href: "/crm/payables",
     });
   }
   return rows.sort((a, b) => b.days - a.days);

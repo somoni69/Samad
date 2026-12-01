@@ -147,7 +147,7 @@ export class ProjectsService {
     return prisma.$transaction(async (tx) => {
       const block = await ownedBlock(tx, tenantId, id);
       const row = await tx.block.update({ where: { id }, data: { lastVerifiedAt: stamp().slice(0, 10) } });
-      await writeNotification(tx, tenantId, actor, "График проверен", `${block.name}: без изменений`, "/app/schedule", { critical: false, rule: false });
+      await writeNotification(tx, tenantId, actor, "График проверен", `${block.name}: без изменений`, "/crm/schedule", { critical: false, rule: false });
       await writeAudit(tx, tenantId, actor, "verify_block", "block", id, block.name);
       return toPlain(row);
     });
