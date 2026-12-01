@@ -3,7 +3,6 @@ import { ActionLink, Icon, IconTile, type IconName } from "@/features/marketing/
 import { CopyPhone } from "@/features/marketing/chrome";
 
 export const SALES_PHONE = "+992 07 079 77 88";
-export const TELEGRAM_URL = "https://t.me/wedom_demo";
 
 /* Документы, которые печатаются из системы. */
 
@@ -91,7 +90,6 @@ export function MigrationSteps() {
 
 const CONTACTS: { icon: IconName; label: string; value: string; href: string; mono?: boolean }[] = [
   { icon: "chat", label: "WhatsApp", value: SALES_PHONE, href: whatsappHref(SALES_PHONE), mono: true },
-  { icon: "send", label: "Telegram", value: "@wedom_demo", href: TELEGRAM_URL },
 ];
 
 export function ContactsStrip() {

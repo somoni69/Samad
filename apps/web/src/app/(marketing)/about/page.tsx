@@ -33,7 +33,6 @@ const WAS = [
 ];
 
 const CONTACTS: { icon: IconName; label: string; value: string; href: string; mono?: boolean }[] = [
-  { icon: "send", label: "Telegram", value: "@wedom_demo", href: "https://t.me/wedom_demo" },
   { icon: "phone", label: "Телефон", value: SALES_PHONE, href: telHref(SALES_PHONE), mono: true },
   { icon: "chat", label: "WhatsApp", value: SALES_PHONE, href: whatsappHref(SALES_PHONE), mono: true },
 ];
@@ -129,7 +128,7 @@ export default function AboutPage() {
         </CardGrid>
       </Section>
       <Section title="Контакты">
-        <CardGrid cols={3}>
+        <CardGrid cols={2}>
           {CONTACTS.map((contact) => (
             <a
               key={contact.label}

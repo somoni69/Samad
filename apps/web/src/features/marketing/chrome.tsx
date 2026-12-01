@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { telHref, whatsappHref } from "@wedom/shared";
 import { Wordmark } from "@/components/brand/wordmark";
-import { SALES_PHONE, TELEGRAM_URL } from "@/features/marketing/site-pieces";
+import { SALES_PHONE } from "@/features/marketing/site-pieces";
 import { Arrow, Icon } from "@/features/marketing/frame";
 
 /** Все страницы сайта: лист «Меню» и карта сайта в подвале. */
@@ -164,9 +164,6 @@ export function SiteHeader() {
             <a href={whatsappHref(SALES_PHONE)} className="mkt-link">
               WhatsApp
             </a>
-            <a href={TELEGRAM_URL} className="mkt-link">
-              Telegram
-            </a>
           </div>
         </nav>
       </div>
@@ -192,9 +189,6 @@ export function SiteFooter() {
             </a>
             <a href={whatsappHref(SALES_PHONE)} className="mkt-link">
               WhatsApp
-            </a>
-            <a href={TELEGRAM_URL} className="mkt-link">
-              Telegram
             </a>
             <Link href="/crm/contact" className="mkt-link">
               Оставить заявку
