@@ -1943,3 +1943,9 @@ tfoot td.num {
   /* Заголовок и текст отчёта — в обычном потоке сетки: области «title»/«text» есть только у строк пакетов. */
   .mkt-an-report > span { grid-area: auto; }
 }
+
+@layer components {
+  /* Логотип студии в служебной строке подвала: приглушён, при наведении — в полную яркость. */
+  .mkt-foot-studio img { display: block; height: 18px; width: auto; opacity: 0.75; transition: opacity var(--motion-normal) var(--ease-out); }
+  .mkt-foot-studio:hover img { opacity: 1; }
+}
