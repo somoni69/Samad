@@ -2,7 +2,7 @@
 
 import type { CSSProperties, ReactNode } from "react";
 import Link from "next/link";
-import { accountById, clientById, contractFacts, formatDate, formatMoney, PACKAGES, scheduleStatus, telHref, unitById, type PackageId } from "@wedom/shared";
+import { clientById, contractFacts, formatDate, formatMoney, PACKAGES, scheduleStatus, telHref, unitById, type PackageId } from "@wedom/shared";
 import { useSampleState } from "@/features/marketing/sample-state";
 import { DotField } from "@/features/marketing/dot-field";
 import { SALES_PHONE } from "@/features/marketing/site-pieces";
@@ -63,13 +63,12 @@ export default function HomePage() {
   const contract = income ? state.contracts.find((item) => item.id === income.contractId) : undefined;
   const client = contract ? clientById(state, contract.clientId) : undefined;
   const unit = contract ? unitById(state, contract.unitId) : undefined;
-  const facts = contract ? contractFacts(state, contract) : null;
+  const facts = contract ? contractFacts(state, contract, state.today) : null;
   const schedule = contract
-    ? state.scheduleItems
-        .filter((item) => item.contractId === contract.id)
-        .sort((a, b) => a.installmentNumber - b.installmentNumber)
-        .slice(0, 6)
+    ? state.scheduleItems.filter((item) => item.contractId === contract.id).sort((a, b) => a.installmentNumber - b.installmentNumber)
     : [];
+  const tallest = Math.max(1, ...schedule.map((item) => item.plannedAmount));
+  const paidCount = schedule.filter((item) => item.paidAmount >= item.plannedAmount - 0.001).length;
 
   return (
     <main data-wedom-home>
@@ -141,84 +140,86 @@ export default function HomePage() {
         <Tag>Деньги</Tag>
         <div className="mkt-v3-head">
           <h2 id="money-title">Одно число — в договоре, в кассе и в отчёте.</h2>
-          <p className="mkt-lede">
-            Кассир принял взнос — график договора, долг покупателя и отчёт директора меняются сразу. Без сверок в Excel.
-          </p>
-        </div>
-        <div className="mkt-cells mkt-money">
-          <div className="mkt-cell min-w-0 overflow-x-auto">
-            {contract && schedule.length ? (
-              <table className="mkt-table">
-                <caption>
-                  График платежей · договор <span className="num">{contract.number}</span>
-                  {unit ? ` · кв. ${unit.unitNumber}` : ""}
-                </caption>
-                <thead>
-                  <tr>
-                    <th scope="col">№</th>
-                    <th scope="col">Срок</th>
-                    <th scope="col" className="r">
-                      План
-                    </th>
-                    <th scope="col" className="r">
-                      Оплачено
-                    </th>
-                    <th scope="col">Статус</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {schedule.map((item) => {
-                    const status = scheduleStatus(item, state.today);
-                    return (
-                      <tr key={item.id}>
-                        <td className="num">{item.installmentNumber}</td>
-                        <td className="num">{formatDate(item.dueDate)}</td>
-                        <td className="num r">{formatMoney(item.plannedAmount)}</td>
-                        <td className="num r">{formatMoney(item.paidAmount)}</td>
-                        <td>
-                          <span className="mkt-dot" data-s={status} aria-hidden />
-                          {STATUS_LABEL[status]}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-                {facts ? (
-                  <tfoot>
-                    <tr>
-                      <td colSpan={3}>Остаток на {formatDate(state.today)}</td>
-                      <td className="num r" colSpan={2}>
-                        {formatMoney(facts.remaining, contract.currency)}
-                      </td>
-                    </tr>
-                  </tfoot>
-                ) : null}
-              </table>
-            ) : null}
-          </div>
-          <div className="mkt-cell mkt-money-side">
-            {income ? (
-              <div className="mkt-receipt" aria-label="Приходный кассовый ордер на примере">
-                <b>ПРИХОДНЫЙ КАССОВЫЙ ОРДЕР</b>
-                <br />№ {income.number} от {formatDate(income.txDate)}
-                <hr />
-                Принято от: {client?.fullName}
-                <br />
-                Основание: взнос по договору {contract?.number}
-                {unit ? `, кв. ${unit.unitNumber}` : ""}
-                <br />
-                Касса: {accountById(state, income.accountId)?.name ?? "основная"}
-                <hr />
-                <span className="big">{formatMoney(income.amount, income.currency)}</span>
-                <br />
-                Кассир ______________
-              </div>
-            ) : null}
-            <Link href="/installments" className="mkt-btn mkt-btn-quiet mkt-btn-sm self-start">
+          <div className="flex flex-col items-start gap-4">
+            <p className="mkt-lede">
+              Кассир принял взнос — график договора, долг покупателя и отчёт директора меняются сразу. Без сверок в Excel.
+            </p>
+            <Link href="/installments" className="mkt-btn mkt-btn-quiet mkt-btn-sm">
               Как считается график <Chevron />
             </Link>
           </div>
         </div>
+        {contract && facts && schedule.length ? (
+          <div className="mkt-cells mkt-money">
+            <figure className="mkt-cell mkt-plan">
+              <figcaption className="mkt-plan-head">
+                <span>
+                  График взносов · договор <span className="num">{contract.number}</span>
+                  {unit ? ` · кв. ${unit.unitNumber}` : ""}
+                  {client ? ` · ${client.fullName}` : ""}
+                </span>
+                <span className="mkt-plan-legend">
+                  <span>
+                    <i data-s="paid" aria-hidden />
+                    оплачен
+                  </span>
+                  <span>
+                    <i data-s="overdue" aria-hidden />
+                    просрочен
+                  </span>
+                  <span>
+                    <i data-s="pending" aria-hidden />
+                    ожидается
+                  </span>
+                </span>
+              </figcaption>
+              {/* Столбик — взнос: высота — сумма по графику, заливка — сколько из неё уже в кассе. */}
+              <ol className="mkt-plan-bars" aria-label={`${schedule.length} взносов, оплачено ${paidCount}`}>
+                {schedule.map((item) => {
+                  const status = scheduleStatus(item, state.today);
+                  const height = (item.plannedAmount / tallest) * 100;
+                  const fill = item.plannedAmount > 0 ? Math.min(1, item.paidAmount / item.plannedAmount) * 100 : 0;
+                  return (
+                    <li
+                      key={item.id}
+                      data-s={status}
+                      title={`№${item.installmentNumber} · ${formatDate(item.dueDate)} · ${formatMoney(item.plannedAmount)} · ${STATUS_LABEL[status]}`}
+                    >
+                      <span className="mkt-plan-bar" style={{ height: `${height}%` }}>
+                        <span style={{ height: `${fill}%` }} />
+                      </span>
+                      <span className="mkt-plan-n num">{item.installmentNumber}</span>
+                    </li>
+                  );
+                })}
+              </ol>
+            </figure>
+            <dl className="mkt-money-figures">
+              <div className="mkt-cell">
+                <dt>Оплачено</dt>
+                <dd>{formatMoney(facts.paid, contract.currency)}</dd>
+                <p>
+                  {Math.round(facts.paidPercent)}% договора · взносов {paidCount} из {schedule.length}
+                </p>
+              </div>
+              <div className="mkt-cell">
+                <dt>Остаток</dt>
+                <dd>{formatMoney(facts.remaining, contract.currency)}</dd>
+                <p>на {formatDate(state.today)}</p>
+              </div>
+              <div className="mkt-cell">
+                <dt>Следующий взнос</dt>
+                <dd>{facts.nextAmount ? formatMoney(facts.nextAmount, contract.currency) : "—"}</dd>
+                <p>{facts.nextDate ? `до ${formatDate(facts.nextDate)}` : "график закрыт"}</p>
+              </div>
+              <div className="mkt-cell">
+                <dt>Просрочка</dt>
+                <dd>{facts.overdue ? formatMoney(facts.overdue, contract.currency) : "нет"}</dd>
+                <p>{facts.overdue ? `${facts.daysOverdue} дн. с ${formatDate(facts.earliestOverdueDate ?? state.today)}` : "покупатель платит по графику"}</p>
+              </div>
+            </dl>
+          </div>
+        ) : null}
       </section>
 
       <section className="mkt-wrap mkt-v3-section" aria-labelledby="connect-title">

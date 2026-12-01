@@ -1669,3 +1669,63 @@ tfoot td.num {
   .mkt-foot-horizon { display: block; width: 100%; height: clamp(5rem, 9vw, 8.5rem); margin-top: var(--sp-xl); }
   .mkt-foot-line { margin-top: var(--sp-sm); border-top: 0; }
 }
+
+/* «Деньги» v3: график взносов столбиками и четыре цифры договора в ячейках. */
+@layer components {
+  @media (min-width: 1000px) {
+    .mkt-money { grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); }
+  }
+  .mkt-plan { display: flex; flex-direction: column; gap: 1.25rem; min-height: 20rem; }
+  .mkt-plan-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.5rem 1.5rem; font-size: 0.875rem; color: var(--c-ink-3); }
+  .mkt-plan-legend { display: flex; flex-wrap: wrap; gap: 1rem; }
+  .mkt-plan-legend span { display: inline-flex; align-items: center; gap: 0.4rem; }
+  .mkt-plan-legend i { width: 8px; height: 8px; background: var(--plan, var(--c-rule-2)); }
+  .mkt-plan-legend i[data-s="paid"],
+  .mkt-plan-bars li[data-s="paid"],
+  .mkt-plan-bars li[data-s="partial"] { --plan: var(--c-accent); }
+  .mkt-plan-legend i[data-s="overdue"],
+  .mkt-plan-bars li[data-s="overdue"] { --plan: oklch(0.68 0.17 25); }
+  .mkt-plan-bars {
+    flex: 1;
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    gap: clamp(2px, 0.5vw, 8px);
+    align-items: end;
+    min-height: 12rem;
+    padding-top: 0.5rem;
+    border-bottom: 1px solid var(--c-rule);
+  }
+  .mkt-plan-bars li { position: relative; display: flex; flex-direction: column; justify-content: flex-end; height: 100%; }
+  .mkt-plan-bar { position: relative; display: flex; align-items: flex-end; width: 100%; background: var(--c-paper-3); }
+  .mkt-plan-bar > span { display: block; width: 100%; background: var(--plan, transparent); }
+  .mkt-plan-bars li[data-s="overdue"] .mkt-plan-bar { outline: 1px solid oklch(0.68 0.17 25 / 0.7); outline-offset: -1px; }
+  .mkt-plan-n { position: absolute; top: 100%; left: 0; right: 0; margin-top: 0.4rem; text-align: center; font-size: 0.6875rem; color: var(--c-ink-3); }
+  .mkt-plan { padding-bottom: 2.25rem; }
+  @media (max-width: 639px) {
+    .mkt-plan-bars li:nth-child(even) .mkt-plan-n { visibility: hidden; }
+  }
+
+  .mkt-money-figures { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .mkt-money-figures .mkt-cell { display: flex; flex-direction: column; gap: 0.35rem; }
+  .mkt-money-figures dt { font-size: 0.8125rem; color: var(--c-ink-3); }
+  .mkt-money-figures dd { font-size: clamp(1.15rem, 0.6vw + 0.95rem, 1.5rem); font-weight: 500; color: var(--c-ink); letter-spacing: -0.01em; }
+  .mkt-money-figures p { font-size: 0.8125rem; color: var(--c-ink-3); }
+  @media (min-width: 1000px) {
+    .mkt-money-figures { grid-template-columns: minmax(0, 1fr); }
+    .mkt-money-figures .mkt-cell { border-right: 1px solid var(--c-rule); }
+  }
+}
+
+@layer components {
+  .mkt-plan-bars li { align-items: center; }
+  .mkt-plan-bar {
+    width: min(100%, 1.5rem);
+    background: repeating-linear-gradient(to top, var(--c-paper-3) 0 5px, transparent 5px 8px);
+  }
+  .mkt-plan-bar > span {
+    background: repeating-linear-gradient(to top, var(--plan, transparent) 0 5px, transparent 5px 8px);
+  }
+  .mkt-plan-bars li[data-s="overdue"] .mkt-plan-bar { outline: 0; }
+  .mkt-money-figures dd { font-family: var(--ff-body), "Segoe UI", sans-serif; font-variant-numeric: tabular-nums; }
+}
