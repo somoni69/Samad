@@ -1,11 +1,12 @@
 import { BadRequestException, HttpException, HttpStatus, Injectable, NotFoundException, UnauthorizedException } from "@nestjs/common";
 import { prisma, Prisma } from "@wedom/db";
-import { formatPhoneKey, MODULES, moduleLicensed, phoneKey, trialLicence, type Role } from "@wedom/shared";
-import { recordFailure, tooMany } from "../common/auth-throttle";
+import { formatPhoneKey, MIN_PASSWORD, MODULES, moduleLicensed, phoneKey, trialLicence, type Role } from "@wedom/shared";
+import { clearAttempts, recordFailure, tooMany } from "../common/auth-throttle";
 import { createCompanyRecords, selfRegistrationOpen } from "../common/create-company";
 import { newId } from "../common/ids";
 import { writeAudit } from "../common/ledger";
 import { assertTenantOpen, loadLicence, seatsUsed } from "../common/licence";
+import { hashPassword, verifyPassword } from "../common/password";
 import { allowedActions, may } from "../common/permissions";
 import { createStaffSession, hashSessionToken, listLiveStaffSessions, listTenantStaffSessions, type SessionMeta } from "../common/session";
 import { devSmsCode, sendSmsCode } from "../common/sms";
@@ -23,6 +24,12 @@ const SMS_IP_LIMIT = 20;
 const REGISTER_PHONE_LIMIT = 5;
 // Tests register many companies from one address, so the per-IP ceiling is configurable.
 const REGISTER_IP_LIMIT = envLimit("REGISTER_IP_LIMIT", 60);
+
+/** Wrong passwords per address and login in 15 minutes. */
+const LOGIN_LIMIT = 10;
+const GENERIC_LOGIN_MESSAGE = "Неверный логин или пароль";
+/** Checked when the login is unknown, so a wrong login takes as long as a wrong password. */
+const DUMMY_HASH = hashPassword("samad-no-such-account");
 
 const THROTTLE_MESSAGE = "Слишком много попыток. Повторите позже.";
 const GENERIC_CODE_MESSAGE = "Код неверный или истёк. Запросите новый.";
@@ -277,6 +284,58 @@ export class AuthService {
         tenant: tenantProfile(user.tenant),
       },
     };
+  }
+
+  /**
+   * Sign-in by login and password, next to the SMS code while the SMS gateway is not connected. The login is the
+   * e-mail or the phone of the account; a person without a password (none was set) cannot use this way.
+   */
+  async passwordLogin(loginRaw: string, password: string, meta: SessionMeta): Promise<SessionResult> {
+    const login = loginRaw.trim().toLowerCase();
+    const byEmail = login.includes("@");
+    const phone = byEmail ? null : phoneKey(login);
+    const throttleKey = `login:${meta.ip ?? ""}:${byEmail ? login : (phone ?? login)}`;
+    if (await tooMany(throttleKey, LOGIN_LIMIT)) throw throttleError();
+
+    const include = { employee: true, tenant: true } as const;
+    const user = byEmail
+      ? await prisma.user.findUnique({ where: { email: login }, include })
+      : phone
+        ? await prisma.user.findMany({ where: { phoneKey: phone, active: true }, include }).then((rows) => (rows.length === 1 ? rows[0] : null))
+        : null;
+    const passwordOk = verifyPassword(password, user?.passwordHash || DUMMY_HASH);
+    if (!user || !user.active || !user.passwordHash || !passwordOk) {
+      await recordFailure(throttleKey, WINDOW_MS);
+      throw new UnauthorizedException(GENERIC_LOGIN_MESSAGE);
+    }
+
+    await clearAttempts(throttleKey);
+    await assertTenantOpen(user.tenant);
+    await writeAudit(prisma, user.tenantId, user.employee.fullName, "sign_in", "user", user.id, null);
+    const token = await createStaffSession(user.id, meta);
+    return {
+      token,
+      body: {
+        ok: true,
+        user: { id: user.id, name: user.employee.fullName, email: user.email, role: user.role as Role },
+        tenant: tenantProfile(user.tenant),
+      },
+    };
+  }
+
+  /** The signed-in person replaces their password. Every other device loses access; this cookie stays. */
+  async changePassword(user: AuthUser, current: string, next: string): Promise<{ ok: true }> {
+    if (next.length < MIN_PASSWORD) throw new BadRequestException(`Пароль должен быть не короче ${MIN_PASSWORD} символов`);
+    const row = await prisma.user.findUnique({ where: { id: user.id }, select: { passwordHash: true } });
+    // A person who never had a password sets the first one without a current one.
+    if (!row || (row.passwordHash && !verifyPassword(current, row.passwordHash))) throw new UnauthorizedException("Текущий пароль неверный");
+    await prisma.user.update({ where: { id: user.id }, data: { passwordHash: hashPassword(next) } });
+    await prisma.staffSession.updateMany({
+      where: { userId: user.id, revokedAt: null, ...(user.sessionId ? { id: { not: user.sessionId } } : {}) },
+      data: { revokedAt: new Date() },
+    });
+    await writeAudit(prisma, user.tenantId, user.name, "change_password", "user", user.id, null);
+    return { ok: true };
   }
 
   /** Shared per-request counters for endpoints that allow a limited number of attempts, not only failures. */

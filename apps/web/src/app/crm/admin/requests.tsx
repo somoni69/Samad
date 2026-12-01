@@ -302,14 +302,19 @@ function NoteModal({ row, busy, onClose, onSave }: { row: ContactRequestRow; bus
 
 export interface CreatedCompany {
   tenantId: string;
+  /** Показывается один раз: сервер хранит только хеш. */
+  directorPassword: string;
 }
 
 /** Текст плашки после создания компании: как директор войдёт. */
 export function createdText(_created: CreatedCompany, phone: string): string {
-  return `Компания создана. Директор входит на /crm/login по номеру ${phone} кодом из SMS`;
+  return `Компания создана. Директор входит на /crm/login по номеру ${phone} и паролю`;
 }
 
-/** Новая компания и её директор. Директор входит по своему телефону кодом из SMS. */
+/**
+ * Новая компания и её директор. Директор входит по телефону или почте и паролю, который окно показывает один раз
+ * после создания; когда подключат SMS — и кодом из SMS.
+ */
 export function NewCompanyModal({
   from,
   onClose,
@@ -327,14 +332,15 @@ export function NewCompanyModal({
   const [errors, setErrors] = useState<{ company?: string; directorName?: string; directorEmail?: string; directorPhone?: string }>({});
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [created, setCreated] = useState<{ result: CreatedCompany; phone: string; email: string } | null>(null);
 
   async function save() {
-    if (busy) return;
+    if (busy || created) return;
     const found: typeof errors = {};
     if (!company.trim()) found.company = "Укажите название компании";
     if (!directorName.trim()) found.directorName = "Укажите имя директора";
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(directorEmail.trim())) found.directorEmail = "Укажите почту директора";
-    if (!phoneKey(directorPhone)) found.directorPhone = "+992 и 9 цифр: на этот номер придёт код входа";
+    if (!phoneKey(directorPhone)) found.directorPhone = "+992 и 9 цифр: это логин директора";
     setErrors(found);
     if (Object.keys(found).length) return;
     setBusy(true);
@@ -348,11 +354,46 @@ export function NewCompanyModal({
         directorPhone: directorPhone.trim(),
         ...(from ? { requestId: from.id } : {}),
       });
-      onCreated(created, formatPhoneKey(phoneKey(directorPhone) ?? ""));
+      setCreated({ result: created, phone: formatPhoneKey(phoneKey(directorPhone) ?? ""), email: directorEmail.trim().toLowerCase() });
+      setBusy(false);
     } catch (reason) {
       setError(reasonOf(reason));
       setBusy(false);
     }
+  }
+
+  if (created) {
+    const finish = () => onCreated(created.result, created.phone);
+    return (
+      <Modal
+        open
+        title="Компания создана"
+        onClose={finish}
+        footer={
+          <Button variant="primary" onClick={finish}>
+            Готово
+          </Button>
+        }
+      >
+        <div className="grid gap-3">
+          <div className="rounded-ctl border border-line bg-canvas px-3 py-2 text-[13px] leading-6 text-ink" role="status">
+            <div>
+              Вход: <span className="font-medium">/crm/login</span>, вкладка «По паролю»
+            </div>
+            <div>
+              Логин: <span className="num font-medium">{created.phone}</span> или <span className="font-medium">{created.email}</span>
+            </div>
+            <div>
+              Пароль: <span className="num select-all break-all font-medium">{created.result.directorPassword}</span>
+            </div>
+          </div>
+          <p className="text-[12px] leading-4 text-secondary">
+            Передайте пароль директору лично: больше он нигде не показывается. Сменить его директор может в меню профиля
+            CRM, «Сменить пароль».
+          </p>
+        </div>
+      </Modal>
+    );
   }
 
   return (
@@ -394,12 +435,12 @@ export function NewCompanyModal({
             value={directorPhone}
             error={errors.directorPhone}
             onChange={(event) => setDirectorPhone(event.target.value)}
-            hint="По нему директор входит в CRM кодом из SMS"
+            hint="Логин директора в CRM вместе с почтой"
           />
         </div>
         <p className="text-[12px] leading-4 text-secondary">
-          Старт — пробная лицензия: все пакеты, 3 места, 14 дней; купленные пакеты и срок настраивает администратор. Директор
-          входит на /crm/login по своему телефону кодом из SMS.
+          Старт — пробная лицензия: все пакеты, 3 места, 14 дней; купленные пакеты и срок настраивает администратор. Пароль
+          директора покажется один раз после создания.
         </p>
         {error ? <Alert>{error}</Alert> : null}
       </div>

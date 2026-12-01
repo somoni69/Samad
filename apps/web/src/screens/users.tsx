@@ -1,10 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { MODULES, NAV_GROUPS, employeeById, phoneKey, ROLE_LABEL, telHref, type Role } from "@wedom/shared";
+import { MIN_PASSWORD, MODULES, NAV_GROUPS, employeeById, phoneKey, ROLE_LABEL, telHref, type Role } from "@wedom/shared";
 import { Alert, Badge, Button, Checkbox, DataTable, Modal, PageHeader, Panel, SelectField, Tabs, TextField, focusFirstInvalid, type DataColumn } from "@wedom/ui";
 import { ACTIONS, cellOf, usePermissions, type ActionId, type PermissionMatrix } from "@/lib/permissions";
-import { apiDelete, apiPatch, reasonOf } from "@/lib/api-client";
+import { apiDelete, apiPatch, apiPost, reasonOf } from "@/lib/api-client";
 import { refreshDomains, refreshPermissions } from "@/lib/api-sync";
 import { useAppState, useActions } from "@/lib/app-state";
 
@@ -286,8 +286,11 @@ function UserModal({ user, isSelf, onClose }: { user: UserRow | null; isSelf: bo
   const [deleting, setDeleting] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [error, setError] = useState("");
-  const [fieldErrors, setFieldErrors] = useState<{ fullName?: string; email?: string; phone?: string }>({});
-  const clearField = (key: "fullName" | "email" | "phone") => setFieldErrors((prev) => ({ ...prev, [key]: undefined }));
+  const [password, setPassword] = useState("");
+  const [resetting, setResetting] = useState(false);
+  const [note, setNote] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<{ fullName?: string; email?: string; phone?: string; password?: string }>({});
+  const clearField = (key: "fullName" | "email" | "phone" | "password") => setFieldErrors((prev) => ({ ...prev, [key]: undefined }));
 
   function close() {
     setError("");
@@ -295,13 +298,14 @@ function UserModal({ user, isSelf, onClose }: { user: UserRow | null; isSelf: bo
   }
 
   async function submit() {
-    if (saving || deleting) return;
-    const found: { fullName?: string; email?: string; phone?: string } = {};
+    if (saving || deleting || resetting) return;
+    const found: { fullName?: string; email?: string; phone?: string; password?: string } = {};
     if (!user && !fullName.trim()) found.fullName = "Укажите ФИО сотрудника";
     if (!email.trim()) found.email = "Укажите почту сотрудника";
     else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) found.email = "Почта выглядит как name@company.tj";
-    if (!phoneKey(phone) && (!user || active)) found.phone = "+992 и 9 цифр: на этот номер придёт код входа";
-    if (found.fullName || found.email || found.phone) {
+    if (!phoneKey(phone) && (!user || active)) found.phone = "+992 и 9 цифр: это логин сотрудника";
+    if (!user && password && password.length < MIN_PASSWORD) found.password = `Пароль — не короче ${MIN_PASSWORD} символов`;
+    if (found.fullName || found.email || found.phone || found.password) {
       setFieldErrors(found);
       focusFirstInvalid();
       return;
@@ -313,7 +317,7 @@ function UserModal({ user, isSelf, onClose }: { user: UserRow | null; isSelf: bo
         await apiPatch(`/users/${encodeURIComponent(user.id)}`, { email: email.trim(), phone: phone.trim(), role, active });
         await refreshDomains(["people"]);
       } else {
-        const result = await actions.addUser({ fullName: fullName.trim(), email: email.trim(), phone: phone.trim(), role, position: position.trim() });
+        const result = await actions.addUser({ fullName: fullName.trim(), email: email.trim(), phone: phone.trim(), role, position: position.trim(), ...(password ? { password } : {}) });
         if (!result.ok) {
           setError(result.reason);
           setSaving(false);
@@ -325,6 +329,25 @@ function UserModal({ user, isSelf, onClose }: { user: UserRow | null; isSelf: bo
       setError(reasonOf(reason));
       setSaving(false);
     }
+  }
+
+  async function resetPassword() {
+    if (!user || resetting) return;
+    if (password.length < MIN_PASSWORD) {
+      setError(`Пароль должен быть не короче ${MIN_PASSWORD} символов`);
+      return;
+    }
+    setResetting(true);
+    setError("");
+    setNote("");
+    try {
+      await apiPost(`/users/${encodeURIComponent(user.id)}/password`, { password });
+      setPassword("");
+      setNote("Пароль задан; все входы этого пользователя завершены.");
+    } catch (reason) {
+      setError(reasonOf(reason));
+    }
+    setResetting(false);
   }
 
   async function remove() {
@@ -362,7 +385,7 @@ function UserModal({ user, isSelf, onClose }: { user: UserRow | null; isSelf: bo
           <>
             {user && !isSelf ? (
               <span className="mr-auto">
-                <Button variant="danger" onClick={() => setConfirmDelete(true)} disabled={saving}>
+                <Button variant="danger" onClick={() => setConfirmDelete(true)} disabled={saving || resetting}>
                   Удалить вход
                 </Button>
               </span>
@@ -370,7 +393,7 @@ function UserModal({ user, isSelf, onClose }: { user: UserRow | null; isSelf: bo
             <Button onClick={close} disabled={deleting}>
               Отмена
             </Button>
-            <Button variant="primary" disabled={saving || deleting} onClick={submit}>
+            <Button variant="primary" disabled={saving || deleting || resetting} onClick={submit}>
               {saving ? "Сохраняю…" : "Сохранить"}
             </Button>
           </>
@@ -381,7 +404,7 @@ function UserModal({ user, isSelf, onClose }: { user: UserRow | null; isSelf: bo
         {user ? null : <TextField label="ФИО" value={fullName} error={fieldErrors.fullName} onChange={(event) => { setFullName(event.target.value); clearField("fullName"); }} autoFocus />}
         <TextField label="Почта" type="email" value={email} error={fieldErrors.email} onChange={(event) => { setEmail(event.target.value); clearField("email"); }} autoComplete="off" />
         <div className="grid gap-3 sm:grid-cols-2">
-          <TextField label="Телефон для входа" className="num" type="tel" inputMode="tel" value={phone} error={fieldErrors.phone} onChange={(event) => { setPhone(event.target.value); clearField("phone"); }} placeholder="+992" hint="Сотрудник входит в CRM кодом из SMS на этот номер" />
+          <TextField label="Телефон для входа" className="num" type="tel" inputMode="tel" value={phone} error={fieldErrors.phone} onChange={(event) => { setPhone(event.target.value); clearField("phone"); }} placeholder="+992" hint="Вход: код из SMS на этот номер или номер и пароль" />
           {user ? null : <TextField label="Должность" value={position} onChange={(event) => setPosition(event.target.value)} />}
         </div>
         {user ? (
@@ -398,6 +421,23 @@ function UserModal({ user, isSelf, onClose }: { user: UserRow | null; isSelf: bo
                 <Checkbox label="Доступ разрешён" checked={active} disabled={isSelf} onChange={setActive} />
               </div>
             </div>
+            {isSelf ? null : (
+              <div className="border-t border-line pt-3">
+                <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
+                  <TextField
+                    label="Новый пароль"
+                    type="password"
+                    value={password}
+                    onChange={(event) => setPassword(event.target.value)}
+                    autoComplete="new-password"
+                    hint={`Не короче ${MIN_PASSWORD} символов. Все входы этого пользователя будут завершены.`}
+                  />
+                  <Button disabled={resetting || password.length < MIN_PASSWORD} onClick={resetPassword}>
+                    {resetting ? "Сохраняю…" : "Задать пароль"}
+                  </Button>
+                </div>
+              </div>
+            )}
             {isSelf ? <p className="text-[12px] text-muted">Это ваш аккаунт: роль и доступ меняет другой директор.</p> : null}
             <p className="text-[12px] leading-5 text-secondary">
               Почта и телефон общие с карточкой сотрудника в «Сотрудниках». Роль применяется сразу, без перезахода.
@@ -412,8 +452,21 @@ function UserModal({ user, isSelf, onClose }: { user: UserRow | null; isSelf: bo
                 </option>
               ))}
             </SelectField>
+            <TextField
+              label="Пароль для входа"
+              type="password"
+              value={password}
+              error={fieldErrors.password}
+              onChange={(event) => {
+                setPassword(event.target.value);
+                clearField("password");
+              }}
+              autoComplete="new-password"
+              hint={`Не короче ${MIN_PASSWORD} символов. Можно оставить пустым: тогда вход только по SMS.`}
+            />
           </>
         )}
+        {note ? <p className="text-[12px] text-ink" role="status">{note}</p> : null}
         {error ? <Alert>{error}</Alert> : null}
       </div>
     </Modal>

@@ -28,6 +28,8 @@ export interface NewCompany {
   /** The director's mobile as typed, and its sign-in key: the director signs in with an SMS code to it. */
   phone: string;
   phoneKey: string;
+  /** The director's password hash, when the director also signs in with a password. */
+  passwordHash?: string | null;
   licence: Licence;
   /** Who appears in the company's journal and on the licence record. */
   actor: string;
@@ -97,7 +99,7 @@ export async function createCompanyRecords(tx: Prisma.TransactionClient, input: 
       role: "director",
       active: true,
       emailVerified: false,
-      passwordHash: null,
+      passwordHash: input.passwordHash ?? null,
     },
   });
 

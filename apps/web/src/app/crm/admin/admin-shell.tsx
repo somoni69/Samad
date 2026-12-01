@@ -261,7 +261,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
           )}
         </main>
       </div>
-      {accessOpen && me ? <MyAccessModal me={me} onClose={() => setAccessOpen(false)} onSignedOut={() => router.replace("/crm/admin/login")} /> : null}
+      {accessOpen && me ? <MyAccessModal me={me} onClose={() => setAccessOpen(false)} /> : null}
       <DoneToast text={notice || null} />
     </div>
   );

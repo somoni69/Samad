@@ -13,6 +13,7 @@ import {
 import {
   API_URL,
   ApiError,
+  apiChangePassword,
   apiDelete,
   apiGet,
   apiHealthy,
@@ -774,6 +775,15 @@ function createApiStore(): AppStore {
     write(`deleteCounterparty:${id}`, ["counterparties"], () => apiDelete(`/counterparties/${encodeURIComponent(id)}`));
   out.addEmployee = (input: Parameters<AppStore["addEmployee"]>[0]) => write("addEmployee", ["people"], () => apiPost("/employees", input));
   out.addUser = (input: Parameters<AppStore["addUser"]>[0]) => write("addUser", ["people"], () => apiPost("/users", input));
+  out.changePassword = async (current: string, next: string): Promise<ActionResult> => {
+    if (!hasSession()) return fail("Сессия закончилась. Войдите снова.");
+    try {
+      await apiChangePassword(current, next);
+      return ok;
+    } catch (error) {
+      return fail(reasonOf(error));
+    }
+  };
 
   out.updateConstruction = (id: string, progressPct: number) =>
     write(`updateConstruction:${id}`, ["construction", "structure"], () => apiPost(`/construction/${encodeURIComponent(id)}/progress`, { progressPct }));

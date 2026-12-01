@@ -3,7 +3,7 @@ import type { Response } from "express";
 import { clearSessionCookie, sessionTokenFromCookie, setSessionCookie } from "../common/session";
 import { AuthService } from "./auth.service";
 import { CurrentUser, type AuthUser } from "./auth-user";
-import { RegisterStartDto, RegisterVerifyDto, SmsRequestDto, SmsVerifyDto } from "./login.dto";
+import { ChangePasswordDto, PasswordLoginDto, RegisterStartDto, RegisterVerifyDto, SmsRequestDto, SmsVerifyDto } from "./login.dto";
 import { Public } from "./public.decorator";
 import { RequirePermission } from "./require-permission.decorator";
 
@@ -33,6 +33,21 @@ export class AuthController {
     @Res({ passthrough: true }) response: Response,
   ) {
     const result = await this.auth.verifyRegistration(body.email, body.code, { ip, userAgent });
+    setSessionCookie(response, result.token);
+    return result.body;
+  }
+
+  /** Login (e-mail or phone) and password: the way in while the SMS gateway is not connected. */
+  @Public()
+  @Post("login")
+  @HttpCode(HttpStatus.OK)
+  async login(
+    @Body() body: PasswordLoginDto,
+    @Ip() ip: string,
+    @Headers("user-agent") userAgent: string | undefined,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    const result = await this.auth.passwordLogin(body.login, body.password, { ip, userAgent });
     setSessionCookie(response, result.token);
     return result.body;
   }
@@ -97,6 +112,12 @@ export class AuthController {
   @HttpCode(HttpStatus.OK)
   revokeOtherSessions(@CurrentUser() user: AuthUser) {
     return this.auth.revokeOtherSessions(user);
+  }
+
+  @Post("password")
+  @HttpCode(HttpStatus.OK)
+  changePassword(@Body() body: ChangePasswordDto, @CurrentUser() user: AuthUser) {
+    return this.auth.changePassword(user, body.current, body.next);
   }
 
   @Delete("sessions/:id")

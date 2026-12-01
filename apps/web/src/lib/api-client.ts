@@ -139,6 +139,17 @@ export async function apiLogout(): Promise<{ ok: boolean }> {
   }
 }
 
+/** Sign-in by login (e-mail or phone) and password, next to the SMS code. */
+export async function apiLogin(login: string, password: string): Promise<AuthResult> {
+  const result = await request<AuthResult>("/auth/login", { method: "POST", body: JSON.stringify({ login, password }) });
+  markSession(true);
+  return result;
+}
+
+export function apiChangePassword(current: string, next: string): Promise<{ ok: boolean }> {
+  return request("/auth/password", { method: "POST", body: JSON.stringify({ current, next }) });
+}
+
 /** Step one of the sign-in: a 6-digit code goes by SMS to the employee's phone. */
 export function apiSmsRequest(phone: string): Promise<AuthCodeResult> {
   return request("/auth/sms/request", { method: "POST", body: JSON.stringify({ phone }) });

@@ -25,7 +25,6 @@ interface AdminAccountRow {
   owner: boolean;
   role: AdminRole;
   active: boolean;
-  twoFactor: boolean;
   createdAt: string;
   lastLoginAt: string | null;
 }
@@ -38,7 +37,7 @@ function Handover({ email, password }: { email: string; password: string }) {
     <div className="rounded-ctl border border-line bg-canvas px-3 py-2 text-[13px] leading-5 text-ink" role="status">
       Пароль для <span className="font-medium">{email}</span>: <span className="num select-all break-all font-medium">{password}</span>
       <span className="mt-1 block text-[12px] leading-4 text-secondary">
-        Передайте его лично: больше он нигде не показывается. При первом входе администратор привяжет приложение-аутентификатор и сменит пароль в «Мой вход».
+        Передайте его лично: больше он нигде не показывается. После входа пароль можно сменить в «Мой вход».
       </span>
     </div>
   );
@@ -66,7 +65,7 @@ export function AdminsScreen() {
     if (me.owner) void load();
   }, [load, me.owner]);
 
-  async function change(row: AdminAccountRow, body: { active?: boolean; role?: AdminRole; resetPassword?: boolean; resetTwoFactor?: boolean }, done: string) {
+  async function change(row: AdminAccountRow, body: { active?: boolean; role?: AdminRole; resetPassword?: boolean }, done: string) {
     if (busy) return;
     setBusy(true);
     setError("");
@@ -121,13 +120,6 @@ export function AdminsScreen() {
       cell: (row) => (row.owner ? <Badge tone="installment">Владелец</Badge> : row.active ? <Badge tone="sold">Открыт</Badge> : <Badge tone="overdue">Отключён</Badge>),
     },
     {
-      id: "twoFactor",
-      header: "Код входа",
-      sortValue: (row) => Number(row.twoFactor),
-      exportValue: (row) => (row.twoFactor ? "привязан" : "не привязан"),
-      cell: (row) => (row.twoFactor ? <span className="text-secondary">привязан</span> : <span className="text-bad-ink">не привязан</span>),
-    },
-    {
       id: "last",
       header: "Последний вход",
       numeric: true,
@@ -150,7 +142,6 @@ export function AdminsScreen() {
                 ? { label: "Сделать администратором", disabled: busy, onSelect: () => void change(row, { role: "admin" }, `${row.email} теперь администратор`) }
                 : { label: "Сделать менеджером", disabled: busy, onSelect: () => void change(row, { role: "manager" }, `${row.email} теперь менеджер: только заявки`) },
               { label: "Новый пароль", disabled: busy, onSelect: () => void change(row, { resetPassword: true }, "") },
-              { label: "Сбросить код входа", disabled: busy || !row.twoFactor, onSelect: () => void change(row, { resetTwoFactor: true }, `Код входа ${row.email} сброшен`) },
               row.active
                 ? { label: "Отключить", tone: "danger" as const, disabled: busy, onSelect: () => void change(row, { active: false }, `${row.email} отключён`) }
                 : { label: "Включить", disabled: busy, onSelect: () => void change(row, { active: true }, `${row.email} снова может входить`) },
@@ -164,7 +155,7 @@ export function AdminsScreen() {
     <>
       <PageHeader
         title="Администраторы"
-        description="Каждый входит своим паролем и кодом из приложения. Администратор видит всю панель, менеджер — только заявки на подключение. Добавляет и отключает учётные записи только владелец."
+        description="Каждый входит своей почтой и паролем. Администратор видит всю панель, менеджер — только заявки на подключение. Добавляет и отключает учётные записи только владелец."
         actions={
           <Button variant="primary" onClick={() => setAdding(true)}>
             Добавить учётную запись
@@ -258,22 +249,21 @@ function AddAdminModal({ onClose, onAdded }: { onClose: () => void; onAdded: (ma
           <option value="manager">Менеджер — только заявки на подключение</option>
           <option value="admin">Администратор — вся панель</option>
         </SelectField>
-        <p className="text-[12px] leading-4 text-secondary">Пароль сгенерируется и покажется один раз. При первом входе человек привяжет приложение для кодов.</p>
+        <p className="text-[12px] leading-4 text-secondary">Пароль сгенерируется и покажется один раз. Передайте его лично.</p>
         {error ? <Alert>{error}</Alert> : null}
       </div>
     </Modal>
   );
 }
 
-/** The signed-in administrator's own entrance: a new password, or a new phone for the codes. */
-export function MyAccessModal({ me, onClose, onSignedOut }: { me: AdminMe; onClose: () => void; onSignedOut: () => void }) {
+/** The signed-in administrator's own entrance: a new password. */
+export function MyAccessModal({ me, onClose }: { me: AdminMe; onClose: () => void }) {
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
   const [errors, setErrors] = useState<{ current?: string; next?: string }>({});
   const [error, setError] = useState("");
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
-  const [confirmReset, setConfirmReset] = useState(false);
 
   async function savePassword() {
     if (busy) return;
@@ -299,18 +289,6 @@ export function MyAccessModal({ me, onClose, onSignedOut }: { me: AdminMe; onClo
     setBusy(false);
   }
 
-  async function resetTwoFactor() {
-    if (busy) return;
-    setBusy(true);
-    setError("");
-    try {
-      await apiPost("/admin/auth/two-factor/reset", {});
-      onSignedOut();
-    } catch (reason) {
-      setError(reasonOf(reason));
-      setBusy(false);
-    }
-  }
 
   return (
     <Modal open title="Мой вход" onClose={onClose} footer={<Button onClick={onClose}>Закрыть</Button>}>
@@ -355,26 +333,6 @@ export function MyAccessModal({ me, onClose, onSignedOut }: { me: AdminMe; onClo
                 Сменить пароль
               </Button>
             </>
-          )}
-        </section>
-        <section className="grid gap-2">
-          <h3 className="wedom-group-title">Код входа</h3>
-          <p className="text-[12px] leading-4 text-secondary">
-            Новый телефон: сбросьте привязку, пока старый ещё под рукой. Вы выйдете из панели, а при следующем входе привяжете приложение заново.
-          </p>
-          {confirmReset ? (
-            <div className="flex flex-wrap gap-2">
-              <Button variant="primary" disabled={busy} onClick={() => void resetTwoFactor()}>
-                Сбросить и выйти
-              </Button>
-              <Button disabled={busy} onClick={() => setConfirmReset(false)}>
-                Не сбрасывать
-              </Button>
-            </div>
-          ) : (
-            <Button className="w-fit" disabled={busy} onClick={() => setConfirmReset(true)}>
-              Перепривязать приложение
-            </Button>
           )}
         </section>
         {note ? (

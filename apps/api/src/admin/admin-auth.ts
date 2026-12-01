@@ -9,7 +9,7 @@ import { parseCookies } from "../common/session";
  * The owner is the account of the server environment: ADMIN_EMAIL and ADMIN_PASSWORD_HASH (scrypt `salt:hash`,
  * made by `node apps/api/scripts/admin-password.mjs`); its password is read from the environment on every sign-in,
  * so it can always be replaced on the server even when the panel is unreachable. Only the owner adds, disables and
- * resets the other administrators. Every account signs in with a password and a code from an authenticator app.
+ * resets the other administrators. Every account signs in with its e-mail and password.
  * The session is a signed httpOnly cookie of its own, never accepted on customer routes and vice versa.
  */
 export const ADMIN_SESSION_MS = 12 * 60 * 60 * 1000;
@@ -75,7 +75,7 @@ export function issueAdminToken(row: AdminRow): string {
 
 /**
  * The administrator behind a valid cookie, or null: forged, expired, of a disabled or removed account, or issued
- * before a password or second-factor reset. The row is read on every request, so disabling works at once.
+ * before a password reset. The row is read on every request, so disabling works at once.
  */
 export async function verifyAdminToken(token: string | undefined): Promise<AdminIdentity | null> {
   const owner = adminAccount();

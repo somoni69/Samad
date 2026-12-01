@@ -1,7 +1,9 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from "@nestjs/common";
 import { prisma, Prisma } from "@wedom/db";
 import { phoneKey, trialLicence } from "@wedom/shared";
+import { randomBytes } from "node:crypto";
 import { createCompanyRecords } from "../common/create-company";
+import { hashPassword } from "../common/password";
 import { recordAdminAction } from "./admin-actions";
 
 const REQUESTS_LIMIT = 500;
@@ -83,7 +85,7 @@ export class AdminCompaniesService {
     return view(saved);
   }
 
-  async create(input: NewCompanyInput, admin: string, ip: string): Promise<{ tenantId: string }> {
+  async create(input: NewCompanyInput, admin: string, ip: string): Promise<{ tenantId: string; directorPassword: string }> {
     const company = input.company.trim();
     const directorName = input.directorName.trim();
     const email = input.directorEmail.trim().toLowerCase();
@@ -102,6 +104,9 @@ export class AdminCompaniesService {
     const request = input.requestId ? await prisma.contactRequest.findUnique({ where: { id: input.requestId } }) : null;
     if (input.requestId && !request) throw new NotFoundException("Заявка не найдена");
 
+    // Until the SMS gateway is connected the director signs in with the e-mail or phone and this password,
+    // shown once to the administrator to hand over. The server keeps only its hash.
+    const directorPassword = randomBytes(9).toString("base64url");
     let tenantId = "";
     try {
       await prisma.$transaction(async (tx) => {
@@ -112,6 +117,7 @@ export class AdminCompaniesService {
           email,
           phone,
           phoneKey: key,
+          passwordHash: hashPassword(directorPassword),
           // Starts on the trial licence; the administrator sets the bought packages, seats and date right after.
           licence: trialLicence(),
           actor: "Samad (администратор)",
@@ -132,7 +138,7 @@ export class AdminCompaniesService {
       }
       throw error;
     }
-    return { tenantId };
+    return { tenantId, directorPassword };
   }
 }
 

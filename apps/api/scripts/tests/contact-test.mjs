@@ -4,7 +4,6 @@
 //   ADMIN_EMAIL=qa-admin@example.test ADMIN_PASSWORD_HASH=<hash of QA_ADMIN_PASSWORD>
 // Usage: QA_ADMIN_PASSWORD=<password> node contact-test.mjs <stamp> [api]
 // `pnpm test` runs it on a scratch database; on a working database remove the QA-CONTACT-* companies afterwards.
-import { createHmac } from "node:crypto";
 
 const stamp = process.argv[2];
 
@@ -39,17 +38,6 @@ function client() {
   };
 }
 
-function totp(secret, shift = 0) {
-  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
-  let bits = "";
-  for (const char of secret) bits += alphabet.indexOf(char).toString(2).padStart(5, "0");
-  const key = Buffer.from(bits.match(/.{8}/g).map((byte) => parseInt(byte, 2)));
-  const counter = Buffer.alloc(8);
-  counter.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30000) + shift));
-  const digest = createHmac("sha1", key).update(counter).digest();
-  const offset = digest[digest.length - 1] & 15;
-  return String((digest.readUInt32BE(offset) & 0x7fffffff) % 1e6).padStart(6, "0");
-}
 
 const results = [];
 let failed = 0;
@@ -89,9 +77,7 @@ expect("anyone cannot create a company", (await anyone("POST", "/admin/tenants",
 
 const admin = client();
 const ownerLogin = { email: "qa-admin@example.test", password: process.env.QA_ADMIN_PASSWORD };
-const setup = await admin("POST", "/admin/auth/login", ownerLogin);
-expect("admin enrols", setup.json?.step, "setup");
-expect("admin signs in", (await admin("POST", "/admin/auth/login", { ...ownerLogin, code: totp(setup.json.secret, 0) })).json?.step, "done");
+expect("admin signs in", (await admin("POST", "/admin/auth/login", ownerLogin)).json?.ok, true);
 
 const listed = await admin("GET", "/admin/requests");
 expect("admin lists requests", listed.status, 200);
@@ -148,6 +134,36 @@ const journal = JSON.stringify((await director("GET", "/audit-log")).json);
 expect("company journal starts with the connection", journal.includes("create_company"), true);
 expect("company journal has the SMS sign-in", journal.includes("sign_in_sms"), true);
 
+// 4b. Until the SMS gateway is connected, login and password: the director's password is shown once to the admin.
+const directorPassword = created.json?.directorPassword;
+expect("director password handed to the admin", typeof directorPassword === "string" && directorPassword.length >= 12, true);
+expect("password login: wrong password", (await client()("POST", "/auth/login", { login: directorEmail, password: "wrong-password" })).status, 401);
+expect("password login: unknown login answers the same", (await client()("POST", "/auth/login", { login: `qa-contact-nobody-${stamp}@example.test`, password: "wrong-password" })).status, 401);
+const byEmail = client();
+expect("password login: by e-mail", (await byEmail("POST", "/auth/login", { login: directorEmail.toUpperCase(), password: directorPassword })).json?.user?.role, "director");
+const byPhone = client();
+expect("password login: by phone", (await byPhone("POST", "/auth/login", { login: directorPhone, password: directorPassword })).json?.tenant?.id, tenantId);
+expect("password login: session works", (await byPhone("GET", "/auth/me")).json?.tenant?.id, tenantId);
+expect("change password: wrong current", (await byPhone("POST", "/auth/password", { current: "nope-nope", next: `Qa-${stamp}-new` })).status, 401);
+expect("change password: too short", (await byPhone("POST", "/auth/password", { current: directorPassword, next: "short" })).status, 400);
+expect("change password: done", (await byPhone("POST", "/auth/password", { current: directorPassword, next: `Qa-${stamp}-new` })).status, 200);
+expect("change password: this session stays", (await byPhone("GET", "/auth/me")).status, 200);
+expect("change password: other sessions end", (await byEmail("GET", "/auth/me")).status, 401);
+expect("change password: the old one is refused", (await client()("POST", "/auth/login", { login: directorPhone, password: directorPassword })).status, 401);
+expect("change password: the new one signs in", (await client()("POST", "/auth/login", { login: directorPhone, password: `Qa-${stamp}-new` })).status, 200);
+const staffPhone = qaPhone();
+const staff = await byPhone("POST", "/users", { fullName: "QA Кассир", email: `qa-contact-cashier-${stamp}@example.test`, phone: staffPhone, role: "cashier", position: "Кассир", password: `Qa-${stamp}-cash` });
+expect("employee created with a password", staff.status, 201);
+expect("employee signs in by phone and password", (await client()("POST", "/auth/login", { login: staffPhone, password: `Qa-${stamp}-cash` })).json?.user?.role, "cashier");
+const noPassword = qaPhone();
+const silent = await byPhone("POST", "/users", { fullName: "QA Прораб", email: `qa-contact-foreman-${stamp}@example.test`, phone: noPassword, role: "foreman", position: "Прораб" });
+expect("employee without a password", silent.status, 201);
+expect("no password: password login refused", (await client()("POST", "/auth/login", { login: noPassword, password: "" })).status, 400);
+expect("no password: any password refused", (await client()("POST", "/auth/login", { login: noPassword, password: "anything-at-all" })).status, 401);
+const silentId = silent.json?.id ?? silent.json?.user?.id;
+expect("director sets a password", (await byPhone("POST", `/users/${silentId}/password`, { password: `Qa-${stamp}-fore` })).status, 200);
+expect("set password: signs in", (await client()("POST", "/auth/login", { login: noPassword, password: `Qa-${stamp}-fore` })).status, 200);
+
 // 4a. A manager of Samad works with connection requests only: no companies list, licences, failures, journal or accounts.
 const managerEmail = `qa-contact-manager-${stamp}@example.test`;
 const made = await admin("POST", "/admin/admins", { email: managerEmail, name: "QA Менеджер", role: "manager" });
@@ -155,9 +171,7 @@ expect("owner adds a manager", [made.status, made.json?.admin?.role].join("|"), 
 expect("unknown role refused", (await admin("POST", "/admin/admins", { email: `qa-contact-boss-${stamp}@example.test`, name: "x", role: "boss" })).status, 400);
 const manager = client();
 const managerLogin = { email: managerEmail, password: made.json?.password };
-const managerSetup = await manager("POST", "/admin/auth/login", managerLogin);
-expect("manager enrols an authenticator", managerSetup.json?.step, "setup");
-expect("manager signs in", (await manager("POST", "/admin/auth/login", { ...managerLogin, code: totp(managerSetup.json?.secret ?? "", 0) })).json?.step, "done");
+expect("manager signs in", (await manager("POST", "/admin/auth/login", managerLogin)).json?.ok, true);
 expect("manager: role in /auth/me", (await manager("GET", "/admin/auth/me")).json?.role, "manager");
 expect("manager reads requests", (await manager("GET", "/admin/requests")).status, 200);
 const middle = mine[1];

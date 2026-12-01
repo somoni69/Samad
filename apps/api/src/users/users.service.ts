@@ -1,8 +1,9 @@
 import { BadRequestException, ConflictException, Injectable } from "@nestjs/common";
 import { prisma, Prisma } from "@wedom/db";
-import { phoneKey, type Role } from "@wedom/shared";
+import { MIN_PASSWORD, phoneKey, type Role } from "@wedom/shared";
 import { newId } from "../common/ids";
 import { assertSeatAvailable } from "../common/licence";
+import { hashPassword } from "../common/password";
 import { toPlain } from "../common/plain";
 import { writeAudit } from "../common/ledger";
 import { ownedUser } from "../common/tenant-scope";
@@ -46,6 +47,8 @@ export class UsersService {
     if (!fullName || !email.includes("@")) throw new BadRequestException("Нужны ФИО и почта");
     const key = phoneKey(body.phone);
     if (!key) throw new BadRequestException("Телефон: +992 и 9 цифр — по нему сотрудник входит в CRM");
+    const password = body.password ?? "";
+    if (password && password.length < MIN_PASSWORD) throw new BadRequestException(`Пароль должен быть не короче ${MIN_PASSWORD} символов`);
 
     try {
       return await prisma.$transaction(async (tx) => {
@@ -79,7 +82,7 @@ export class UsersService {
             role: body.role,
             active: true,
             emailVerified: false,
-            passwordHash: null,
+            passwordHash: password ? hashPassword(password) : null,
           },
           select: PUBLIC_USER,
         });
@@ -135,6 +138,16 @@ export class UsersService {
   }
 
 
+
+  /** A password set by the director: the hash changes and every live session of that person ends. */
+  async setPassword(tenantId: string, id: string, password: string, actor: string): Promise<{ ok: true }> {
+    if (password.length < MIN_PASSWORD) throw new BadRequestException(`Пароль должен быть не короче ${MIN_PASSWORD} символов`);
+    const user = await ownedUser(prisma, tenantId, id);
+    await prisma.user.update({ where: { id }, data: { passwordHash: hashPassword(password) } });
+    await prisma.staffSession.updateMany({ where: { userId: id, revokedAt: null }, data: { revokedAt: new Date() } });
+    await writeAudit(prisma, tenantId, actor, "reset_password", "user", id, user.email);
+    return { ok: true };
+  }
 
   /** The staff card survives: removing a login must not erase payroll and contract history. */
   async remove(tenantId: string, id: string, actor: string, currentUserId: string): Promise<unknown> {

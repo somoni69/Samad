@@ -142,12 +142,7 @@ model PlatformAdmin {
   email          String    @unique
   name           String    @default("")
   passwordHash   String?
-  /// Authenticator-app secret, encrypted with a key derived from JWT_SECRET.
-  totpSecret     String?
-  totpEnabledAt  DateTime?
-  /// The 30-second step of the last accepted code: a code is never accepted twice.
-  totpLastStep   Int       @default(0)
-  /// Raised on a password or second-factor reset, which ends every open session of the account.
+  /// Raised on a password reset, which ends every open session of the account.
   sessionVersion Int       @default(0)
   active         Boolean   @default(true)
   /// "admin": the whole panel. "manager": only connection requests and creating a company from one.

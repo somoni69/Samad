@@ -167,9 +167,7 @@ async function integration() {
     await serverFailure(scratchUrl);
 
     // The server as it runs for customers: registration closed, companies come through requests and the admin panel.
-    // The owner enrolled an authenticator in the licence test; the contact test enrols its own, so that one is dropped.
     await stopApi();
-    sql(scratchUrl, `UPDATE "PlatformAdmin" SET "totpSecret" = NULL, "totpEnabledAt" = NULL, "totpLastStep" = 0 WHERE email = 'qa-admin@example.test'`);
     const closed = await startApi({});
     step("API поднялся с закрытой регистрацией", closed.ok, closed.detail);
     if (!closed.ok) return;

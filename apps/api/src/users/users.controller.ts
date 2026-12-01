@@ -1,7 +1,7 @@
 import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Ip, Param, Patch, Post } from "@nestjs/common";
 import { CurrentUser, type AuthUser } from "../auth/auth-user";
 import { RequirePermission } from "../auth/require-permission.decorator";
-import { CreateUserDto, UpdateUserDto } from "./create-user.dto";
+import { CreateUserDto, SetPasswordDto, UpdateUserDto } from "./create-user.dto";
 import { UsersService } from "./users.service";
 
 @Controller("users")
@@ -26,7 +26,12 @@ export class UsersController {
     return this.users.update(user.tenantId, id, body, user.name, user.id);
   }
 
-
+  @Post(":id/password")
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission("users", "edit")
+  setPassword(@Param("id") id: string, @Body() body: SetPasswordDto, @CurrentUser() user: AuthUser) {
+    return this.users.setPassword(user.tenantId, id, body.password, user.name);
+  }
 
   @Delete(":id")
   @RequirePermission("users", "edit")

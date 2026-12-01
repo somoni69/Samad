@@ -19,10 +19,6 @@ class AdminLoginDto {
   @IsNotEmpty()
   password!: string;
 
-  /** Six digits from the authenticator app; absent on the first step. */
-  @IsOptional()
-  @Matches(/^\s*\d{3}\s?\d{3}\s*$/, { message: "Код — шесть цифр из приложения" })
-  code?: string;
 }
 
 class CreateAdminDto {
@@ -58,9 +54,6 @@ class UpdateAdminDto {
   @IsBoolean()
   resetPassword?: boolean;
 
-  @IsOptional()
-  @IsBoolean()
-  resetTwoFactor?: boolean;
 }
 
 class CreateCompanyDto {
@@ -130,17 +123,13 @@ export class AdminController {
     private readonly companies: AdminCompaniesService,
   ) {}
 
-  /**
-   * Two steps on one route. Password alone answers `{ step: "code" }` (or `"setup"` with the secret on the first
-   * sign-in) and sets no cookie; password with the code answers `{ step: "done" }` and opens the session.
-   */
+  /** E-mail and password open the session. */
   @Post("auth/login")
   @HttpCode(HttpStatus.OK)
   async login(@Body() body: AdminLoginDto, @Ip() ip: string, @Res({ passthrough: true }) response: Response) {
-    const result = await this.accounts.login(body.email, body.password, body.code, ip);
-    if (result.step !== "done") return result;
+    const result = await this.accounts.login(body.email, body.password, ip);
     setAdminCookie(response, result.token);
-    return { step: "done", ok: true, email: result.email };
+    return { ok: true, email: result.email };
   }
 
   @Post("auth/logout")
@@ -167,14 +156,6 @@ export class AdminController {
     return { ok: true };
   }
 
-  @Post("auth/two-factor/reset")
-  @HttpCode(HttpStatus.OK)
-  @UseGuards(PlatformAdminGuard)
-  async resetTwoFactor(@Req() request: AdminRequest, @Ip() ip: string, @Res({ passthrough: true }) response: Response) {
-    await this.accounts.resetOwnTwoFactor(request.admin!, ip);
-    clearAdminCookie(response);
-    return { ok: true };
-  }
 
   @Get("admins")
   @UseGuards(PlatformOwnerGuard)

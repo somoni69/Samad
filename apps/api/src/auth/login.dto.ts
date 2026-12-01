@@ -10,6 +10,31 @@ function normalizeCode(value: unknown): unknown {
   return typeof value === "string" ? value.trim() : value;
 }
 
+/** The login is the e-mail or the phone of the account. */
+export class PasswordLoginDto {
+  @Transform(({ value }) => trimString(value))
+  @IsString()
+  @IsNotEmpty({ message: "Введите почту или телефон" })
+  @MaxLength(200)
+  login!: string;
+
+  @IsString()
+  @IsNotEmpty({ message: "Введите пароль" })
+  @MaxLength(200)
+  password!: string;
+}
+
+export class ChangePasswordDto {
+  /** Empty when the person has no password yet. */
+  @IsString()
+  @MaxLength(200)
+  current!: string;
+
+  @IsString()
+  @MaxLength(200)
+  next!: string;
+}
+
 export class SmsRequestDto {
   @Transform(({ value }) => trimString(value))
   @IsString()

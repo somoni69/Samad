@@ -2,23 +2,30 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { Button, TextField } from "@wedom/ui";
+import { Button, Tabs, TextField } from "@wedom/ui";
 import { formatPhoneKey, phoneKey } from "@wedom/shared";
-import { apiSmsRequest, apiSmsVerify, reasonOf } from "@/lib/api-client";
+import { apiLogin, apiSmsRequest, apiSmsVerify, reasonOf } from "@/lib/api-client";
 import { AUTH_ERROR_ID, AuthCard, AuthFooterLink, CodeField, DevCodeHint, FormError } from "./auth-shell";
 import { useCrmTarget, useRedirectIfSignedIn, useResendCountdown } from "./hooks";
 import { clearPendingPhone, readPendingPhone, rememberPendingPhone } from "./session";
 
+type Mode = "password" | "sms";
 type Step = "phone" | "code";
-type Field = "phone" | "code";
-type Busy = "request" | "resend" | "verify" | null;
+type Field = "phone" | "code" | "login" | "password";
+type Busy = "request" | "resend" | "verify" | "password" | null;
 
-/** Staff sign-in: the work phone, then the 6-digit code that came by SMS. No passwords, no e-mail. */
+/**
+ * Staff sign-in, two ways: login (e-mail or phone) and password, or the work phone and a 6-digit code by SMS.
+ * The password comes first while the SMS gateway is not connected.
+ */
 export function LoginScreen() {
   const router = useRouter();
   const target = useCrmTarget();
   useRedirectIfSignedIn(target);
 
+  const [mode, setMode] = useState<Mode>("password");
+  const [login, setLogin] = useState("");
+  const [password, setPassword] = useState("");
   const [step, setStep] = useState<Step>("phone");
   const [phone, setPhone] = useState("+992 ");
   const [code, setCode] = useState("");
@@ -32,6 +39,7 @@ export function LoginScreen() {
   useEffect(() => {
     const pending = readPendingPhone();
     if (!pending) return;
+    setMode("sms");
     setPhone(pending);
     setStep("code");
   }, []);
@@ -96,6 +104,38 @@ export function LoginScreen() {
     }
   }
 
+  async function submitPassword(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (pending) return;
+    if (!login.trim()) {
+      showError("Введите почту или телефон.", "login");
+      return;
+    }
+    if (!password) {
+      showError("Введите пароль.", "password");
+      return;
+    }
+    setBusy("password");
+    setError("");
+    setErrorField(null);
+    try {
+      await apiLogin(login.trim(), password);
+      router.replace(target);
+      router.refresh();
+    } catch (failure) {
+      showError(reasonOf(failure), "password");
+      setPassword("");
+      setBusy(null);
+    }
+  }
+
+  function switchMode(next: Mode) {
+    if (pending || next === mode) return;
+    setMode(next);
+    setError("");
+    setErrorField(null);
+  }
+
   function editPhone() {
     setStep("phone");
     setCode("");
@@ -107,7 +147,9 @@ export function LoginScreen() {
   }
 
   const description =
-    step === "phone" ? (
+    mode === "password" ? (
+      "Войдите по почте или телефону и паролю."
+    ) : step === "phone" ? (
       "Введите рабочий телефон — пришлём код в SMS."
     ) : (
       <>
@@ -118,11 +160,63 @@ export function LoginScreen() {
 
   return (
     <AuthCard
-      title={step === "phone" ? "Вход в CRM" : "Введите код"}
+      title={mode === "sms" && step === "code" ? "Введите код" : "Вход в CRM"}
       description={description}
       footer={<AuthFooterLink href="/crm/contact">Подключить компанию</AuthFooterLink>}
     >
-      {step === "phone" ? (
+      {mode === "password" || step === "phone" ? (
+        <Tabs
+          variant="segmented"
+          label="Способ входа"
+          className="mb-3"
+          tabs={[
+            { id: "password", label: "По паролю" },
+            { id: "sms", label: "По SMS" },
+          ]}
+          value={mode}
+          onChange={(id) => switchMode(id as Mode)}
+        />
+      ) : null}
+      {mode === "password" ? (
+        <form className="flex flex-col gap-3" onSubmit={submitPassword} noValidate>
+          <TextField
+            label="Почта или телефон"
+            name="username"
+            autoComplete="username"
+            autoFocus
+            required
+            spellCheck={false}
+            value={login}
+            disabled={pending}
+            aria-invalid={errorField === "login" || undefined}
+            aria-describedby={errorField === "login" ? AUTH_ERROR_ID : undefined}
+            onChange={(event) => {
+              setLogin(event.target.value);
+              clearError();
+            }}
+            placeholder="name@company.tj или +992"
+          />
+          <TextField
+            label="Пароль"
+            name="password"
+            type="password"
+            autoComplete="current-password"
+            required
+            value={password}
+            disabled={pending}
+            aria-invalid={errorField === "password" || undefined}
+            aria-describedby={errorField === "password" ? AUTH_ERROR_ID : undefined}
+            onChange={(event) => {
+              setPassword(event.target.value);
+              clearError();
+            }}
+          />
+          {error ? <FormError>{error}</FormError> : null}
+          <Button type="submit" variant="primary" className="w-full" disabled={pending}>
+            {busy === "password" ? "Проверяю…" : "Войти"}
+          </Button>
+        </form>
+      ) : step === "phone" ? (
         <form
           className="flex flex-col gap-3"
           onSubmit={(event) => {
