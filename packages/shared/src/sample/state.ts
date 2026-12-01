@@ -1,4 +1,5 @@
 import { samadExample } from "./samad-example";
+import { allocate } from "../ledger";
 import { addMonths, daysBetween } from "../dates";
 import { MODULES } from "../modules";
 import { add2, equivalents, mul2, round2, round3, sellOf, sub2, DEFAULT_USD_TO_TJS } from "../money";
@@ -14,7 +15,7 @@ import type {
   ConstructionTask,
   Contract,
   Counterparty,
-  DemoState,
+  AppState,
   Employee,
   HousingCharge,
   InvoiceLine,
@@ -67,7 +68,8 @@ function unitPrice(unit: Pick<Unit, "areaSqm" | "pricePerSqm">) {
   return mul2(unit.areaSqm, unit.pricePerSqm);
 }
 
-export function createInitialState(): DemoState {
+/** Sample company for the website illustrations. It is never written to a database and never shown as company data. */
+export function createSampleState(): AppState {
   const random = rng(20261015);
   const employees: Employee[] = [
     { id: "emp-dir", fullName: "Рахимов Зафар Абдуллоевич", position: "Директор", department: "Руководство", phone: "+992 91 700 10 01", salaryTjs: 18000, salesPercent: 0, status: "active" },
@@ -83,20 +85,20 @@ export function createInitialState(): DemoState {
   ];
 
   const users = [
-    { id: "usr-dir", employeeId: "emp-dir", email: "director@samad.demo", phone: "+992 91 700 10 01", role: "director" as const, active: true },
-    { id: "usr-acc", employeeId: "emp-acc", email: "buh@samad.demo", phone: "+992 91 700 10 02", role: "accountant" as const, active: true },
-    { id: "usr-cash", employeeId: "emp-cash", email: "kassa@samad.demo", phone: "+992 91 700 10 03", role: "cashier" as const, active: true },
-    { id: "usr-rop", employeeId: "emp-rop", email: "rop@samad.demo", phone: "+992 91 700 10 04", role: "sales_head" as const, active: true },
-    { id: "usr-m1", employeeId: "emp-m1", email: "manager1@samad.demo", phone: "+992 91 700 10 05", role: "sales_manager" as const, active: true },
-    { id: "usr-m2", employeeId: "emp-m2", email: "manager2@samad.demo", phone: "+992 91 700 10 06", role: "sales_manager" as const, active: true },
-    { id: "usr-sup", employeeId: "emp-sup", email: "supply@samad.demo", phone: "+992 91 700 10 07", role: "supply" as const, active: true },
-    { id: "usr-wh", employeeId: "emp-wh", email: "sklad@samad.demo", phone: "+992 91 700 10 08", role: "storekeeper" as const, active: true },
-    { id: "usr-for", employeeId: "emp-for", email: "prorab@samad.demo", phone: "+992 91 700 10 09", role: "foreman" as const, active: true },
-    { id: "usr-uk", employeeId: "emp-uk", email: "uk@samad.demo", phone: "+992 91 700 10 10", role: "housing" as const, active: true },
+    { id: "usr-dir", employeeId: "emp-dir", email: "director@samad.example", phone: "+992 91 700 10 01", role: "director" as const, active: true },
+    { id: "usr-acc", employeeId: "emp-acc", email: "buh@samad.example", phone: "+992 91 700 10 02", role: "accountant" as const, active: true },
+    { id: "usr-cash", employeeId: "emp-cash", email: "kassa@samad.example", phone: "+992 91 700 10 03", role: "cashier" as const, active: true },
+    { id: "usr-rop", employeeId: "emp-rop", email: "rop@samad.example", phone: "+992 91 700 10 04", role: "sales_head" as const, active: true },
+    { id: "usr-m1", employeeId: "emp-m1", email: "manager1@samad.example", phone: "+992 91 700 10 05", role: "sales_manager" as const, active: true },
+    { id: "usr-m2", employeeId: "emp-m2", email: "manager2@samad.example", phone: "+992 91 700 10 06", role: "sales_manager" as const, active: true },
+    { id: "usr-sup", employeeId: "emp-sup", email: "supply@samad.example", phone: "+992 91 700 10 07", role: "supply" as const, active: true },
+    { id: "usr-wh", employeeId: "emp-wh", email: "sklad@samad.example", phone: "+992 91 700 10 08", role: "storekeeper" as const, active: true },
+    { id: "usr-for", employeeId: "emp-for", email: "prorab@samad.example", phone: "+992 91 700 10 09", role: "foreman" as const, active: true },
+    { id: "usr-uk", employeeId: "emp-uk", email: "uk@samad.example", phone: "+992 91 700 10 10", role: "housing" as const, active: true },
   ];
 
   const projects = [
-    { id: "prj-park", name: "ЖК Демо-Парк", address: "ул. Фаттохова, 12, Душанбе", status: "active" as const },
+    { id: "prj-park", name: "ЖК Сомон-Парк", address: "ул. Фаттохова, 12, Душанбе", status: "active" as const },
     { id: "prj-sample", name: "ЖК Образец", address: "пр. Саади, 48, Душанбе", status: "active" as const },
     { id: "prj-example", name: "ЖК Пример", address: "ул. Борбад, 7, Душанбе", status: "active" as const },
   ];
@@ -715,7 +717,7 @@ export function createInitialState(): DemoState {
   ];
 
   const assets: Asset[] = [
-    { id: "as-1", name: "Башенный кран КБ-403", inventoryNo: "ОС-001", molId: "emp-for", location: "ЖК Демо-Парк", projectId: "prj-park", bookValueTjs: 980000, depreciationTjs: 120000 },
+    { id: "as-1", name: "Башенный кран КБ-403", inventoryNo: "ОС-001", molId: "emp-for", location: "ЖК Сомон-Парк", projectId: "prj-park", bookValueTjs: 980000, depreciationTjs: 120000 },
     { id: "as-2", name: "Комплект опалубки", inventoryNo: "ОС-014", molId: "emp-for", location: "ЖК Образец", projectId: "prj-sample", bookValueTjs: 240000, depreciationTjs: 36000 },
     { id: "as-3", name: "Леса рамные", inventoryNo: "ОС-022", molId: "emp-wh", location: "Склад базы", projectId: null, bookValueTjs: 86000, depreciationTjs: 14000 },
     { id: "as-4", name: "Ноутбуки офиса продаж, 6 шт.", inventoryNo: "ОС-101", molId: "emp-rop", location: "Офис продаж", projectId: null, bookValueTjs: 42000, depreciationTjs: 8000 },
@@ -806,8 +808,8 @@ export function createInitialState(): DemoState {
     sessionUserId: "usr-dir",
     portalClientId: null,
     tenant: {
-      id: "ten-demo",
-      name: "Samad Демо",
+      id: "ten-sample",
+      name: "Samad Пример",
       inn: "020000001",
       city: "Душанбе",
       baseCurrency: "TJS",
@@ -832,10 +834,10 @@ export function createInitialState(): DemoState {
     counterparties,
     cashTx,
     rates: [
-      { id: "fx-1", effectiveFrom: "2026-07-01T09:00:00", buyUsdToTjs: 10.72, sellTjsToUsd: 0.0916, createdBy: "buh@samad.demo" },
-      { id: "fx-2", effectiveFrom: "2026-08-15T09:00:00", buyUsdToTjs: 10.78, sellTjsToUsd: 0.0912, createdBy: "buh@samad.demo" },
-      { id: "fx-3", effectiveFrom: "2026-09-20T09:00:00", buyUsdToTjs: 10.81, sellTjsToUsd: 0.091, createdBy: "director@samad.demo" },
-      { id: "fx-4", effectiveFrom: "2026-10-10T09:30:00", buyUsdToTjs: RATE, sellTjsToUsd: 0.0909, createdBy: "buh@samad.demo" },
+      { id: "fx-1", effectiveFrom: "2026-07-01T09:00:00", buyUsdToTjs: 10.72, sellTjsToUsd: 0.0916, createdBy: "buh@samad.example" },
+      { id: "fx-2", effectiveFrom: "2026-08-15T09:00:00", buyUsdToTjs: 10.78, sellTjsToUsd: 0.0912, createdBy: "buh@samad.example" },
+      { id: "fx-3", effectiveFrom: "2026-09-20T09:00:00", buyUsdToTjs: 10.81, sellTjsToUsd: 0.091, createdBy: "director@samad.example" },
+      { id: "fx-4", effectiveFrom: "2026-10-10T09:30:00", buyUsdToTjs: RATE, sellTjsToUsd: 0.0909, createdBy: "buh@samad.example" },
     ],
     stocks,
     invoices,
@@ -864,34 +866,6 @@ function addMonthsSigned(index: number) {
   return `2026-${String(month).padStart(2, "0")}-12`;
 }
 
-export function allocate<
-  I extends Pick<ScheduleItem, "contractId" | "plannedAmount" | "paidAmount">,
-  P extends Pick<ClientPayment, "contractId" | "status" | "paymentType" | "paidAt" | "amount">,
->(items: I[], payments: P[]) {
-  const byContract = new Map<string, I[]>();
-  for (const item of items) {
-    const list = byContract.get(item.contractId) ?? [];
-    list.push(item);
-    byContract.set(item.contractId, list);
-  }
-  for (const list of byContract.values()) {
-    for (const item of list) item.paidAmount = 0;
-    // The down payment is already excluded from the schedule principal; every other posted payment fills it.
-    const posted = payments
-      .filter((payment) => payment.contractId && payment.status === "posted" && payment.paymentType !== "down" && payment.contractId === list[0]?.contractId)
-      .sort((a, b) => a.paidAt.localeCompare(b.paidAt));
-    for (const payment of posted) {
-      let left = payment.amount;
-      for (const item of list) {
-        const gap = round2(sub2(item.plannedAmount, item.paidAmount));
-        if (gap <= 0 || left <= 0) continue;
-        const take = Math.min(gap, left);
-        item.paidAmount = add2(item.paidAmount, take);
-        left = round2(sub2(left, take));
-      }
-    }
-  }
-}
 
 function lead(
   id: string,
@@ -983,31 +957,3 @@ function stock(id: string, projectId: string, material: string, unit: string, qu
   };
 }
 
-export function reallocate(state: DemoState): DemoState {
-  allocate(state.scheduleItems, state.payments);
-  return state;
-}
-
-export function rateOn(state: DemoState): number {
-  return rateOnAt(state, state.today);
-}
-
-/** Rate in effect on a document date; a document dated before the first quote uses the default rate. */
-export function rateOnAt(state: DemoState, date: string): number {
-  return quotesOnAt(state, date).buy;
-}
-
-/** Both office quotes in effect on a date: buy prices USD→TJS, sell prices what the client gets in dollars. */
-export function quotesOnAt(state: DemoState, date: string): { buy: number; sell: number } {
-  const day = date.slice(0, 10);
-  // effectiveFrom carries a time of day, so both sides are compared as calendar dates:
-  // a quote entered this morning must already apply to a document dated today.
-  const quoted = state.rates
-    .filter((rate) => rate.effectiveFrom.slice(0, 10) <= day)
-    .sort((a, b) => a.effectiveFrom.localeCompare(b.effectiveFrom))
-    .at(-1);
-  const buy = quoted && quoted.buyUsdToTjs > 0 ? quoted.buyUsdToTjs : RATE;
-  return { buy, sell: quoted && quoted.sellTjsToUsd > 0 ? quoted.sellTjsToUsd : sellOf(buy) };
-}
-
-export { daysBetween };

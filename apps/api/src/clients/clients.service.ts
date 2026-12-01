@@ -14,7 +14,7 @@ export class ClientsService {
     return toPlain(rows);
   }
 
-  /** Same rules as demoStore.addClient: a phone or passport series clash inside the tenant is refused. */
+  /** A phone or passport series clash inside the tenant is refused. */
   async create(tenantId: string, body: CreateClientDto): Promise<unknown> {
     const passportSeries = body.passportSeries ?? "";
     const clash = await prisma.client.findFirst({

@@ -64,7 +64,7 @@ export class FacadeFitDto {
 }
 
 export class SetForemanDto {
-  /** null clears the foreman, as demoStore.setBlockForeman stores an empty id. */
+  /** null clears the foreman, the same as clearing it on screen. */
   @ValidateIf((_, value) => value !== null)
   @IsString()
   employeeId!: string | null;

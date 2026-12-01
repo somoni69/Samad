@@ -6,7 +6,7 @@ import { Icon } from "@/components/icons/icon";
 import { MODULES, NAV_GROUPS, ROLE_LABEL, daysBetween, formatDate, projectById } from "@wedom/shared";
 import { NavIcon } from "@/components/shell/nav-icons";
 import { usePermissions } from "@/lib/permissions";
-import { useDemo } from "@/lib/use-demo";
+import { useAppState } from "@/lib/app-state";
 
 const whole = (value: number, suffix: string) => `${Math.round(value).toLocaleString("ru-RU")} ${suffix}`;
 const WEEKDAYS = ["воскресенье", "понедельник", "вторник", "среда", "четверг", "пятница", "суббота"];
@@ -20,7 +20,7 @@ function greeting(hour: number) {
 }
 
 export default function HomePage() {
-  const state = useDemo();
+  const state = useAppState();
   const perms = usePermissions();
   const user = state.users.find((item) => item.id === state.sessionUserId);
   const employee = state.employees.find((item) => item.id === user?.employeeId);

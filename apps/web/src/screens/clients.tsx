@@ -5,14 +5,14 @@ import { formatDate, textMatches, type Client } from "@wedom/shared";
 import { Alert, Button, DataTable, FileField, Modal, PageHeader, TextArea, TextField, focusFirstInvalid, type DataColumn } from "@wedom/ui";
 import { scanObjectUrl, uploadScan, useRecords } from "@/lib/records";
 import { useJumpApply } from "@/lib/find-param";
-import { useDemo, useDemoActions } from "@/lib/use-demo";
+import { useAppState, useActions } from "@/lib/app-state";
 import { useCan } from "@/lib/permissions";
 import { PhoneActions } from "@/features/sales/phone-actions";
 
 type ClientRow = Client & { n: number };
 
 export default function ClientsPage() {
-  const state = useDemo();
+  const state = useAppState();
   const can = useCan("clients");
   const [search, setSearch] = useState("");
   const [open, setOpen] = useState(false);
@@ -155,7 +155,7 @@ function parseDocumentText(text: string) {
 }
 
 function ClientModal({ open, client, onClose }: { open: boolean; client: Client | null; onClose: () => void }) {
-  const actions = useDemoActions();
+  const actions = useActions();
   const can = useCan("clients");
   const editing = client !== null;
   // A scan is attached to an existing card as much as to a new one, so either right is enough — as on the server.

@@ -5,7 +5,7 @@ import { clientById, formatDate, formatMoney } from "@wedom/shared";
 import { Alert, Badge, Button, Modal, NumberField, SelectField, TextField, focusFirstInvalid } from "@wedom/ui";
 import { run } from "@/lib/action-feedback";
 import { useRecords } from "@/lib/records";
-import { useDemo, useDemoActions } from "@/lib/use-demo";
+import { useAppState, useActions } from "@/lib/app-state";
 import { useCan } from "@/lib/permissions";
 
 type OnlinePayment = {
@@ -26,8 +26,8 @@ export function useOnlineReviewCount() {
 }
 
 export function OnlinePaymentsModal({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const state = useDemo();
-  const actions = useDemoActions();
+  const state = useAppState();
+  const actions = useActions();
   const can = useCan("income");
   const records = useRecords<OnlinePayment>("online_payment");
   const [contractId, setContractId] = useState("");

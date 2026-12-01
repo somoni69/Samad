@@ -10,10 +10,10 @@ import { createLiveBase } from "@/lib/live-state";
 import { licenceEndsText } from "@/components/shell/licence-notice";
 import { useLicence } from "@/lib/licence";
 import { useCan } from "@/lib/permissions";
-import { useDemo } from "@/lib/use-demo";
+import { useAppState } from "@/lib/app-state";
 
 export default function CompanyPage() {
-  const state = useDemo();
+  const state = useAppState();
   const can = useCan("users");
   const tenant = state.tenant;
   const { licence } = useLicence();

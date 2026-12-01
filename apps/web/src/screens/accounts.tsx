@@ -6,7 +6,7 @@ import { Alert, Button, DataTable, Modal, PageHeader, SelectField, TextField, fo
 import { apiDelete, apiPatch, reasonOf } from "@/lib/api-client";
 import { refreshDomains } from "@/lib/api-sync";
 import { useCan } from "@/lib/permissions";
-import { useDemo, useDemoActions } from "@/lib/use-demo";
+import { useAppState, useActions } from "@/lib/app-state";
 import { Money } from "@/features/finance/display";
 import { formatCurrencyTotals } from "@/features/finance/labels";
 
@@ -18,7 +18,7 @@ const TYPE_LABEL: Record<AccountType, string> = {
 };
 
 export default function AccountsPage() {
-  const state = useDemo();
+  const state = useAppState();
   const can = useCan("accounts");
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState<Account | null>(null);
@@ -104,7 +104,7 @@ export default function AccountsPage() {
 }
 
 function AccountModal({ account, onClose }: { account: Account | null; onClose: () => void }) {
-  const actions = useDemoActions();
+  const actions = useActions();
   const [name, setName] = useState(account?.name ?? "");
   const [type, setType] = useState<AccountType>(account?.type ?? "cash");
   const [currency, setCurrency] = useState<Currency>(account?.currency ?? "TJS");

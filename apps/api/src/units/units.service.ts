@@ -8,7 +8,7 @@ import { ownedBlock, ownedUnit } from "../common/tenant-scope";
 
 @Injectable()
 export class UnitsService {
-  /** demoStore.bookUnit: only a free unit can be reserved. */
+  /** Only a free unit can be reserved. */
   async book(tenantId: string, id: string): Promise<unknown> {
     await ownedUnit(prisma, tenantId, id);
     const claimed = await prisma.unit.updateMany({ where: { id, status: "available" }, data: { status: "reserved" } });
@@ -16,7 +16,7 @@ export class UnitsService {
     return toPlain(await prisma.unit.findUniqueOrThrow({ where: { id } }));
   }
 
-  /** demoStore.addUnit: one available unit in a block of this tenant. */
+  /** One available unit in a block of this tenant. */
   async add(tenantId: string, body: ImportUnitRowDto & { blockId: string }, actor: string): Promise<unknown> {
     return prisma.$transaction(async (tx) => {
       const block = await ownedBlock(tx, tenantId, body.blockId);

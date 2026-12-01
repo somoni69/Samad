@@ -6,7 +6,7 @@ import { Alert, Button, DataTable, Modal, PageHeader, Panel, SelectField, TextAr
 import { apiDelete, apiPatch, reasonOf } from "@/lib/api-client";
 import { refreshDomains } from "@/lib/api-sync";
 import { useCan } from "@/lib/permissions";
-import { useDemo, useDemoActions } from "@/lib/use-demo";
+import { useAppState, useActions } from "@/lib/app-state";
 
 const VARIABLES = ["{client_name}", "{amount}", "{due_date}", "{contract_num}", "{lk_url}"] as const;
 
@@ -51,7 +51,7 @@ const COLUMNS: DataColumn<SmsRow>[] = [
 ];
 
 export default function SmsPage() {
-  const state = useDemo();
+  const state = useAppState();
   const can = useCan("sms");
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState<SmsTemplate | null>(null);
@@ -101,7 +101,7 @@ export default function SmsPage() {
 }
 
 function SmsModal({ template, onClose }: { template: SmsTemplate | null; onClose: () => void }) {
-  const actions = useDemoActions();
+  const actions = useActions();
   const [name, setName] = useState(template?.name ?? "");
   const [channel, setChannel] = useState<Channel>(template?.channel ?? "sms");
   const [body, setBody] = useState(template?.body ?? "");

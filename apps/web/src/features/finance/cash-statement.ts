@@ -1,4 +1,4 @@
-import { accountById, add2, formatDate, formatMoney, sub2, sum2, type CashTransaction, type DemoState } from "@wedom/shared";
+import { accountById, add2, formatDate, formatMoney, sub2, sum2, type CashTransaction, type AppState } from "@wedom/shared";
 import { escapeHtml } from "@/features/print/open-print";
 import { CASH_TYPE_LABEL } from "./labels";
 import { accountLabel } from "./lookup";
@@ -17,7 +17,7 @@ export interface CashStatementRow {
  * Оборот одного счёта. The account balance is the current one, so the closing figure is
  * rebuilt by rolling back orders after the period and the opening by rolling back the period itself.
  */
-export function cashStatement(state: DemoState, accountId: string, from: string, to: string) {
+export function cashStatement(state: AppState, accountId: string, from: string, to: string) {
   const account = accountById(state, accountId);
   const currency = account?.currency ?? "TJS";
   const day = (tx: CashTransaction) => tx.txDate.slice(0, 10);
@@ -58,7 +58,7 @@ export function cashStatement(state: DemoState, accountId: string, from: string,
   return { account, currency, opening, closing, inflow, outflow, rows };
 }
 
-export function cashStatementHtml(state: DemoState, model: ReturnType<typeof cashStatement>, from: string, to: string): string {
+export function cashStatementHtml(state: AppState, model: ReturnType<typeof cashStatement>, from: string, to: string): string {
   const money = (value: number) => escapeHtml(formatMoney(value, model.currency));
   const body = model.rows
     .map(

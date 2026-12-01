@@ -16,7 +16,7 @@ function codeSecret(): string {
   const secret = process.env.AUTH_CODE_SECRET || process.env.JWT_SECRET;
   if (secret) return secret;
   if (process.env.NODE_ENV === "production") throw new Error("AUTH_CODE_SECRET or JWT_SECRET is required in production");
-  return "wedom-demo-only-change-me";
+  return "wedom-dev-only-change-me";
 }
 
 export function generateAuthCode(): string {

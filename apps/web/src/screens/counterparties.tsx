@@ -5,7 +5,7 @@ import { telHref, textMatches, type Counterparty } from "@wedom/shared";
 import { Alert, Button, DataTable, Modal, PageHeader, TextField, focusFirstInvalid, type DataColumn } from "@wedom/ui";
 import { useCan } from "@/lib/permissions";
 import { useFindTerm } from "@/lib/find-param";
-import { useDemo, useDemoActions } from "@/lib/use-demo";
+import { useAppState, useActions } from "@/lib/app-state";
 
 type CounterpartyRow = Counterparty & { n: number };
 
@@ -59,7 +59,7 @@ const COLUMNS: DataColumn<CounterpartyRow>[] = [
 ];
 
 export default function CounterpartiesPage() {
-  const state = useDemo();
+  const state = useAppState();
   const can = useCan("counterparties");
   const findTerm = useFindTerm();
   const [creating, setCreating] = useState(false);
@@ -111,7 +111,7 @@ function CounterpartyModal({
   counterparty: Counterparty | null;
   onClose: () => void;
 }) {
-  const actions = useDemoActions();
+  const actions = useActions();
   const can = useCan("counterparties");
   const [name, setName] = useState(counterparty?.name ?? "");
   const [inn, setInn] = useState(counterparty?.inn ?? "");

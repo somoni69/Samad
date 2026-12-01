@@ -5,7 +5,9 @@ import { samadExample } from "@wedom/shared";
 const prisma = new PrismaClient();
 
 async function main() {
-  const tenant = (await prisma.tenant.findUnique({ where: { id: process.env.TENANT_ID ?? "ten-demo" } })) ?? (await prisma.tenant.findFirstOrThrow({ orderBy: { id: "asc" } }));
+  const tenantId = process.env.TENANT_ID;
+  if (!tenantId) throw new Error("Set TENANT_ID: the company that receives the example project");
+  const tenant = await prisma.tenant.findUniqueOrThrow({ where: { id: tenantId } });
   const { project, blocks, units } = samadExample();
   const before = await prisma.unit.count();
   await prisma.$transaction(async (tx) => {

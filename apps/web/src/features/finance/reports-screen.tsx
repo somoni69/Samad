@@ -4,7 +4,7 @@ import { useState } from "react";
 import { currentRate, formatDate, formatMoney, formatRate, sum2, type Currency } from "@wedom/shared";
 import { ActionMenu, Button, DataTable, KpiGrid, PageHeader, PeriodFilter, Tabs, type DataColumn } from "@wedom/ui";
 import { useCan } from "@/lib/permissions";
-import { useDemo } from "@/lib/use-demo";
+import { useAppState } from "@/lib/app-state";
 import { escapeHtml, openPrint } from "@/features/print/open-print";
 import { downloadCsv } from "./csv";
 import { Area, Count, Money, Percent, Qty } from "./display";
@@ -62,7 +62,7 @@ const NOTES: Record<ReportTab, string> = {
 };
 
 export function ReportsScreen() {
-  const state = useDemo();
+  const state = useAppState();
   const can = useCan("reports");
   const [tab, setTab] = useState<ReportTab>("projects");
   const [view, setView] = useState<Currency>("USD");
@@ -138,7 +138,7 @@ function isTab(id: string): id is ReportTab {
 }
 
 function ProjectReport({ view, rate }: { view: Currency; rate: number }) {
-  const model = projectModel(useDemo(), view, rate);
+  const model = projectModel(useAppState(), view, rate);
   const columns: DataColumn<ProjectLine>[] = [
     { id: "label", header: "Объект", card: "title", footer: () => "Итого", cell: (row) => <span className="whitespace-nowrap">{row.label}</span> },
     { id: "fundCount", header: "Фонд, шт", numeric: true, sortValue: (row) => row.fundCount, footer: () => <Count value={model.totals.fundCount} />, cell: (row) => <Count value={row.fundCount} /> },
@@ -159,7 +159,7 @@ function ProjectReport({ view, rate }: { view: Currency; rate: number }) {
 }
 
 function CashflowReport({ view, from, to }: { view: Currency; from: string; to: string }) {
-  const model = cashflowModel(useDemo(), view, from, to);
+  const model = cashflowModel(useAppState(), view, from, to);
   const columns: DataColumn<FlowLine>[] = [
     { id: "month", header: "Месяц", sortValue: (row) => row.month, footer: () => "Итого", cell: (row) => periodLabel(row.month) },
     { id: "income", header: `Приход, ${view}`, numeric: true, sortValue: (row) => row.income, footer: () => <Money value={model.totals.income} currency={view} />, cell: (row) => <Money value={row.income} currency={view} /> },
@@ -170,7 +170,7 @@ function CashflowReport({ view, from, to }: { view: Currency; from: string; to: 
 }
 
 function AccountsReport({ from, to }: { from: string; to: string }) {
-  const model = accountsModel(useDemo(), from, to);
+  const model = accountsModel(useAppState(), from, to);
   const columns: DataColumn<AccountTurnoverLine>[] = [
     { id: "name", header: "Счёт", sortValue: (row) => row.name, footer: () => "Итого", cell: (row) => <span className="whitespace-nowrap">{row.name}</span> },
     { id: "type", header: "Тип", width: "112px", sortValue: (row) => row.type, cell: (row) => row.type },
@@ -183,7 +183,7 @@ function AccountsReport({ from, to }: { from: string; to: string }) {
 }
 
 function CategoryReport({ view, from, to }: { view: Currency; from: string; to: string }) {
-  const model = categoryFlowModel(useDemo(), view, from, to);
+  const model = categoryFlowModel(useAppState(), view, from, to);
   const kindLabel = (kind: CategoryLine["kind"]) => (kind === "income" ? "приход" : kind === "expense" ? "расход" : "смешанная");
   const columns: DataColumn<CategoryLine>[] = [
     { id: "label", header: "Статья", card: "title", footer: () => "Итого", cell: (row) => <span className="whitespace-nowrap">{row.label}</span> },
@@ -207,7 +207,7 @@ function CategoryReport({ view, from, to }: { view: Currency; from: string; to: 
 }
 
 function SettlementReport({ view, rate }: { view: Currency; rate: number }) {
-  const model = settlementModel(useDemo(), view, rate);
+  const model = settlementModel(useAppState(), view, rate);
   const kindColumns: DataColumn<(typeof model.kinds)[number]>[] = [
     { id: "kind", header: "Тип", card: "title", footer: () => "Итого", cell: (row) => row.kind },
     { id: "count", header: "Документов", numeric: true, card: "value", footer: () => <Count value={model.kinds.reduce((acc, row) => acc + row.count, 0)} />, cell: (row) => <Count value={row.count} /> },
@@ -248,7 +248,7 @@ function SettlementReport({ view, rate }: { view: Currency; rate: number }) {
 }
 
 function StockReport({ view, rate }: { view: Currency; rate: number }) {
-  const model = stockModel(useDemo(), view, rate);
+  const model = stockModel(useAppState(), view, rate);
   const stockColumns: DataColumn<StockLine>[] = [
     { id: "project", header: "Объект", card: "sub", footer: () => "Итого", cell: (row) => row.project },
     { id: "material", header: "Материал", card: "title", sortValue: (row) => row.material, cell: (row) => row.material },
@@ -293,7 +293,7 @@ function StockReport({ view, rate }: { view: Currency; rate: number }) {
 }
 
 function FactReport() {
-  const model = factModel(useDemo());
+  const model = factModel(useAppState());
   const columns: DataColumn<FactLine>[] = [
     {
       id: "label",
@@ -331,7 +331,7 @@ function FactReport() {
 }
 
 function ForecastReport({ view }: { view: Currency }) {
-  const model = forecastModel(useDemo(), view);
+  const model = forecastModel(useAppState(), view);
   const columns: DataColumn<(typeof model.rows)[number]>[] = [
     {
       id: "month",

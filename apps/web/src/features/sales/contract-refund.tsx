@@ -6,7 +6,7 @@ import { Alert, Badge, Button, NumberField, SelectField, TextField } from "@wedo
 import { apiPost, reasonOf } from "@/lib/api-client";
 import { refreshDomains } from "@/lib/api-sync";
 import { useCan } from "@/lib/permissions";
-import { useDemo } from "@/lib/use-demo";
+import { useAppState } from "@/lib/app-state";
 import { escapeHtml, openPrint } from "@/features/print/open-print";
 import { parseAmount } from "@/features/finance/convert";
 
@@ -18,7 +18,7 @@ export const REFUND_PREFIX = "cash-refund-";
  * счёта в валюте договора; больше, чем покупатель заплатил и ещё не получил назад, вернуть нельзя.
  */
 export function ContractRefund({ contract, paid, clientName }: { contract: Contract; paid: number; clientName: string }) {
-  const state = useDemo();
+  const state = useAppState();
   const can = useCan("contracts");
   const cashCan = useCan("cashbox");
   const currency = contract.currency;

@@ -42,7 +42,7 @@ export class ProjectsService {
     return toPlain(rows);
   }
 
-  /** demoStore.addProject: active project. */
+  /** Active project. */
   async addProject(tenantId: string, body: CreateProjectDto, actor: string): Promise<unknown> {
     return prisma.$transaction(async (tx) => {
       const row = await tx.project.create({ data: { id: newId("prj"), tenantId, name: body.name, address: body.address, status: "active" } });
@@ -51,7 +51,7 @@ export class ProjectsService {
     });
   }
 
-  /** demoStore has no rename: reports and documents print the project name, so only free projects move. */
+  /** No free rename: reports and documents print the project name, so only free projects move. */
   async updateProject(tenantId: string, id: string, body: UpdateProjectDto, actor: string): Promise<unknown> {
     return prisma.$transaction(async (tx) => {
       const project = await ownedProject(tx, tenantId, id);
@@ -83,7 +83,7 @@ export class ProjectsService {
     });
   }
 
-  /** demoStore.addBlock: building, planned 2027-12-31, foreman is the tenant's first active employee. */
+  /** Building, planned 2027-12-31, foreman is the tenant's first active employee. */
   async addBlock(tenantId: string, projectId: string, body: CreateBlockDto, actor: string): Promise<unknown> {
     return prisma.$transaction(async (tx) => {
       await ownedProject(tx, tenantId, projectId);
@@ -142,7 +142,7 @@ export class ProjectsService {
     return { id: row.id };
   }
 
-  /** demoStore.verifyBlock: stamps lastVerifiedAt and posts a non-critical, non-rule notification. */
+  /** Stamps lastVerifiedAt and posts a non-critical, non-rule notification. */
   async verify(tenantId: string, id: string, actor: string): Promise<unknown> {
     return prisma.$transaction(async (tx) => {
       const block = await ownedBlock(tx, tenantId, id);
@@ -187,7 +187,7 @@ export class ProjectsService {
     });
   }
 
-  /** demoStore.setBlockForeman: only the block foreman changes; existing works keep their responsible. */
+  /** Only the block foreman changes; existing works keep their responsible. */
   async setForeman(tenantId: string, id: string, employeeId: string | null, actor: string): Promise<unknown> {
     return prisma.$transaction(async (tx) => {
       await ownedBlock(tx, tenantId, id);

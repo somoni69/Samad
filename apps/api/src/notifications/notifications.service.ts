@@ -75,7 +75,7 @@ export class NotificationsService {
 
   /**
    * Overdue installments of one tenant: one notification per active contract (keyed by its earliest overdue item), so
-   * repeated scans never duplicate. Gated by the installment_overdue alert rule. "Today" is the demo clock (shared todayIso()).
+   * repeated scans never duplicate. Gated by the installment_overdue alert rule. "Today" is the business clock (shared todayIso()).
    */
   async scanOverdue(tenantId: string): Promise<{ created: number; contracts: number }> {
     return prisma.$transaction(async (tx) => {

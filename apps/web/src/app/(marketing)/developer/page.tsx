@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { NAV_GROUPS } from "@wedom/shared";
 import { ActionLink, Card, CardGrid, CtaBand, IconTile, MODULE_COUNT, MarketingHero, Section, StatStrip, type IconName } from "@/features/marketing/frame";
-import { DeveloperBlocks, ReadinessPanel } from "@/features/marketing/demo-slices";
+import { DeveloperBlocks, ReadinessPanel } from "@/features/marketing/sample-slices";
 
 export const metadata: Metadata = {
   title: "Программа для застройщика",

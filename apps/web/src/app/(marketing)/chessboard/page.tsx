@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { ActionLink, Card, CardGrid, CtaBand, IconTile, MarketingHero, Section, type IconName } from "@/features/marketing/frame";
-import { ChessSlice, ChessStats } from "@/features/marketing/demo-slices";
+import { ChessSlice, ChessStats } from "@/features/marketing/sample-slices";
 
 export const metadata: Metadata = {
   title: "Шахматка продаж",
@@ -57,7 +57,7 @@ export default function ChessboardPage() {
           ))}
         </CardGrid>
       </Section>
-      <Section title="Пример: ЖК Демо-Парк, блок А" intro="Цифры учебные. Полный фасад и полный экран открываются в шахматке." band>
+      <Section title="Пример: ЖК Сомон-Парк, блок А" intro="Цифры учебные. Полный фасад и полный экран открываются в шахматке." band>
         <ChessSlice />
       </Section>
       <CtaBand title="Подключите свою компанию" text="Оставьте заявку: менеджер покажет Samad на ваших объектах и откроет доступ.">

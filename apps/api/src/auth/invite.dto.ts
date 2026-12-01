@@ -23,7 +23,7 @@ export class InviteVerifyDto {
   @IsNotEmpty({ message: "Введите код из письма" })
   code!: string;
 
-  /** Stored as a hash only; the same minimum length as the demo login form enforces. */
+  /** Stored as a hash only; the same minimum length as the password forms enforce. */
   @IsString()
   @MinLength(MIN_PASSWORD, { message: `Пароль должен быть не короче ${MIN_PASSWORD} символов` })
   password!: string;

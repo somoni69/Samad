@@ -31,7 +31,7 @@ import { hydrate, sliceVersion, subscribeSlice, unloadedDomains } from "@/lib/ap
 import { apiSearch } from "@/lib/search";
 import { MODULE_HINTS } from "@/lib/module-hints";
 import { LicenceNotice } from "@/components/shell/licence-notice";
-import { useDemo, useDemoActions } from "@/lib/use-demo";
+import { useAppState, useActions } from "@/lib/app-state";
 
 const TWIN_ITEM: ModuleDef = { key: "twin", title: "3D-карта", href: "/crm/twin", group: "sales", toggleable: false };
 const NAV_GROUP_KEY = "wedom.nav.group";
@@ -126,8 +126,8 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
   // Static hosting serves deep links as "/crm/today.html"; navigation logic must see the clean route.
   const path = pathname.replace(/\.html$/, "");
   const router = useRouter();
-  const state = useDemo();
-  const actions = useDemoActions();
+  const state = useAppState();
+  const actions = useActions();
   const base = "/crm";
   const navModules = useMemo(() => [...MODULES, ...CRM_MODULES], []);
   const hrefs = useMemo(() => navModules.map((item) => item.href), [navModules]);
@@ -782,7 +782,7 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
 }
 
 function PasswordModal({ onClose }: { onClose: () => void }) {
-  const actions = useDemoActions();
+  const actions = useActions();
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
   const [repeat, setRepeat] = useState("");

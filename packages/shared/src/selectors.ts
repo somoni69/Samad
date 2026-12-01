@@ -5,46 +5,46 @@ import type {
   ConstructionTask,
   Contract,
   Currency,
-  DemoState,
+  AppState,
   ScheduleItem,
   Unit,
 } from "./types";
 import { TODAY } from "./types";
 
-export function currentRate(state: DemoState) {
+export function currentRate(state: AppState) {
   // Same winner as the API's quotesOnDate(): newest timestamp, then the larger id.
   return [...state.rates].sort((a, b) => a.effectiveFrom.localeCompare(b.effectiveFrom) || a.id.localeCompare(b.id)).at(-1);
 }
 
-export function projectById(state: DemoState, id: string | null | undefined) {
+export function projectById(state: AppState, id: string | null | undefined) {
   return state.projects.find((item) => item.id === id);
 }
 
-export function blockById(state: DemoState, id: string | null | undefined) {
+export function blockById(state: AppState, id: string | null | undefined) {
   return state.blocks.find((item) => item.id === id);
 }
 
-export function unitById(state: DemoState, id: string | null | undefined) {
+export function unitById(state: AppState, id: string | null | undefined) {
   return state.units.find((item) => item.id === id);
 }
 
-export function clientById(state: DemoState, id: string | null | undefined) {
+export function clientById(state: AppState, id: string | null | undefined) {
   return state.clients.find((item) => item.id === id);
 }
 
-export function employeeById(state: DemoState, id: string | null | undefined) {
+export function employeeById(state: AppState, id: string | null | undefined) {
   return state.employees.find((item) => item.id === id);
 }
 
-export function accountById(state: DemoState, id: string | null | undefined) {
+export function accountById(state: AppState, id: string | null | undefined) {
   return state.accounts.find((item) => item.id === id);
 }
 
-export function categoryById(state: DemoState, id: string | null | undefined) {
+export function categoryById(state: AppState, id: string | null | undefined) {
   return state.categories.find((item) => item.id === id);
 }
 
-export function counterpartyById(state: DemoState, id: string | null | undefined) {
+export function counterpartyById(state: AppState, id: string | null | undefined) {
   return state.counterparties.find((item) => item.id === id);
 }
 
@@ -72,7 +72,7 @@ export interface ContractFacts {
   paidPercent: number;
 }
 
-export function contractFacts(state: DemoState, contract: Contract, today = TODAY): ContractFacts {
+export function contractFacts(state: AppState, contract: Contract, today = TODAY): ContractFacts {
   const posted = state.payments.filter((payment) => payment.contractId === contract.id && payment.status === "posted");
   const paid = sum2(posted.map((payment) => payment.amount));
   const items = state.scheduleItems
@@ -100,7 +100,7 @@ export function contractFacts(state: DemoState, contract: Contract, today = TODA
   };
 }
 
-export function postedCash(state: DemoState) {
+export function postedCash(state: AppState) {
   return state.cashTx.filter((tx) => tx.status === "posted");
 }
 
@@ -123,7 +123,7 @@ export interface DebtRow {
   href: string;
 }
 
-export function debtRows(state: DemoState): DebtRow[] {
+export function debtRows(state: AppState): DebtRow[] {
   const rows: DebtRow[] = [];
   for (const contract of state.contracts) {
     if (contract.status === "terminated") continue;
@@ -180,7 +180,7 @@ export function debtRows(state: DemoState): DebtRow[] {
  * in the same currency. Payments fill the oldest invoice first; the cash leg of an invoice paid on the spot
  * (`cash-inv-…`) is excluded because that invoice is not in this register.
  */
-export function payableRows(state: DemoState) {
+export function payableRows(state: AppState) {
   const invoices = state.invoices
     .filter((invoice) => invoice.status === "posted" && invoice.settlement === "debt")
     .sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
@@ -248,7 +248,7 @@ function toUsd(amount: number, currency: Currency, rate: number) {
  * A register can mix dollar and somoni rows, and adding them is not a total. A slice that holds one currency keeps it;
  * a mixed one is priced into dollars with the office's current buy quote, so header sums stay readable and honest.
  */
-export function moneyBasis(state: DemoState, currencies: Currency[]): {
+export function moneyBasis(state: AppState, currencies: Currency[]): {
   base: Currency;
   amount: (value: number, currency: Currency) => number;
 } {
@@ -261,7 +261,7 @@ export function moneyBasis(state: DemoState, currencies: Currency[]): {
   return { base, amount };
 }
 
-export function projectSummary(state: DemoState): ProjectSummaryRow[] {
+export function projectSummary(state: AppState): ProjectSummaryRow[] {
   const rate = currentRate(state)?.buyUsdToTjs ?? DEFAULT_USD_TO_TJS;
   return state.blocks.map((block) => {
     const project = projectById(state, block.projectId);
@@ -271,7 +271,7 @@ export function projectSummary(state: DemoState): ProjectSummaryRow[] {
     const free = units.filter((unit) => unit.status === "available" || unit.status === "reserved");
     const contracts = state.contracts.filter((contract) => contract.status !== "terminated" && unitById(state, contract.unitId)?.blockId === block.id);
     const contractSumUsd = sum2(contracts.map((contract) => toUsd(contract.totalAmount, contract.currency, rate)));
-    // state.today, not the demo TODAY constant: a live tenant's debts are due against the real calendar.
+    // state.today, not the TODAY constant of the sample: a live tenant's debts are due against the real calendar.
     const paidUsd = sum2(contracts.map((contract) => toUsd(contractFacts(state, contract, state.today).paid, contract.currency, rate)));
     const debtUsd = sum2(contracts.map((contract) => toUsd(contractFacts(state, contract, state.today).remaining, contract.currency, rate)));
     return {
@@ -292,7 +292,7 @@ export function projectSummary(state: DemoState): ProjectSummaryRow[] {
   });
 }
 
-export function cashflow(state: DemoState) {
+export function cashflow(state: AppState) {
   const map = new Map<string, { month: string; incomeUsd: number; expenseUsd: number; incomeTjs: number; expenseTjs: number }>();
   for (const tx of postedCash(state)) {
     if (tx.type !== "income" && tx.type !== "expense") continue;
@@ -310,7 +310,7 @@ export function cashflow(state: DemoState) {
   return [...map.values()].sort((a, b) => a.month.localeCompare(b.month));
 }
 
-export function moneyForecast(state: DemoState) {
+export function moneyForecast(state: AppState) {
   const rate = currentRate(state)?.buyUsdToTjs ?? DEFAULT_USD_TO_TJS;
   const map = new Map<string, { month: string; usd: number; tjs: number }>();
   const overdue = { usd: 0, tjs: 0 };
@@ -400,7 +400,7 @@ export function workStatus(task: ConstructionTask, today = TODAY): { status: Wor
 }
 
 /** Completion date stretched by the block's accumulated delay, until the block is commissioned. */
-export function forecastCompletion(block: DemoState["blocks"][number]) {
+export function forecastCompletion(block: AppState["blocks"][number]) {
   if (block.constructionStatus === "commissioned") return null;
   const shift = Math.max(0, block.delayDays);
   return shift > 0 ? shiftDays(block.plannedCompletion, shift) : block.plannedCompletion;
@@ -413,7 +413,7 @@ export interface BlocksSummary {
   commissioned: number;
 }
 
-export function blocksSummary(state: DemoState): BlocksSummary {
+export function blocksSummary(state: AppState): BlocksSummary {
   let late = 0;
   let onSchedule = 0;
   let commissioned = 0;
@@ -425,7 +425,7 @@ export function blocksSummary(state: DemoState): BlocksSummary {
   return { total: state.blocks.length, late, onSchedule, commissioned };
 }
 
-export function ganttModel(state: DemoState, blockId: string): GanttModel | null {
+export function ganttModel(state: AppState, blockId: string): GanttModel | null {
   const tasks = state.construction.filter((task) => task.blockId === blockId);
   if (!tasks.length) return null;
   const start = tasks.map((row) => row.plannedStart).sort()[0];
@@ -480,7 +480,7 @@ export function ganttModel(state: DemoState, blockId: string): GanttModel | null
   };
 }
 
-export function duplicatePhones(state: DemoState) {
+export function duplicatePhones(state: AppState) {
   const map = new Map<string, string[]>();
   for (const client of state.clients) {
     const list = map.get(client.phone) ?? [];
@@ -494,14 +494,14 @@ export function payrollNet(row: { baseSalary: number; bonus: number; advance: nu
   return round2(row.baseSalary + row.bonus - row.advance - row.deduction);
 }
 
-export function stockValue(state: DemoState) {
+export function stockValue(state: AppState) {
   const usd = sum2(state.stocks.map((row) => mul2(row.quantity, row.avgPriceUsd)));
   const tjs = sum2(state.stocks.map((row) => mul2(row.quantity, row.avgPriceTjs)));
   return { usd, tjs };
 }
 
 /** Live tenants create their own category ids, so the house-maintenance expense is matched by name. */
-export function houseCategoryIds(state: DemoState): Set<string> {
+export function houseCategoryIds(state: AppState): Set<string> {
   const ids = new Set(
     state.categories
       .filter((category) => category.name.trim().toLocaleLowerCase("ru") === "обслуживание дома")
@@ -516,7 +516,7 @@ export function houseCategoryIds(state: DemoState): Set<string> {
  * terminated contract carries the project too, and so does upkeep of a delivered house; neither is construction, and
  * both used to inflate «Бюджет стройки».
  */
-export function constructionFact(state: DemoState): Map<string, number> {
+export function constructionFact(state: AppState): Map<string, number> {
   const house = houseCategoryIds(state);
   const fact = new Map<string, number>();
   for (const tx of state.cashTx) {
@@ -528,7 +528,7 @@ export function constructionFact(state: DemoState): Map<string, number> {
   return fact;
 }
 
-export function housingSummary(state: DemoState) {
+export function housingSummary(state: AppState) {
   const charged = sum2(state.housingCharges.map((row) => row.charged));
   const collected = sum2(state.housingCharges.map((row) => row.paid));
   const house = houseCategoryIds(state);
@@ -540,14 +540,14 @@ export function housingSummary(state: DemoState) {
   return { charged, collected, spent, debt: round2(sub2(charged, collected)) };
 }
 
-export function licenseOf(state: DemoState) {
+export function licenseOf(state: AppState) {
   return licenseQuote(state.units, state.blocks, state.tenant.tariffPerUnit, state.tenant.minAnnualFee);
 }
 
-export function unreadCount(state: DemoState) {
+export function unreadCount(state: AppState) {
   return state.notifications.filter((item) => !item.read).length;
 }
 
-export function criticalCount(state: DemoState) {
+export function criticalCount(state: AppState) {
   return state.notifications.filter((item) => !item.read && item.critical).length;
 }

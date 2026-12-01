@@ -99,8 +99,8 @@ expect("request keeps its fields", [first?.name, first?.phone, first?.email, fir
 expect("source without the query string", first?.source, "/crm/contact");
 expect("open count counts new requests", listed.json?.open >= 3, true);
 
-const inWork = await admin("PATCH", `/admin/requests/${first.id}`, { status: "in_work", note: "Позвонил, демо в четверг" });
-expect("take into work", [inWork.status, inWork.json?.status, inWork.json?.note, inWork.json?.handledBy].join("|"), ["200", "in_work", "Позвонил, демо в четверг", "qa-admin@example.test"].join("|"));
+const inWork = await admin("PATCH", `/admin/requests/${first.id}`, { status: "in_work", note: "Позвонил, встреча в четверг" });
+expect("take into work", [inWork.status, inWork.json?.status, inWork.json?.note, inWork.json?.handledBy].join("|"), ["200", "in_work", "Позвонил, встреча в четверг", "qa-admin@example.test"].join("|"));
 expect("unknown status refused", (await admin("PATCH", `/admin/requests/${first.id}`, { status: "lost" })).status, 400);
 expect("unknown request", (await admin("PATCH", "/admin/requests/req-nope", { status: "done" })).status, 404);
 expect("reject a duplicate", (await admin("PATCH", `/admin/requests/${mine[0].id}`, { status: "rejected" })).json?.status, "rejected");

@@ -16,7 +16,7 @@ import {
   sub2,
   sum2,
   type Currency,
-  type DemoState,
+  type AppState,
 } from "@wedom/shared";
 import { cashStatement } from "./cash-statement";
 import { toCurrency } from "./convert";
@@ -58,7 +58,7 @@ export interface ProjectModel {
   };
 }
 
-export function projectModel(state: DemoState, view: Currency, rate: number): ProjectModel {
+export function projectModel(state: AppState, view: Currency, rate: number): ProjectModel {
   const rows = projectSummary(state).map((row) => ({
     id: row.id,
     label: row.label,
@@ -155,7 +155,7 @@ export interface FlowLine {
   net: number;
 }
 
-export function cashflowModel(state: DemoState, view: Currency, from = "", to = "") {
+export function cashflowModel(state: AppState, view: Currency, from = "", to = "") {
   const fromMonth = from.slice(0, 7);
   const toMonth = to.slice(0, 7);
   const rows: FlowLine[] = cashflow(state)
@@ -188,7 +188,7 @@ export interface CategoryLine {
 }
 
 /** Turnover per cash category: exchange and transfer legs move money between accounts, so they are not a flow. */
-export function categoryFlowModel(state: DemoState, view: Currency, from = "", to = "") {
+export function categoryFlowModel(state: AppState, view: Currency, from = "", to = "") {
   const buckets = new Map<string, { label: string; income: number; expense: number; kinds: Set<"income" | "expense"> }>();
   for (const tx of state.cashTx) {
     if (tx.status !== "posted") continue;
@@ -260,7 +260,7 @@ export interface SettlementModel {
   }[];
 }
 
-export function settlementModel(state: DemoState, view: Currency, rate: number): SettlementModel {
+export function settlementModel(state: AppState, view: Currency, rate: number): SettlementModel {
   // debtRows is the whole debt register and already carries supplier invoices; the payables block below
   // repeats them, so receivables must be counted from customer debts only.
   const debts = debtRows(state).filter((row) => row.kind !== "поставщик");
@@ -345,7 +345,7 @@ export interface AssetLine {
   residual: number;
 }
 
-export function stockModel(state: DemoState, view: Currency, rate: number) {
+export function stockModel(state: AppState, view: Currency, rate: number) {
   const stock = stockValue(state);
   const stocks: StockLine[] = state.stocks
     .map((row) => {
@@ -431,7 +431,7 @@ export interface FactModel {
   };
 }
 
-export function factModel(state: DemoState): FactModel {
+export function factModel(state: AppState): FactModel {
   // Refunds to buyers and upkeep of delivered houses carry a project too, but they are not construction.
   const factTjs = constructionFact(state);
 
@@ -468,7 +468,7 @@ export function factCsv(model: FactModel) {
   ];
 }
 
-export function forecastModel(state: DemoState, view: Currency) {
+export function forecastModel(state: AppState, view: Currency) {
   const forecast = moneyForecast(state);
   const overdue = view === "USD" ? forecast.overdue.usd : forecast.overdue.tjs;
   const rows = [
@@ -506,7 +506,7 @@ export interface AccountTurnoverLine {
 }
 
 /** Оборотная ведомость: every account keeps its own currency, so the rows are not converted and totals stay per currency. */
-export function accountsModel(state: DemoState, from = "", to = "") {
+export function accountsModel(state: AppState, from = "", to = "") {
   const rows: AccountTurnoverLine[] = state.accounts
     .map((account) => {
       const turnover = cashStatement(state, account.id, from, to);

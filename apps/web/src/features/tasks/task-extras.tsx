@@ -2,13 +2,13 @@
 
 import { useState, type ReactNode } from "react";
 import { Icon } from "@/components/icons/icon";
-import type { DemoState, TaskBucket } from "@wedom/shared";
+import type { AppState, TaskBucket } from "@wedom/shared";
 import { Button, FileField, Select, SelectField } from "@wedom/ui";
 import { TaskModal } from "@/features/tasks/task-modal";
 import { run } from "@/lib/action-feedback";
 import { scanObjectUrl, uploadScan, useRecords, type RecordRow } from "@/lib/records";
 import { useCan } from "@/lib/permissions";
-import { useDemo, useDemoActions } from "@/lib/use-demo";
+import { useAppState, useActions } from "@/lib/app-state";
 
 export type TaskMeta = {
   taskId: string;
@@ -18,7 +18,7 @@ export type TaskMeta = {
   files: { name: string; original: string }[];
 };
 
-type Task = DemoState["tasks"][number];
+type Task = AppState["tasks"][number];
 
 const EMPTY: Omit<TaskMeta, "taskId"> = { started: false, progress: 0, repeat: "none", files: [] };
 const REPEAT_LABEL: Record<TaskMeta["repeat"], string> = { none: "Не повторять", daily: "Каждый день", weekly: "Каждую неделю", monthly: "Каждый месяц" };
@@ -48,8 +48,8 @@ export function TaskExtras({
   /** Слева в нижней строке карточки — телефон и WhatsApp. */
   leading?: ReactNode;
 }) {
-  const state = useDemo();
-  const actions = useDemoActions();
+  const state = useAppState();
+  const actions = useActions();
   const canTask = useCan("today");
   const mayEdit = canEdit && canTask.edit;
   const [open, setOpen] = useState(false);

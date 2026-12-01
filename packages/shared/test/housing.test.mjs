@@ -1,11 +1,10 @@
-// Utilities rules shared by the API, the demo store and the screen: month, tariff, payment, billed units, order link.
+// Utilities rules shared by the API and the screen: month, tariff, payment, billed units, order link.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import shared from "../dist/index.js";
 
 const {
   countForm,
-  demoStore,
   housingAccrual,
   housingBillable,
   housingChargeOfOrder,
@@ -73,23 +72,3 @@ test("числа и слова", () => {
   ]);
 });
 
-test("демо: больше долга не принимается, ордер называет квартиру и месяц, ликвидация возвращает долг", async () => {
-  demoStore.reset();
-  const state = demoStore.getState();
-  const charge = state.housingCharges.find((row) => row.charged - row.paid > 1);
-  assert.ok(charge);
-  const debt = Math.round((charge.charged - charge.paid) * 100) / 100;
-  const over = await demoStore.payHousing(charge.id, debt + 1);
-  assert.equal(over.ok, false);
-  assert.match(over.reason, /больше долга/);
-  assert.equal((await demoStore.payHousing(charge.id, 1)).ok, true);
-  const order = demoStore.getState().cashTx[0];
-  assert.equal(order.paymentId, housingOrderLink(charge.id));
-  assert.match(order.purpose, /^Квартплата: .*кв\. .* за [а-я]{3} \d{4}$/);
-  assert.equal((await demoStore.liquidateCash(order.id, "ошибка")).ok, true);
-  assert.equal(demoStore.getState().housingCharges.find((row) => row.id === charge.id).paid, charge.paid);
-  assert.equal((await demoStore.accrueHousing("2099-01", 3.4)).ok, false);
-  assert.equal((await demoStore.accrueHousing(state.today.slice(0, 7), 3.375)).ok, false);
-  assert.equal((await demoStore.addHousingRequest({ unitId: charge.unitId, text: "Течёт кран", phone: "12" })).ok, false);
-  demoStore.reset();
-});

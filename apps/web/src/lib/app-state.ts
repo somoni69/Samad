@@ -1,13 +1,13 @@
 "use client";
 
-import type { ActionResult, DemoState, DemoStore } from "@wedom/shared";
+import type { AppState, AppStore } from "@wedom/shared";
 import { useSyncExternalStore } from "react";
 import { announceDone } from "@/lib/action-feedback";
 import { getScope, subscribeScope, scopeState } from "@/lib/project-scope";
 import { emptyState } from "@/lib/live-state";
 import { activeSlice, liveBaseState, sliceVersion, subscribeSlice, syncedStore } from "@/lib/api-sync";
 
-let liveCache: { base: DemoState; version: number; scope: string; value: DemoState } | null = null;
+let liveCache: { base: AppState; version: number; scope: string; value: AppState } | null = null;
 
 function subscribe(listener: () => void) {
   const offSlice = subscribeSlice(listener);
@@ -18,17 +18,17 @@ function subscribe(listener: () => void) {
   };
 }
 
-/** Placeholder only for the frame before LiveSession installs the company; no demo row ever reaches it. */
-const EMPTY_LIVE: DemoState = emptyState();
+/** Placeholder only for the frame before LiveSession installs the company. */
+const EMPTY_LIVE: AppState = emptyState();
 
-function getLiveSnapshot(): DemoState {
+function getLiveSnapshot(): AppState {
   const base = liveBaseState();
   if (!base) return EMPTY_LIVE;
   const slice = activeSlice();
   const version = slice ? sliceVersion() : -1;
   const scope = getScope();
   if (liveCache && liveCache.base === base && liveCache.version === version && liveCache.scope === scope) return liveCache.value;
-  const merged = slice ? ({ ...base, ...slice } as DemoState) : base;
+  const merged = slice ? ({ ...base, ...slice } as AppState) : base;
   // A saved scope may point at a project that does not exist in this company.
   const projectKnown = !scope || merged.projects.some((project) => project.id === scope);
   const value = projectKnown ? scopeState(merged, scope) : merged;
@@ -36,19 +36,7 @@ function getLiveSnapshot(): DemoState {
   return value;
 }
 
-const unavailable = (reason: string): Promise<ActionResult> => Promise.resolve({ ok: false, reason });
-
-/** Actions that only made sense for the built-in demo (role switch, reset, local sign-in) do nothing. */
-const liveActions = new Proxy(syncedStore, {
-  get(target, property, receiver) {
-    if (property === "setRole" || property === "reset" || property === "signIn") return () => undefined;
-    if (property === "login") return () => unavailable("Вход в CRM — на странице /crm/login");
-    if (property === "loginPortal" || property === "logoutPortal") return () => unavailable("Кабинет покупателя в CRM не используется");
-    return Reflect.get(target, property, receiver);
-  },
-}) as DemoStore;
-
-export function useDemo(): DemoState {
+export function useAppState(): AppState {
   return useSyncExternalStore(subscribe, getLiveSnapshot, getLiveSnapshot);
 }
 
@@ -81,7 +69,7 @@ const DONE_TEXT: Record<string, string> = {
 };
 
 /** Оборачивает действия: при успехе показывает плашку с подтверждением. Результат и аргументы не меняются. */
-function announcing(store: DemoStore): DemoStore {
+function announcing(store: AppStore): AppStore {
   const wrapped = new Map<string, unknown>();
   return new Proxy(store, {
     get(target, property, receiver) {
@@ -100,11 +88,11 @@ function announcing(store: DemoStore): DemoStore {
       }
       return cached;
     },
-  }) as DemoStore;
+  }) as AppStore;
 }
 
-const announcingLive = announcing(liveActions);
+const announcingLive = announcing(syncedStore);
 
-export function useDemoActions(): DemoStore {
+export function useActions(): AppStore {
   return announcingLive;
 }

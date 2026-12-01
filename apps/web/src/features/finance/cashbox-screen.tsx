@@ -15,7 +15,7 @@ import {
 } from "@wedom/shared";
 import { ActionMenu, Alert, Badge, Button, DataTable, Filters, KpiGrid, Modal, NumberField, PageHeader, PeriodFilter, Select, SelectField, Tabs, TextField, focusFirstInvalid, type DataColumn, type MenuItem } from "@wedom/ui";
 import { useFindTerm } from "@/lib/find-param";
-import { useDemo, useDemoActions } from "@/lib/use-demo";
+import { useAppState, useActions } from "@/lib/app-state";
 import { useCan } from "@/lib/permissions";
 import { escapeHtml, openPrint } from "@/features/print/open-print";
 import { CashEditDialog, isManualOrder } from "./cash-edit-dialog";
@@ -67,8 +67,8 @@ function statusLabel(tx: CashTransaction): string {
 }
 
 export function CashboxScreen() {
-  const state = useDemo();
-  const actions = useDemoActions();
+  const state = useAppState();
+  const actions = useActions();
   const [mode, setMode] = useState<CashType | null>(null);
   const [draft, setDraft] = useState<CashDraft>(EMPTY_DRAFT);
   const [formError, setFormError] = useState("");
@@ -128,7 +128,7 @@ export function CashboxScreen() {
     return mode === "exchange" ? account.currency !== first.currency : account.currency === first.currency;
   });
 
-  // Превью обмена — тот же расчёт, что у сервера и демо (exchangeLegs): сомони в доллары по курсу продажи, доллары
+  // Превью обмена — тот же расчёт, что у сервера (exchangeLegs): сомони в доллары по курсу продажи, доллары
   // в сомони по курсу покупки; оба курса — сомони за доллар, как на табло.
   const exchangePreview = (() => {
     if (mode !== "exchange") return null;

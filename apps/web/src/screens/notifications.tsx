@@ -7,7 +7,7 @@ import { Badge, Button, DataTable, PageHeader, Tabs, type DataColumn } from "@we
 import { run } from "@/lib/action-feedback";
 import { useJumpApply } from "@/lib/find-param";
 import { useCan } from "@/lib/permissions";
-import { useDemo, useDemoActions } from "@/lib/use-demo";
+import { useAppState, useActions } from "@/lib/app-state";
 
 type FilterId = "all" | "unread" | "critical" | "tasks";
 
@@ -26,8 +26,8 @@ function matches(row: AppNotification, filter: FilterId) {
 }
 
 export default function NotificationsPage() {
-  const state = useDemo();
-  const actions = useDemoActions();
+  const state = useAppState();
+  const actions = useActions();
   const can = useCan("notifications");
   const [filter, setFilter] = useState<FilterId>("all");
   const [query, setQuery] = useState("");

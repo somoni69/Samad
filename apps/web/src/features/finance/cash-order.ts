@@ -1,4 +1,4 @@
-import { amountInWords, formatDate, formatMoney, housingChargeOfOrder, payrollRowOfOrder, type CashTransaction, type DemoState } from "@wedom/shared";
+import { amountInWords, formatDate, formatMoney, housingChargeOfOrder, payrollRowOfOrder, type CashTransaction, type AppState } from "@wedom/shared";
 import { escapeHtml } from "@/features/print/open-print";
 import { CASH_TYPE_LABEL } from "./labels";
 import { accountLabel, categoryLabel, counterpartyLabel, projectLabel } from "./lookup";
@@ -16,7 +16,7 @@ export function cashOrderTitle(tx: CashTransaction): string {
 }
 
 /** Who handed the money over or took it, as the server form says it: a buyer, an employee, a flat's owner. */
-function personOfOrder(state: DemoState, tx: CashTransaction): [string, string] | null {
+function personOfOrder(state: AppState, tx: CashTransaction): [string, string] | null {
   const payrollId = payrollRowOfOrder(tx);
   if (payrollId) {
     const row = state.payroll.find((item) => item.id === payrollId);
@@ -44,7 +44,7 @@ function personOfOrder(state: DemoState, tx: CashTransaction): [string, string] 
 }
 
 /** The offline fallback of the server PDF: same fields, so paper looks the same with or without the API. */
-export function cashOrderHtml(state: DemoState, tx: CashTransaction): string {
+export function cashOrderHtml(state: AppState, tx: CashTransaction): string {
   const rows: [string, string][] = [
     ["Организация", state.tenant.name],
     ["ИНН", state.tenant.inn || "—"],

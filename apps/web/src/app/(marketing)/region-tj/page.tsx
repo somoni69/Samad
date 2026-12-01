@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { ActionLink, CtaBand, MarketingHero, Section } from "@/features/marketing/frame";
-import { RegionSlice } from "@/features/marketing/demo-slices";
+import { RegionSlice } from "@/features/marketing/sample-slices";
 
 export const metadata: Metadata = {
   title: "Застройщику в Таджикистане",

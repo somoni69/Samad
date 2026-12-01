@@ -11,7 +11,7 @@ import { apiDelete, apiPatch, reasonOf } from "@/lib/api-client";
 import { refreshDomains } from "@/lib/api-sync";
 import { useCan } from "@/lib/permissions";
 import { useFindTerm } from "@/lib/find-param";
-import { useDemo, useDemoActions } from "@/lib/use-demo";
+import { useAppState, useActions } from "@/lib/app-state";
 
 interface AssetLine extends Asset {
   residual: number;
@@ -65,8 +65,8 @@ function blankAsset(molId: string, projectId: string): AssetDraft {
 }
 
 export default function AssetsPage() {
-  const state = useDemo();
-  const actions = useDemoActions();
+  const state = useAppState();
+  const actions = useActions();
   const can = useCan("assets");
   const findTerm = useFindTerm();
   const [creating, setCreating] = useState(false);
@@ -263,7 +263,7 @@ export default function AssetsPage() {
 }
 
 function EditAssetModal({ asset, onClose }: { asset: Asset; onClose: () => void }) {
-  const state = useDemo();
+  const state = useAppState();
   const can = useCan("assets");
   const [name, setName] = useState(asset.name);
   const [inventoryNo, setInventoryNo] = useState(asset.inventoryNo);

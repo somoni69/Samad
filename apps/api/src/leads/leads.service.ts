@@ -18,7 +18,7 @@ export class LeadsService {
     return toPlain(rows);
   }
 
-  /** Same defaults as demoStore.addLead; the project and the manager must belong to this tenant. */
+  /** The project and the manager must belong to this tenant. */
   async create(tenantId: string, body: CreateLeadDto): Promise<unknown> {
     await ownedProject(prisma, tenantId, body.projectId);
     await ownedEmployee(prisma, tenantId, body.managerId);

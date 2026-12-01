@@ -8,7 +8,7 @@ import {
   formatQty,
   projectById,
   transferDestination,
-  type DemoState,
+  type AppState,
   type RequisitionStatus,
   type RequisitionType,
 } from "@wedom/shared";
@@ -17,7 +17,7 @@ import { escapeHtml, openPrint } from "@/features/print/open-print";
 import { run } from "@/lib/action-feedback";
 import { useCan } from "@/lib/permissions";
 import { useFindTerm } from "@/lib/find-param";
-import { useDemo, useDemoActions } from "@/lib/use-demo";
+import { useAppState, useActions } from "@/lib/app-state";
 import { useReveal } from "@/lib/use-reveal";
 
 const TYPE_LABEL: Record<RequisitionType, string> = {
@@ -43,12 +43,12 @@ function parseDecimal(value: string) {
   return Number.isFinite(parsed) ? parsed : Number.NaN;
 }
 
-type Requisition = DemoState["requisitions"][number];
+type Requisition = AppState["requisitions"][number];
 type FieldKey = "from" | "to" | "material" | "unit" | "quantity";
 
 export default function RequisitionsPage() {
-  const state = useDemo();
-  const actions = useDemoActions();
+  const state = useAppState();
+  const actions = useActions();
   const can = useCan("requisitions");
   const findTerm = useFindTerm();
   const [open, setOpen] = useState(false);

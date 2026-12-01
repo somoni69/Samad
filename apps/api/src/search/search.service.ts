@@ -74,7 +74,7 @@ const like = (value: string) => ({ contains: escapeLike(value), mode: "insensiti
 const upperFirst = (word: string) => (word ? word.charAt(0).toUpperCase() + word.slice(1).toLowerCase() : word);
 
 export function termForms(term: string): string[] {
-  // Names are written with a capital after every separator, not only after a space: «Демо-Парк», «Навруз-10».
+  // Names are written with a capital after every separator, not only after a space: «Сомон-Парк», «Навруз-10».
   const titleSegments = term.replace(/(^|[\s-])(\S)/g, (_, separator: string, letter: string) => separator + letter.toUpperCase());
   const forms = [term, upperFirst(term), term.toUpperCase(), term.split(/\s+/).filter(Boolean).map(upperFirst).join(" "), titleSegments];
   return [...new Set(forms.filter((form) => form !== ""))];
@@ -320,7 +320,7 @@ const PLACE_FILLER = /^(жк|квартал|блок|корпус|подъезд
 
 /**
  * A complex is found by name or address, a блок by the phrase people actually say: «Навруз А»,
- * «Демо-Парк блок Б». Such a hit opens the board instead of filtering a list, so it carries an empty filter —
+ * «Сомон-Парк блок Б». Such a hit opens the board instead of filtering a list, so it carries an empty filter —
  * seeding the unit search with a ЖК name would land the user on «нет квартир» instead of on the ЖК itself.
  */
 async function findPlaces(ctx: GroupContext, term: string): Promise<SearchItem[]> {

@@ -14,7 +14,7 @@ import { Icon } from "@/components/icons/icon";
 import { run } from "@/lib/action-feedback";
 import { useFindTerm, useJumpApply } from "@/lib/find-param";
 import { useCan } from "@/lib/permissions";
-import { useDemo, useDemoActions } from "@/lib/use-demo";
+import { useAppState, useActions } from "@/lib/app-state";
 import { GanttChart, type GanttUnit } from "@/features/construction/gantt-chart";
 import { StageTable } from "@/features/construction/stage-table";
 
@@ -77,8 +77,8 @@ function MoreFields({ children }: { children: React.ReactNode }) {
 }
 
 export default function SchedulePage() {
-  const state = useDemo();
-  const actions = useDemoActions();
+  const state = useAppState();
+  const actions = useActions();
   const can = useCan("schedule");
   const [blockId, setBlockId] = useState<string | null>(null);
   const [mode, setMode] = useState<"diagram" | "list">("diagram");

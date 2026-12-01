@@ -51,7 +51,7 @@ function googleCredentials(): { clientId: string; clientSecret: string } | null 
 function googleRedirectUri(): string | null {
   const configured = process.env.GOOGLE_REDIRECT_URI?.trim();
   if (configured) return configured;
-  // The localhost default is a convenience for the demo stand only; production must state its public URL.
+  // The localhost default is a convenience for local development only; production must state its public URL.
   if (process.env.NODE_ENV === "production") return null;
   const port = process.env.API_PORT?.trim() || "4000";
   return `http://localhost:${port}/api/auth/google/callback`;

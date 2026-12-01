@@ -1,7 +1,7 @@
 import { formatQty, round3, round4 } from "./money";
 
 /**
- * Warehouse rules shared by the API, the demo store and the screens, so that a document is refused for the same
+ * Warehouse rules shared by the API and the screens, so that a document is refused for the same
  * reason, in the same words, wherever it is entered.
  */
 

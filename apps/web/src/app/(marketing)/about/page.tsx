@@ -7,7 +7,7 @@ export const metadata: Metadata = {
   description: "Samad: учёт застройщика от таблиц Excel до одной базы. Контакты отдела продаж.",
 };
 
-const DEMO_PHONE = "+992 07 079 77 88";
+const SALES_PHONE = "+992 07 079 77 88";
 
 const ROLE_ICON: IconName[] = ["table", "doc", "lock", "users"];
 
@@ -34,8 +34,8 @@ const WAS = [
 
 const CONTACTS: { icon: IconName; label: string; value: string; href: string; mono?: boolean }[] = [
   { icon: "send", label: "Telegram", value: "@wedom_demo", href: "https://t.me/wedom_demo" },
-  { icon: "phone", label: "Телефон", value: DEMO_PHONE, href: telHref(DEMO_PHONE), mono: true },
-  { icon: "chat", label: "WhatsApp", value: DEMO_PHONE, href: whatsappHref(DEMO_PHONE), mono: true },
+  { icon: "phone", label: "Телефон", value: SALES_PHONE, href: telHref(SALES_PHONE), mono: true },
+  { icon: "chat", label: "WhatsApp", value: SALES_PHONE, href: whatsappHref(SALES_PHONE), mono: true },
 ];
 
 export default function AboutPage() {

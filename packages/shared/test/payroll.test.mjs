@@ -1,9 +1,9 @@
-// Payroll rules shared by the API, the demo store and the screen: the month, what a row may subtract, the order link.
+// Payroll rules shared by the API and the screen: the month, what a row may subtract, the order link.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import shared from "../dist/index.js";
 
-const { demoStore, payrollAdjustProblem, payrollChangeNote, payrollChanged, payrollOrderLink, payrollPayable, payrollPeriodProblem, payrollRowOfOrder } = shared;
+const { payrollAdjustProblem, payrollChangeNote, payrollChanged, payrollOrderLink, payrollPayable, payrollPeriodProblem, payrollRowOfOrder } = shared;
 
 test("начисляют за текущий или прошедший месяц", () => {
   assert.equal(payrollPeriodProblem("2026-11", "2026-11-28"), null);
@@ -53,20 +53,3 @@ test("выплата за месяц: невыплаченные строки с
   assert.equal(month.total, 6000.3);
 });
 
-test("демо: после ликвидации выплаты новая выплата — новый ордер, старый остаётся", async () => {
-  demoStore.reset();
-  const row = demoStore.getState().payroll.find((item) => !item.paid);
-  assert.ok(row);
-  assert.equal((await demoStore.payPayroll(row.id)).ok, true);
-  const first = demoStore.getState().cashTx[0];
-  assert.equal(first.paymentId, payrollOrderLink(row.id));
-  assert.equal((await demoStore.liquidateCash(first.id, "не тот месяц")).ok, true);
-  assert.equal(demoStore.getState().payroll.find((item) => item.id === row.id).paid, false);
-  assert.equal((await demoStore.payPayroll(row.id)).ok, true);
-  const orders = demoStore.getState().cashTx.filter((tx) => payrollRowOfOrder(tx) === row.id);
-  assert.equal(orders.length, 2);
-  assert.notEqual(orders[0].id, orders[1].id);
-  assert.notEqual(orders[0].number, orders[1].number);
-  assert.deepEqual(orders.map((tx) => tx.status).sort(), ["liquidated", "posted"]);
-  demoStore.reset();
-});

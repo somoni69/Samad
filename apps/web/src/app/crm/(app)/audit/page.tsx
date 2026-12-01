@@ -1,11 +1,11 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { AUDIT_LIST_LIMIT, formatDateTime, type AuditEntry, type DemoState } from "@wedom/shared";
+import { AUDIT_LIST_LIMIT, formatDateTime, type AuditEntry, type AppState } from "@wedom/shared";
 import { DataTable, Filters, PageHeader, Panel, SelectField, TextField, type DataColumn } from "@wedom/ui";
 import { auditActionLabel, auditEntityLabel, auditEntityName, shortId } from "@/lib/audit-labels";
 import { useCan } from "@/lib/permissions";
-import { useDemo } from "@/lib/use-demo";
+import { useAppState } from "@/lib/app-state";
 
 type Period = "today" | "week" | "month" | "all";
 
@@ -32,14 +32,14 @@ function newestFirst(row: AuditEntry): number {
 }
 
 /** Объект записи словами: «Пользователь · Рахимов Зафар», а не `user usr-dir`; id — в подсказке и в выгрузке. */
-function entityText(state: DemoState, row: AuditEntry): { kind: string; name: string } {
+function entityText(state: AppState, row: AuditEntry): { kind: string; name: string } {
   return {
     kind: auditEntityLabel(row.entity),
     name: auditEntityName(state, row.entity, row.entityId) ?? shortId(row.entityId),
   };
 }
 
-function columnsFor(state: DemoState): DataColumn<AuditEntry>[] {
+function columnsFor(state: AppState): DataColumn<AuditEntry>[] {
   return [
     {
       id: "actor",
@@ -98,7 +98,7 @@ function columnsFor(state: DemoState): DataColumn<AuditEntry>[] {
 }
 
 export default function AuditPage() {
-  const state = useDemo();
+  const state = useAppState();
   const can = useCan("reports");
   const [actor, setActor] = useState("");
   const [action, setAction] = useState("");

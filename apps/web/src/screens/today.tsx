@@ -8,7 +8,7 @@ import { TaskExtras, useTaskMeta } from "@/features/tasks/task-extras";
 import { TASK_BUCKET_LABEL, TASK_CATEGORY_LABEL, TaskModal } from "@/features/tasks/task-modal";
 import { run } from "@/lib/action-feedback";
 import { useCan } from "@/lib/permissions";
-import { useDemo, useDemoActions } from "@/lib/use-demo";
+import { useAppState, useActions } from "@/lib/app-state";
 import { useFindTerm } from "@/lib/find-param";
 import { useStickyList } from "@/lib/use-sticky-list";
 
@@ -28,8 +28,8 @@ const COLLAPSIBLE_BUCKETS: TaskBucket[] = ["next_week", "later"];
 const BUCKETS: TaskBucket[] = ["overdue", "today", "tomorrow", "week", "next_week", "later"];
 
 export default function TodayPage() {
-  const state = useDemo();
-  const actions = useDemoActions();
+  const state = useAppState();
+  const actions = useActions();
   const can = useCan("today");
   const [scope, setScope] = useState<"mine" | "all">("all");
   const [showDone, setShowDone] = useState(false);

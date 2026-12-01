@@ -30,7 +30,7 @@ import type {
 
 const UNIT_FORMS = ["помещение", "помещения", "помещений"] as const;
 
-/** Owner of a unit is the client of its latest live contract; demo seed also kept clients under `cl-<unitId>`. */
+/** Owner of a unit is the client of its latest live contract; older imported data kept clients under `cl-<unitId>`. */
 async function ownerOfUnit(tx: Db, tenantId: string, unitId: string) {
   return tx.contract.findFirst({
     where: { tenantId, unitId, status: { not: "terminated" } },
@@ -130,7 +130,7 @@ export class HousingService {
     });
   }
 
-  /** demoStore.accrueHousing: one charge per commissioned, non-parking unit and period; existing ones are skipped. */
+  /** One charge per commissioned, non-parking unit and period; existing ones are skipped. */
   async accrue(tenantId: string, body: AccrueHousingDto, actor: string): Promise<unknown> {
     // The server may run behind Dushanbe: tomorrow's date keeps the first hours of a new month open.
     const problem = housingPeriodProblem(body.period, tomorrowIso()) ?? housingTariffProblem(body.tariff);
@@ -175,7 +175,7 @@ export class HousingService {
     });
   }
 
-  /** demoStore.payHousing: the charge grows and the same amount is posted as cash income. */
+  /** The charge grows and the same amount is posted as cash income. */
   async pay(tenantId: string, id: string, body: PayHousingDto, actor: string): Promise<unknown> {
     if (!(body.amount > 0)) throw new BadRequestException("Сумма должна быть больше нуля");
     const result = await prisma.$transaction(async (tx) => {

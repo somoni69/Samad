@@ -98,8 +98,6 @@ sudo systemctl enable --now samad-api samad-web samad-backup.timer
 curl -s http://127.0.0.1:4000/api/health      # ждём "db":true
 ```
 
-Сид (`packages/db/prisma/seed.ts`) на сервере **не запускать**: он стирает базу и создаёт демо-компанию с публичным паролем.
-
 ## 5. nginx и HTTPS
 
 ```bash

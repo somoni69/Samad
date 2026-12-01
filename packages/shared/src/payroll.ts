@@ -1,4 +1,4 @@
-// Payroll rules shared by the API, the demo store and the screen: which month may be accrued, what a row may subtract,
+// Payroll rules shared by the API and the screen: which month may be accrued, what a row may subtract,
 // how a payout's cash order points back at its row, and how an edit reads in the journal.
 import { accrualPeriodProblem, periodLabel } from "./dates";
 import { formatMoney, round2, sum2 } from "./money";

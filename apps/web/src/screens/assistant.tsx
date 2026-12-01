@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Icon } from "@/components/icons/icon";
 import { ASSISTANT_STEPS, currentRate } from "@wedom/shared";
 import { PageHeader, Panel } from "@wedom/ui";
-import { useDemo } from "@/lib/use-demo";
+import { useAppState } from "@/lib/app-state";
 
 const STEP_LINKS: { href: string; label: string }[] = [
   { href: "/crm/projects", label: "Проекты" },
@@ -15,7 +15,7 @@ const STEP_LINKS: { href: string; label: string }[] = [
 ];
 
 export default function AssistantPage() {
-  const state = useDemo();
+  const state = useAppState();
   // The checklist reflects the tenant's own data, so a step completes itself as soon as the work exists.
   const done = [
     state.projects.length > 0,

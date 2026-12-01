@@ -23,7 +23,7 @@ import { ActionMenu, Alert, Badge, Button, DataTable, Modal, NumberField, PageHe
 import { apiDelete, apiPatch, reasonOf } from "@/lib/api-client";
 import { refreshDomains } from "@/lib/api-sync";
 import { useJumpApply } from "@/lib/find-param";
-import { useDemo, useDemoActions } from "@/lib/use-demo";
+import { useAppState, useActions } from "@/lib/app-state";
 import { useCan } from "@/lib/permissions";
 import { announceDone, run } from "@/lib/action-feedback";
 import { escapeHtml, openPrint } from "@/features/print/open-print";
@@ -68,8 +68,8 @@ interface HousingUnitRow {
 }
 
 export function HousingScreen() {
-  const state = useDemo();
-  const actions = useDemoActions();
+  const state = useAppState();
+  const actions = useActions();
   const summary = housingSummary(state);
   // House-maintenance spending is recognised by the category name, so a tenant without that article must not read 0 as "nothing was spent".
   const houseTracked = state.categories.some((category) => category.name.trim().toLocaleLowerCase("ru") === "обслуживание дома");

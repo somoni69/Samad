@@ -18,8 +18,7 @@ export class PortalController {
   constructor(private readonly portal: PortalService) {}
 
   /**
-   * A live buyer signs in with the phone and the code issued by the office. The demo tenant keeps the old
-   * phone-only sandbox. The throttle still holds the digits only, so formatting cannot buy fresh attempts.
+   * A live buyer signs in with the phone and the code issued by the office. The throttle still holds the digits only, so formatting cannot buy fresh attempts.
    */
   @Public()
   @Post("login")

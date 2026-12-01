@@ -34,7 +34,7 @@ import {
 import { apiDelete, apiGet, apiPatch, apiPost, reasonOf } from "@/lib/api-client";
 import { refreshDomains } from "@/lib/api-sync";
 import { useFindTerm, useJumpApply } from "@/lib/find-param";
-import { useDemo, useDemoActions } from "@/lib/use-demo";
+import { useAppState, useActions } from "@/lib/app-state";
 import { useCan } from "@/lib/permissions";
 import { announceDone, run } from "@/lib/action-feedback";
 import { escapeHtml, openPrint } from "@/features/print/open-print";
@@ -64,8 +64,8 @@ function someNames(names: string[]) {
 
 
 export function PayrollScreen() {
-  const state = useDemo();
-  const actions = useDemoActions();
+  const state = useAppState();
+  const actions = useActions();
   const [tab, setTab] = useState("all");
   const [range, setRange] = useState({ from: "", to: "" });
 

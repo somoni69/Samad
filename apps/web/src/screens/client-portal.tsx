@@ -6,7 +6,7 @@ import { clientById, duplicatePhones, formatDateTime, textMatches } from "@wedom
 import { ActionMenu, Alert, Badge, Button, DataTable, Modal, PageHeader, Panel, Tabs, type DataColumn } from "@wedom/ui";
 import { run } from "@/lib/action-feedback";
 import { useCan } from "@/lib/permissions";
-import { useDemo, useDemoActions } from "@/lib/use-demo";
+import { useAppState, useActions } from "@/lib/app-state";
 import { PhoneActions } from "@/features/sales/phone-actions";
 
 type DuplicateRow = { phone: string; names: string; count: number };
@@ -14,8 +14,8 @@ type SessionRow = { clientId: string; name: string; phone: string; lastSeen: str
 type BuyerRow = { id: string; name: string; phone: string; active: boolean; lastSeen: string | null };
 
 export default function ClientPortalPage() {
-  const state = useDemo();
-  const actions = useDemoActions();
+  const state = useAppState();
+  const actions = useActions();
   const can = useCan("client-portal");
   const [copied, setCopied] = useState(false);
   // Три таблицы одна под другой — это три вида одного раздела: переключаются вкладками, как везде.
@@ -230,7 +230,7 @@ export default function ClientPortalPage() {
               </p>
             ) : (
               <p className="mt-3 border border-line bg-canvas px-3 py-2 text-[13px] leading-5 text-secondary" style={{ borderRadius: "var(--r-ctl)" }}>
-                В демо-режиме код не нужен: кабинет открывается по номеру телефона. В рабочей компании здесь появится одноразовый код.
+                Сервер не вернул код. Выпустите доступ ещё раз.
               </p>
             )}
             <p className="mt-3 text-[12px] leading-5 text-muted">

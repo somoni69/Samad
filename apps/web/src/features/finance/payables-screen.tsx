@@ -5,7 +5,7 @@ import { API_URL } from "@/lib/api-client";
 import { accountById, counterpartyById, formatDate, formatMoney, payableRows } from "@wedom/shared";
 import { Alert, ActionMenu, Button, DataTable, Modal, NumberField, PageHeader, SelectField, TextField, focusFirstInvalid, type DataColumn } from "@wedom/ui";
 import { useCan } from "@/lib/permissions";
-import { useDemo, useDemoActions } from "@/lib/use-demo";
+import { useAppState, useActions } from "@/lib/app-state";
 import { downloadCsv } from "./csv";
 import { amountInput, amountInputProblem } from "./convert";
 import { Money, PhoneLinks } from "./display";
@@ -40,12 +40,12 @@ async function openAct(counterpartyId: string, month: string, format: "pdf" | "d
 }
 
 export function PayablesScreen() {
-  const state = useDemo();
+  const state = useAppState();
   const [month, setMonth] = useState<string | null>(null);
   const [actError, setActError] = useState("");
   const actMonth = month ?? state.today.slice(0, 7);
   const rows = payableRows(state).filter((row) => !month || row.date.startsWith(month)).slice().sort((a, b) => b.date.localeCompare(a.date) || a.supplier.localeCompare(b.supplier, "ru"));
-  const actions = useDemoActions();
+  const actions = useActions();
   const canPay = useCan("cashbox").create;
   // Кредиторка растёт из накладных склада: без права на склад начислений просто нет, и фраза «нет долгов
   // поставщикам» была бы неправдой — так видит главбух, которому открыли «Кредиторку», но не открыли «Склад».

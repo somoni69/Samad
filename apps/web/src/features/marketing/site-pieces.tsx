@@ -2,7 +2,7 @@ import { telHref, whatsappHref } from "@wedom/shared";
 import { ActionLink, Icon, IconTile, type IconName } from "@/features/marketing/frame";
 import { CopyPhone } from "@/features/marketing/chrome";
 
-export const DEMO_PHONE = "+992 07 079 77 88";
+export const SALES_PHONE = "+992 07 079 77 88";
 export const TELEGRAM_URL = "https://t.me/wedom_demo";
 
 /* Документы, которые печатаются из системы. */
@@ -90,7 +90,7 @@ export function MigrationSteps() {
 /* Контакты перед подвалом: телефон копируется одним нажатием. */
 
 const CONTACTS: { icon: IconName; label: string; value: string; href: string; mono?: boolean }[] = [
-  { icon: "chat", label: "WhatsApp", value: DEMO_PHONE, href: whatsappHref(DEMO_PHONE), mono: true },
+  { icon: "chat", label: "WhatsApp", value: SALES_PHONE, href: whatsappHref(SALES_PHONE), mono: true },
   { icon: "send", label: "Telegram", value: "@wedom_demo", href: TELEGRAM_URL },
 ];
 
@@ -103,11 +103,11 @@ export function ContactsStrip() {
             <IconTile name="phone" />
             <span className="min-w-0 flex-1">
               <span className="block text-[13px] text-secondary">Телефон</span>
-              <a href={telHref(DEMO_PHONE)} className="num mt-0.5 block truncate text-[16px] text-ink transition-colors duration-[180ms] ease-out hover:text-accent">
-                {DEMO_PHONE}
+              <a href={telHref(SALES_PHONE)} className="num mt-0.5 block truncate text-[16px] text-ink transition-colors duration-[180ms] ease-out hover:text-accent">
+                {SALES_PHONE}
               </a>
             </span>
-            <CopyPhone phone={DEMO_PHONE} />
+            <CopyPhone phone={SALES_PHONE} />
           </div>
         </div>
         {CONTACTS.map((contact) => (

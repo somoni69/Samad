@@ -292,7 +292,7 @@ function NoteModal({ row, busy, onClose, onSave }: { row: ContactRequestRow; bus
         </>
       }
     >
-      <TextArea label="Что договорились" rows={4} maxLength={1000} value={note} onChange={(event) => setNote(event.target.value)} placeholder="Позвонил, демонстрация в четверг в 11:00" />
+      <TextArea label="Что договорились" rows={4} maxLength={1000} value={note} onChange={(event) => setNote(event.target.value)} placeholder="Позвонил, встреча в четверг в 11:00" />
     </Modal>
   );
 }

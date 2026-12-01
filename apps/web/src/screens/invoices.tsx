@@ -20,7 +20,7 @@ import {
 import { ActionMenu, Alert, Badge, Button, DataTable, Filters, Modal, PeriodFilter, NumberField, PageHeader, Panel, SelectField, Tabs, TextArea, TextField, focusFirstInvalid, type DataColumn } from "@wedom/ui";
 import { useCan } from "@/lib/permissions";
 import { useFindTerm } from "@/lib/find-param";
-import { useDemo, useDemoActions } from "@/lib/use-demo";
+import { useAppState, useActions } from "@/lib/app-state";
 import { useReveal } from "@/lib/use-reveal";
 import { escapeHtml, openPrint } from "@/features/print/open-print";
 
@@ -71,8 +71,8 @@ function blankInvoice(today: string, projectId: string, counterpartyId: string):
 }
 
 export default function InvoicesPage() {
-  const state = useDemo();
-  const actions = useDemoActions();
+  const state = useAppState();
+  const actions = useActions();
   const can = useCan("invoices");
   const findTerm = useFindTerm();
   const [creating, setCreating] = useState(false);

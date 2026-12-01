@@ -21,7 +21,7 @@ import { run } from "@/lib/action-feedback";
 import { addLeadContactNote } from "@/lib/api-sync";
 import { useFindTerm } from "@/lib/find-param";
 import { useCan } from "@/lib/permissions";
-import { useDemo, useDemoActions } from "@/lib/use-demo";
+import { useAppState, useActions } from "@/lib/app-state";
 import { useStickyList } from "@/lib/use-sticky-list";
 import { LEAD_STAGES, SOURCE_LABEL, SOURCE_TONE, STAGE_LABEL, STAGE_MARK } from "@/features/sales/labels";
 import { CampaignsPanel, LinksPanel } from "@/features/sales/lead-tools";
@@ -31,8 +31,8 @@ import { PhoneActions } from "@/features/sales/phone-actions";
 type LeadFilter = "all" | "waiting" | "overdue" | "mine" | "today";
 
 export default function LeadsPage() {
-  const state = useDemo();
-  const actions = useDemoActions();
+  const state = useAppState();
+  const actions = useActions();
   const can = useCan("leads");
   const [tab, setTab] = useState("funnel");
   const [filter, setFilter] = useState<LeadFilter>("all");
@@ -401,7 +401,7 @@ function ReminderTable({
   onMove,
 }: {
   leads: Lead[];
-  state: ReturnType<typeof useDemo>;
+  state: ReturnType<typeof useAppState>;
   canEdit: boolean;
   exportName?: string;
   onMove: (id: string, stage: LeadStage) => void;
@@ -481,8 +481,8 @@ function LeadModal({
   onClose: () => void;
   onCreated: (name: string, phone: string, stage: LeadStage) => void;
 }) {
-  const state = useDemo();
-  const actions = useDemoActions();
+  const state = useAppState();
+  const actions = useActions();
   const [name, setName] = useState(lead?.clientName ?? "");
   const [phone, setPhone] = useState(lead?.phone ?? "");
   const [source, setSource] = useState<LeadSource>(lead?.source ?? "instagram");

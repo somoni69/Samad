@@ -3,7 +3,7 @@ import { API_URL } from "@/lib/api-client";
 /**
  * Tells Samad's server that a screen broke (POST /api/errors/client), so the failure is seen in the admin panel
  * without the user having to describe it. Returns the reference number to show on the error screen, or null when
- * the report did not get through (API down, static demo without an API): reporting never throws and never blocks.
+ * the report did not get through (API down, a static page without an API): reporting never throws and never blocks.
  */
 /** One request per distinct failure; a second caller gets the same answer (the reference), not a second request. */
 const sent = new Map<string, Promise<string | null>>();
@@ -14,7 +14,7 @@ const MAX_PER_PAGE = 5;
 const IGNORED = [/ResizeObserver loop/i, /^Script error\.?$/i, /Load failed/i, /Failed to fetch/i, /NetworkError/i, /AbortError/i, /ChunkLoadError/i, /Loading chunk/i];
 
 /**
- * The public demo is a static export built without a real API address, so API_URL is the developer default.
+ * A static export of the site is built without a real API address, so API_URL is the developer default.
  * A visitor's browser must not send anything to its own localhost: on such a page there is nobody to report to.
  */
 function hasReachableApi(): boolean {

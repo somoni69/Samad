@@ -2,7 +2,7 @@
 
 import { employeeById, formatDate, type Lead, type LeadSource, type LeadStage } from "@wedom/shared";
 import { Button, Panel } from "@wedom/ui";
-import { useDemo } from "@/lib/use-demo";
+import { useAppState } from "@/lib/app-state";
 import { LEAD_STAGES, SOURCE_LABEL, SOURCE_TONE, STAGE_LABEL, STAGE_MARK } from "./labels";
 
 const pct = (part: number, total: number) => (total ? Math.round((part / total) * 100) : 0);
@@ -11,7 +11,7 @@ const isOverdue = (lead: Lead, today: string) =>
   isActive(lead) && Boolean(lead.nextFollowupAt && lead.nextFollowupAt.slice(0, 10) < today);
 
 export function LeadSummary({ onShowOverdue, onOpenLead }: { onShowOverdue: () => void; onOpenLead: (lead: Lead) => void }) {
-  const state = useDemo();
+  const state = useAppState();
   const leads = state.leads;
   const today = state.today;
   const total = leads.length;

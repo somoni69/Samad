@@ -53,7 +53,7 @@ export class PaymentsService {
     return toPlain(rows);
   }
 
-  /** demoStore.postPayment: the payment and its cash order are written together, then schedule and status follow. */
+  /** The payment and its cash order are written together, then schedule and status follow. */
   async create(tenantId: string, body: CreatePaymentDto, actor: string): Promise<unknown> {
     if (!(body.amount > 0)) throw new BadRequestException("Сумма платежа должна быть больше нуля");
     if (isFutureDate(body.paidAt)) throw new BadRequestException("Дата платежа не может быть в будущем");
@@ -145,7 +145,7 @@ export class PaymentsService {
     return toPlain(result);
   }
 
-  /** demoStore.liquidatePayment: the storno runs through the linked cash order, so the balance changes once. */
+  /** The storno runs through the linked cash order, so the balance changes once. */
   async liquidate(tenantId: string, id: string, reason: string, actor: string): Promise<unknown> {
     const text = reason.trim();
     if (!text) throw new BadRequestException("Нужна причина ликвидации");

@@ -14,7 +14,7 @@ import {
 
 const trim = ({ value }: { value: unknown }) => (typeof value === "string" ? value.trim() : value);
 
-/** Empty optional text is stored as NULL, as in demoStore.addWork/updateWork. */
+/** Empty optional text is stored as NULL. */
 const trimToNull = ({ value }: { value: unknown }) => {
   if (typeof value !== "string") return value;
   const text = value.trim();

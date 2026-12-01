@@ -61,7 +61,7 @@ export async function quotesOnDate(db: Db, tenantId: string, date: string): Prom
   return { buy, sell };
 }
 
-/** Rate in effect on a document date, exactly like demo rateOnAt(): the last quote up to that day, else the default. */
+/** Rate in effect on a document date, exactly like the shared rateOnAt(): the last quote up to that day, else the default. */
 export async function rateOnDate(db: Db, tenantId: string, date: string): Promise<number> {
   return (await quotesOnDate(db, tenantId, date)).buy;
 }
@@ -84,7 +84,7 @@ export async function nextCashNumber(db: Db, tenantId: string): Promise<string> 
   return number;
 }
 
-/** Port of demo reallocate(): every posted payment except the down payment fills the schedule in order. */
+/** Same as the shared reallocate(): every posted payment except the down payment fills the schedule in order. */
 export async function reallocateContract(db: Db, contractId: string): Promise<void> {
   const rows = await db.paymentScheduleItem.findMany({ where: { contractId }, orderBy: { installmentNumber: "asc" } });
   const payments = await db.clientPayment.findMany({ where: { contractId, status: "posted" }, orderBy: { paidAt: "asc" } });
@@ -195,7 +195,7 @@ export interface PaymentOrderInput {
 
 /**
  * Books the cash order behind a client payment and returns the account it went to, so the journal and the payment
- * cannot drift apart. Null when the tenant has no account in that currency, as in the demo.
+ * cannot drift apart. Null when the tenant has no account in that currency.
  */
 export async function postPaymentOrder(db: Db, tenantId: string, input: PaymentOrderInput): Promise<string | null> {
   const account = input.accountId
@@ -210,7 +210,7 @@ export async function postPaymentOrder(db: Db, tenantId: string, input: PaymentO
   const after = await db.account.findUniqueOrThrow({ where: { id: account.id }, select: { balance: true } });
   await db.cashTransaction.create({
     data: {
-      // Same derivation as the demo (`cash-<payment id>`), so the order is recognisable as the payment's cash leg.
+      // Derived id (`cash-<payment id>`), so the order is recognisable as the payment's cash leg.
       id: `cash-${input.paymentId}`,
       tenantId,
       number: await nextCashNumber(db, tenantId),

@@ -1,12 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import type { DemoState, TaskBucket, TaskCategory } from "@wedom/shared";
+import type { AppState, TaskBucket, TaskCategory } from "@wedom/shared";
 import { Alert, Button, Modal, SelectField, TextField, focusFirstInvalid } from "@wedom/ui";
 import { run } from "@/lib/action-feedback";
-import { useDemo, useDemoActions } from "@/lib/use-demo";
+import { useAppState, useActions } from "@/lib/app-state";
 
-type Task = DemoState["tasks"][number];
+type Task = AppState["tasks"][number];
 
 export const TASK_CATEGORY_LABEL: Record<TaskCategory, string> = {
   schedule: "График стройки",
@@ -28,8 +28,8 @@ const BUCKETS: TaskBucket[] = ["overdue", "today", "tomorrow", "week", "next_wee
 
 /** One form for both creating and fixing a task: pass `task` to edit its title, column, object, assignee or phone. */
 export function TaskModal({ presetBucket, task, onClose }: { presetBucket?: TaskBucket; task?: Task; onClose: () => void }) {
-  const state = useDemo();
-  const actions = useDemoActions();
+  const state = useAppState();
+  const actions = useActions();
   const editing = Boolean(task);
   const [title, setTitle] = useState(task?.title ?? "");
   const [category, setCategory] = useState<TaskCategory>(task?.category ?? "reminder");

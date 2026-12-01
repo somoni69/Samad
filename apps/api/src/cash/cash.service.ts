@@ -128,7 +128,7 @@ export class CashService {
   }
 
   /**
-   * demoStore.liquidateCash. The order is the cash leg of a payment or of a payroll payout, so cancelling it cancels
+   * The order is the cash leg of a payment or of a payroll payout, so cancelling it cancels
    * that record too; the balance itself is corrected once, inside reverseCashOrder.
    */
   async liquidate(tenantId: string, id: string, reason: string, actor: string): Promise<unknown> {
@@ -220,7 +220,7 @@ export class CashService {
     return toPlain(result);
   }
 
-  /** Port of demoStore.postCash: currency and counter-account rules, no overdraft, balanceAfter, rule notifications. */
+  /** Currency and counter-account rules, no overdraft, balanceAfter, rule notifications. */
   async post(tenantId: string, body: PostCashDto, actor: string): Promise<unknown> {
     if (!(body.amount > 0)) throw new BadRequestException("Сумма должна быть больше нуля");
     if (isFutureDate(body.txDate)) throw new BadRequestException("Дата ордера не может быть в будущем");
@@ -257,7 +257,7 @@ export class CashService {
 
       const quotes = await quotesOnDate(tx, tenantId, body.txDate);
       const eq = equivalents(body.amount, body.currency, quotes.buy);
-      // An exchange is a trade, not a valuation (exchangeLegs, shared with the demo and the form's preview): dollars
+      // An exchange is a trade, not a valuation (exchangeLegs, shared with the form's preview): dollars
       // into somoni at the buy price, somoni into dollars at the sell price; the row keeps the traded price.
       const legs = body.type === "exchange" ? exchangeLegs(body.amount, body.currency, quotes) : null;
       const rate = legs ? legs.rate : quotes.buy;
@@ -332,7 +332,7 @@ export class CashService {
     return toPlain(result);
   }
 
-  /** Port of demoStore.addExchangeRate with an audit row: without a sell price dollars are sold at the buy price. */
+  /** Without a sell price dollars are sold at the buy price. */
   async addRate(tenantId: string, body: CreateRateDto, actor: string, email: string): Promise<unknown> {
     const buy = body.buyUsdToTjs;
     if (!(buy > 0)) throw new BadRequestException("Курс должен быть больше нуля");

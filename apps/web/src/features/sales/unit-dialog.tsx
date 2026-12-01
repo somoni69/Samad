@@ -16,7 +16,7 @@ import {
 } from "@wedom/shared";
 import { Alert, Badge, Button, Modal, NumberField, SelectField, TextField, focusFirstInvalid } from "@wedom/ui";
 import { run } from "@/lib/action-feedback";
-import { useDemo, useDemoActions } from "@/lib/use-demo";
+import { useAppState, useActions } from "@/lib/app-state";
 import { useCan } from "@/lib/permissions";
 import { CATEGORY_LABEL, unitRoomsLabel } from "@/features/sales/labels";
 import { PhoneActions } from "@/features/sales/phone-actions";
@@ -31,7 +31,7 @@ export function UnitDialog({
   present: boolean;
   onClose: () => void;
 }) {
-  const state = useDemo();
+  const state = useAppState();
   const unit = unitId ? unitById(state, unitId) : undefined;
   return (
     <Modal open={Boolean(unit)} title={unit ? `Помещение ${unit.unitNumber}` : "Помещение"} onClose={onClose}>
@@ -41,7 +41,7 @@ export function UnitDialog({
 }
 
 function UnitBody({ unit, present }: { unit: Unit; present: boolean }) {
-  const state = useDemo();
+  const state = useAppState();
   const project = projectById(state, unit.projectId);
   const block = blockById(state, unit.blockId);
   const contract =
@@ -113,8 +113,8 @@ function UnitBody({ unit, present }: { unit: Unit; present: boolean }) {
 }
 
 function AvailableActions({ unit }: { unit: Unit }) {
-  const state = useDemo();
-  const actions = useDemoActions();
+  const state = useAppState();
+  const actions = useActions();
   const canBook = useCan("chess").edit;
   const canContract = useCan("contracts").create;
   const [clientId, setClientId] = useState("");

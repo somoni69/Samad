@@ -6,7 +6,7 @@ import { Badge, NumberField, PageHeader, Panel, Switch } from "@wedom/ui";
 import { parseDecimal } from "@/features/directories/parse";
 import { run } from "@/lib/action-feedback";
 import { useCan } from "@/lib/permissions";
-import { useDemo, useDemoActions } from "@/lib/use-demo";
+import { useAppState, useActions } from "@/lib/app-state";
 
 const EVENT_LABEL: Record<RuleEvent, string> = {
   payment_liquidated: "Ликвидация платежа",
@@ -19,8 +19,8 @@ const EVENT_LABEL: Record<RuleEvent, string> = {
 const THRESHOLD_EVENTS = new Set<RuleEvent>(["large_expense", "large_income"]);
 
 export default function RulesPage() {
-  const state = useDemo();
-  const actions = useDemoActions();
+  const state = useAppState();
+  const actions = useActions();
   const can = useCan("rules");
   const allowed = canSee(state.role, "rules");
 
@@ -65,7 +65,7 @@ export default function RulesPage() {
 }
 
 function ThresholdField({ id, value, disabled }: { id: string; value: number | null; disabled?: boolean }) {
-  const actions = useDemoActions();
+  const actions = useActions();
   const [raw, setRaw] = useState(value == null ? "" : String(value));
 
   useEffect(() => {

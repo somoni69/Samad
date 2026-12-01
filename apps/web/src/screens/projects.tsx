@@ -20,7 +20,7 @@ import { Money } from "@/features/finance/display";
 import { apiDelete, apiPatch, apiPost, reasonOf } from "@/lib/api-client";
 import { refreshDomains } from "@/lib/api-sync";
 import { useCan } from "@/lib/permissions";
-import { useDemo, useDemoActions } from "@/lib/use-demo";
+import { useAppState, useActions } from "@/lib/app-state";
 
 const CATEGORY_LABEL: Record<UnitCategory, string> = {
   apartment: "Квартира",
@@ -296,7 +296,7 @@ const UNIT_COLUMNS: DataColumn<UnitRow>[] = [
 ];
 
 export default function ProjectsPage() {
-  const state = useDemo();
+  const state = useAppState();
   const can = useCan("projects");
   const [projectId, setProjectId] = useState("");
   const [blockId, setBlockId] = useState("");
@@ -573,7 +573,7 @@ export default function ProjectsPage() {
 }
 
 function ProjectModal({ project, onClose }: { project: Project | null; onClose: () => void }) {
-  const actions = useDemoActions();
+  const actions = useActions();
   const [name, setName] = useState(project?.name ?? "");
   const [address, setAddress] = useState(project?.address ?? "");
   const [saving, setSaving] = useState(false);
@@ -694,7 +694,7 @@ function BlockModal({
   presetProjectId: string;
   onClose: () => void;
 }) {
-  const actions = useDemoActions();
+  const actions = useActions();
   const [projectId, setProjectId] = useState(block?.projectId ?? presetProjectId ?? projects[0]?.id ?? "");
   const [name, setName] = useState(block?.name ?? "");
   const [floors, setFloors] = useState(String(block?.floors ?? 9));
@@ -864,7 +864,7 @@ function UnitModal({
   presetBlockId: string;
   onClose: () => void;
 }) {
-  const actions = useDemoActions();
+  const actions = useActions();
   const [blockId, setBlockId] = useState(unit?.blockId ?? presetBlockId);
   const [entrance, setEntrance] = useState(String(unit?.entrance ?? 1));
   const [floor, setFloor] = useState(String(unit?.floor ?? 1));
@@ -1046,7 +1046,7 @@ function UnitModal({
 }
 
 function ImportModal({ blockId, blockLabel, onClose }: { blockId: string; blockLabel: string; onClose: () => void }) {
-  const actions = useDemoActions();
+  const actions = useActions();
   const fileRef = useRef<HTMLInputElement>(null);
   const [text, setText] = useState("");
   const [fileName, setFileName] = useState("");

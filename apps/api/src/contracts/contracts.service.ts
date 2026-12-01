@@ -36,7 +36,7 @@ export class ContractsService {
     return toPlain(contract);
   }
 
-  /** Port of demoStore.createContract: unit -> installment/sold, schedule, down payment with its cash order, audit. */
+  /** Unit -> installment/sold, schedule, down payment with its cash order, audit. */
   async create(tenantId: string, body: CreateContractDto, actor: string): Promise<unknown> {
     const result = await prisma.$transaction(async (tx) => {
       const unit = await ownedUnit(tx, tenantId, body.unitId);

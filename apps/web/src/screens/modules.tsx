@@ -6,7 +6,7 @@ import { PageHeader, Panel, Switch } from "@wedom/ui";
 import { run } from "@/lib/action-feedback";
 import { useLicence } from "@/lib/licence";
 import { useCan } from "@/lib/permissions";
-import { useDemo, useDemoActions } from "@/lib/use-demo";
+import { useAppState, useActions } from "@/lib/app-state";
 
 // Подписи групп — те же, что у входов в левой колонке: человек ищет «Продажи», а не «Отдел продаж».
 const GROUP_LABEL: Record<string, string> = {
@@ -20,13 +20,13 @@ const GROUP_LABEL: Record<string, string> = {
 };
 
 export default function ModulesPage() {
-  const state = useDemo();
-  const actions = useDemoActions();
+  const state = useAppState();
+  const actions = useActions();
   const can = useCan("modules");
   const allowed = canSee(state.role, "modules");
   const { licence } = useLicence();
   const [pending, setPending] = useState<string | null>(null);
-  // В демо лицензии нет; в CRM раздел вне купленных пакетов включает только Samad.
+  // Раздел вне купленных пакетов включает только Samad.
   const bought = (key: string) => moduleLicensed(licence, key);
 
   // Группа, где выключить нечего («Система»), на экране только шумит: про неё сказано в описании.

@@ -6,7 +6,7 @@ import { Alert, Badge, Button, Checkbox, DataTable, Modal, PageHeader, Panel, Se
 import { ACTIONS, cellOf, usePermissions, type ActionId, type PermissionMatrix } from "@/lib/permissions";
 import { apiDelete, apiInviteUser, apiPatch, apiPost, reasonOf } from "@/lib/api-client";
 import { refreshDomains, refreshPermissions } from "@/lib/api-sync";
-import { useDemo, useDemoActions } from "@/lib/use-demo";
+import { useAppState, useActions } from "@/lib/app-state";
 
 type UserRow = {
   id: string;
@@ -67,7 +67,7 @@ const COLUMNS: DataColumn<UserRow>[] = [
 ];
 
 export default function UsersPage() {
-  const state = useDemo();
+  const state = useAppState();
   const perms = usePermissions();
   const allowed = perms.canView(state.role, "users");
   const mayEdit = perms.can(state.role, "users", "edit");
@@ -329,7 +329,7 @@ function RoleMatrix({ editable }: { editable: boolean }) {
   );
 }
 function UserModal({ user, isSelf, onClose }: { user: UserRow | null; isSelf: boolean; onClose: () => void }) {
-  const actions = useDemoActions();
+  const actions = useActions();
   const [fullName, setFullName] = useState(user?.name ?? "");
   const [email, setEmail] = useState(user?.email ?? "");
   const [phone, setPhone] = useState(user?.phone ?? "");

@@ -1,4 +1,4 @@
-// Utilities (квартплата) rules shared by the API, the demo store and the screen: which month and tariff may be
+// Utilities (квартплата) rules shared by the API and the screen: which month and tariff may be
 // accrued, which units are billed, what a payment may be, and how a cash order points back at its charge.
 import { accrualPeriodProblem } from "./dates";
 import { formatMoney, mul2, round2, sum2 } from "./money";

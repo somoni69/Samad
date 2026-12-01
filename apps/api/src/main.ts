@@ -90,21 +90,7 @@ async function bootstrap() {
   app.enableCors({ origin: webOrigins, credentials: true, maxAge: 7200 });
 
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true }), new TextLimitPipe());
-  await warnAboutDemo(new Logger("Setup"));
   await app.listen(process.env.API_PORT ?? 4000);
-}
-
-/** The seeded demo company has a published password: on a public server it is an open door into its data. */
-async function warnAboutDemo(log: Logger): Promise<void> {
-  if (process.env.NODE_ENV !== "production") return;
-  try {
-    const demo = await prisma.user.count({ where: { OR: [{ tenantId: "ten-demo" }, { email: { endsWith: "@samad.demo" } }] } });
-    if (demo > 0) {
-      log.error(`The demo company is in this database (${demo} accounts). Its password is public: sign-in with it is refused here, but remove the company from a production server.`);
-    }
-  } catch {
-    // The health endpoint reports a database that is down; this check must not stop the start.
-  }
 }
 
 void bootstrap();

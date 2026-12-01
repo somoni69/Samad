@@ -1,4 +1,4 @@
-/** Server-side business date. The demo store keeps a frozen date; real tenant documents must not. */
+/** Server-side business date: real tenant documents are dated by the calendar, never by a frozen date. */
 export function todayIso(): string {
   const date = new Date();
   const pad = (value: number) => String(value).padStart(2, "0");

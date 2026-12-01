@@ -96,7 +96,7 @@ export class SettingsService {
     return toPlain({ modules: flags, rules, smsTemplates });
   }
 
-  /** demoStore.toggleModule */
+  /** Turns a module on or off for the tenant. */
   async toggleModule(tenantId: string, key: string, enabled: boolean, actor: string): Promise<unknown> {
     if (!MODULES.some((item) => item.key === key)) throw new NotFoundException("Модуль не найден");
     if (enabled && !moduleLicensed(await loadLicence(tenantId), key)) {
@@ -113,7 +113,7 @@ export class SettingsService {
     return { key, enabled };
   }
 
-  /** demoStore.toggleRule / setRuleThreshold */
+  /** Switches a director rule and its threshold. */
   async updateRule(tenantId: string, id: string, body: UpdateRuleDto, actor: string): Promise<unknown> {
     return prisma.$transaction(async (tx) => {
       const rule = await tx.alertRule.findFirst({ where: { id, tenantId } });
@@ -128,7 +128,7 @@ export class SettingsService {
     });
   }
 
-  /** demoStore.addSmsTemplate: stores the template only. */
+  /** Stores the template only. */
   async addSmsTemplate(tenantId: string, body: CreateSmsTemplateDto, actor: string): Promise<unknown> {
     return prisma.$transaction(async (tx) => {
       const row = await tx.smsTemplate.create({ data: { id: newId("sms"), tenantId, name: body.name, channel: body.channel, body: body.body } });

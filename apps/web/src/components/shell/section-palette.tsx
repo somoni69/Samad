@@ -48,7 +48,7 @@ export function SectionPalette({
   onClose: () => void;
   groups: PaletteGroup[];
   currentPath: string;
-  /** Record search, supplied only in the live CRM; the demo palette stays a section list. */
+  /** Record search over the API; without it the palette is a section list. */
   search?: (term: string) => Promise<SearchGroup[]>;
 }) {
   const router = useRouter();

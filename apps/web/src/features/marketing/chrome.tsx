@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { telHref, whatsappHref } from "@wedom/shared";
 import { Wordmark } from "@/components/brand/wordmark";
-import { DEMO_PHONE, TELEGRAM_URL } from "@/features/marketing/demo-pieces";
+import { SALES_PHONE, TELEGRAM_URL } from "@/features/marketing/site-pieces";
 import { Arrow, Icon } from "@/features/marketing/frame";
 
 /** Все страницы сайта: лист «Меню» и карта сайта в подвале. */
@@ -103,8 +103,8 @@ export function SiteHeader() {
             <Wordmark size={24} onDark />
           </Link>
           <div className="flex items-center gap-2 sm:gap-4">
-            <a href={telHref(DEMO_PHONE)} className="num hidden text-[0.875rem] text-secondary transition-colors duration-180 hover:text-ink xl:inline">
-              {DEMO_PHONE}
+            <a href={telHref(SALES_PHONE)} className="num hidden text-[0.875rem] text-secondary transition-colors duration-180 hover:text-ink xl:inline">
+              {SALES_PHONE}
             </a>
             <button
               ref={menuButton}
@@ -158,10 +158,10 @@ export function SiteHeader() {
             </Link>
           </div>
           <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-1 text-secondary">
-            <a href={telHref(DEMO_PHONE)} className="num inline-flex min-h-11 items-center text-[1.0625rem] text-ink">
-              {DEMO_PHONE}
+            <a href={telHref(SALES_PHONE)} className="num inline-flex min-h-11 items-center text-[1.0625rem] text-ink">
+              {SALES_PHONE}
             </a>
-            <a href={whatsappHref(DEMO_PHONE)} className="mkt-link">
+            <a href={whatsappHref(SALES_PHONE)} className="mkt-link">
               WhatsApp
             </a>
             <a href={TELEGRAM_URL} className="mkt-link">
@@ -187,10 +187,10 @@ export function SiteFooter() {
             <p className="mt-3 max-w-[40ch] text-secondary">Весь дом на одних цифрах: шахматка, рассрочка, касса в USD и TJS, склад и ЖКХ.</p>
           </div>
           <div className="flex flex-wrap items-center gap-x-6 gap-y-1">
-            <a href={telHref(DEMO_PHONE)} className="num inline-flex min-h-11 items-center text-[1.125rem] text-ink">
-              {DEMO_PHONE}
+            <a href={telHref(SALES_PHONE)} className="num inline-flex min-h-11 items-center text-[1.125rem] text-ink">
+              {SALES_PHONE}
             </a>
-            <a href={whatsappHref(DEMO_PHONE)} className="mkt-link">
+            <a href={whatsappHref(SALES_PHONE)} className="mkt-link">
               WhatsApp
             </a>
             <a href={TELEGRAM_URL} className="mkt-link">

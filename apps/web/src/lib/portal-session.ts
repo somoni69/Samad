@@ -2,7 +2,7 @@
 
 // Buyer cabinet (/lk) over the API. Separate from the staff session: its own token (sessionStorage "wedom.portal.token"),
 // its own data, built only from GET /portal/me which the API scopes to the signed-in buyer.
-import type { ActionResult, DemoState } from "@wedom/shared";
+import type { ActionResult, AppState } from "@wedom/shared";
 import { useSyncExternalStore } from "react";
 import { API_URL, apiHealthy, errorReason } from "@/lib/api-client";
 import { emptyState } from "@/lib/live-state";
@@ -24,7 +24,7 @@ interface Me {
 
 export interface PortalView {
   clientId: string;
-  state: DemoState;
+  state: AppState;
 }
 
 let token: string | null = null;
@@ -93,7 +93,7 @@ function build(me: Me): PortalView {
     housingCharges: me.housingCharges.map((r) => ({
       id: s(r.id), unitId: s(r.unitId), period: s(r.period), areaSqm: n(r.areaSqm), tariffPerSqm: n(r.tariffPerSqm), charged: n(r.charged), paid: n(r.paid),
     })),
-  } as unknown as DemoState;
+  } as unknown as AppState;
   return { clientId: s(me.client.id), state };
 }
 

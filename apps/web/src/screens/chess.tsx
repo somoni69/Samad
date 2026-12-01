@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import { clientById, currentRate, formatArea, formatMoney, unitTotal, type Unit, type UnitStatus } from "@wedom/shared";
 import { Button, DataTable, FileField, PageHeader, Select, SelectField, STATUS_LABEL, TextField, type DataColumn } from "@wedom/ui";
 import { Icon, type PhName } from "@/components/icons/icon";
-import { useDemo, useDemoActions } from "@/lib/use-demo";
+import { useAppState, useActions } from "@/lib/app-state";
 import { useJump } from "@/lib/find-param";
 import { useCan } from "@/lib/permissions";
 import { prepareFacadeImage } from "@/lib/facade-image";
@@ -54,8 +54,8 @@ const parseNumber = (text: string) => {
 };
 
 export default function ChessPage() {
-  const state = useDemo();
-  const actions = useDemoActions();
+  const state = useAppState();
+  const actions = useActions();
   const canFacade = useCan("projects").edit;
   const [mode, setMode] = useState("grid");
   const [full, setFull] = useState(false);

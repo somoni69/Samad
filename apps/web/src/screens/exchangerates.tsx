@@ -8,7 +8,7 @@ import { announceDone } from "@/lib/action-feedback";
 import { apiDelete, apiPatch, reasonOf } from "@/lib/api-client";
 import { refreshDomains } from "@/lib/api-sync";
 import { useCan } from "@/lib/permissions";
-import { useDemo, useDemoActions } from "@/lib/use-demo";
+import { useAppState, useActions } from "@/lib/app-state";
 
 type RateRow = ExchangeRate & { n: number };
 
@@ -74,7 +74,7 @@ function quoteProblem(raw: string, what: string): string | null {
 }
 
 export default function ExchangeRatesPage() {
-  const state = useDemo();
+  const state = useAppState();
   const can = useCan("exchangerates");
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState<ExchangeRate | null>(null);
@@ -149,7 +149,7 @@ export default function ExchangeRatesPage() {
 }
 
 function RateModal({ rate, current, isCurrent, onClose }: { rate: ExchangeRate | null; current: ExchangeRate | null; isCurrent: boolean; onClose: () => void }) {
-  const actions = useDemoActions();
+  const actions = useActions();
   const [buy, setBuy] = useState(rate ? String(rate.buyUsdToTjs).replace(".", ",") : "");
   const [sell, setSell] = useState(rate ? String(sellPriceOf(rate.sellTjsToUsd)).replace(".", ",") : "");
   const [errors, setErrors] = useState<{ buy?: string; sell?: string }>({});

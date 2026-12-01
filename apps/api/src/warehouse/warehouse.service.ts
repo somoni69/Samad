@@ -97,7 +97,7 @@ export class WarehouseService {
     });
   }
 
-  /** Port of demoStore.addRequisition: priced from the current stock average, status open. */
+  /** Priced from the current stock average, status open. */
   async addRequisition(tenantId: string, body: CreateRequisitionDto, actor: string): Promise<unknown> {
     const result = await prisma.$transaction(async (tx) => {
       const checked = await checkRequest(tx, tenantId, body);
@@ -129,7 +129,7 @@ export class WarehouseService {
   }
 
   /**
-   * demoStore.issueRequisition: a purchase never touches stock, a write-off takes the material off the ЖК's warehouse,
+   * A purchase never touches stock, a write-off takes the material off the ЖК's warehouse,
    * a move also brings it to the other ЖК at the same average price. The request is valued at the average of the
    * moment the material leaves, and it is issued whole or not at all.
    */
@@ -215,7 +215,7 @@ export class WarehouseService {
     return toPlain(result);
   }
 
-  /** demoStore.cancelRequisition: status only, nothing is deleted. */
+  /** Status only, nothing is deleted. */
   async cancelRequisition(tenantId: string, id: string, actor: string): Promise<unknown> {
     const result = await prisma.$transaction(async (tx) => {
       const req = await lockedRequest(tx, tenantId, id);
@@ -227,7 +227,7 @@ export class WarehouseService {
     return toPlain(result);
   }
 
-  /** demoStore.updateRequisition: an open request can be corrected before it is issued. */
+  /** An open request can be corrected before it is issued. */
   async updateRequisition(tenantId: string, id: string, body: UpdateRequisitionDto, actor: string): Promise<unknown> {
     const result = await prisma.$transaction(async (tx) => {
       const req = await lockedRequest(tx, tenantId, id);
@@ -264,7 +264,7 @@ export class WarehouseService {
     return { id };
   }
 
-  /** demoStore.addStock: a manually entered warehouse position, guarded against a second row of one material. */
+  /** A manually entered warehouse position, guarded against a second row of one material. */
   async addStock(tenantId: string, body: CreateStockDto, actor: string): Promise<unknown> {
     const material = body.material.trim();
     const unit = body.unit.trim();

@@ -1,9 +1,9 @@
-// Exchange rules shared by the API, the demo store and the screens: the sell price, the two legs, what a rate may be.
+// Exchange rules shared by the API and the screens: the sell price, the two legs, what a rate may be.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import shared from "../dist/index.js";
 
-const { demoStore, exchangeLegs, rateJumpPercent, rateNote, rateSpreadProblem, sellOf, sellPriceOf, sellQuoteOf } = shared;
+const { exchangeLegs, rateJumpPercent, rateNote, rateSpreadProblem, sellOf, sellPriceOf, sellQuoteOf } = shared;
 const plain = (text) => String(text ?? "").replace(/ /g, " ");
 
 test("продажа хранится долларами за сомони с 8 знаками и читается сомони за доллар", () => {
@@ -34,25 +34,3 @@ test("скачок курса и запись в журнал", () => {
   assert.equal(plain(rateNote(10.85, sellQuoteOf(10.95))), "покупка 10,8500 · продажа 10,9500 с. за 1 $");
 });
 
-test("демо: курс дешевле покупки не сохраняется, обмен считает как сервер, ликвидация возвращает оба счёта", async () => {
-  demoStore.reset();
-  assert.equal((await demoStore.addExchangeRate(10.85, 10.8)).ok, false);
-  assert.equal((await demoStore.addExchangeRate(10.85, 10.95)).ok, true);
-  const state = demoStore.getState();
-  const rate = state.rates.at(-1);
-  assert.equal(rate.sellTjsToUsd, 0.0913242);
-  const from = state.accounts.find((row) => row.currency === "TJS" && row.balance >= 1095);
-  const to = state.accounts.find((row) => row.currency === "USD");
-  assert.ok(from && to);
-  const before = [from.balance, to.balance];
-  const posted = await demoStore.postCash({ type: "exchange", accountId: from.id, counterAccountId: to.id, amount: 1095, currency: "TJS", purpose: "обмен", txDate: state.today });
-  assert.equal(posted.ok, true);
-  const order = demoStore.getState().cashTx[0];
-  assert.deepEqual([order.exchangeRate, order.amountUsd, order.amountTjs], [10.95, 100, 1095]);
-  const after = demoStore.getState().accounts;
-  assert.equal(after.find((row) => row.id === to.id).balance, Math.round((before[1] + 100) * 100) / 100);
-  assert.equal((await demoStore.liquidateCash(order.id, "ошибка")).ok, true);
-  const back = demoStore.getState().accounts;
-  assert.deepEqual([back.find((row) => row.id === from.id).balance, back.find((row) => row.id === to.id).balance], before);
-  demoStore.reset();
-});

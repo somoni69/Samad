@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { ActionLink, CtaBand, MarketingHero, Section } from "@/features/marketing/frame";
-import { BuyerSlice } from "@/features/marketing/demo-slices";
+import { BuyerSlice } from "@/features/marketing/sample-slices";
 import { PortalQr } from "@/features/marketing/portal-qr";
 
 export const metadata: Metadata = {

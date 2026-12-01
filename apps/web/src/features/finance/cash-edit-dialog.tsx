@@ -5,7 +5,7 @@ import { formatDate, formatMoney, type CashTransaction } from "@wedom/shared";
 import { Alert, Button, Modal, SelectField, TextField } from "@wedom/ui";
 import { apiPatch, reasonOf } from "@/lib/api-client";
 import { refreshDomains } from "@/lib/api-sync";
-import { useDemo } from "@/lib/use-demo";
+import { useAppState } from "@/lib/app-state";
 import { CASH_TYPE_LABEL } from "./labels";
 
 /** An order made by hand. Orders born from a payment, an invoice, payroll or a utility charge are edited through that document. */
@@ -18,7 +18,7 @@ export function isManualOrder(tx: CashTransaction): boolean {
  * Amount, date, accounts and type are fixed by posting; a mistake in them is a liquidation.
  */
 export function CashEditDialog({ tx, onClose }: { tx: CashTransaction | null; onClose: () => void }) {
-  const state = useDemo();
+  const state = useAppState();
   const [purpose, setPurpose] = useState("");
   const [projectId, setProjectId] = useState("");
   const [categoryId, setCategoryId] = useState("");

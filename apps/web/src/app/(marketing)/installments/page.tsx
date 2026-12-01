@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { buildEqualSchedule, formatDate, formatMoney, sum2 } from "@wedom/shared";
 import { ActionLink, CtaBand, MarketingHero, Section, Sheet } from "@/features/marketing/frame";
-import { InstallmentLive } from "@/features/marketing/demo-slices";
+import { InstallmentLive } from "@/features/marketing/sample-slices";
 
 export const metadata: Metadata = {
   title: "Учёт рассрочки",

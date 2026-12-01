@@ -3,10 +3,10 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import shared from "../dist/index.js";
 
-const { cashflow, constructionFact, contractFacts, createInitialState, currentRate, debtRows, moneyForecast, projectSummary, round2, sum2 } = shared;
+const { cashflow, constructionFact, contractFacts, createSampleState, currentRate, debtRows, moneyForecast, projectSummary, round2, sum2 } = shared;
 
-test("демо: ДДС = ордера, долг сводки = дебиторка, прогноз = неоплаченный график", () => {
-  const state = createInitialState();
+test("пример: ДДС = ордера, долг сводки = дебиторка, прогноз = неоплаченный график", () => {
+  const state = createSampleState();
   const rate = currentRate(state).buyUsdToTjs;
   const usd = (amount, currency) => (currency === "USD" ? amount : round2(amount / rate));
   const posted = state.cashTx.filter((tx) => tx.status === "posted");
@@ -21,7 +21,7 @@ test("демо: ДДС = ордера, долг сводки = дебиторк�
 });
 
 test("прогноз: взносы после двенадцатого месяца не пропадают, а идут строкой «позже»", () => {
-  const state = createInitialState();
+  const state = createSampleState();
   const contract = { ...state.contracts.find((row) => row.status === "active"), id: "c-long", status: "active", currency: "USD" };
   const items = Array.from({ length: 30 }, (_, index) => {
     const month = new Date(Date.UTC(2027, index, 15)).toISOString().slice(0, 10);
@@ -35,7 +35,7 @@ test("прогноз: взносы после двенадцатого меся�
 });
 
 test("бюджет стройки: возврат покупателю и обслуживание дома — не стройка", () => {
-  const state = createInitialState();
+  const state = createSampleState();
   const project = state.projects[0].id;
   const base = { status: "posted", type: "expense", projectId: project, currency: "TJS", exchangeRate: 1, amountUsd: 0, balanceAfter: 0, counterAccountId: null, counterpartyId: null, liquidationReason: null, liquidatedBy: null, paymentId: null, txDate: state.today, number: "КО-1", accountId: state.accounts[0].id, purpose: "" };
   const orders = [

@@ -10,9 +10,6 @@ import { hashPassword, verifyPassword } from "../common/password";
 import { toPlain } from "../common/plain";
 import { portalSecret } from "./portal.guard";
 
-/** The seeded sandbox keeps phone-only entry; every real tenant needs the office-issued code. */
-const DEMO_TENANT_ID = "ten-demo";
-
 @Injectable()
 export class PortalService {
   constructor(private readonly jwt: JwtService) {}
@@ -34,26 +31,18 @@ export class PortalService {
     if (matches.length === 0) throw new UnauthorizedException("Телефон или код доступа неверны");
 
     const code = codeRaw?.trim() ?? "";
-    const demoOnly = matches.every((client) => client.tenantId === DEMO_TENANT_ID);
-    let client: (typeof matches)[number];
-    // The phone-only sandbox of the demo company never opens on a public server, even if the demo was carried over.
-    if (demoOnly && code === "" && process.env.NODE_ENV !== "production") {
-      if (matches.length > 1) throw new UnauthorizedException("Номер-дубль. Вход закрыт, пока офис не разведёт карточки.");
-      client = matches[0];
-    } else {
-      if (!code) throw new UnauthorizedException("Введите код доступа");
-      const records = await prisma.appRecord.findMany({
-        where: { kind: "portal_access", key: { in: matches.map((row) => row.id) } },
-        select: { tenantId: true, key: true, data: true },
-      });
-      const hashes = new Map(records.map((row) => [`${row.tenantId}:${row.key}`, row.data]));
-      const verified = matches.filter((row) => {
-        const data = hashes.get(`${row.tenantId}:${row.id}`) as { hash?: unknown } | undefined;
-        return typeof data?.hash === "string" && verifyPassword(code, data.hash);
-      });
-      if (verified.length !== 1) throw new UnauthorizedException("Телефон или код доступа неверны");
-      client = verified[0];
-    }
+    if (!code) throw new UnauthorizedException("Введите код доступа");
+    const records = await prisma.appRecord.findMany({
+      where: { kind: "portal_access", key: { in: matches.map((row) => row.id) } },
+      select: { tenantId: true, key: true, data: true },
+    });
+    const hashes = new Map(records.map((row) => [`${row.tenantId}:${row.key}`, row.data]));
+    const verified = matches.filter((row) => {
+      const data = hashes.get(`${row.tenantId}:${row.id}`) as { hash?: unknown } | undefined;
+      return typeof data?.hash === "string" && verifyPassword(code, data.hash);
+    });
+    if (verified.length !== 1) throw new UnauthorizedException("Телефон или код доступа неверны");
+    const client = verified[0];
 
     const lastSeen = stamp();
     await prisma.portalSession.upsert({
@@ -156,7 +145,7 @@ export class PortalService {
     );
   }
 
-  /** demoStore.closePortalSession: the cabinet is switched off and the session removed. */
+  /** The cabinet is switched off and the session removed. */
   async closeSession(tenantId: string, clientId: string, actor: string): Promise<unknown> {
     return prisma.$transaction(async (tx) => {
       const client = await tx.client.findFirst({ where: { id: clientId, tenantId }, select: { id: true } });

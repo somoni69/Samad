@@ -13,7 +13,7 @@ import {
   unitById,
 } from "@wedom/shared";
 import { Alert, Badge, Button, Modal, NumberField, SelectField, TextArea, TextField, focusFirstInvalid } from "@wedom/ui";
-import { useDemo, useDemoActions } from "@/lib/use-demo";
+import { useAppState, useActions } from "@/lib/app-state";
 import { useCan } from "@/lib/permissions";
 import { ContractRefund } from "@/features/sales/contract-refund";
 import { CATEGORY_LABEL, CONTRACT_LABEL, SCHEDULE_LABEL, SCHEDULE_TONE } from "@/features/sales/labels";
@@ -30,7 +30,7 @@ export function ContractDialog({
   onPrint?: (contractId: string) => void;
   onNote?: (contractId: string) => void;
 }) {
-  const state = useDemo();
+  const state = useAppState();
   const contract = state.contracts.find((item) => item.id === contractId);
   return (
     <Modal open={Boolean(contract)} title={contract ? `Договор ${contract.number}` : "Договор"} onClose={onClose}>
@@ -48,8 +48,8 @@ function ContractBody({
   onPrint?: (contractId: string) => void;
   onNote?: (contractId: string) => void;
 }) {
-  const state = useDemo();
-  const actions = useDemoActions();
+  const state = useAppState();
+  const actions = useActions();
   const can = useCan("income");
   const canContract = useCan("contracts");
   const canTasks = useCan("today");

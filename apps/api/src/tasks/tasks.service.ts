@@ -33,7 +33,7 @@ export class TasksService {
     })));
   }
 
-  /** demoStore.moveTask: drag between deadline columns moves the due date. */
+  /** Drag between deadline columns moves the due date. */
   async move(tenantId: string, id: string, bucket: string, actor: string): Promise<unknown> {
     return prisma.$transaction(async (tx) => {
       await ownedTask(tx, tenantId, id);
@@ -46,7 +46,7 @@ export class TasksService {
     });
   }
 
-  /** demoStore.toggleTask: flips done. */
+  /** Flips done. */
   async toggle(tenantId: string, id: string, actor: string): Promise<unknown> {
     return prisma.$transaction(async (tx) => {
       await ownedTask(tx, tenantId, id);
@@ -57,7 +57,7 @@ export class TasksService {
     });
   }
 
-  /** demoStore.addTask: the due date follows the bucket the card was dropped into. */
+  /** The due date follows the bucket the card was dropped into. */
   async add(tenantId: string, body: CreateTaskDto, actor: AuthUser): Promise<unknown> {
     // The id sorts before the seeded tk-N rows, so a new task shows first in its column.
     const inverse = (9_999_999_999_999 - Date.now()).toString(36).padStart(9, "0");
@@ -90,7 +90,7 @@ export class TasksService {
     });
   }
 
-  /** demoStore.assignTask: reassignment with an audit row and a notification to the new assignee. */
+  /** Reassignment with an audit row and a notification to the new assignee. */
   async assign(tenantId: string, id: string, assigneeId: string, actor: AuthUser): Promise<unknown> {
     return prisma.$transaction(async (tx) => {
       await ownedTask(tx, tenantId, id);
@@ -108,7 +108,7 @@ export class TasksService {
     });
   }
 
-  /** demoStore.editTask: fixes a typo or moves the task to another column; the due date follows the bucket. */
+  /** Fixes a typo or moves the task to another column; the due date follows the bucket. */
   async update(tenantId: string, id: string, body: UpdateTaskDto, actor: AuthUser): Promise<unknown> {
     return prisma.$transaction(async (tx) => {
       const current = await ownedTask(tx, tenantId, id);
@@ -140,7 +140,7 @@ export class TasksService {
     });
   }
 
-  /** demoStore.removeTask: deletes the task together with its extras record so no orphan files metadata stays. */
+  /** Deletes the task together with its extras record so no orphan files metadata stays. */
   async remove(tenantId: string, id: string, actor: string): Promise<unknown> {
     return prisma.$transaction(async (tx) => {
       const task = await ownedTask(tx, tenantId, id);

@@ -6,7 +6,7 @@ import { Alert, Button, DataTable, Modal, PageHeader, SelectField, Tabs, TextFie
 import { apiDelete, apiPatch, reasonOf } from "@/lib/api-client";
 import { refreshDomains } from "@/lib/api-sync";
 import { useCan } from "@/lib/permissions";
-import { useDemo, useDemoActions } from "@/lib/use-demo";
+import { useAppState, useActions } from "@/lib/app-state";
 
 type Kind = "income" | "expense";
 type CategoryRow = CashCategory & { n: number };
@@ -41,7 +41,7 @@ const COLUMNS: DataColumn<CategoryRow>[] = [
 ];
 
 export default function CategoriesPage() {
-  const state = useDemo();
+  const state = useAppState();
   const can = useCan("categories");
   const [kind, setKind] = useState<Kind>("income");
   const [creating, setCreating] = useState(false);
@@ -97,7 +97,7 @@ export default function CategoriesPage() {
 }
 
 function CategoryModal({ preset, category, onClose }: { preset: Kind; category: CashCategory | null; onClose: () => void }) {
-  const actions = useDemoActions();
+  const actions = useActions();
   const [name, setName] = useState(category?.name ?? "");
   const [kind, setKind] = useState<Kind>(category?.kind ?? preset);
   const [saving, setSaving] = useState(false);

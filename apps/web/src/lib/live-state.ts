@@ -1,11 +1,11 @@
-import type { DemoState, Role, Tenant } from "@wedom/shared";
+import type { AppState, Role, Tenant } from "@wedom/shared";
 import type { ApiProfile } from "@/lib/api-client";
 
 /**
  * The CRM starts from the signed-in company and empty collections. Nothing is copied from
- * the demo seed: a newly registered company sees zeros until it enters its own data.
+ * the website sample: a newly registered company sees zeros until it enters its own data.
  */
-export function createLiveBase(profile: ApiProfile): DemoState {
+export function createLiveBase(profile: ApiProfile): AppState {
   const tenant: Tenant = {
     id: profile.tenant?.id ?? "",
     name: profile.tenant?.name ?? "Компания",
@@ -80,7 +80,7 @@ export function createLiveBase(profile: ApiProfile): DemoState {
 }
 
 /** A state with no company and no rows: the frame before data arrives, and the base of the buyer cabinet. */
-export function emptyState(): DemoState {
+export function emptyState(): AppState {
   return {
     today: new Date().toLocaleDateString("en-CA"),
     role: "director",

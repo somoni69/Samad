@@ -251,7 +251,7 @@ export class PayrollService {
     return { id };
   }
 
-  /** Port of demoStore.payPayroll: net salary leaves the chosen TJS bank account as a salary expense. */
+  /** Net salary leaves the chosen TJS bank account as a salary expense. */
   async pay(tenantId: string, id: string, body: PayPayrollDto, actor: string): Promise<unknown> {
     const result = await prisma.$transaction(async (tx) => {
       const row = await lockedRow(tx, tenantId, id);

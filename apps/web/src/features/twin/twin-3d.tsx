@@ -9,7 +9,7 @@ import { SAMAD_PROJECT_ID, formatArea, formatMoney, unitTotal, type Unit, type U
 import { Badge, Button, Checkbox, STATUS_LABEL } from "@wedom/ui";
 import { RESERVED_HATCH, UNIT_PAINT } from "@/features/sales/labels";
 import { UnitDialog } from "@/features/sales/unit-dialog";
-import { useDemo } from "@/lib/use-demo";
+import { useAppState } from "@/lib/app-state";
 import { getScope, setScope, subscribeScope } from "@/lib/project-scope";
 
 /**
@@ -2521,7 +2521,7 @@ function formatHour(h: number) {
 }
 
 export default function Twin3D() {
-  const state = useDemo();
+  const state = useAppState();
   const [time, setTime] = useState<TimeOfDay>("day");
   const [solarHour, setSolarHour] = useState<number>(13.5);
   const [viewpoint, setViewpoint] = useState<ViewpointKey>("overview");

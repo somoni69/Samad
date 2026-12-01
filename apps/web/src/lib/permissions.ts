@@ -11,7 +11,7 @@ import {
 import { useSyncExternalStore } from "react";
 import { serverPermissions, sliceVersion, subscribeSlice } from "@/lib/api-sync";
 import { useRecords } from "@/lib/records";
-import { useDemo } from "@/lib/use-demo";
+import { useAppState } from "@/lib/app-state";
 
 const ACTION_LABEL: Record<PermissionAction, string> = {
   view: "Смотреть",
@@ -54,7 +54,7 @@ export function usePermissions() {
 /** Rights of the signed-in user on one screen: what its buttons may offer. */
 export function useCan(moduleKey: string) {
   const { can } = usePermissions();
-  const role = useDemo().role;
+  const role = useAppState().role;
   return {
     view: can(role, moduleKey, "view"),
     create: can(role, moduleKey, "create"),

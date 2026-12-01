@@ -105,8 +105,6 @@ export interface AppUser {
   phone: string;
   role: Role;
   active: boolean;
-  /** Local demo credential of a user created in the browser; the API stores a hash instead and never returns one. */
-  demoPassword?: string;
 }
 
 export interface Client {
@@ -436,7 +434,7 @@ export interface PortalSession {
   devices: number;
 }
 
-export interface DemoState {
+export interface AppState {
   today: string;
   role: Role;
   sessionUserId: string | null;

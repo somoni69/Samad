@@ -1,6 +1,6 @@
 "use client";
 
-import type { DemoState } from "@wedom/shared";
+import type { AppState } from "@wedom/shared";
 
 /** «ЖК» chosen in the sidebar: empty means all complexes. Kept in browser storage; modules see only that complex's data. */
 let scope = "";
@@ -39,7 +39,7 @@ export function loadScope() {
   }
 }
 
-export function scopeState(state: DemoState, projectId: string): DemoState {
+export function scopeState(state: AppState, projectId: string): AppState {
   if (!projectId) return state;
   const blocks = state.blocks.filter((row) => row.projectId === projectId);
   const units = state.units.filter((row) => row.projectId === projectId);

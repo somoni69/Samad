@@ -1,4 +1,4 @@
-import { periodLabel, type DemoState } from "@wedom/shared";
+import { periodLabel, type AppState } from "@wedom/shared";
 
 /**
  * Журнал действий хранит технические ключи (`sign_in`, `delete_lead`) и id записей. Директору они ничего не говорят:
@@ -168,7 +168,7 @@ export function shortId(id: string): string {
 }
 
 /** Человеческое имя записи по её id: ФИО, номер, название. Нет такой записи (удалена) — `null`. */
-export function auditEntityName(state: DemoState, entity: string, id: string): string | null {
+export function auditEntityName(state: AppState, entity: string, id: string): string | null {
   const byId = <T extends { id: string }>(rows: T[]) => rows.find((row) => row.id === id);
   switch (entity) {
     case "user": {

@@ -8,7 +8,7 @@ import {
   UnauthorizedException,
 } from "@nestjs/common";
 import { prisma, Prisma } from "@wedom/db";
-import { DEMO_PASSWORD, MIN_PASSWORD, MODULES, moduleLicensed, trialLicence, type Role } from "@wedom/shared";
+import { MIN_PASSWORD, MODULES, moduleLicensed, trialLicence, type Role } from "@wedom/shared";
 import { recordFailure, clearAttempts, tooMany } from "../common/auth-throttle";
 import { createCompanyRecords, selfRegistrationOpen } from "../common/create-company";
 import { newId } from "../common/ids";
@@ -294,10 +294,7 @@ export class AuthService {
       where: { email },
       include: { employee: true, tenant: true },
     });
-    // DEMO_PASSWORD is printed in the repository and on the demo site. On a public server it opens nothing, even
-    // if somebody carried the seeded demo company over or set it as a real password.
-    const publicPassword = process.env.NODE_ENV === "production" && password === DEMO_PASSWORD;
-    if (!user || !user.active || !user.emailVerified || !verifyPassword(password, user.passwordHash) || publicPassword) {
+    if (!user || !user.active || !user.emailVerified || !verifyPassword(password, user.passwordHash)) {
       await recordFailure(throttleKey, WINDOW_MS);
       throw new UnauthorizedException(GENERIC_LOGIN_MESSAGE);
     }

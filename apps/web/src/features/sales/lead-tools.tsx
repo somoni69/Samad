@@ -5,7 +5,7 @@ import { formatDate, projectById, type LeadStage } from "@wedom/shared";
 import { Alert, Button, DataTable, Modal, Panel, SelectField, TextArea, TextField, focusFirstInvalid, type DataColumn } from "@wedom/ui";
 import { API_URL } from "@/lib/api-client";
 import { useRecords, type RecordRow } from "@/lib/records";
-import { useDemo } from "@/lib/use-demo";
+import { useAppState } from "@/lib/app-state";
 import { LEAD_STAGES, STAGE_LABEL } from "./labels";
 
 type Campaign = { title: string; text: string; channel: string; stage: LeadStage | "all"; status: "draft" | "sent_manually" };
@@ -26,7 +26,7 @@ async function copy(text: string) {
 
 /** Campaign drafts. Nothing is sent from here: the text and the list of numbers are prepared for manual dispatch. */
 export function CampaignsPanel() {
-  const state = useDemo();
+  const state = useAppState();
   const records = useRecords<Campaign>("campaign");
   const [open, setOpen] = useState(false);
   const [title, setTitle] = useState("");
@@ -153,7 +153,7 @@ export function CampaignsPanel() {
 
 /** Link generator: builds a URL with source tags for ads and keeps the list. In the CRM each link is handed out as a short redirector whose clicks the API counts. */
 export function LinksPanel() {
-  const state = useDemo();
+  const state = useAppState();
   const records = useRecords<TrackedLink>("link");
   const [title, setTitle] = useState("");
   const [source, setSource] = useState(SOURCES[0]);

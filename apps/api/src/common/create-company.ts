@@ -4,7 +4,7 @@ import { newId } from "./ids";
 import { writeAudit } from "./ledger";
 import { saveLicence } from "./licence";
 
-/** Same string format the demo/seed uses: local date and time without a timezone suffix. */
+/** Same string format the rest of the data uses: local date and time without a timezone suffix. */
 export function localTimestamp(date: Date): string {
   const pad = (value: number) => String(value).padStart(2, "0");
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(

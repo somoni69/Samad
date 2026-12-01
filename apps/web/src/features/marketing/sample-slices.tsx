@@ -18,7 +18,7 @@ import {
   unitById,
 } from "@wedom/shared";
 import { Section, Sheet, TextLink } from "@/features/marketing/frame";
-import { useDemo } from "@/lib/use-demo";
+import { useSampleState } from "@/features/marketing/sample-state";
 
 function Progress({ value }: { value: number }) {
   return (
@@ -29,7 +29,7 @@ function Progress({ value }: { value: number }) {
 }
 
 export function DeveloperBlocks() {
-  const state = useDemo();
+  const state = useSampleState();
   return (
     <Sheet>
       <table className="w-full min-w-[720px] text-left text-[13px]">
@@ -75,9 +75,9 @@ export function DeveloperBlocks() {
   );
 }
 
-/** Hero side panel on /developer: readiness of every block of the demo stand. */
+/** Hero side panel on /developer: readiness of every block of the sample company. */
 export function ReadinessPanel() {
-  const state = useDemo();
+  const state = useSampleState();
   return (
     <div className="border border-strong p-5">
       <div className="text-[13px] font-medium text-ink">Готовность блоков</div>
@@ -106,11 +106,11 @@ export function ReadinessPanel() {
 
 const STATUSES = ["available", "reserved", "installment", "sold"] as const;
 
-function demoUnits(state: ReturnType<typeof useDemo>) {
+function sampleUnits(state: ReturnType<typeof useSampleState>) {
   return state.units.filter((unit) => unit.blockId === "blk-park-a" && unit.category !== "parking" && unit.category !== "storage");
 }
 
-function statusCounts(units: ReturnType<typeof demoUnits>) {
+function statusCounts(units: ReturnType<typeof sampleUnits>) {
   const counts: Record<BadgeTone, number> = { available: 0, reserved: 0, installment: 0, sold: 0, overdue: 0, neutral: 0 };
   for (const unit of units) counts[unit.status] += 1;
   return counts;
@@ -128,8 +128,8 @@ function Swatch({ status }: { status: string }) {
 
 /** Hero side panel on /chessboard: the four statuses with their counts. */
 export function ChessStats() {
-  const state = useDemo();
-  const units = demoUnits(state);
+  const state = useSampleState();
+  const units = sampleUnits(state);
   const counts = statusCounts(units);
   return (
     <div className="border border-strong p-5">
@@ -153,8 +153,8 @@ export function ChessStats() {
 }
 
 export function ChessSlice() {
-  const state = useDemo();
-  const units = demoUnits(state);
+  const state = useSampleState();
+  const units = sampleUnits(state);
   if (!units.length) {
     return <p className="text-[14px] text-secondary">В примере нет помещений блока А.</p>;
   }
@@ -268,7 +268,7 @@ export function ChessSlice() {
   );
 }
 export function InstallmentLive() {
-  const state = useDemo();
+  const state = useSampleState();
   const ranked = state.contracts
     .filter((contract) => contract.status === "active")
     .map((contract) => ({ contract, facts: contractFacts(state, contract) }))
@@ -307,9 +307,9 @@ export function InstallmentLive() {
 function ContractCard({
   sample,
 }: {
-  sample: { contract: ReturnType<typeof useDemo>["contracts"][number]; facts: ReturnType<typeof contractFacts> };
+  sample: { contract: ReturnType<typeof useSampleState>["contracts"][number]; facts: ReturnType<typeof contractFacts> };
 }) {
-  const state = useDemo();
+  const state = useSampleState();
   const { contract, facts } = sample;
   const client = clientById(state, contract.clientId);
   const unit = unitById(state, contract.unitId);
@@ -373,7 +373,7 @@ function ContractCard({
 }
 
 export function BuyerSlice() {
-  const state = useDemo();
+  const state = useSampleState();
   const ranked = state.contracts.filter((item) => {
     const client = clientById(state, item.clientId);
     const unit = unitById(state, item.unitId);
@@ -428,7 +428,7 @@ export function BuyerSlice() {
 }
 
 export function HousingSlice() {
-  const state = useDemo();
+  const state = useSampleState();
   const periods = [...new Set(state.housingCharges.map((row) => row.period))].sort();
   const period = periods.at(-1);
   const monthRows = period ? state.housingCharges.filter((row) => row.period === period) : [];
@@ -518,7 +518,7 @@ export function HousingSlice() {
 }
 
 export function RegionSlice() {
-  const state = useDemo();
+  const state = useSampleState();
   const rate = currentRate(state);
   const usd = state.contracts.filter((contract) => contract.currency === "USD").length;
   const tjs = state.contracts.filter((contract) => contract.currency === "TJS").length;

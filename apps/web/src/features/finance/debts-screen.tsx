@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { debtRows, formatDate, formatMoney, type DebtRow } from "@wedom/shared";
 import { Alert, Badge, Button, DataTable, Filters, Modal, NumberField, PageHeader, PeriodFilter, SelectField, Tabs, TextField, type DataColumn } from "@wedom/ui";
-import { useDemo, useDemoActions } from "@/lib/use-demo";
+import { useAppState, useActions } from "@/lib/app-state";
 import { useCan } from "@/lib/permissions";
 import { downloadCsv } from "./csv";
 import { parseAmount } from "./convert";
@@ -17,7 +17,7 @@ const PAYMENT_TYPES = [
 ] as const;
 
 export function DebtsScreen() {
-  const state = useDemo();
+  const state = useAppState();
   const [status, setStatus] = useState<"all" | DebtRow["status"]>("all");
   const [kind, setKind] = useState<string>("all");
   const [project, setProject] = useState("all");
@@ -39,7 +39,7 @@ export function DebtsScreen() {
     return true;
   });
 
-  const actions = useDemoActions();
+  const actions = useActions();
   const canPay = useCan("income").create;
   const [payTarget, setPayTarget] = useState<DebtRow | null>(null);
   const [payDate, setPayDate] = useState("");

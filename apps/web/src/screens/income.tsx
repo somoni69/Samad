@@ -14,7 +14,7 @@ import {
   toCsv,
   unitById,
   type Currency,
-  type DemoState,
+  type AppState,
   type DocStatus,
   type PaymentType,
 } from "@wedom/shared";
@@ -23,7 +23,7 @@ import { apiPatch, reasonOf } from "@/lib/api-client";
 import { refreshDomains } from "@/lib/api-sync";
 import { useCan } from "@/lib/permissions";
 import { useFindTerm } from "@/lib/find-param";
-import { useDemo, useDemoActions } from "@/lib/use-demo";
+import { useAppState, useActions } from "@/lib/app-state";
 import { Money } from "@/features/finance/display";
 import { escapeHtml, openPrint } from "@/features/print/open-print";
 import { parseAmount } from "@/features/finance/convert";
@@ -50,8 +50,8 @@ type IncomeRow = {
 };
 
 export default function IncomePage() {
-  const state = useDemo();
-  const actions = useDemoActions();
+  const state = useAppState();
+  const actions = useActions();
   const can = useCan("income");
   const [editTarget, setEditTarget] = useState<IncomeRow | null>(null);
   const [editPurpose, setEditPurpose] = useState("");
@@ -522,7 +522,7 @@ export default function IncomePage() {
   );
 }
 
-function buildJournal(state: DemoState): IncomeRow[] {
+function buildJournal(state: AppState): IncomeRow[] {
   return [...state.payments]
     .sort((a, b) => b.paidAt.localeCompare(a.paidAt) || b.id.localeCompare(a.id))
     .map((payment, index) => {

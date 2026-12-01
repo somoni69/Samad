@@ -9,7 +9,7 @@ import { ownedBlock, ownedEmployee, ownedStage, type Db } from "../common/tenant
 import type { CreateWorkDto, MoveWorkDto, UpdateWorkDto } from "./construction.dto";
 
 /**
- * demoStore.addTypicalSchedule: nine works starting today, each following the previous one's end shifted by
+ * Nine works starting today, each following the previous one's end shifted by
  * its offset (a negative offset means the next crew starts before the upstream work finishes).
  */
 const TYPICAL_STAGES: { name: string; days: number; offset?: number; cost: number }[] = [
@@ -25,7 +25,7 @@ const TYPICAL_STAGES: { name: string; days: number; offset?: number; cost: numbe
 ];
 
 /**
- * demoStore.syncBlockFromWorks: readiness is the average progress of the block's works and the current stage is
+ * Readiness is the average progress of the block's works and the current stage is
  * the running work (fact start without fact end), else the first unfinished work, else the previous stage.
  * A caller that knows the stage (the progress command) passes it explicitly, preserving the old endpoint behavior.
  */
@@ -57,7 +57,7 @@ async function recalcBlock(tx: Db, blockId: string, currentStageOverride?: strin
   });
 }
 
-/** Validates a predecessor and rejects a work pointing at itself (the demo never created such a row). */
+/** Validates a predecessor and rejects a work pointing at itself (the screen never creates such a row). */
 async function checkAfterId(tx: Db, tenantId: string, afterId: string, selfId?: string): Promise<void> {
   if (selfId && afterId === selfId) throw new BadRequestException("Работа-предшественник не найдена");
   await ownedStage(tx, tenantId, afterId);
@@ -90,7 +90,7 @@ export class ConstructionService {
     return toPlain(rows);
   }
 
-  /** demoStore.updateConstruction: clamp 0..100, block readiness = average of its stages, currentStage = this stage. */
+  /** Clamp 0..100, block readiness = average of its stages, currentStage = this stage. */
   async setProgress(tenantId: string, id: string, progressPct: number, actor: string): Promise<unknown> {
     return prisma.$transaction(async (tx) => {
       const row = await ownedStage(tx, tenantId, id);
@@ -102,7 +102,7 @@ export class ConstructionService {
     });
   }
 
-  /** demoStore.addWork: new work starts at 0% with no facts; the block's headline numbers are refreshed. */
+  /** New work starts at 0% with no facts; the block's headline numbers are refreshed. */
   async add(tenantId: string, body: CreateWorkDto, actor: string): Promise<unknown> {
     return prisma.$transaction(async (tx) => {
       const block = await ownedBlock(tx, tenantId, body.blockId);
@@ -134,7 +134,7 @@ export class ConstructionService {
     });
   }
 
-  /** demoStore.updateWork: partial edit, progress clamped, delay grows when fact end slips past the plan. */
+  /** Partial edit, progress clamped, delay grows when fact end slips past the plan. */
   async update(tenantId: string, id: string, body: UpdateWorkDto, actor: string): Promise<unknown> {
     return prisma.$transaction(async (tx) => {
       const existing = await ownedStage(tx, tenantId, id);
@@ -182,7 +182,7 @@ export class ConstructionService {
     });
   }
 
-  /** demoStore.deleteWork: orphaned successors are detached, then the block is recalculated. */
+  /** Orphaned successors are detached, then the block is recalculated. */
   async remove(tenantId: string, id: string, actor: string): Promise<unknown> {
     return prisma.$transaction(async (tx) => {
       const row = await ownedStage(tx, tenantId, id);
@@ -194,7 +194,7 @@ export class ConstructionService {
     });
   }
 
-  /** demoStore.moveWork: both planned dates shift; delayDays never shrinks and compares against the fact dates. */
+  /** Both planned dates shift; delayDays never shrinks and compares against the fact dates. */
   async move(tenantId: string, id: string, deltaDays: number, actor: string): Promise<unknown> {
     return prisma.$transaction(async (tx) => {
       const existing = await ownedStage(tx, tenantId, id);
@@ -219,7 +219,7 @@ export class ConstructionService {
     });
   }
 
-  /** demoStore.addTypicalSchedule: the nine standard stages, only for a block that has no works yet. */
+  /** The nine standard stages, only for a block that has no works yet. */
   async addTypical(tenantId: string, blockId: string, actor: string): Promise<unknown> {
     return prisma.$transaction(async (tx) => {
       const block = await ownedBlock(tx, tenantId, blockId);

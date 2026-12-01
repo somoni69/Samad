@@ -14,7 +14,7 @@ import {
   scheduleStatus,
   unitById,
 } from "@wedom/shared";
-import { useDemo } from "@/lib/use-demo";
+import { useSampleState } from "@/features/marketing/sample-state";
 import { Photo } from "@/components/media/photo";
 import { Elevation } from "@/features/marketing/elevation";
 import { Arrow, MODULE_COUNT } from "@/features/marketing/frame";
@@ -28,7 +28,7 @@ const STATUS_LABEL = { paid: "оплачен", partial: "частично", over
 const step = (index: number) => ({ "--i": index }) as CSSProperties;
 
 export default function HomePage() {
-  const state = useDemo();
+  const state = useSampleState();
 
   const homes = state.units.filter((unit) => unit.category !== "parking" && unit.category !== "storage");
   const phoneHomes = homes.filter((unit) => PHONE_BLOCKS.includes(unit.blockId)).length;
@@ -69,7 +69,7 @@ export default function HomePage() {
                 Посчитать лицензию
               </Link>
             </div>
-            <p className="mt-4 text-[0.875rem] text-muted">Без регистрации: вход по почте сотрудника, расчёты настоящие.</p>
+            <p className="mt-4 text-[0.875rem] text-muted">Менеджер покажет Samad на ваших объектах и откроет доступ компании.</p>
           </div>
         </div>
 

@@ -10,7 +10,7 @@ import {
   type CashType,
 } from "@wedom/shared";
 import { Alert, ActionMenu, Badge, Button, DataTable, Filters, Modal, NumberField, PageHeader, PeriodFilter, SelectField, Tabs, TextField, type DataColumn, type MenuItem } from "@wedom/ui";
-import { useDemo, useDemoActions } from "@/lib/use-demo";
+import { useAppState, useActions } from "@/lib/app-state";
 import { useFindTerm, useJumpApply } from "@/lib/find-param";
 import { useCan } from "@/lib/permissions";
 import { escapeHtml, openPrint } from "@/features/print/open-print";
@@ -51,8 +51,8 @@ export function CashJournal({
   kind: Extract<CashType, "income" | "expense">;
   title: string;
 }) {
-  const state = useDemo();
-  const actions = useDemoActions();
+  const state = useAppState();
+  const actions = useActions();
   const can = useCan(kind === "income" ? "receipts" : "expenses");
   const findTerm = useFindTerm();
   const cashCan = useCan("cashbox");

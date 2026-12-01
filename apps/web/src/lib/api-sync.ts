@@ -4,11 +4,10 @@
 // Writes go to the API whenever every domain they touch is API-backed. A refused write is reported with the
 // server's reason and is NOT applied locally, so the screen never shows a change the database does not have.
 import {
-  demoStore,
   type ActionResult,
   type ContractResult,
-  type DemoState,
-  type DemoStore,
+  type AppState,
+  type AppStore,
   type ImportResult,
 } from "@wedom/shared";
 import {
@@ -28,6 +27,7 @@ import {
   reasonOf,
   type PermissionMap,
 } from "@/lib/api-client";
+import { emptyState } from "@/lib/live-state";
 import { setProfileLicence } from "@/lib/licence";
 import type { ApiProfile } from "@/lib/api-client";
 
@@ -53,9 +53,9 @@ const ok: ActionResult = { ok: true };
 const fail = (reason: string): ActionResult => ({ ok: false, reason });
 const UNAVAILABLE = "Раздел сейчас недоступен. Обновите страницу и повторите.";
 
-// Raw API rows -> DemoState shapes (extra DB fields such as tenantId are dropped, money is already numeric).
+// Raw API rows -> AppState shapes (extra DB fields such as tenantId are dropped, money is already numeric).
 type Row = Record<string, unknown>;
-type Of<K extends keyof DemoState> = DemoState[K] extends (infer T)[] ? T : never;
+type Of<K extends keyof AppState> = AppState[K] extends (infer T)[] ? T : never;
 const text = (value: unknown): string => (typeof value === "string" ? value : "");
 const textOrNull = (value: unknown): string | null => (typeof value === "string" && value !== "" ? value : null);
 const num = (value: unknown): number => (typeof value === "number" ? value : Number(value ?? 0));
@@ -142,7 +142,7 @@ function adaptProject(r: Row): Of<"projects"> {
   return { id: text(r.id), name: text(r.name), address: text(r.address), status: r.status as Of<"projects">["status"] };
 }
 
-// Facades are stored as files by the API and referenced by a relative URL; data URLs (demo fallback) pass through.
+// Facades are stored as files by the API and referenced by a relative URL; data URLs pass through.
 function fileUrl(value: string | null): string | null {
   return value && value.startsWith("/files/") ? `${API_URL}${value}` : value;
 }
@@ -273,7 +273,7 @@ function adaptAudit(r: Row): Of<"audit"> {
 
 interface Group {
   domain: DomainKey;
-  load: () => Promise<Partial<DemoState>>;
+  load: () => Promise<Partial<AppState>>;
 }
 
 const GROUPS: Group[] = [
@@ -396,11 +396,11 @@ const GROUPS: Group[] = [
 const GROUP_BY_DOMAIN = new Map(GROUPS.map((group) => [group.domain, group]));
 
 /** Older notification rows still point at /app; they must open the same section in /crm. */
-function withCrmNotificationHrefs(rows: DemoState["notifications"]): DemoState["notifications"] {
+function withCrmNotificationHrefs(rows: AppState["notifications"]): AppState["notifications"] {
   return rows.map((item) => (item.href.startsWith("/app") ? { ...item, href: `/crm${item.href.slice("/app".length)}` } : item));
 }
 
-let slice: Partial<DemoState> | null = null;
+let slice: Partial<AppState> | null = null;
 let apiDomains = new Set<DomainKey>();
 /** Domains that failed to load for a reason other than rights: the screen is showing less than the company has. */
 let failedDomains: DomainKey[] = [];
@@ -409,7 +409,7 @@ let version = 0;
 const listeners = new Set<() => void>();
 
 /** The signed-in company with empty collections; every row on screen comes from the API slice on top of it. */
-let liveBase: DemoState | null = null;
+let liveBase: AppState | null = null;
 
 function bump() {
   version += 1;
@@ -427,16 +427,16 @@ export function sliceVersion() {
   return version;
 }
 
-export function activeSlice(): Partial<DemoState> | null {
+export function activeSlice(): Partial<AppState> | null {
   return slice;
 }
 
-export function setLiveBase(base: DemoState | null): void {
+export function setLiveBase(base: AppState | null): void {
   liveBase = base;
   bump();
 }
 
-export function liveBaseState(): DemoState | null {
+export function liveBaseState(): AppState | null {
   return liveBase;
 }
 
@@ -498,7 +498,7 @@ export async function hydrate(healthChecked = false, knownProfile?: { permission
       }
     }),
   );
-  const next: Partial<DemoState> = {};
+  const next: Partial<AppState> = {};
   const loaded = new Set<DomainKey>();
   const failed: DomainKey[] = [];
   for (const result of results) {
@@ -529,7 +529,7 @@ async function hydrateDomains(domains: DomainKey[]): Promise<void> {
   }
   const wanted = [...new Set<DomainKey>([...domains, "notifications", "audit"])].filter((domain) => apiDomains.has(domain));
   if (wanted.length === 0) return;
-  const updates: Partial<DemoState> = {};
+  const updates: Partial<AppState> = {};
   await Promise.all(
     wanted.map(async (domain) => {
       const group = GROUP_BY_DOMAIN.get(domain);
@@ -556,7 +556,7 @@ async function hydrateDomains(domains: DomainKey[]): Promise<void> {
   bump();
 }
 
-/** Re-reads one or more domains after a live-only write that has no matching demo action. */
+/** Re-reads one or more domains after a write whose result touches more than its own domain. */
 export async function refreshDomains(domains: DomainKey[]): Promise<void> {
   await hydrateDomains(domains);
 }
@@ -603,13 +603,13 @@ function write(
 const CASH_DOMAINS: DomainKey[] = ["cash", "notifications"];
 const CONTRACT_DOMAINS: DomainKey[] = ["contracts", "structure", "payments", "cash", "notifications"];
 
-function wrap(store: DemoStore): DemoStore {
-  const out = { ...store } as Record<string, unknown>;
-  const baseState = (): DemoState => liveBase ?? store.getState();
-  const current = <K extends keyof DemoState>(key: K): DemoState[K] => (slice?.[key] ?? baseState()[key]) as DemoState[K];
+function createApiStore(): AppStore {
+  const out: Record<string, unknown> = {};
+  const baseState = (): AppState => liveBase ?? emptyState();
+  const current = <K extends keyof AppState>(key: K): AppState[K] => (slice?.[key] ?? baseState()[key]) as AppState[K];
 
-  // Screens that read a just-written row back must see the database copy, not the demo one.
-  out.getState = () => (slice ? ({ ...baseState(), ...slice } as DemoState) : baseState());
+  // Screens that read a just-written row back see the database copy.
+  out.getState = () => (slice ? ({ ...baseState(), ...slice } as AppState) : baseState());
 
   out.markNotificationRead = (id: string) =>
     write(`markNotificationRead:${id}`, ["notifications"], () => apiPost(`/notifications/${encodeURIComponent(id)}/read`, {}));
@@ -619,30 +619,30 @@ function wrap(store: DemoStore): DemoStore {
 
   out.toggleTask = (id: string) =>
     write(`toggleTask:${id}`, ["tasks"], () => apiPost(`/tasks/${encodeURIComponent(id)}/toggle`, {}));
-  out.moveTask = (id: string, bucket: Parameters<DemoStore["moveTask"]>[1]) =>
+  out.moveTask = (id: string, bucket: Parameters<AppStore["moveTask"]>[1]) =>
     write(`moveTask:${id}:${bucket}`, ["tasks"], () => apiPost(`/tasks/${encodeURIComponent(id)}/bucket`, { bucket }));
-  out.addTask = (input: Parameters<DemoStore["addTask"]>[0]) => write("addTask", ["tasks"], () => apiPost("/tasks", input));
+  out.addTask = (input: Parameters<AppStore["addTask"]>[0]) => write("addTask", ["tasks"], () => apiPost("/tasks", input));
   out.assignTask = (id: string, assigneeId: string) =>
     write(`assignTask:${id}:${assigneeId}`, ["tasks"], () => apiPost(`/tasks/${encodeURIComponent(id)}/assignee`, { assigneeId }));
-  out.editTask = (id: string, input: Parameters<DemoStore["editTask"]>[1]) =>
+  out.editTask = (id: string, input: Parameters<AppStore["editTask"]>[1]) =>
     write(`editTask:${id}`, ["tasks"], () => apiPatch(`/tasks/${encodeURIComponent(id)}`, input));
   out.removeTask = (id: string) =>
     write(`removeTask:${id}`, ["tasks"], () => apiDelete(`/tasks/${encodeURIComponent(id)}`));
 
-  out.addLead = (input: Parameters<DemoStore["addLead"]>[0]) => write("addLead", ["leads"], () => apiPost("/leads", input));
-  out.updateLead = (id: string, input: Parameters<DemoStore["updateLead"]>[1]) =>
+  out.addLead = (input: Parameters<AppStore["addLead"]>[0]) => write("addLead", ["leads"], () => apiPost("/leads", input));
+  out.updateLead = (id: string, input: Parameters<AppStore["updateLead"]>[1]) =>
     write(`updateLead:${id}`, ["leads"], () => apiPatch(`/leads/${encodeURIComponent(id)}`, input));
   out.deleteLead = (id: string) => write(`deleteLead:${id}`, ["leads"], () => apiDelete(`/leads/${encodeURIComponent(id)}`));
   out.moveLead = (id: string, stage: string) =>
     write(`moveLead:${id}:${stage}`, ["leads"], () => apiPost(`/leads/${encodeURIComponent(id)}/stage`, { stage }));
 
-  out.addClient = (input: Parameters<DemoStore["addClient"]>[0]) => {
+  out.addClient = (input: Parameters<AppStore["addClient"]>[0]) => {
     const clash = current("clients").some((client) => client.phone === input.phone)
       || (input.passportSeries !== "" && current("clients").some((client) => client.passportSeries === input.passportSeries));
     if (clash) return Promise.resolve(fail("Клиент с таким телефоном или паспортом уже есть"));
     return write("addClient", ["clients"], () => apiPost("/clients", input));
   };
-  out.updateClient = (id: string, input: Parameters<DemoStore["updateClient"]>[1]) => {
+  out.updateClient = (id: string, input: Parameters<AppStore["updateClient"]>[1]) => {
     const clash = current("clients").some(
       (client) => client.id !== id && (client.phone === input.phone || (input.passportSeries !== "" && client.passportSeries === input.passportSeries)),
     );
@@ -667,10 +667,10 @@ function wrap(store: DemoStore): DemoStore {
   };
 
   out.bookUnit = (unitId: string) => write(`bookUnit:${unitId}`, ["structure"], () => apiPost(`/units/${encodeURIComponent(unitId)}/book`, {}));
-  out.addProject = (input: Parameters<DemoStore["addProject"]>[0]) => write("addProject", ["structure"], () => apiPost("/projects", input));
-  out.addBlock = (input: Parameters<DemoStore["addBlock"]>[0]) =>
+  out.addProject = (input: Parameters<AppStore["addProject"]>[0]) => write("addProject", ["structure"], () => apiPost("/projects", input));
+  out.addBlock = (input: Parameters<AppStore["addBlock"]>[0]) =>
     write("addBlock", ["structure"], () => apiPost(`/projects/${encodeURIComponent(input.projectId)}/blocks`, { name: input.name, floors: input.floors, entrances: input.entrances }));
-  out.addUnit = (input: Parameters<DemoStore["addUnit"]>[0]) => write("addUnit", ["structure"], () => apiPost("/units", input));
+  out.addUnit = (input: Parameters<AppStore["addUnit"]>[0]) => write("addUnit", ["structure"], () => apiPost("/units", input));
   out.setPlannedBudget = (blockId: string, plannedBudgetTjs: number) =>
     write(`setPlannedBudget:${blockId}`, ["structure"], () => apiPost(`/projects/blocks/${encodeURIComponent(blockId)}/planned-budget`, { plannedBudgetTjs }));
   out.setShowProgress = (blockId: string, value: boolean) =>
@@ -687,7 +687,7 @@ function wrap(store: DemoStore): DemoStore {
       ["structure"],
       () => apiPost(`/projects/blocks/${encodeURIComponent(blockId)}/facade-fit`, fit),
     );
-  out.importUnits = async (input: Parameters<DemoStore["importUnits"]>[0]): Promise<ImportResult> => {
+  out.importUnits = async (input: Parameters<AppStore["importUnits"]>[0]): Promise<ImportResult> => {
     if (!canRoute(["structure"])) return { ok: false, reason: UNAVAILABLE };
     try {
       const result = await apiPost<{ added: number; skipped: number }>("/units/import", input);
@@ -699,7 +699,7 @@ function wrap(store: DemoStore): DemoStore {
     }
   };
 
-  out.createContract = async (input: Parameters<DemoStore["createContract"]>[0]): Promise<ContractResult> => {
+  out.createContract = async (input: Parameters<AppStore["createContract"]>[0]): Promise<ContractResult> => {
     if (!canRoute(CONTRACT_DOMAINS)) return { ok: false, reason: UNAVAILABLE };
     const unit = current("units").find((row) => row.id === input.unitId);
     const client = current("clients").find((row) => row.id === input.clientId);
@@ -715,14 +715,14 @@ function wrap(store: DemoStore): DemoStore {
     }
   };
 
-  out.postPayment = (input: Parameters<DemoStore["postPayment"]>[0]) =>
+  out.postPayment = (input: Parameters<AppStore["postPayment"]>[0]) =>
     write("postPayment", CONTRACT_DOMAINS, () => apiPost("/payments", input));
   out.liquidatePayment = (id: string, reason: string) =>
     write(`liquidatePayment:${id}`, [...CONTRACT_DOMAINS, "audit"], () => apiPost(`/payments/${encodeURIComponent(id)}/liquidate`, { reason }));
   out.terminateContract = (id: string, reason: string) =>
     write(`terminateContract:${id}`, ["contracts", "structure"], () => apiPost(`/contracts/${encodeURIComponent(id)}/terminate`, { reason }));
 
-  out.postCash = (input: Parameters<DemoStore["postCash"]>[0]) => write("postCash", CASH_DOMAINS, () => apiPost("/cash", input));
+  out.postCash = (input: Parameters<AppStore["postCash"]>[0]) => write("postCash", CASH_DOMAINS, () => apiPost("/cash", input));
   out.liquidateCash = (id: string, reason: string) =>
     write(`liquidateCash:${id}`, ["cash", "housing", "audit", "notifications"], () => apiPost(`/cash/${encodeURIComponent(id)}/liquidate`, { reason }));
   out.addExchangeRate = (buyUsdToTjs: number, sellUsdToTjs?: number) =>
@@ -731,13 +731,13 @@ function wrap(store: DemoStore): DemoStore {
       ["cash", "audit"],
       () => apiPost("/cash/rates", { buyUsdToTjs, ...(sellUsdToTjs !== undefined ? { sellUsdToTjs } : {}) }),
     );
-  out.addAccount = (input: Parameters<DemoStore["addAccount"]>[0]) => write("addAccount", ["cash"], () => apiPost("/cash/accounts", input));
-  out.addCategory = (input: Parameters<DemoStore["addCategory"]>[0]) => write("addCategory", ["cash"], () => apiPost("/cash/categories", input));
+  out.addAccount = (input: Parameters<AppStore["addAccount"]>[0]) => write("addAccount", ["cash"], () => apiPost("/cash/accounts", input));
+  out.addCategory = (input: Parameters<AppStore["addCategory"]>[0]) => write("addCategory", ["cash"], () => apiPost("/cash/categories", input));
 
   out.payPayroll = (rowId: string) => write(`payPayroll:${rowId}`, ["payroll", "cash"], () => apiPost(`/payroll/${encodeURIComponent(rowId)}/pay`, {}));
 
-  out.addRequisition = (input: Parameters<DemoStore["addRequisition"]>[0]) => write("addRequisition", ["warehouse"], () => apiPost("/warehouse/requisitions", input));
-  out.updateRequisition = (id: string, input: Parameters<DemoStore["updateRequisition"]>[1]) =>
+  out.addRequisition = (input: Parameters<AppStore["addRequisition"]>[0]) => write("addRequisition", ["warehouse"], () => apiPost("/warehouse/requisitions", input));
+  out.updateRequisition = (id: string, input: Parameters<AppStore["updateRequisition"]>[1]) =>
     write(`updateRequisition:${id}`, ["warehouse"], () => apiPatch(`/warehouse/requisitions/${encodeURIComponent(id)}`, input));
   out.deleteRequisition = (id: string) =>
     write(`deleteRequisition:${id}`, ["warehouse"], () => apiDelete(`/warehouse/requisitions/${encodeURIComponent(id)}`));
@@ -745,13 +745,13 @@ function wrap(store: DemoStore): DemoStore {
     write(`issueRequisition:${id}`, ["warehouse"], () => apiPost(`/warehouse/requisitions/${encodeURIComponent(id)}/issue`, {}));
   out.cancelRequisition = (id: string) =>
     write(`cancelRequisition:${id}`, ["warehouse"], () => apiPost(`/warehouse/requisitions/${encodeURIComponent(id)}/cancel`, {}));
-  out.addStock = (input: Parameters<DemoStore["addStock"]>[0]) => write("addStock", ["warehouse"], () => apiPost("/warehouse/stocks", input));
-  out.updateStock = (id: string, input: Parameters<DemoStore["updateStock"]>[1]) =>
+  out.addStock = (input: Parameters<AppStore["addStock"]>[0]) => write("addStock", ["warehouse"], () => apiPost("/warehouse/stocks", input));
+  out.updateStock = (id: string, input: Parameters<AppStore["updateStock"]>[1]) =>
     write(`updateStock:${id}`, ["warehouse"], () => apiPatch(`/warehouse/stocks/${encodeURIComponent(id)}`, input));
   out.deleteStock = (id: string) =>
     write(`deleteStock:${id}`, ["warehouse"], () => apiDelete(`/warehouse/stocks/${encodeURIComponent(id)}`));
-  out.postInvoice = (input: Parameters<DemoStore["postInvoice"]>[0]) => write("postInvoice", ["warehouse", "cash"], () => apiPost("/invoices", input));
-  out.updateInvoice = (id: string, input: Parameters<DemoStore["updateInvoice"]>[1]) =>
+  out.postInvoice = (input: Parameters<AppStore["postInvoice"]>[0]) => write("postInvoice", ["warehouse", "cash"], () => apiPost("/invoices", input));
+  out.updateInvoice = (id: string, input: Parameters<AppStore["updateInvoice"]>[1]) =>
     write(`updateInvoice:${id}`, ["warehouse"], () => apiPatch(`/invoices/${encodeURIComponent(id)}`, input));
   out.liquidateInvoice = (id: string, reason: string) =>
     write(`liquidateInvoice:${id}`, ["warehouse", "cash", "audit", "notifications"], () => apiPost(`/invoices/${encodeURIComponent(id)}/liquidate`, { reason }));
@@ -763,24 +763,24 @@ function wrap(store: DemoStore): DemoStore {
       ["housing", "cash"],
       () => apiPost(`/housing/charges/${encodeURIComponent(chargeId)}/pay`, { amount, accountId }),
     );
-  out.addHousingRequest = (input: Parameters<DemoStore["addHousingRequest"]>[0]) => write("addHousingRequest", ["housing"], () => apiPost("/housing/requests", input));
+  out.addHousingRequest = (input: Parameters<AppStore["addHousingRequest"]>[0]) => write("addHousingRequest", ["housing"], () => apiPost("/housing/requests", input));
   out.closeHousingRequest = (id: string) =>
     write(`closeHousingRequest:${id}`, ["housing"], () => apiPost(`/housing/requests/${encodeURIComponent(id)}/close`, {}));
 
-  out.addAsset = (input: Parameters<DemoStore["addAsset"]>[0]) => write("addAsset", ["assets"], () => apiPost("/assets", input));
-  out.addCounterparty = (input: Parameters<DemoStore["addCounterparty"]>[0]) => write("addCounterparty", ["counterparties"], () => apiPost("/counterparties", input));
-  out.updateCounterparty = (id: string, input: Parameters<DemoStore["updateCounterparty"]>[1]) =>
+  out.addAsset = (input: Parameters<AppStore["addAsset"]>[0]) => write("addAsset", ["assets"], () => apiPost("/assets", input));
+  out.addCounterparty = (input: Parameters<AppStore["addCounterparty"]>[0]) => write("addCounterparty", ["counterparties"], () => apiPost("/counterparties", input));
+  out.updateCounterparty = (id: string, input: Parameters<AppStore["updateCounterparty"]>[1]) =>
     write(`updateCounterparty:${id}`, ["counterparties"], () => apiPatch(`/counterparties/${encodeURIComponent(id)}`, input));
   out.deleteCounterparty = (id: string) =>
     write(`deleteCounterparty:${id}`, ["counterparties"], () => apiDelete(`/counterparties/${encodeURIComponent(id)}`));
-  out.addEmployee = (input: Parameters<DemoStore["addEmployee"]>[0]) => write("addEmployee", ["people"], () => apiPost("/employees", input));
-  out.addUser = (input: Parameters<DemoStore["addUser"]>[0]) => write("addUser", ["people"], () => apiPost("/users", input));
+  out.addEmployee = (input: Parameters<AppStore["addEmployee"]>[0]) => write("addEmployee", ["people"], () => apiPost("/employees", input));
+  out.addUser = (input: Parameters<AppStore["addUser"]>[0]) => write("addUser", ["people"], () => apiPost("/users", input));
 
   out.updateConstruction = (id: string, progressPct: number) =>
     write(`updateConstruction:${id}`, ["construction", "structure"], () => apiPost(`/construction/${encodeURIComponent(id)}/progress`, { progressPct }));
-  out.addWork = (input: Parameters<DemoStore["addWork"]>[0]) =>
+  out.addWork = (input: Parameters<AppStore["addWork"]>[0]) =>
     write("addWork", ["construction", "structure"], () => apiPost("/construction", input));
-  out.updateWork = (id: string, input: Parameters<DemoStore["updateWork"]>[1]) =>
+  out.updateWork = (id: string, input: Parameters<AppStore["updateWork"]>[1]) =>
     write(`updateWork:${id}`, ["construction", "structure"], () => apiPatch(`/construction/${encodeURIComponent(id)}`, input));
   out.deleteWork = (id: string) =>
     write(`deleteWork:${id}`, ["construction", "structure"], () => apiDelete(`/construction/${encodeURIComponent(id)}`));
@@ -797,7 +797,7 @@ function wrap(store: DemoStore): DemoStore {
     write(`toggleRule:${id}`, ["settings"], () => apiPost(`/settings/rules/${encodeURIComponent(id)}`, { active }));
   out.setRuleThreshold = (id: string, thresholdUsd: number) =>
     write(`setRuleThreshold:${id}`, ["settings"], () => apiPost(`/settings/rules/${encodeURIComponent(id)}`, { thresholdUsd }));
-  out.addSmsTemplate = (input: Parameters<DemoStore["addSmsTemplate"]>[0]) => write("addSmsTemplate", ["settings"], () => apiPost("/settings/sms-templates", input));
+  out.addSmsTemplate = (input: Parameters<AppStore["addSmsTemplate"]>[0]) => write("addSmsTemplate", ["settings"], () => apiPost("/settings/sms-templates", input));
 
   out.changePassword = async (current: string, next: string): Promise<ActionResult> => {
     if (!hasSession()) return fail("Сессия закончилась. Войдите снова.");
@@ -817,17 +817,22 @@ function wrap(store: DemoStore): DemoStore {
       permissions = null;
       markSession(false);
       bump();
-      store.logout();
       if (typeof window !== "undefined") window.dispatchEvent(new Event("samad:session-ended"));
     };
     if (hasSession()) void apiLogout().finally(finish);
     else finish();
   };
 
-  return out as unknown as DemoStore;
+  // A write this file does not route to the API is refused, never applied in the browser.
+  return new Proxy(out, {
+    get(target, property) {
+      if (property in target) return target[property as string];
+      return () => Promise.resolve(fail(UNAVAILABLE));
+    },
+  }) as unknown as AppStore;
 }
 
-export const syncedStore: DemoStore = wrap(demoStore);
+export const syncedStore: AppStore = createApiStore();
 
 /** Live-only: one call writes the contact note and its next step, then refreshes the lead slice. */
 export function addLeadContactNote(

@@ -24,7 +24,7 @@ async function paidInvoiceAccount(tx: Db, tenantId: string, requested: string | 
   return account;
 }
 
-/** Preference order covers live tenants ("Стройматериалы") and the demo chart of accounts ("Материалы"). */
+/** Preference order covers live tenants ("Стройматериалы") and the older chart of accounts ("Материалы"). */
 async function purchaseCategoryId(tx: Db, tenantId: string): Promise<string | null> {
   for (const name of ["Стройматериалы", "Материалы", "Прочие расходы"]) {
     const row = await tx.cashCategory.findFirst({ where: { tenantId, kind: "expense", name }, select: { id: true } });
@@ -35,7 +35,7 @@ async function purchaseCategoryId(tx: Db, tenantId: string): Promise<string | nu
 
 @Injectable()
 export class InvoicesService {
-  /** demoStore.postInvoice: the arrival price is dated with the rate of that day and moves the weighted average. */
+  /** The arrival price is dated with the rate of that day and moves the weighted average. */
   async create(tenantId: string, body: CreateInvoiceDto, actor: string): Promise<unknown> {
     const source = sourceLines(body);
     if (isFutureDate(body.date)) throw new BadRequestException("Дата накладной не может быть в будущем");
@@ -151,7 +151,7 @@ export class InvoicesService {
     return toPlain(result);
   }
 
-  /** demoStore.liquidateInvoice: quantity and average price are rolled back exactly, unless the material is gone. */
+  /** Quantity and average price are rolled back exactly, unless the material is gone. */
   async liquidate(tenantId: string, id: string, reason: string, actor: string): Promise<unknown> {
     const text = reason.trim();
     if (!text) throw new BadRequestException("Нужна причина ликвидации");

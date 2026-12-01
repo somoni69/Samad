@@ -1,13 +1,13 @@
 "use client";
 
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { formatMoney, formatQty, mul2, projectById, stockValue, toCsv, type DemoState } from "@wedom/shared";
+import { formatMoney, formatQty, mul2, projectById, stockValue, toCsv, type AppState } from "@wedom/shared";
 import { Alert, Button, DataTable, Modal, NumberField, PageHeader, SelectField, TextField, focusFirstInvalid, type DataColumn } from "@wedom/ui";
 import { useCan } from "@/lib/permissions";
 import { useFindTerm } from "@/lib/find-param";
-import { useDemo, useDemoActions } from "@/lib/use-demo";
+import { useAppState, useActions } from "@/lib/app-state";
 
-type Stock = DemoState["stocks"][number];
+type Stock = AppState["stocks"][number];
 type StockField = "projectId" | "material" | "unit" | "quantity" | "priceUsd" | "priceTjs";
 
 function parseAmount(value: string) {
@@ -43,7 +43,7 @@ function downloadCsv(filename: string, rows: string[][]) {
 }
 
 export default function WarehousePage() {
-  const state = useDemo();
+  const state = useAppState();
   const can = useCan("warehouse");
   const [query, setQuery] = useState("");
   // A Ctrl+K jump brings its term into the screen's own search field.
@@ -198,8 +198,8 @@ export default function WarehousePage() {
 }
 
 function StockModal({ open, stock, onClose }: { open: boolean; stock: Stock | null; onClose: () => void }) {
-  const state = useDemo();
-  const actions = useDemoActions();
+  const state = useAppState();
+  const actions = useActions();
   const can = useCan("warehouse");
   const [projectId, setProjectId] = useState(stock?.projectId ?? state.projects[0]?.id ?? "");
   const [material, setMaterial] = useState(stock?.material ?? "");

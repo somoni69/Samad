@@ -16,10 +16,11 @@ export * from "./payroll";
 export * from "./housing";
 export * from "./words";
 export * from "./fx";
-export { allocate, createInitialState, quotesOnAt, rateOn, rateOnAt, reallocate } from "./demo/generate";
-export { samadExample, SAMAD_PROJECT_ID } from "./demo/samad-example";
-export { demoStore, DEMO_PASSWORD, MIN_PASSWORD } from "./demo/actions";
-export type { DemoStore, ActionResult, ContractResult, ImportResult, PortalAccessResult } from "./demo/actions";
+export { allocate, quotesOnAt, rateOn, rateOnAt, reallocate } from "./ledger";
+export { createSampleState } from "./sample/state";
+export { samadExample, SAMAD_PROJECT_ID } from "./sample/samad-example";
+export { MIN_PASSWORD } from "./store";
+export type { AppStore, ActionResult, ContractResult, ImportResult, PortalAccessResult } from "./store";
 
 export const RELEASES = [
   {

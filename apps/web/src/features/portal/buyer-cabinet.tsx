@@ -14,7 +14,7 @@ import {
   unitById,
   type ClientPayment,
   type Contract,
-  type DemoState,
+  type AppState,
   type HousingCharge,
   type ScheduleItem,
 } from "@wedom/shared";
@@ -224,7 +224,7 @@ function paymentColumns(contracts: Contract[]): DataColumn<ClientPayment>[] {
   ];
 }
 
-function ContractView({ state, contract }: { state: DemoState; contract: Contract }) {
+function ContractView({ state, contract }: { state: AppState; contract: Contract }) {
   const unit = unitById(state, contract.unitId);
   const block = unit ? blockById(state, unit.blockId) : undefined;
   const project = unit ? projectById(state, unit.projectId) : undefined;
@@ -291,7 +291,7 @@ function ContractView({ state, contract }: { state: DemoState; contract: Contrac
   );
 }
 
-export function BuyerCabinet({ clientId, portalState: state }: { clientId: string; portalState: DemoState }) {
+export function BuyerCabinet({ clientId, portalState: state }: { clientId: string; portalState: AppState }) {
   const logout = () => portalLogout();
   const client = clientById(state, clientId);
   const contracts = useMemo(

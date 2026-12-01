@@ -8,7 +8,7 @@ import { apiDelete, apiPatch, reasonOf } from "@/lib/api-client";
 import { refreshDomains } from "@/lib/api-sync";
 import { useFindTerm } from "@/lib/find-param";
 import { useCan } from "@/lib/permissions";
-import { useDemo, useDemoActions } from "@/lib/use-demo";
+import { useAppState, useActions } from "@/lib/app-state";
 
 type EmployeeRow = Employee & { n: number };
 
@@ -82,7 +82,7 @@ const COLUMNS: DataColumn<EmployeeRow>[] = [
 ];
 
 export default function EmployeesPage() {
-  const state = useDemo();
+  const state = useAppState();
   const can = useCan("employees");
   const findTerm = useFindTerm();
   const [creating, setCreating] = useState(false);
@@ -145,7 +145,7 @@ export default function EmployeesPage() {
 }
 
 function EmployeeModal({ employee, onClose }: { employee: Employee | null; onClose: () => void }) {
-  const actions = useDemoActions();
+  const actions = useActions();
   const [fullName, setFullName] = useState(employee?.fullName ?? "");
   const [position, setPosition] = useState(employee?.position ?? "");
   const [department, setDepartment] = useState(employee?.department ?? "");

@@ -1,9 +1,9 @@
-// Warehouse rules shared by the API, the demo store and the screens: one row per material, units, transfers.
+// Warehouse rules shared by the API and the screens: one row per material, units, transfers.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import shared from "../dist/index.js";
 
-const { demoStore, findStockRow, materialKey, quantityByMaterial, sameUnit, stockChangeNote, transferProblem, unitMismatch } = shared;
+const { findStockRow, materialKey, quantityByMaterial, sameUnit, stockChangeNote, transferProblem, unitMismatch } = shared;
 
 test("материал не зависит от регистра и лишних пробелов", () => {
   assert.equal(materialKey("  Цемент   М400 "), materialKey("цемент м400"));
@@ -63,17 +63,3 @@ test("ручная правка позиции пишется как было �
   assert.equal(stockChangeNote(before, before), "Цемент");
 });
 
-test("демо: перемещение в тот же ЖК и списание в чужой единице отклоняются", async () => {
-  demoStore.reset();
-  const state = demoStore.getState();
-  const stock = state.stocks[0];
-  const other = state.projects.find((row) => row.id !== stock.projectId);
-  const base = { fromProjectId: stock.projectId, material: stock.material, unit: stock.unit, quantity: 1 };
-  const own = state.projects.find((row) => row.id === stock.projectId);
-  assert.equal((await demoStore.addRequisition({ ...base, type: "transfer", toLabel: own.name })).ok, false);
-  assert.equal((await demoStore.addRequisition({ ...base, type: "writeoff", toLabel: "Блок А", unit: `${stock.unit}-другая` })).ok, false);
-  if (other) assert.equal((await demoStore.addRequisition({ ...base, type: "transfer", toLabel: other.name.toLowerCase() })).ok, true);
-  assert.equal((await demoStore.addRequisition({ ...base, type: "writeoff", toLabel: "Блок А", material: stock.material.toUpperCase() })).ok, true);
-  assert.equal(demoStore.getState().requisitions[0].lines[0].material, stock.material);
-  demoStore.reset();
-});

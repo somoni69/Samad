@@ -1,4 +1,4 @@
-// Currency exchange rules shared by the API, the demo store and the screens: the two legs of an exchange, what a rate
+// Currency exchange rules shared by the API and the screens: the two legs of an exchange, what a rate
 // may be, and how a rate reads in the journal.
 import Decimal from "decimal.js";
 import { formatRate, mul2, round2, sellPriceOf } from "./money";

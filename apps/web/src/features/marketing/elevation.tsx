@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useId, type CSSProperties } from "react";
-import { projectById, type DemoState, type Unit, type UnitStatus } from "@wedom/shared";
+import { projectById, type AppState, type Unit, type UnitStatus } from "@wedom/shared";
 
 // Геометрия чертежа в единицах viewBox. Этаж — 3 м, отсюда отметки высот.
 const W = 13;
@@ -36,7 +36,7 @@ type Tower = {
   free: number;
 };
 
-function towersOf(state: DemoState, ids: string[]): Tower[] {
+function towersOf(state: AppState, ids: string[]): Tower[] {
   return ids
     .map((id) => state.blocks.find((block) => block.id === id))
     .filter((block): block is NonNullable<typeof block> => Boolean(block))
@@ -75,7 +75,7 @@ function slotOf(unit: Unit, per: number, fallback: number) {
   return Number.isFinite(n) && n > 0 ? (n - 1) % per : fallback;
 }
 
-export function Elevation({ state, ids, className = "" }: { state: DemoState; ids: string[]; className?: string }) {
+export function Elevation({ state, ids, className = "" }: { state: AppState; ids: string[]; className?: string }) {
   // Два чертежа на странице (телефон и десктоп): id узоров должны быть свои у каждого.
   const uid = useId().replace(/[^a-zA-Z0-9_-]/g, "");
   const hatchId = `elev-hatch-${uid}`;

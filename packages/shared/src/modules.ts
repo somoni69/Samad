@@ -50,8 +50,7 @@ export const MODULES: ModuleDef[] = [
 ];
 
 /**
- * Screens that exist only in the live CRM. The demo area (/app) keeps its own set, so a
- * company-only tool never appears in the demo menu.
+ * Service screens of the CRM that sit under another module's rights.
  */
 export const CRM_MODULES: ModuleDef[] = [
   { key: "audit", title: "Журнал действий", href: "/crm/audit", group: "system", toggleable: false, permissionKey: "reports" },
