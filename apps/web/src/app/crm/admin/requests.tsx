@@ -7,6 +7,7 @@ import { formatPhoneKey, phoneKey } from "@wedom/shared";
 import { announceDone } from "@/lib/action-feedback";
 import { apiGet, apiPatch, apiPost, reasonOf } from "@/lib/api-client";
 import { useAdmin, useAdminGuard } from "./admin-shell";
+import { RequestsBoard } from "./requests-board";
 
 export interface ContactRequestRow {
   id: string;
@@ -44,6 +45,8 @@ const rowButton = "h-11 px-2 text-[12px] md:h-7";
 const digits = (value: string) => value.replace(/\D/g, "");
 
 type View = "open" | "new" | "in_work" | "done" | "rejected" | "all";
+type Layout = "board" | "list";
+const LAYOUT_KEY = "samad.admin.requests.layout";
 
 /**
  * Заявки «Связаться с менеджером». Менеджер звонит и берёт заявку в работу, пишет заметку; когда договорились —
@@ -61,6 +64,25 @@ export function RequestsScreen() {
   const [noteFor, setNoteFor] = useState<ContactRequestRow | null>(null);
   const [connecting, setConnecting] = useState<ContactRequestRow | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const [layout, setLayout] = useState<Layout>("board");
+
+  // Выбор вида помнится в браузере; читается после монтирования, чтобы не разойтись со статическим HTML.
+  useEffect(() => {
+    try {
+      if (localStorage.getItem(LAYOUT_KEY) === "list") setLayout("list");
+    } catch {
+      /* storage is optional */
+    }
+  }, []);
+
+  function chooseLayout(next: Layout) {
+    setLayout(next);
+    try {
+      localStorage.setItem(LAYOUT_KEY, next);
+    } catch {
+      /* storage is optional */
+    }
+  }
 
   const load = useCallback(async () => {
     try {
@@ -95,6 +117,48 @@ export function RequestsScreen() {
       if (!guard(reason)) setError(reasonOf(reason));
     }
     setBusy(null);
+  }
+
+  function rowActions(row: ContactRequestRow) {
+    const disabled = busy !== null;
+    const open = row.status === "new" || row.status === "in_work";
+    const main =
+      row.status === "new" ? (
+        <Button className={rowButton} disabled={disabled} onClick={() => void update(row, { status: "in_work" }, "Заявка в работе")}>
+          В работу
+        </Button>
+      ) : row.status === "in_work" ? (
+        <Button className={rowButton} variant="primary" disabled={disabled} onClick={() => setConnecting(row)}>
+          Подключить
+        </Button>
+      ) : row.status === "rejected" ? (
+        <Button className={rowButton} disabled={disabled} onClick={() => void update(row, { status: "in_work" }, "Заявка снова в работе")}>
+          Вернуть
+        </Button>
+      ) : row.tenantId && !manager ? (
+        <Button className={rowButton} onClick={() => router.push(`/crm/admin?licence=${encodeURIComponent(row.tenantId!)}`)}>
+          Компания
+        </Button>
+      ) : null;
+    return (
+      <span className="inline-flex items-center gap-1">
+        {main}
+        <ActionMenu
+          className={rowButton}
+          items={[
+            ...(row.status === "new" ? [{ label: "Подключить", disabled, onSelect: () => setConnecting(row) }] : []),
+            { label: row.note ? "Изменить заметку" : "Заметка", disabled, onSelect: () => setNoteFor(row) },
+            ...(open ? [{ label: "Отказ", tone: "danger" as const, disabled, onSelect: () => void update(row, { status: "rejected" }, "Заявка закрыта как отказ") }] : []),
+          ]}
+        />
+      </span>
+    );
+  }
+
+  /** Перенос на доске: «Подключены» — через окно создания компании, остальное — сменой статуса. */
+  function move(row: ContactRequestRow, status: ContactRequestRow["status"]) {
+    if (status === "done") setConnecting(row);
+    else void update(row, { status }, status === "in_work" ? "Заявка в работе" : status === "rejected" ? "Заявка закрыта как отказ" : "Заявка снова новая");
   }
 
   const columns: DataColumn<ContactRequestRow>[] = [
@@ -183,60 +247,42 @@ export function RequestsScreen() {
       id: "actions",
       header: "",
       card: "actions",
-      cell: (row) => {
-        const disabled = busy !== null;
-        const open = row.status === "new" || row.status === "in_work";
-        const main =
-          row.status === "new" ? (
-            <Button className={rowButton} disabled={disabled} onClick={() => void update(row, { status: "in_work" }, "Заявка в работе")}>
-              В работу
-            </Button>
-          ) : row.status === "in_work" ? (
-            <Button className={rowButton} variant="primary" disabled={disabled} onClick={() => setConnecting(row)}>
-              Подключить
-            </Button>
-          ) : row.status === "rejected" ? (
-            <Button className={rowButton} disabled={disabled} onClick={() => void update(row, { status: "in_work" }, "Заявка снова в работе")}>
-              Вернуть
-            </Button>
-          ) : row.tenantId && !manager ? (
-            <Button className={rowButton} onClick={() => router.push(`/crm/admin?licence=${encodeURIComponent(row.tenantId!)}`)}>
-              Компания
-            </Button>
-          ) : null;
-        return (
-          <span className="inline-flex items-center gap-1">
-            {main}
-            <ActionMenu
-              className={rowButton}
-              items={[
-                ...(row.status === "new" ? [{ label: "Подключить", disabled, onSelect: () => setConnecting(row) }] : []),
-                { label: row.note ? "Изменить заметку" : "Заметка", disabled, onSelect: () => setNoteFor(row) },
-                ...(open ? [{ label: "Отказ", tone: "danger" as const, disabled, onSelect: () => void update(row, { status: "rejected" }, "Заявка закрыта как отказ") }] : []),
-              ]}
-            />
-          </span>
-        );
-      },
+      cell: (row) => rowActions(row),
     },
   ];
 
   return (
     <>
       <PageHeader title="Заявки на подключение" />
-      <div className="page-controls mb-4">
+      <div className="page-controls mb-4 justify-between gap-y-2">
+        {layout === "list" ? (
+          <Tabs
+            className="!mb-0"
+            variant="segmented"
+            label="Заявки"
+            value={view}
+            onChange={(id) => setView(id as View)}
+            tabs={[
+              { id: "open", label: "Открытые", count: count("new") + count("in_work") },
+              { id: "new", label: "Новые", count: count("new") },
+              { id: "in_work", label: "В работе", count: count("in_work") },
+              { id: "done", label: "Подключены", count: count("done") },
+              { id: "rejected", label: "Отказ", count: count("rejected") },
+              { id: "all", label: "Все", count: all.length },
+            ]}
+          />
+        ) : (
+          <span />
+        )}
         <Tabs
+          className="!mb-0"
           variant="segmented"
-          label="Заявки"
-          value={view}
-          onChange={(id) => setView(id as View)}
+          label="Вид"
+          value={layout}
+          onChange={(id) => chooseLayout(id as Layout)}
           tabs={[
-            { id: "open", label: "Открытые", count: count("new") + count("in_work") },
-            { id: "new", label: "Новые", count: count("new") },
-            { id: "in_work", label: "В работе", count: count("in_work") },
-            { id: "done", label: "Подключены", count: count("done") },
-            { id: "rejected", label: "Отказ", count: count("rejected") },
-            { id: "all", label: "Все", count: all.length },
+            { id: "board", label: "Доска" },
+            { id: "list", label: "Список" },
           ]}
         />
       </div>
@@ -250,7 +296,8 @@ export function RequestsScreen() {
           Загружаю заявки…
         </p>
       ) : null}
-      {data ? (
+      {data && layout === "board" ? <RequestsBoard rows={all} disabled={busy !== null} actions={rowActions} onMove={move} /> : null}
+      {data && layout === "list" ? (
         <DataTable
           label="Заявки"
           rows={rows}
@@ -270,6 +317,7 @@ export function RequestsScreen() {
             setConnecting(null);
             announceDone(createdText(created, email));
             refreshCounts();
+            void load();
             // Пробная лицензия — только начало: на странице компаний сразу откроется окно лицензии.
             if (!manager) router.push(`/crm/admin?licence=${encodeURIComponent(created.tenantId)}`);
           }}
