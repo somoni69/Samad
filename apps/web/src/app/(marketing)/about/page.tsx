@@ -99,11 +99,8 @@ export default function AboutPage() {
       </Section>
       <Section title="Порядок запуска" intro="Тот же чек-лист, что открывается в помощнике CRM." split>
         <ol className="border-t border-strong">
-          {ASSISTANT_STEPS.map((step, index) => (
-            <li key={step.title} className="flex gap-4 border-b border-line py-4 md:py-5">
-              <span className="num inline-flex h-8 w-8 shrink-0 items-center justify-start text-[14px] text-accent">
-                {String(index + 1).padStart(2, "0")}
-              </span>
+          {ASSISTANT_STEPS.map((step) => (
+            <li key={step.title} className="border-b border-line py-4 md:py-5">
               <div className="min-w-0">
                 <h3 className="text-[15px] font-semibold tracking-[-0.01em] text-ink">{step.title}</h3>
                 <p className="mt-1 text-[14px] leading-6 text-secondary">{step.text}</p>

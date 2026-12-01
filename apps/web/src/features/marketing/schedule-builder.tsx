@@ -80,7 +80,7 @@ export function ScheduleBuilder() {
             {visible.map((row) => (
               <tr key={row.installmentNumber} className="border-b border-line/70 last:border-b-0">
                 <td className="num whitespace-nowrap py-1.5 pr-2 text-muted">
-                  {String(row.installmentNumber).padStart(2, "0")}
+                  {row.installmentNumber}
                 </td>
                 <td className="whitespace-nowrap py-1.5 pr-2 text-ink">{formatDate(row.dueDate)}</td>
                 <td className="num whitespace-nowrap py-1.5 text-right font-medium text-ink">

@@ -63,10 +63,7 @@ export default function DeveloperPage() {
         <CardGrid cols={2}>
           {STEPS.map((step) => (
             <Card key={step.n}>
-              <div className="flex items-center justify-between">
-                <IconTile name={ICON_OF[step.n] ?? "layers"} />
-                <span className="num text-[12px] text-muted">{step.n}</span>
-              </div>
+              <IconTile name={ICON_OF[step.n] ?? "layers"} />
               <h3 className="mt-4 text-[16px] font-semibold tracking-[-0.01em] text-ink">{step.title}</h3>
               <p className="mt-2 text-[14px] leading-6 text-secondary">{step.text}</p>
             </Card>
