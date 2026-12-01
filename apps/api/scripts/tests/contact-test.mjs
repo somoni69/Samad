@@ -144,10 +144,39 @@ expect("director is ready in the list", ((await admin("GET", "/admin/tenants")).
 const journal = JSON.stringify((await director("GET", "/audit-log")).json);
 expect("company journal starts with the connection", journal.includes("create_company"), true);
 
+// 4a. A manager of Samad works with connection requests only: no companies list, licences, failures, journal or accounts.
+const managerEmail = `qa-contact-manager-${stamp}@example.test`;
+const made = await admin("POST", "/admin/admins", { email: managerEmail, name: "QA Менеджер", role: "manager" });
+expect("owner adds a manager", [made.status, made.json?.admin?.role].join("|"), "201|manager");
+expect("unknown role refused", (await admin("POST", "/admin/admins", { email: `qa-contact-boss-${stamp}@example.test`, name: "x", role: "boss" })).status, 400);
+const manager = client();
+const managerLogin = { email: managerEmail, password: made.json?.password };
+const managerSetup = await manager("POST", "/admin/auth/login", managerLogin);
+expect("manager enrols an authenticator", managerSetup.json?.step, "setup");
+expect("manager signs in", (await manager("POST", "/admin/auth/login", { ...managerLogin, code: totp(managerSetup.json?.secret ?? "", 0) })).json?.step, "done");
+expect("manager: role in /auth/me", (await manager("GET", "/admin/auth/me")).json?.role, "manager");
+expect("manager reads requests", (await manager("GET", "/admin/requests")).status, 200);
+const middle = mine[1];
+expect("manager takes a request into work", (await manager("PATCH", `/admin/requests/${middle.id}`, { status: "in_work" })).json?.status, "in_work");
+for (const [label, method, path, body] of [
+  ["companies list", "GET", "/admin/tenants"],
+  ["licence change", "PATCH", `/admin/tenants/${tenantId}`, { seatLimit: 99 }],
+  ["failures", "GET", "/admin/errors"],
+  ["journal", "GET", "/admin/actions"],
+  ["accounts", "GET", "/admin/admins"],
+  ["add an account", "POST", "/admin/admins", { email: `qa-contact-m2-${stamp}@example.test`, name: "x" }],
+]) expect(`manager: no ${label}`, (await manager(method, path, body)).status, 403);
+const managerCompany = await manager("POST", "/admin/tenants", { company: `QA-CONTACT-M-${stamp}`, directorName: "QA Директор М", directorEmail: `qa-contact-m-director-${stamp}@example.test`, requestId: middle.id });
+expect("manager connects a company from the request", managerCompany.status, 201);
+expect("request closed by the manager", ((await manager("GET", "/admin/requests")).json?.rows ?? []).find((row) => row.id === middle.id)?.handledBy, managerEmail);
+expect("owner turns the manager into an administrator", (await admin("PATCH", `/admin/admins/${made.json?.admin?.id}`, { role: "admin" })).json?.admin?.role, "admin");
+expect("now the companies list opens", (await manager("GET", "/admin/tenants")).status, 200);
+
 // 5. The administrators' journal has every step.
 const acts = (await admin("GET", "/admin/actions")).json?.rows ?? [];
 expect("journal: company connected", acts.some((item) => item.action === "company_created" && item.targetId === tenantId && item.details.includes(directorEmail)), true);
 expect("journal: letter again", acts.some((item) => item.action === "invite_sent" && item.targetId === tenantId), true);
+expect("journal: manager connected a company", acts.some((item) => item.action === "company_created" && item.adminEmail === managerEmail), true);
 expect("journal: request taken into work", acts.some((item) => item.action === "request_updated" && item.targetId === first.id && item.details.includes("в работе")), true);
 expect("journal: no code in it", JSON.stringify(acts).includes(resent.json.devCode), false);
 

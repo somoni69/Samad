@@ -11,7 +11,7 @@ import { DoneToast } from "@/components/shell/erp-shell";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { useActionNotice } from "@/lib/action-feedback";
 import { ApiError, apiGet, apiPost } from "@/lib/api-client";
-import { MyAccessModal, type AdminMe } from "./accounts";
+import { MyAccessModal, ROLE_TEXT, type AdminMe } from "./accounts";
 
 const dushanbe = new Intl.DateTimeFormat("ru-RU", { timeZone: "Asia/Dushanbe", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
 
@@ -91,14 +91,22 @@ export function AdminShell({ children }: { children: ReactNode }) {
     apiGet<{ open: number }>("/admin/requests")
       .then((data) => setCounts((current) => ({ ...current, requests: data.open })))
       .catch(() => undefined);
-    apiGet<{ open: number }>("/admin/errors")
-      .then((data) => setCounts((current) => ({ ...current, errors: data.open })))
-      .catch(() => undefined);
-  }, []);
+    if (me?.role !== "manager") {
+      apiGet<{ open: number }>("/admin/errors")
+        .then((data) => setCounts((current) => ({ ...current, errors: data.open })))
+        .catch(() => undefined);
+    }
+  }, [me?.role]);
 
   useEffect(() => {
     if (me) refreshCounts();
   }, [me, refreshCounts]);
+
+  // A manager works with connection requests only: every other section of the panel answers 403 for this account.
+  const manager = me?.role === "manager";
+  useEffect(() => {
+    if (manager && path !== "/crm/admin/requests") router.replace("/crm/admin/requests");
+  }, [manager, path, router]);
 
   // Меню профиля закрывается щелчком мимо и клавишей Escape.
   useEffect(() => {
@@ -121,13 +129,16 @@ export function AdminShell({ children }: { children: ReactNode }) {
 
   useEffect(() => setProfileOpen(false), [path]);
 
-  const nav: NavItem[] = [
-    { href: "/crm/admin", label: "Компании", icon: "buildings" },
-    { href: "/crm/admin/requests", label: "Заявки", icon: "chat-text", count: counts.requests },
-    { href: "/crm/admin/journal", label: "Журнал", icon: "clock-counter-clockwise" },
-    { href: "/crm/admin/errors", label: "Ошибки", icon: "warning-circle", count: counts.errors },
-    ...(me?.owner ? [{ href: "/crm/admin/admins", label: "Админы", icon: "user-gear" as PhName }] : []),
-  ];
+  const requestsItem: NavItem = { href: "/crm/admin/requests", label: "Заявки", icon: "chat-text", count: counts.requests };
+  const nav: NavItem[] = manager
+    ? [requestsItem]
+    : [
+        { href: "/crm/admin", label: "Компании", icon: "buildings" },
+        requestsItem,
+        { href: "/crm/admin/journal", label: "Журнал", icon: "clock-counter-clockwise" },
+        { href: "/crm/admin/errors", label: "Ошибки", icon: "warning-circle", count: counts.errors },
+        ...(me?.owner ? [{ href: "/crm/admin/admins", label: "Админы", icon: "user-gear" as PhName }] : []),
+      ];
   const isHere = (href: string) => path === href;
 
   function signOut() {
@@ -160,7 +171,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
         >
           <div className="border-b border-line px-1 pb-2">
             <p className="truncate text-[13px] text-ink">{me?.email}</p>
-            <p className="truncate text-[12px] text-muted">{me?.owner ? "Владелец" : "Администратор"} · Samad</p>
+            <p className="truncate text-[12px] text-muted">{me?.owner ? "Владелец" : me ? ROLE_TEXT[me.role] : ""} · Samad</p>
           </div>
           <button
             type="button"
@@ -239,7 +250,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
         </div>
 
         <main id="workspace" tabIndex={-1} className="min-w-0 flex-1 px-4 py-5 outline-none md:px-7 md:py-6">
-          {me ? (
+          {me && !(manager && path !== "/crm/admin/requests") ? (
             <AdminContext.Provider value={{ me, counts, refreshCounts }}>
               <TableFitProvider>{children}</TableFitProvider>
             </AdminContext.Provider>

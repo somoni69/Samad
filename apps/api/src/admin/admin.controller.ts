@@ -1,13 +1,13 @@
 import { Body, Controller, Get, HttpCode, HttpStatus, Ip, Param, Patch, Post, Req, Res, UseGuards } from "@nestjs/common";
-import { IsBoolean, IsEmail, IsNotEmpty, IsOptional, IsString, Matches, MaxLength, MinLength } from "class-validator";
+import { IsBoolean, IsEmail, IsIn, IsNotEmpty, IsOptional, IsString, Matches, MaxLength, MinLength } from "class-validator";
 import type { Response } from "express";
 import { Public } from "../auth/public.decorator";
 import { AdminAccountsService, MIN_ADMIN_PASSWORD } from "./admin-accounts.service";
 import { AdminCompaniesService } from "./admin-companies.service";
 import { listAdminActions, recordAdminAction } from "./admin-actions";
-import { adminTokenFromCookie, clearAdminCookie, setAdminCookie, verifyAdminToken } from "./admin-auth";
+import { ADMIN_ROLES, adminTokenFromCookie, clearAdminCookie, setAdminCookie, verifyAdminToken, type AdminRole } from "./admin-auth";
 import { UpdateLicenceDto } from "./admin.dto";
-import { PlatformAdminGuard, PlatformOwnerGuard, type AdminRequest } from "./admin.guard";
+import { PlatformAdminGuard, PlatformFullAdminGuard, PlatformOwnerGuard, type AdminRequest } from "./admin.guard";
 import { AdminService } from "./admin.service";
 
 class AdminLoginDto {
@@ -33,9 +33,18 @@ class CreateAdminDto {
   @IsString()
   @MaxLength(120)
   name!: string;
+
+  /** "manager" works with connection requests only. Absent means a full administrator. */
+  @IsOptional()
+  @IsIn(ADMIN_ROLES, { message: "Роль: admin или manager" })
+  role?: AdminRole;
 }
 
 class UpdateAdminDto {
+  @IsOptional()
+  @IsIn(ADMIN_ROLES, { message: "Роль: admin или manager" })
+  role?: AdminRole;
+
   @IsOptional()
   @IsBoolean()
   active?: boolean;
@@ -142,7 +151,7 @@ export class AdminController {
   @Get("auth/me")
   @UseGuards(PlatformAdminGuard)
   me(@Req() request: AdminRequest) {
-    return { email: request.admin!.email, name: request.admin!.name, owner: request.admin!.owner };
+    return { email: request.admin!.email, name: request.admin!.name, owner: request.admin!.owner, role: request.admin!.role };
   }
 
   @Post("auth/password")
@@ -171,7 +180,7 @@ export class AdminController {
   @Post("admins")
   @UseGuards(PlatformOwnerGuard)
   createAdmin(@Body() body: CreateAdminDto, @Req() request: AdminRequest, @Ip() ip: string) {
-    return this.accounts.create(body.email, body.name, request.admin!, ip);
+    return this.accounts.create(body.email, body.name, body.role ?? "admin", request.admin!, ip);
   }
 
   @Patch("admins/:id")
@@ -181,38 +190,38 @@ export class AdminController {
   }
 
   @Get("errors")
-  @UseGuards(PlatformAdminGuard)
+  @UseGuards(PlatformFullAdminGuard)
   errors() {
     return this.admin.errors();
   }
 
   @Post("errors/resolve-all")
   @HttpCode(HttpStatus.OK)
-  @UseGuards(PlatformAdminGuard)
+  @UseGuards(PlatformFullAdminGuard)
   resolveAllErrors(@Req() request: AdminRequest, @Ip() ip: string) {
     return this.admin.resolveErrors(null, request.admin!.email, ip);
   }
 
   @Post("errors/:id/resolve")
   @HttpCode(HttpStatus.OK)
-  @UseGuards(PlatformAdminGuard)
+  @UseGuards(PlatformFullAdminGuard)
   resolveError(@Param("id") id: string, @Req() request: AdminRequest, @Ip() ip: string) {
     return this.admin.resolveErrors(id, request.admin!.email, ip);
   }
 
   @Get("tenants")
-  @UseGuards(PlatformAdminGuard)
+  @UseGuards(PlatformFullAdminGuard)
   list() {
     return this.admin.list();
   }
 
   @Patch("tenants/:id")
-  @UseGuards(PlatformAdminGuard)
+  @UseGuards(PlatformFullAdminGuard)
   update(@Param("id") id: string, @Body() body: UpdateLicenceDto, @Req() request: AdminRequest, @Ip() ip: string) {
     return this.admin.update(id, body, request.adminEmail ?? "admin", ip);
   }
 
-  /** A company connected by Samad: the company, its director and a letter with the code to set the password. */
+  /** A company connected by Samad: the company and its director, who signs in by the phone given here. Managers may do it too. */
   @Post("tenants")
   @UseGuards(PlatformAdminGuard)
   createCompany(@Body() body: CreateCompanyDto, @Req() request: AdminRequest, @Ip() ip: string) {
@@ -226,7 +235,7 @@ export class AdminController {
     return this.companies.resendInvite(id, request.admin!.email, ip);
   }
 
-  /** Requests from «Связаться с менеджером», the newest first. */
+  /** Requests from «Связаться с менеджером», the newest first: administrators and managers. */
   @Get("requests")
   @UseGuards(PlatformAdminGuard)
   requests() {
@@ -239,9 +248,9 @@ export class AdminController {
     return this.companies.updateRequest(id, body, request.admin!.email, ip);
   }
 
-  /** Every administrator reads the journal; nobody changes or deletes it from the panel. */
+  /** Every full administrator reads the journal; nobody changes or deletes it from the panel. */
   @Get("actions")
-  @UseGuards(PlatformAdminGuard)
+  @UseGuards(PlatformFullAdminGuard)
   actions() {
     return listAdminActions();
   }

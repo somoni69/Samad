@@ -23,6 +23,18 @@ export class PlatformAdminGuard implements CanActivate {
   }
 }
 
+/** Companies, licences, failures and the journal: full administrators only, not a manager. */
+@Injectable()
+export class PlatformFullAdminGuard extends PlatformAdminGuard {
+  async canActivate(context: ExecutionContext): Promise<boolean> {
+    await super.canActivate(context);
+    if (context.switchToHttp().getRequest<AdminRequest>().admin?.role !== "admin") {
+      throw new ForbiddenException("Раздел доступен администратору Samad; менеджер работает с заявками");
+    }
+    return true;
+  }
+}
+
 /** Administrator accounts are managed by the owner only: the account of the server environment (ADMIN_EMAIL). */
 @Injectable()
 export class PlatformOwnerGuard extends PlatformAdminGuard {

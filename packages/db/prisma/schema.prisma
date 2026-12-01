@@ -143,6 +143,8 @@ model PlatformAdmin {
   /// Raised on a password or second-factor reset, which ends every open session of the account.
   sessionVersion Int       @default(0)
   active         Boolean   @default(true)
+  /// "admin": the whole panel. "manager": only connection requests and creating a company from one.
+  role           String    @default("admin")
   createdBy      String    @default("")
   createdAt      DateTime  @default(now())
   lastLoginAt    DateTime?

@@ -51,7 +51,9 @@ type View = "open" | "new" | "in_work" | "done" | "rejected" | "all";
 export function RequestsScreen() {
   const router = useRouter();
   const guard = useAdminGuard();
-  const { refreshCounts } = useAdmin();
+  const { refreshCounts, me } = useAdmin();
+  // Менеджер подключает компанию, а лицензию после него настраивает администратор.
+  const manager = me.role === "manager";
   const [data, setData] = useState<AdminRequests | null>(null);
   const [error, setError] = useState("");
   const [view, setView] = useState<View>("open");
@@ -196,7 +198,7 @@ export function RequestsScreen() {
             <Button className={rowButton} disabled={disabled} onClick={() => void update(row, { status: "in_work" }, "Заявка снова в работе")}>
               Вернуть
             </Button>
-          ) : row.tenantId ? (
+          ) : row.tenantId && !manager ? (
             <Button className={rowButton} onClick={() => router.push(`/crm/admin?licence=${encodeURIComponent(row.tenantId!)}`)}>
               Компания
             </Button>
@@ -268,7 +270,7 @@ export function RequestsScreen() {
             announceDone(createdText(created, email));
             refreshCounts();
             // Пробная лицензия — только начало: на странице компаний сразу откроется окно лицензии.
-            router.push(`/crm/admin?licence=${encodeURIComponent(created.tenantId)}`);
+            if (!manager) router.push(`/crm/admin?licence=${encodeURIComponent(created.tenantId)}`);
           }}
         />
       ) : null}
@@ -386,8 +388,8 @@ export function NewCompanyModal({
           />
         </div>
         <p className="text-[12px] leading-4 text-secondary">
-          Старт — пробная лицензия: все пакеты, 3 места, 14 дней; сразу после создания откроется окно лицензии. Директору уйдёт письмо с кодом на 3 дня —
-          он задаст пароль на /crm/invite.
+          Старт — пробная лицензия: все пакеты, 3 места, 14 дней; купленные пакеты и срок настраивает администратор. Директору
+          уйдёт письмо с кодом на 3 дня — он задаст пароль на /crm/invite.
         </p>
         {error ? <Alert>{error}</Alert> : null}
       </div>

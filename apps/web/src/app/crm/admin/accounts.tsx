@@ -1,15 +1,21 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { ActionMenu, Alert, Badge, Button, DataTable, focusFirstInvalid, Modal, PageHeader, TextField, type DataColumn } from "@wedom/ui";
+import { ActionMenu, Alert, Badge, Button, DataTable, focusFirstInvalid, Modal, PageHeader, SelectField, TextField, type DataColumn } from "@wedom/ui";
 import { announceDone } from "@/lib/action-feedback";
 import { apiGet, apiPatch, apiPost, reasonOf } from "@/lib/api-client";
 import { adminTime, useAdmin, useAdminGuard } from "./admin-shell";
+
+/** "admin": the whole panel. "manager": connection requests only. */
+export type AdminRole = "admin" | "manager";
+
+export const ROLE_TEXT: Record<AdminRole, string> = { admin: "Администратор", manager: "Менеджер" };
 
 export interface AdminMe {
   email: string;
   name: string;
   owner: boolean;
+  role: AdminRole;
 }
 
 interface AdminAccountRow {
@@ -17,6 +23,7 @@ interface AdminAccountRow {
   email: string;
   name: string;
   owner: boolean;
+  role: AdminRole;
   active: boolean;
   twoFactor: boolean;
   createdAt: string;
@@ -59,7 +66,7 @@ export function AdminsScreen() {
     if (me.owner) void load();
   }, [load, me.owner]);
 
-  async function change(row: AdminAccountRow, body: { active?: boolean; resetPassword?: boolean; resetTwoFactor?: boolean }, done: string) {
+  async function change(row: AdminAccountRow, body: { active?: boolean; role?: AdminRole; resetPassword?: boolean; resetTwoFactor?: boolean }, done: string) {
     if (busy) return;
     setBusy(true);
     setError("");
@@ -99,6 +106,13 @@ export function AdminsScreen() {
       ),
     },
     {
+      id: "role",
+      header: "Роль",
+      sortValue: (row) => (row.owner ? 0 : row.role === "admin" ? 1 : 2),
+      exportValue: (row) => (row.owner ? "Владелец" : ROLE_TEXT[row.role]),
+      cell: (row) => (row.owner ? "Владелец" : ROLE_TEXT[row.role]),
+    },
+    {
       id: "state",
       header: "Доступ",
       card: "value",
@@ -132,6 +146,9 @@ export function AdminsScreen() {
           <ActionMenu
             className={small}
             items={[
+              row.role === "manager"
+                ? { label: "Сделать администратором", disabled: busy, onSelect: () => void change(row, { role: "admin" }, `${row.email} теперь администратор`) }
+                : { label: "Сделать менеджером", disabled: busy, onSelect: () => void change(row, { role: "manager" }, `${row.email} теперь менеджер: только заявки`) },
               { label: "Новый пароль", disabled: busy, onSelect: () => void change(row, { resetPassword: true }, "") },
               { label: "Сбросить код входа", disabled: busy || !row.twoFactor, onSelect: () => void change(row, { resetTwoFactor: true }, `Код входа ${row.email} сброшен`) },
               row.active
@@ -147,10 +164,10 @@ export function AdminsScreen() {
     <>
       <PageHeader
         title="Администраторы"
-        description="Каждый входит своим паролем и кодом из приложения. Лицензии меняют все; добавляет и отключает администраторов только владелец."
+        description="Каждый входит своим паролем и кодом из приложения. Администратор видит всю панель, менеджер — только заявки на подключение. Добавляет и отключает учётные записи только владелец."
         actions={
           <Button variant="primary" onClick={() => setAdding(true)}>
-            Добавить администратора
+            Добавить учётную запись
           </Button>
         }
       />
@@ -187,6 +204,7 @@ export function AdminsScreen() {
 function AddAdminModal({ onClose, onAdded }: { onClose: () => void; onAdded: (made: { admin: AdminAccountRow; password: string }) => void }) {
   const [email, setEmail] = useState("");
   const [name, setName] = useState("");
+  const [role, setRole] = useState<AdminRole>("manager");
   const [emailError, setEmailError] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -201,7 +219,7 @@ function AddAdminModal({ onClose, onAdded }: { onClose: () => void; onAdded: (ma
     setBusy(true);
     setError("");
     try {
-      onAdded(await apiPost<{ admin: AdminAccountRow; password: string }>("/admin/admins", { email: email.trim(), name: name.trim() }));
+      onAdded(await apiPost<{ admin: AdminAccountRow; password: string }>("/admin/admins", { email: email.trim(), name: name.trim(), role }));
     } catch (reason) {
       setError(reasonOf(reason));
       setBusy(false);
@@ -211,7 +229,7 @@ function AddAdminModal({ onClose, onAdded }: { onClose: () => void; onAdded: (ma
   return (
     <Modal
       open
-      title="Новый администратор"
+      title="Новая учётная запись"
       onClose={onClose}
       footer={
         <>
@@ -236,7 +254,11 @@ function AddAdminModal({ onClose, onAdded }: { onClose: () => void; onAdded: (ma
           />
           <TextField label="Имя" value={name} onChange={(event) => setName(event.target.value)} />
         </div>
-        <p className="text-[12px] leading-4 text-secondary">Пароль сгенерируется и покажется один раз. При первом входе администратор привяжет приложение для кодов.</p>
+        <SelectField label="Роль" value={role} onChange={(event) => setRole(event.target.value as AdminRole)}>
+          <option value="manager">Менеджер — только заявки на подключение</option>
+          <option value="admin">Администратор — вся панель</option>
+        </SelectField>
+        <p className="text-[12px] leading-4 text-secondary">Пароль сгенерируется и покажется один раз. При первом входе человек привяжет приложение для кодов.</p>
         {error ? <Alert>{error}</Alert> : null}
       </div>
     </Modal>

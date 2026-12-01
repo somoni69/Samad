@@ -31,11 +31,17 @@ export function adminAccount(): AdminAccount | null {
   return { email, passwordHash };
 }
 
+/** "admin" sees the whole panel; "manager" handles connection requests only. The owner is always "admin". */
+export type AdminRole = "admin" | "manager";
+
+export const ADMIN_ROLES: AdminRole[] = ["admin", "manager"];
+
 export interface AdminIdentity {
   id: string;
   email: string;
   name: string;
   owner: boolean;
+  role: AdminRole;
 }
 
 interface AdminRow {
@@ -89,7 +95,8 @@ export async function verifyAdminToken(token: string | undefined): Promise<Admin
   if (typeof data.exp !== "number" || data.exp <= Date.now()) return null;
   const row = await prisma.platformAdmin.findUnique({ where: { id: data.sub } });
   if (!row || !row.active || data.v !== sessionStamp(row)) return null;
-  return { id: row.id, email: row.email, name: row.name, owner: row.email === owner.email };
+  const isOwner = row.email === owner.email;
+  return { id: row.id, email: row.email, name: row.name, owner: isOwner, role: isOwner || row.role !== "manager" ? "admin" : "manager" };
 }
 
 export function adminTokenFromCookie(header: string | undefined): string | undefined {

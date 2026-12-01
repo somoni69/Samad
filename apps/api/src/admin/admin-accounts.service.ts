@@ -5,7 +5,7 @@ import { clearAttempts, recordFailure, tooMany } from "../common/auth-throttle";
 import { newId } from "../common/ids";
 import { hashPassword, verifyPassword } from "../common/password";
 import { recordAdminAction } from "./admin-actions";
-import { adminAccount, issueAdminToken, passwordHashOf, type AdminAccount, type AdminIdentity } from "./admin-auth";
+import { adminAccount, issueAdminToken, passwordHashOf, type AdminAccount, type AdminIdentity, type AdminRole } from "./admin-auth";
 import { matchTotp, newTotpSecret, openSecret, otpauthUri, sealSecret } from "./totp";
 
 const WINDOW_MS = 15 * 60 * 1000;
@@ -28,6 +28,7 @@ export interface AdminAccountRow {
   email: string;
   name: string;
   owner: boolean;
+  role: AdminRole;
   active: boolean;
   twoFactor: boolean;
   createdAt: string;
@@ -41,6 +42,7 @@ const view = (row: Row, owner: AdminAccount | null): AdminAccountRow => ({
   email: row.email,
   name: row.name,
   owner: owner?.email === row.email,
+  role: owner?.email === row.email || row.role !== "manager" ? "admin" : "manager",
   active: row.active,
   twoFactor: Boolean(row.totpEnabledAt),
   createdAt: row.createdAt.toISOString(),
@@ -126,16 +128,16 @@ export class AdminAccountsService {
   }
 
   /** The password is generated here and returned once: the owner hands it over, the new administrator replaces it. */
-  async create(emailInput: string, name: string, actor: AdminIdentity, ip = ""): Promise<{ admin: AdminAccountRow; password: string }> {
+  async create(emailInput: string, name: string, role: AdminRole, actor: AdminIdentity, ip = ""): Promise<{ admin: AdminAccountRow; password: string }> {
     const owner = adminAccount();
     const email = emailInput.trim().toLowerCase();
     if (await prisma.platformAdmin.findUnique({ where: { email } })) throw new ConflictException("Администратор с такой почтой уже есть");
     const password = newPassword();
     const row = await prisma.platformAdmin.create({
-      data: { id: newId("adm"), email, name: name.trim(), passwordHash: hashPassword(password), createdBy: actor.email },
+      data: { id: newId("adm"), email, name: name.trim(), role, passwordHash: hashPassword(password), createdBy: actor.email },
     });
     this.log.log(`administrator added: ${email} by ${actor.email}`);
-    await recordAdminAction({ adminEmail: actor.email, action: "admin_created", targetType: "admin", targetId: row.id, targetLabel: email, details: row.name, ip });
+    await recordAdminAction({ adminEmail: actor.email, action: "admin_created", targetType: "admin", targetId: row.id, targetLabel: email, details: [row.name, role === "manager" ? "менеджер" : "администратор"].filter(Boolean).join(", "), ip });
     return { admin: view(row, owner), password };
   }
 
@@ -143,7 +145,7 @@ export class AdminAccountsService {
    * Disabling, a new password and a second-factor reset all end the open sessions of the account at once.
    * The owner account is not changed from here: its password is the server's, its second factor is reset by itself.
    */
-  async update(id: string, change: { active?: boolean; name?: string; resetPassword?: boolean; resetTwoFactor?: boolean }, actor: AdminIdentity, ip = ""): Promise<{ admin: AdminAccountRow; password?: string }> {
+  async update(id: string, change: { active?: boolean; name?: string; role?: AdminRole; resetPassword?: boolean; resetTwoFactor?: boolean }, actor: AdminIdentity, ip = ""): Promise<{ admin: AdminAccountRow; password?: string }> {
     const owner = adminAccount();
     const row = await prisma.platformAdmin.findUnique({ where: { id } });
     if (!row) throw new NotFoundException("Администратор не найден");
@@ -154,6 +156,7 @@ export class AdminAccountsService {
       data: {
         ...(change.active === undefined ? {} : { active: change.active }),
         ...(change.name === undefined ? {} : { name: change.name.trim() }),
+        ...(change.role === undefined ? {} : { role: change.role }),
         ...(password ? { passwordHash: hashPassword(password) } : {}),
         ...(change.resetTwoFactor ? { totpSecret: null, totpEnabledAt: null, totpLastStep: 0 } : {}),
         ...(password || change.resetTwoFactor || change.active === false ? { sessionVersion: { increment: 1 } } : {}),
@@ -163,6 +166,7 @@ export class AdminAccountsService {
     const steps: string[] = [];
     if (change.active !== undefined && change.active !== row.active) steps.push(change.active ? "включён" : "отключён");
     if (change.name !== undefined && change.name.trim() !== row.name) steps.push(`имя: ${change.name.trim() || "—"}`);
+    if (change.role !== undefined && change.role !== row.role) steps.push(`роль: ${change.role === "manager" ? "менеджер" : "администратор"}`);
     if (password) steps.push("выдан новый пароль");
     if (change.resetTwoFactor) steps.push("сброшено приложение для кодов");
     if (steps.length) {
