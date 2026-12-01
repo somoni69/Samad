@@ -7,6 +7,7 @@ import { periodLabel, type AppState } from "@wedom/shared";
 const ACTION_LABEL: Record<string, string> = {
   sign_in: "Вход",
   sign_in_code: "Вход по коду из письма",
+  sign_in_sms: "Вход по коду из SMS",
   sign_in_google: "Вход через Google",
   sign_out: "Выход",
   sign_out_session: "Завершение сессии",

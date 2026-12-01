@@ -3,8 +3,7 @@ import type { Response } from "express";
 import { clearSessionCookie, sessionTokenFromCookie, setSessionCookie } from "../common/session";
 import { AuthService } from "./auth.service";
 import { CurrentUser, type AuthUser } from "./auth-user";
-import { InviteVerifyDto } from "./invite.dto";
-import { ChangePasswordDto, LoginDto, OtpRequestDto, RegisterStartDto, VerifyCodeDto } from "./login.dto";
+import { RegisterStartDto, RegisterVerifyDto, SmsRequestDto, SmsVerifyDto } from "./login.dto";
 import { Public } from "./public.decorator";
 import { RequirePermission } from "./require-permission.decorator";
 
@@ -16,6 +15,7 @@ interface CookieRequest {
 export class AuthController {
   constructor(private readonly auth: AuthService) {}
 
+  /** Closed unless SELF_REGISTRATION=open: the director's phone confirms the new company by SMS. */
   @Public()
   @Post("register/start")
   @HttpCode(HttpStatus.OK)
@@ -27,7 +27,7 @@ export class AuthController {
   @Post("register/verify")
   @HttpCode(HttpStatus.OK)
   async verifyRegistration(
-    @Body() body: VerifyCodeDto,
+    @Body() body: RegisterVerifyDto,
     @Ip() ip: string,
     @Headers("user-agent") userAgent: string | undefined,
     @Res({ passthrough: true }) response: Response,
@@ -37,58 +37,25 @@ export class AuthController {
     return result.body;
   }
 
+  /** Step one of the staff sign-in: a code by SMS to the phone of an active employee. */
   @Public()
-  @Post("register/resend")
+  @Post("sms/request")
   @HttpCode(HttpStatus.OK)
-  resendRegistration(@Body() body: OtpRequestDto, @Ip() ip: string) {
-    return this.auth.resendRegistrationCode(body.email, ip);
+  requestSmsCode(@Body() body: SmsRequestDto, @Ip() ip: string) {
+    return this.auth.requestSmsCode(body.phone, ip);
   }
 
+  /** Step two: the code opens the session cookie. */
   @Public()
-  @Post("invite/verify")
+  @Post("sms/verify")
   @HttpCode(HttpStatus.OK)
-  async verifyInvite(
-    @Body() body: InviteVerifyDto,
+  async verifySmsCode(
+    @Body() body: SmsVerifyDto,
     @Ip() ip: string,
     @Headers("user-agent") userAgent: string | undefined,
     @Res({ passthrough: true }) response: Response,
   ) {
-    const result = await this.auth.verifyInviteCode(body.email, body.code, body.password, { ip, userAgent });
-    setSessionCookie(response, result.token);
-    return result.body;
-  }
-
-  @Public()
-  @Post("login")
-  @HttpCode(HttpStatus.OK)
-  async login(
-    @Body() body: LoginDto,
-    @Ip() ip: string,
-    @Headers("user-agent") userAgent: string | undefined,
-    @Res({ passthrough: true }) response: Response,
-  ) {
-    const result = await this.auth.login(body.email, body.password, { ip, userAgent });
-    setSessionCookie(response, result.token);
-    return result.body;
-  }
-
-  @Public()
-  @Post("otp/request")
-  @HttpCode(HttpStatus.OK)
-  requestLoginCode(@Body() body: OtpRequestDto, @Ip() ip: string) {
-    return this.auth.requestLoginCode(body.email, ip);
-  }
-
-  @Public()
-  @Post("otp/verify")
-  @HttpCode(HttpStatus.OK)
-  async verifyLoginCode(
-    @Body() body: VerifyCodeDto,
-    @Ip() ip: string,
-    @Headers("user-agent") userAgent: string | undefined,
-    @Res({ passthrough: true }) response: Response,
-  ) {
-    const result = await this.auth.verifyLoginCode(body.email, body.code, { ip, userAgent });
+    const result = await this.auth.verifySmsCode(body.phone, body.code, { ip, userAgent });
     setSessionCookie(response, result.token);
     return result.body;
   }
@@ -136,11 +103,5 @@ export class AuthController {
   @HttpCode(HttpStatus.OK)
   revokeSession(@Param("id") id: string, @CurrentUser() user: AuthUser) {
     return this.auth.revokeSession(user, id);
-  }
-
-  @Post("password")
-  @HttpCode(HttpStatus.OK)
-  changePassword(@Body() body: ChangePasswordDto, @CurrentUser() user: AuthUser) {
-    return this.auth.changePassword(user, body.current, body.next);
   }
 }

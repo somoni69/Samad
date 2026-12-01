@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ActionMenu, Alert, Badge, Button, DataTable, Modal, PageHeader, Tabs, TextArea, TextField, type DataColumn } from "@wedom/ui";
+import { formatPhoneKey, phoneKey } from "@wedom/shared";
 import { announceDone } from "@/lib/action-feedback";
 import { apiGet, apiPatch, apiPost, reasonOf } from "@/lib/api-client";
 import { useAdmin, useAdminGuard } from "./admin-shell";
@@ -301,17 +302,14 @@ function NoteModal({ row, busy, onClose, onSave }: { row: ContactRequestRow; bus
 
 export interface CreatedCompany {
   tenantId: string;
-  mailSent: boolean;
-  devCode?: string;
 }
 
-/** Текст плашки после создания компании: ушло ли письмо директору. */
-export function createdText(created: CreatedCompany, email: string): string {
-  if (!created.mailSent) return `Компания создана, но письмо на ${email} не ушло — «Ещё» → «Письмо директору ещё раз»`;
-  return `Компания создана, письмо ушло на ${email}${created.devCode ? ` · код (локальный стенд) ${created.devCode}` : ""}`;
+/** Текст плашки после создания компании: как директор войдёт. */
+export function createdText(_created: CreatedCompany, phone: string): string {
+  return `Компания создана. Директор входит на /crm/login по номеру ${phone} кодом из SMS`;
 }
 
-/** Новая компания и её директор. Директор получит письмо с кодом и сам задаст пароль на /crm/invite. */
+/** Новая компания и её директор. Директор входит по своему телефону кодом из SMS. */
 export function NewCompanyModal({
   from,
   onClose,
@@ -319,13 +317,14 @@ export function NewCompanyModal({
 }: {
   from: ContactRequestRow | null;
   onClose: () => void;
-  onCreated: (created: CreatedCompany, email: string) => void;
+  onCreated: (created: CreatedCompany, phone: string) => void;
 }) {
   const [company, setCompany] = useState(from?.company ?? "");
   const [city, setCity] = useState("Душанбе");
   const [directorName, setDirectorName] = useState(from?.name ?? "");
   const [directorEmail, setDirectorEmail] = useState(from?.email ?? "");
-  const [errors, setErrors] = useState<{ company?: string; directorName?: string; directorEmail?: string }>({});
+  const [directorPhone, setDirectorPhone] = useState(from?.phone ?? "+992 ");
+  const [errors, setErrors] = useState<{ company?: string; directorName?: string; directorEmail?: string; directorPhone?: string }>({});
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -334,7 +333,8 @@ export function NewCompanyModal({
     const found: typeof errors = {};
     if (!company.trim()) found.company = "Укажите название компании";
     if (!directorName.trim()) found.directorName = "Укажите имя директора";
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(directorEmail.trim())) found.directorEmail = "На эту почту придёт письмо со входом";
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(directorEmail.trim())) found.directorEmail = "Укажите почту директора";
+    if (!phoneKey(directorPhone)) found.directorPhone = "+992 и 9 цифр: на этот номер придёт код входа";
     setErrors(found);
     if (Object.keys(found).length) return;
     setBusy(true);
@@ -345,9 +345,10 @@ export function NewCompanyModal({
         city: city.trim(),
         directorName: directorName.trim(),
         directorEmail: directorEmail.trim(),
+        directorPhone: directorPhone.trim(),
         ...(from ? { requestId: from.id } : {}),
       });
-      onCreated(created, directorEmail.trim().toLowerCase());
+      onCreated(created, formatPhoneKey(phoneKey(directorPhone) ?? ""));
     } catch (reason) {
       setError(reasonOf(reason));
       setBusy(false);
@@ -363,7 +364,7 @@ export function NewCompanyModal({
         <>
           <Button onClick={onClose}>Отмена</Button>
           <Button variant="primary" disabled={busy} onClick={() => void save()}>
-            {busy ? "Создаю…" : "Создать и отправить письмо"}
+            {busy ? "Создаю…" : "Создать компанию"}
           </Button>
         </>
       }
@@ -386,10 +387,19 @@ export function NewCompanyModal({
             onChange={(event) => setDirectorEmail(event.target.value)}
             placeholder="director@company.tj"
           />
+          <TextField
+            label="Телефон директора"
+            type="tel"
+            inputMode="tel"
+            value={directorPhone}
+            error={errors.directorPhone}
+            onChange={(event) => setDirectorPhone(event.target.value)}
+            hint="По нему директор входит в CRM кодом из SMS"
+          />
         </div>
         <p className="text-[12px] leading-4 text-secondary">
-          Старт — пробная лицензия: все пакеты, 3 места, 14 дней; купленные пакеты и срок настраивает администратор. Директору
-          уйдёт письмо с кодом на 3 дня — он задаст пароль на /crm/invite.
+          Старт — пробная лицензия: все пакеты, 3 места, 14 дней; купленные пакеты и срок настраивает администратор. Директор
+          входит на /crm/login по своему телефону кодом из SMS.
         </p>
         {error ? <Alert>{error}</Alert> : null}
       </div>

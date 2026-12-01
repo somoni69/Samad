@@ -1,59 +1,38 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { Button, TextField } from "@wedom/ui";
-import { apiLogin, apiOtpRequest, apiOtpVerify, googleStartUrl, reasonOf } from "@/lib/api-client";
-import {
-  AUTH_ERROR_ID,
-  AuthCard,
-  AuthFooterLink,
-  AuthNotice,
-  CodeField,
-  DevCodeHint,
-  FormError,
-} from "./auth-shell";
-import { useCrmTarget, useGoogleStatus, useRedirectIfSignedIn, useResendCountdown } from "./hooks";
-import { clearPendingEmail, isEmail, readPendingEmail, rememberPendingEmail } from "./session";
+import { formatPhoneKey, phoneKey } from "@wedom/shared";
+import { apiSmsRequest, apiSmsVerify, reasonOf } from "@/lib/api-client";
+import { AUTH_ERROR_ID, AuthCard, AuthFooterLink, CodeField, DevCodeHint, FormError } from "./auth-shell";
+import { useCrmTarget, useRedirectIfSignedIn, useResendCountdown } from "./hooks";
+import { clearPendingPhone, readPendingPhone, rememberPendingPhone } from "./session";
 
-type Mode = "password" | "code";
-type Step = "email" | "code";
-type Field = "email" | "password" | "code";
-type Busy = "password" | "request" | "resend" | "verify" | "google" | null;
+type Step = "phone" | "code";
+type Field = "phone" | "code";
+type Busy = "request" | "resend" | "verify" | null;
 
-const GOOGLE_MESSAGES: Record<string, string> = {
-  unconfigured: "Вход через Google ещё не настроен на сервере.",
-  denied: "Вход через Google отменён.",
-  failed: "Не удалось войти через Google. Попробуйте ещё раз.",
-  no_email: "Google не передал подтверждённую почту. Войдите другим способом.",
-  no_account: "Этот Google-аккаунт не зарегистрирован в CRM. Зарегистрируйте компанию или войдите почтой.",
-};
-
+/** Staff sign-in: the work phone, then the 6-digit code that came by SMS. No passwords, no e-mail. */
 export function LoginScreen() {
   const router = useRouter();
-  const params = useSearchParams();
   const target = useCrmTarget();
   useRedirectIfSignedIn(target);
 
-  const [mode, setMode] = useState<Mode>("password");
-  const [step, setStep] = useState<Step>("email");
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
+  const [step, setStep] = useState<Step>("phone");
+  const [phone, setPhone] = useState("+992 ");
   const [code, setCode] = useState("");
   const [devCode, setDevCode] = useState("");
   const [error, setError] = useState("");
   const [errorField, setErrorField] = useState<Field | null>(null);
   const [busy, setBusy] = useState<Busy>(null);
-  const googleReady = useGoogleStatus();
-  const [googleNotice, setGoogleNotice] = useState(GOOGLE_MESSAGES[params.get("google") ?? ""] ?? "");
   const countdown = useResendCountdown();
 
-  // Only the address and the step survive a reload: passwords and codes never touch storage.
+  // Only the number and the step survive a reload: the code never touches storage.
   useEffect(() => {
-    const pendingEmail = readPendingEmail("login-code");
-    if (!pendingEmail) return;
-    setEmail(pendingEmail);
-    setMode("code");
+    const pending = readPendingPhone();
+    if (!pending) return;
+    setPhone(pending);
     setStep("code");
   }, []);
 
@@ -70,75 +49,27 @@ export function LoginScreen() {
     setErrorField(null);
   }
 
-  function enterCrm() {
-    clearPendingEmail();
-    router.replace(target);
-    router.refresh();
-  }
-
-  function startGoogle() {
-    if (pending) return;
-    setBusy("google");
-    setError("");
-    setErrorField(null);
-    setGoogleNotice("");
-    window.location.assign(googleStartUrl(target));
-  }
-
-  async function submitPassword(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (pending) return;
-    const value = email.trim();
-    if (!value) {
-      showError("Укажите почту.", "email");
-      return;
-    }
-    if (!isEmail(value)) {
-      showError("Проверьте адрес почты.", "email");
-      return;
-    }
-    if (!password) {
-      showError("Введите пароль.", "password");
-      return;
-    }
-
-    setBusy("password");
-    setError("");
-    setErrorField(null);
-    try {
-      await apiLogin(value, password);
-      enterCrm();
-    } catch (failure) {
-      showError(reasonOf(failure));
-      setBusy(null);
-    }
-  }
-
   async function requestCode(source: "request" | "resend") {
     if (pending) return;
-    const value = email.trim();
-    if (!value) {
-      showError("Укажите почту.", "email");
+    const key = phoneKey(phone);
+    if (!key) {
+      showError("Введите номер: +992 и 9 цифр.", "phone");
       return;
     }
-    if (!isEmail(value)) {
-      showError("Проверьте адрес почты.", "email");
-      return;
-    }
-
     setBusy(source);
     setError("");
     setErrorField(null);
     try {
-      const result = await apiOtpRequest(value);
-      setEmail(value);
+      const result = await apiSmsRequest(key);
+      const shown = formatPhoneKey(key);
+      setPhone(shown);
       setCode("");
       setDevCode(result.devCode ?? "");
       setStep("code");
       countdown.start();
-      rememberPendingEmail("login-code", value);
+      rememberPendingPhone(shown);
     } catch (failure) {
-      showError(reasonOf(failure), source === "request" ? "email" : null);
+      showError(reasonOf(failure), source === "request" ? "phone" : null);
     } finally {
       setBusy(null);
     }
@@ -148,191 +79,82 @@ export function LoginScreen() {
     event.preventDefault();
     if (pending) return;
     if (code.length !== 6) {
-      showError("Введите шестизначный код из письма.", "code");
+      showError("Введите шестизначный код из SMS.", "code");
       return;
     }
-
     setBusy("verify");
     setError("");
     setErrorField(null);
     try {
-      await apiOtpVerify(email.trim(), code);
-      enterCrm();
+      await apiSmsVerify(phoneKey(phone) ?? phone, code);
+      clearPendingPhone();
+      router.replace(target);
+      router.refresh();
     } catch (failure) {
       showError(reasonOf(failure), "code");
       setBusy(null);
     }
   }
 
-  function usePasswordMode() {
-    setMode("password");
-    setStep("email");
+  function editPhone() {
+    setStep("phone");
     setCode("");
     setDevCode("");
     setError("");
     setErrorField(null);
-    setGoogleNotice("");
     countdown.reset();
-    clearPendingEmail();
+    clearPendingPhone();
   }
 
-  function useCodeMode() {
-    setMode("code");
-    setStep("email");
-    setCode("");
-    setDevCode("");
-    setError("");
-    setErrorField(null);
-    setGoogleNotice("");
-    countdown.reset();
-    clearPendingEmail();
-  }
-
-  function editEmail() {
-    setStep("email");
-    setCode("");
-    setDevCode("");
-    setError("");
-    setErrorField(null);
-    setGoogleNotice("");
-    countdown.reset();
-    clearPendingEmail();
-  }
-
-  const googleBlock = googleReady ? (
-    <>
-      <div className="my-3 flex items-center gap-2 text-[12px] leading-5 text-muted" aria-hidden="true">
-        <span className="h-px flex-1 bg-line" />
-        <span>или</span>
-        <span className="h-px flex-1 bg-line" />
-      </div>
-      <Button type="button" variant="secondary" className="w-full" disabled={pending} onClick={startGoogle}>
-        <GoogleMark />
-        {busy === "google" ? "Перехожу…" : "Войти через Google"}
-      </Button>
-    </>
-  ) : null;
-
-  const title = mode === "password" ? "Вход в CRM" : step === "email" ? "Вход по коду" : "Введите код";
   const description =
-    mode === "password" ? (
-      "Войдите почтой сотрудника и паролем."
-    ) : step === "email" ? (
-      "Отправим одноразовый код на почту. Пароль не понадобится."
+    step === "phone" ? (
+      "Введите рабочий телефон — пришлём код в SMS."
     ) : (
       <>
-        Код отправлен на почту
-        <span className="mt-0.5 block break-all text-ink">{email}</span>
+        Код отправлен в SMS на номер
+        <span className="num mt-0.5 block text-ink">{phone}</span>
       </>
     );
 
   return (
     <AuthCard
-      title={title}
+      title={step === "phone" ? "Вход в CRM" : "Введите код"}
       description={description}
       footer={<AuthFooterLink href="/crm/contact">Подключить компанию</AuthFooterLink>}
     >
-      {googleNotice ? (
-        <div className="mb-3">
-          <AuthNotice>{googleNotice}</AuthNotice>
-        </div>
-      ) : null}
-      {mode === "password" ? (
-        <>
-          <form className="flex flex-col gap-3" onSubmit={submitPassword} noValidate>
-            <TextField
-              label="Почта"
-              name="email"
-              type="email"
-              inputMode="email"
-              autoComplete="username"
-              autoFocus
-              required
-              spellCheck={false}
-              value={email}
-              disabled={pending}
-              aria-invalid={errorField === "email" || undefined}
-              aria-describedby={errorField === "email" ? AUTH_ERROR_ID : undefined}
-              onChange={(event) => {
-                setEmail(event.target.value);
-                clearError();
-              }}
-            />
-            <TextField
-              label="Пароль"
-              name="password"
-              type="password"
-              autoComplete="current-password"
-              required
-              value={password}
-              disabled={pending}
-              aria-invalid={errorField === "password" || undefined}
-              aria-describedby={errorField === "password" ? AUTH_ERROR_ID : undefined}
-              onChange={(event) => {
-                setPassword(event.target.value);
-                clearError();
-              }}
-            />
-            {error ? <FormError>{error}</FormError> : null}
-            <Button type="submit" variant="primary" className="w-full" disabled={pending}>
-              {busy === "password" ? "Проверяю…" : "Войти"}
-            </Button>
-          </form>
-          {googleBlock}
-          <Button
-            type="button"
-            variant="ghost"
-            className="mt-1 w-full"
-            onClick={useCodeMode}
+      {step === "phone" ? (
+        <form
+          className="flex flex-col gap-3"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void requestCode("request");
+          }}
+          noValidate
+        >
+          <TextField
+            label="Телефон"
+            name="phone"
+            type="tel"
+            inputMode="tel"
+            autoComplete="tel"
+            autoFocus
+            required
+            spellCheck={false}
+            className="num"
+            value={phone}
             disabled={pending}
-          >
-            Войти по коду из письма
-          </Button>
-        </>
-      ) : step === "email" ? (
-        <>
-          <form
-            className="flex flex-col gap-3"
-            onSubmit={(event) => {
-              event.preventDefault();
-              void requestCode("request");
+            aria-invalid={errorField === "phone" || undefined}
+            aria-describedby={errorField === "phone" ? AUTH_ERROR_ID : undefined}
+            onChange={(event) => {
+              setPhone(event.target.value);
+              clearError();
             }}
-            noValidate
-          >
-            <TextField
-              label="Почта"
-              name="email"
-              type="email"
-              inputMode="email"
-              autoComplete="email"
-              autoFocus
-              required
-              spellCheck={false}
-              value={email}
-              disabled={pending}
-              aria-invalid={errorField === "email" || undefined}
-              aria-describedby={errorField === "email" ? AUTH_ERROR_ID : undefined}
-              onChange={(event) => {
-                setEmail(event.target.value);
-                clearError();
-              }}
-            />
-            {error ? <FormError>{error}</FormError> : null}
-            <Button type="submit" variant="primary" className="w-full" disabled={pending}>
-              {busy === "request" ? "Отправляю…" : "Получить код"}
-            </Button>
-          </form>
-          {googleBlock}
-          <Button
-            type="button"
-            variant="ghost"
-            className="mt-1 w-full"
-            onClick={usePasswordMode}
-            disabled={pending}
-          >
-            Войти с паролем
+          />
+          {error ? <FormError>{error}</FormError> : null}
+          <Button type="submit" variant="primary" className="w-full" disabled={pending}>
+            {busy === "request" ? "Отправляю…" : "Получить код"}
           </Button>
-        </>
+        </form>
       ) : (
         <>
           <form className="flex flex-col gap-3" onSubmit={submitCode} noValidate>
@@ -374,35 +196,12 @@ export function LoginScreen() {
                 "Отправить ещё раз"
               )}
             </Button>
-            <Button type="button" variant="ghost" className="px-2" disabled={pending} onClick={editEmail}>
-              Изменить почту
+            <Button type="button" variant="ghost" className="px-2" disabled={pending} onClick={editPhone}>
+              Изменить номер
             </Button>
           </div>
         </>
       )}
     </AuthCard>
-  );
-}
-
-function GoogleMark() {
-  return (
-    <svg width="16" height="16" viewBox="0 0 18 18" aria-hidden="true" focusable="false">
-      <path
-        fill="#4285F4"
-        d="M17.64 9.2045c0-.638-.0573-1.2518-.1636-1.8409H9v3.4818h4.8436c-.2086 1.125-.8427 2.0782-1.7963 2.7163v2.2582h2.9082c1.7018-1.5668 2.6845-3.8741 2.6845-6.6154z"
-      />
-      <path
-        fill="#34A853"
-        d="M9 18c2.43 0 4.4673-.8059 5.9564-2.1809l-2.9082-2.2582c-.8059.54-1.8368.8591-3.0482.8591-2.3441 0-4.3282-1.5832-5.0364-3.71H.9573v2.3318C2.4382 15.9832 5.4818 18 9 18z"
-      />
-      <path
-        fill="#FBBC05"
-        d="M3.9636 10.71c-.18-.54-.2827-1.1168-.2827-1.71s.1027-1.17.2827-1.71V4.9582H.9573C.3477 6.1732 0 7.5477 0 9s.3477 2.8268.9573 4.0418L3.9636 10.71z"
-      />
-      <path
-        fill="#EA4335"
-        d="M9 3.5809c1.3214 0 2.5077.4541 3.4418 1.3468l2.5814-2.5814C13.4632.8918 11.4259 0 9 0 5.4818 0 2.4382 2.0168.9573 4.9582L3.9636 7.29C4.6718 5.1632 6.6559 3.5809 9 3.5809z"
-      />
-    </svg>
   );
 }

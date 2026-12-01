@@ -85,7 +85,6 @@ export default function AdminPage() {
   const [editing, setEditing] = useState<TenantRow | null>(null);
   const [failure, setFailure] = useState("");
   const [creating, setCreating] = useState(false);
-  const [inviteBusy, setInviteBusy] = useState<string | null>(null);
 
   const fetchRows = useCallback(async () => {
     try {
@@ -138,13 +137,13 @@ export default function AdminPage() {
         <span className="flex flex-col items-start gap-0.5">
           <Badge tone={blocked(row) || expired(row) ? "overdue" : row.licenceSet ? "sold" : undefined}>{accessText(row)}</Badge>
           {row.director && !row.directorReady ? (
-            <span className="whitespace-nowrap text-[12px] text-bad-ink" title="Директор ещё не задал пароль по коду из письма">
-              ждёт пароль директора
+            <span className="whitespace-nowrap text-[12px] text-bad-ink" title="У директора нет телефона, по которому приходит код входа">
+              нет телефона для входа
             </span>
           ) : null}
         </span>
       ),
-      exportValue: (row) => [accessText(row), row.director && !row.directorReady ? "ждёт пароль директора" : ""].filter(Boolean).join(", "),
+      exportValue: (row) => [accessText(row), row.director && !row.directorReady ? "нет телефона для входа" : ""].filter(Boolean).join(", "),
     },
     {
       id: "paidUntil",
@@ -222,32 +221,17 @@ export default function AdminPage() {
       id: "actions",
       header: "",
       cell: (row) => (
-        // Строка сама открывает лицензию; в меню — то же и письмо директору, пока он не задал пароль.
+        // Строка сама открывает лицензию; в меню — то же действие.
         <ActionMenu
           className="h-11 px-2 text-[12px] md:h-7"
           items={[
             { label: "Лицензия и доступ", onSelect: () => setEditing(row) },
-            ...(row.director && !row.directorReady
-              ? [{ label: inviteBusy === row.id ? "Отправляю письмо…" : "Письмо директору ещё раз", disabled: inviteBusy !== null, onSelect: () => void resendInvite(row) }]
-              : []),
           ]}
         />
       ),
     },
   ];
 
-  async function resendInvite(row: TenantRow) {
-    if (inviteBusy) return;
-    setInviteBusy(row.id);
-    try {
-      const sent = await apiPost<{ email: string; devCode?: string }>(`/admin/tenants/${encodeURIComponent(row.id)}/invite`, {});
-      setFailure("");
-      announceDone(`Письмо с новым кодом ушло на ${sent.email}${sent.devCode ? ` · код (локальный стенд) ${sent.devCode}` : ""}`);
-    } catch (reason) {
-      setFailure(reasonOf(reason));
-    }
-    setInviteBusy(null);
-  }
 
   return (
     <>

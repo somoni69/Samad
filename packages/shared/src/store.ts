@@ -50,8 +50,7 @@ export interface AppStore {
   /** Vertical padding of the building inside the photo, as fractions of the image frame (0..0.45 each). */
   setFacadeFit: (blockId: string, fit: { top: number; bottom: number }) => Promise<ActionResult>;
   importUnits: (input: { blockId: string; rows: { entrance: number; floor: number; unitNumber: string; category: AppState["units"][number]["category"]; rooms: number; areaSqm: number; pricePerSqm: number; currency: Currency }[] }) => Promise<ImportResult>;
-  addUser: (input: { fullName: string; email: string; phone: string; role: Role; position: string; password: string }) => Promise<ActionResult>;
-  changePassword: (current: string, next: string) => Promise<ActionResult>;
+  addUser: (input: { fullName: string; email: string; phone: string; role: Role; position: string }) => Promise<ActionResult>;
   logout: () => void;
   liquidateInvoice: (id: string, reason: string) => Promise<ActionResult>;
   verifyBlock: (blockId: string) => Promise<ActionResult>;

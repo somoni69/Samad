@@ -1,5 +1,5 @@
 // Licence enforcement through the admin panel API, on two throwaway companies (names QA-SEC-*).
-// Start the API with MAIL_MODE=console, not in production, and a throwaway admin account in its environment:
+// Start the API with MAIL_MODE=console and SMS_MODE=console, not in production, and a throwaway admin account in its environment:
 //   ADMIN_EMAIL=qa-admin@example.test ADMIN_PASSWORD_HASH=<hash of QA_ADMIN_PASSWORD from scripts/admin-password.mjs>
 // Usage: QA_ADMIN_PASSWORD=<password> node licence-admin-test.mjs <stamp> [api]
 // Remove the companies and the test administrators afterwards with cleanup.sql.
@@ -9,6 +9,17 @@ const stamp = process.argv[2];
 const API = process.argv[3] ?? "http://localhost:4100/api";
 const ORIGIN = "http://localhost:3100";
 if (!stamp) throw new Error("usage: node licence-admin-test.mjs <stamp> [api]");
+
+// Staff sign in by phone and an SMS code: every account in a run needs its own Tajik number.
+let phoneSeq = 0;
+const phoneBase = String(Date.now()).slice(-5);
+const qaPhone = () => `+992 77${phoneBase}${String((phoneSeq += 1) % 100).padStart(2, "0")}`;
+/** Signs a cookie client in with the code the test API echoes back (SMS_MODE=console, not production). */
+async function smsLogin(call, phone) {
+  const sent = await call("POST", "/auth/sms/request", { phone });
+  if (!sent.json?.devCode) return sent;
+  return call("POST", "/auth/sms/verify", { phone, code: sent.json.devCode });
+}
 
 function client() {
   let cookie = "";
@@ -36,11 +47,12 @@ function client() {
 
 async function register(label, email) {
   const call = client();
-  const start = await call("POST", "/auth/register/start", { name: `QA ${label}`, company: `QA-SEC-${label}-${stamp}`, email, password: `Qa-${stamp}-${label}-pass` });
+  const phone = qaPhone();
+  const start = await call("POST", "/auth/register/start", { name: `QA ${label}`, company: `QA-SEC-${label}-${stamp}`, email, phone });
   if (!start.json.devCode) throw new Error(`register ${label}: ${start.status} ${JSON.stringify(start.json)}`);
   const verify = await call("POST", "/auth/register/verify", { email, code: start.json.devCode });
   if (verify.status !== 200) throw new Error(`verify ${label}: ${verify.status}`);
-  return { call, tenantId: verify.json.tenant.id, email, password: `Qa-${stamp}-${label}-pass` };
+  return { call, tenantId: verify.json.tenant.id, email, phone };
 }
 
 // The code an authenticator app would show for a base32 secret (RFC 6238), `shift` steps of 30 seconds from now.
@@ -125,7 +137,11 @@ const searchGroups = JSON.stringify((await shop.call("GET", "/search?q=Касс�
 expect("search shows no cash orders", searchGroups.includes("cash_order") || searchGroups.includes("\"cash\""), false);
 
 // 4. Seats: director + 1 = 2, the third account is refused; disabling frees a seat, re-enabling takes it back.
-const add = (n) => shop.call("POST", "/users", { fullName: `Сотрудник ${n}`, email: `qa-sec-shop-u${n}-${stamp}@example.test`, phone: "", role: "sales_manager", position: "Менеджер", password: `Qa-${stamp}-u${n}-pass` });
+const staffPhone = {};
+const add = (n) => {
+  staffPhone[n] = qaPhone();
+  return shop.call("POST", "/users", { fullName: `Сотрудник ${n}`, email: `qa-sec-shop-u${n}-${stamp}@example.test`, phone: staffPhone[n], role: "sales_manager", position: "Менеджер" });
+};
 const second = await add(1);
 expect("2nd account (within 2)", second.status, 201);
 const third = await add(2);
@@ -145,11 +161,11 @@ expect("no limit: account accepted", (await add(4)).status, 201);
 
 // 5. Blocking stops live sessions at once and sign-in; unblocking restores them.
 const worker = client();
-expect("employee signs in", (await worker("POST", "/auth/login", { email: `qa-sec-shop-u3-${stamp}@example.test`, password: `Qa-${stamp}-u3-pass` })).status, 200);
+expect("employee signs in", (await smsLogin(worker, staffPhone[3])).status, 200);
 expect("admin blocks", (await admin.call("PATCH", `/admin/tenants/${shop.tenantId}`, { status: "blocked" })).json.status, "blocked");
 expect("live director session after block", (await shop.call("GET", "/leads")).status, 401);
 expect("live employee session after block", (await worker("GET", "/auth/me")).status, 401);
-const relogin = await client()("POST", "/auth/login", { email: shop.email, password: shop.password });
+const relogin = await smsLogin(client(), shop.phone);
 expect("sign-in of blocked company", relogin.status, 401);
 expect("sign-in message", relogin.json.message, "Доступ компании к Samad приостановлен. Свяжитесь с Samad.");
 expect("admin unblocks", (await admin.call("PATCH", `/admin/tenants/${shop.tenantId}`, { status: "active" })).json.status, "active");
@@ -167,7 +183,7 @@ expect("paid until yesterday: saved", (await admin.call("PATCH", `/admin/tenants
 expect("expired: status stays active", (await admin.call("GET", "/admin/tenants")).json.find((row) => row.id === shop.tenantId).status, "active");
 expect("expired: live director session", (await shop.call("GET", "/leads")).status, 401);
 expect("expired: live employee session", (await worker("GET", "/auth/me")).status, 401);
-const expiredLogin = await client()("POST", "/auth/login", { email: shop.email, password: shop.password });
+const expiredLogin = await smsLogin(client(), shop.phone);
 expect("expired: sign-in", expiredLogin.status, 401);
 expect("expired: sign-in message", expiredLogin.json.message, "Срок лицензии Samad истёк. Чтобы продлить доступ, свяжитесь с Samad.");
 expect("extended by a year: saved", (await admin.call("PATCH", `/admin/tenants/${shop.tenantId}`, { paidUntil: day(365) })).json.paidUntil, day(365));
@@ -207,14 +223,14 @@ expect("admin closes all", (await admin.call("POST", "/admin/errors/resolve-all"
 expect("no open failures left", (await admin.call("GET", "/admin/errors")).json.open, 0);
 
 // 6b. Registration does not say whether an address is taken; campaign links cannot be walked or hijacked.
-const fresh = await client()("POST", "/auth/register/start", { name: "QA", company: "QA-SEC-NEW", email: `qa-sec-new-${stamp}@example.test`, password: `Qa-${stamp}-new-pass` });
-const taken = await client()("POST", "/auth/register/start", { name: "QA", company: "QA-SEC-DUP", email: shop.email, password: `Qa-${stamp}-dup-pass` });
+const fresh = await client()("POST", "/auth/register/start", { name: "QA", company: "QA-SEC-NEW", email: `qa-sec-new-${stamp}@example.test`, phone: qaPhone() });
+const taken = await client()("POST", "/auth/register/start", { name: "QA", company: "QA-SEC-DUP", email: shop.email, phone: qaPhone() });
 expect("register: free address", fresh.status, 200);
 expect("register: taken address answers the same status", taken.status, 200);
 expect("register: taken address answers the same body (apart from the local code echo)", JSON.stringify({ ...taken.json, email: "x" }), JSON.stringify({ ok: true, email: "x" }));
 expect("register: no code is issued for a taken address", taken.json.devCode, undefined);
 expect("register: confirming a taken address fails like a wrong code", (await client()("POST", "/auth/register/verify", { email: shop.email, code: "000000" })).status, (await client()("POST", "/auth/register/verify", { email: `qa-sec-new-${stamp}@example.test`, code: "000000" })).status);
-expect("register: the owner's password still works", (await client()("POST", "/auth/login", { email: shop.email, password: shop.password })).status, 200);
+expect("register: the owner still signs in by SMS", (await smsLogin(client(), shop.phone)).status, 200);
 const linkA = (await shop.call("POST", "/records/link", { data: { title: "QA", target: "https://example.test/a" } })).json;
 const linkB = (await shop.call("POST", "/records/link", { data: { title: "QA", target: "https://example.test/b" } })).json;
 expect("link keys are random, not a sequence", /^l[A-Za-z0-9_-]{12}$/.test(linkA.key) && /^l[A-Za-z0-9_-]{12}$/.test(linkB.key) && linkA.key.slice(0, 6) !== linkB.key.slice(0, 6), true);

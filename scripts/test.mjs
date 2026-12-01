@@ -60,7 +60,8 @@ async function serverFailure(scratchUrl) {
   const email = `qa-sec-fail-${Date.now().toString(36)}@example.test`;
   const headers = { "content-type": "application/json", origin: "http://localhost:3100" };
   const post = (path, body, cookie) => fetch(`${API}${path}`, { method: "POST", headers: { ...headers, ...(cookie ? { cookie } : {}) }, body: JSON.stringify(body) });
-  const start = await (await post("/auth/register/start", { name: "QA Fail", company: "QA-SEC-FAIL", email, password: "Qa-fail-password-1" })).json();
+  const phone = `+992 78${String(Date.now()).slice(-7)}`;
+  const start = await (await post("/auth/register/start", { name: "QA Fail", company: "QA-SEC-FAIL", email, phone })).json();
   const verify = await post("/auth/register/verify", { email, code: start.devCode });
   const cookie = (verify.headers.getSetCookie?.() ?? []).map((line) => line.split(";")[0]).find((pair) => pair.includes("session="));
   sql(scratchUrl, 'DROP TABLE "LeadNote", "Lead" CASCADE');
@@ -109,6 +110,9 @@ async function integration() {
       API_PORT: PORT,
       WEB_ORIGIN: "http://localhost:3100",
       MAIL_MODE: "console",
+      // Sign-in codes go to the log and come back to the scripts as devCode; the same person may sign in twice in a row.
+      SMS_MODE: "console",
+      SMS_COOLDOWN_MS: "1",
       OVERDUE_SCAN: "off",
       JWT_SECRET: randomBytes(32).toString("hex"),
       ADMIN_EMAIL: "qa-admin@example.test",

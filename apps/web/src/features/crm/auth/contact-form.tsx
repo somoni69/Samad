@@ -11,7 +11,7 @@ const digits = (value: string) => value.replace(/\D/g, "");
 
 /**
  * «Связаться с менеджером». Компанию в Samad подключают менеджеры: человек оставляет заявку, менеджер звонит,
- * администратор создаёт компанию, директору приходит письмо с кодом. Самостоятельной регистрации нет.
+ * администратор создаёт компанию, директор входит по своему телефону кодом из SMS. Самостоятельной регистрации нет.
  */
 export function ContactManagerScreen() {
   const [name, setName] = useState("");
@@ -74,8 +74,7 @@ export function ContactManagerScreen() {
         footer={<AuthFooterLink href="/crm/login">Вход для клиентов</AuthFooterLink>}
       >
         <AuthNotice>
-          Мы перезвоним на номер <span className="num whitespace-nowrap text-ink">{phone.trim()}</span>. После подключения на почту директора придёт письмо со
-          входом в Samad.
+          Мы перезвоним на номер <span className="num whitespace-nowrap text-ink">{phone.trim()}</span>. После подключения директор войдёт в CRM по своему телефону — код придёт в SMS.
         </AuthNotice>
       </AuthCard>
     );

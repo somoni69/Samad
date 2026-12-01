@@ -6,6 +6,17 @@
 const API = process.argv[2] ?? "http://localhost:4100/api";
 const ORIGIN = process.env.TEST_ORIGIN ?? "http://localhost:3100";
 const stamp = Date.now().toString(36);
+
+// Staff sign in by phone and an SMS code: every account in a run needs its own Tajik number.
+let phoneSeq = 0;
+const phoneBase = String(Date.now()).slice(-5);
+const qaPhone = () => `+992 77${phoneBase}${String((phoneSeq += 1) % 100).padStart(2, "0")}`;
+/** Signs a cookie client in with the code the test API echoes back (SMS_MODE=console, not production). */
+async function smsLogin(call, phone) {
+  const sent = await call("POST", "/auth/sms/request", { phone });
+  if (!sent.json?.devCode) return sent;
+  return call("POST", "/auth/sms/verify", { phone, code: sent.json.devCode });
+}
 // The server dates documents by its own clock; this script runs on the same machine.
 const today = new Date().toLocaleDateString("en-CA");
 const month = (delta) => {
@@ -58,9 +69,8 @@ const idOf = (json) => json?.id ?? json?.project?.id ?? json?.block?.id ?? json?
 
 // --- A company with a delivered block: three flats and a parking place, one flat sold.
 const email = `qa-sec-house-${stamp}@example.test`;
-const password = `Qa-${stamp}-house-pass`;
-const start = must(await call("POST", "/auth/register/start", { name: "QA Housing", company: `QA-SEC-HOUSE-${stamp}`, email, password }), "register");
-if (!start.devCode) throw new Error("API не вернул код регистрации: нужен MAIL_MODE=console и не production");
+const start = must(await call("POST", "/auth/register/start", { name: "QA Housing", company: `QA-SEC-HOUSE-${stamp}`, email, phone: qaPhone() }), "register");
+if (!start.devCode) throw new Error("API не вернул код регистрации: нужен SMS_MODE=console и не production");
 must(await call("POST", "/auth/register/verify", { email, code: start.devCode }), "verify");
 const me = must(await call("GET", "/auth/me"), "me");
 const project = idOf(must(await call("POST", "/projects", { name: "ЖК Сданный", address: "ул. Сданная, 1" }), "project"));
@@ -176,10 +186,10 @@ expect("в журнале что изменено", plain(changed?.reason), "Ж�
 
 // --- 8. The housing role reads no contracts but sees the owners.
 const managerEmail = `qa-sec-house-mgr-${stamp}@example.test`;
-const managerPassword = `Qa-${stamp}-mgr-pass`;
-must(await call("POST", "/users", { fullName: "Управляющий Дома", email: managerEmail, phone: "", role: "housing", position: "Управляющий", password: managerPassword }), "housing user");
+const managerPhone = qaPhone();
+must(await call("POST", "/users", { fullName: "Управляющий Дома", email: managerEmail, phone: managerPhone, role: "housing", position: "Управляющий" }), "housing user");
 const manager = session();
-must(await manager("POST", "/auth/login", { email: managerEmail, password: managerPassword }), "manager login");
+must(await smsLogin(manager, managerPhone), "manager login");
 expect("управляющий не читает договоры", (await manager("GET", "/contracts")).status, 403);
 const seen = must(await manager("GET", "/housing"), "manager housing");
 expect("но видит собственника квартиры", seen.owners?.find((row) => row.unitId === unit("1"))?.name, "Собственник Один");

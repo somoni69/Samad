@@ -1,11 +1,8 @@
 import { BadRequestException, ConflictException, Injectable } from "@nestjs/common";
 import { prisma, Prisma } from "@wedom/db";
-import { MIN_PASSWORD, type Role } from "@wedom/shared";
-import { CODE_TTL_MS, devCodeFor, generateAuthCode, hashAuthCode } from "../auth/codes";
+import { phoneKey, type Role } from "@wedom/shared";
 import { newId } from "../common/ids";
-import { sendAuthCode } from "../common/mailer";
 import { assertSeatAvailable } from "../common/licence";
-import { hashPassword } from "../common/password";
 import { toPlain } from "../common/plain";
 import { writeAudit } from "../common/ledger";
 import { ownedUser } from "../common/tenant-scope";
@@ -21,6 +18,15 @@ const PUBLIC_USER = {
   active: true,
   employee: true,
 } satisfies Prisma.UserSelect;
+
+/** The phone is the sign-in identity: one active account per number across every company. */
+async function assertPhoneFree(tx: Prisma.TransactionClient, key: string, exceptId: string | null): Promise<void> {
+  const clash = await tx.user.findFirst({
+    where: { phoneKey: key, active: true, ...(exceptId ? { id: { not: exceptId } } : {}) },
+    select: { id: true },
+  });
+  if (clash) throw new ConflictException("Этот телефон уже привязан к другой учётной записи");
+}
 
 @Injectable()
 export class UsersService {
@@ -38,14 +44,14 @@ export class UsersService {
     const fullName = body.fullName.trim();
     const email = body.email.trim().toLowerCase();
     if (!fullName || !email.includes("@")) throw new BadRequestException("Нужны ФИО и почта");
-    if (body.password.length < MIN_PASSWORD) {
-      throw new BadRequestException(`Пароль должен быть не короче ${MIN_PASSWORD} символов`);
-    }
+    const key = phoneKey(body.phone);
+    if (!key) throw new BadRequestException("Телефон: +992 и 9 цифр — по нему сотрудник входит в CRM");
 
     try {
       return await prisma.$transaction(async (tx) => {
         const duplicate = await tx.user.findUnique({ where: { email }, select: { id: true } });
         if (duplicate) throw new ConflictException("Такая почта уже есть");
+        await assertPhoneFree(tx, key, null);
         await assertSeatAvailable(tx, tenantId);
 
         const employee = await tx.employee.create({
@@ -69,11 +75,11 @@ export class UsersService {
             employeeId: employee.id,
             email,
             phone: body.phone.trim(),
+            phoneKey: key,
             role: body.role,
             active: true,
-            // The director creates the account with a password, so this address is vouched for by the company.
-            emailVerified: true,
-            passwordHash: hashPassword(body.password),
+            emailVerified: false,
+            passwordHash: null,
           },
           select: PUBLIC_USER,
         });
@@ -102,6 +108,10 @@ export class UsersService {
           const clash = await tx.user.findUnique({ where: { email }, select: { id: true } });
           if (clash) throw new ConflictException("Такая почта уже есть");
         }
+        // A switched-off account may keep an old, unusable phone; an active one must be reachable by SMS.
+        const key = phoneKey(phone);
+        if (!key && active) throw new BadRequestException("Телефон: +992 и 9 цифр — по нему сотрудник входит в CRM");
+        if (key && active) await assertPhoneFree(tx, key, id);
         // Editing one's own row is how an admin locks themselves out of the whole tenant.
         if (id === currentUserId && (role !== user.role || active !== user.active)) {
           throw new ConflictException("Нельзя менять роль или доступ собственного аккаунта");
@@ -110,7 +120,7 @@ export class UsersService {
         // Switching a disabled account back on takes a seat like a new one.
         if (active && !user.active) await assertSeatAvailable(tx, tenantId);
 
-        const row = await tx.user.update({ where: { id }, data: { email, phone, role, active }, select: PUBLIC_USER });
+        const row = await tx.user.update({ where: { id }, data: { email, phone, phoneKey: key, role, active }, select: PUBLIC_USER });
         // The sign-in phone and the staff card must not drift apart, exactly as on creation.
         if (phone !== user.phone) await tx.employee.update({ where: { id: user.employeeId }, data: { phone } });
         await writeAudit(tx, tenantId, actor, "update_user", "user", id, `${email}/${role}${active ? "" : "/отключён"}`);
@@ -124,49 +134,7 @@ export class UsersService {
     }
   }
 
-  /** A one-time setup code for a member of staff: the person sets their own password with it. */
-  async invite(tenantId: string, id: string, actor: string, ip: string): Promise<{ ok: true; devCode?: string }> {
-    const user = await ownedUser(prisma, tenantId, id);
-    if (!user.active) throw new BadRequestException("Учётная запись отключена — сначала включите её");
-    const email = user.email.trim().toLowerCase();
-    const code = generateAuthCode();
-    const now = new Date();
-    await prisma.$transaction([
-      // Only the newest code of this address stays usable; the previous one dies with it.
-      prisma.loginCode.updateMany({
-        where: { email, purpose: "invite", consumedAt: null },
-        data: { consumedAt: now },
-      }),
-      prisma.loginCode.create({
-        data: {
-          id: newId("lc"),
-          email,
-          purpose: "invite",
-          codeHash: hashAuthCode("invite", email, code),
-          expiresAt: new Date(now.getTime() + CODE_TTL_MS),
-          ip: ip.slice(0, 255),
-        },
-      }),
-    ]);
 
-    // The password of the employee stays untouched: the invitation only proves that the address is his.
-    await sendAuthCode(email, code, "invite");
-    await writeAudit(prisma, tenantId, actor, "invite_user", "user", id, email);
-    const devCode = devCodeFor(code);
-    return devCode ? { ok: true as const, devCode } : { ok: true as const };
-  }
-
-  /** A director-issued reset: the hash changes and every live session of that person is revoked. */
-  async setPassword(tenantId: string, id: string, password: string, actor: string): Promise<{ ok: true }> {
-    if (password.length < MIN_PASSWORD) {
-      throw new BadRequestException(`Пароль должен быть не короче ${MIN_PASSWORD} символов`);
-    }
-    const user = await ownedUser(prisma, tenantId, id);
-    await prisma.user.update({ where: { id }, data: { passwordHash: hashPassword(password) } });
-    await prisma.staffSession.updateMany({ where: { userId: id, revokedAt: null }, data: { revokedAt: new Date() } });
-    await writeAudit(prisma, tenantId, actor, "reset_password", "user", id, user.email);
-    return { ok: true };
-  }
 
   /** The staff card survives: removing a login must not erase payroll and contract history. */
   async remove(tenantId: string, id: string, actor: string, currentUserId: string): Promise<unknown> {

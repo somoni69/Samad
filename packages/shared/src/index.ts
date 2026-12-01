@@ -16,6 +16,7 @@ export * from "./payroll";
 export * from "./housing";
 export * from "./words";
 export * from "./fx";
+export * from "./phone";
 export { allocate, quotesOnAt, rateOn, rateOnAt, reallocate } from "./ledger";
 export { createSampleState } from "./sample/state";
 export { samadExample, SAMAD_PROJECT_ID } from "./sample/samad-example";

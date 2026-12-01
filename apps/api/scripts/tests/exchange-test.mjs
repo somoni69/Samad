@@ -6,6 +6,17 @@
 const API = process.argv[2] ?? "http://localhost:4100/api";
 const ORIGIN = process.env.TEST_ORIGIN ?? "http://localhost:3100";
 const stamp = Date.now().toString(36);
+
+// Staff sign in by phone and an SMS code: every account in a run needs its own Tajik number.
+let phoneSeq = 0;
+const phoneBase = String(Date.now()).slice(-5);
+const qaPhone = () => `+992 77${phoneBase}${String((phoneSeq += 1) % 100).padStart(2, "0")}`;
+/** Signs a cookie client in with the code the test API echoes back (SMS_MODE=console, not production). */
+async function smsLogin(call, phone) {
+  const sent = await call("POST", "/auth/sms/request", { phone });
+  if (!sent.json?.devCode) return sent;
+  return call("POST", "/auth/sms/verify", { phone, code: sent.json.devCode });
+}
 // The server dates documents by its own clock; this script runs on the same machine.
 const today = new Date().toLocaleDateString("en-CA");
 const yesterday = (() => {
@@ -53,8 +64,8 @@ const sorted = (values) => [...values].sort((a, b) => a - b);
 const idOf = (json) => json?.id ?? json?.order?.id ?? json?.transaction?.id;
 
 const email = `qa-sec-fx-${stamp}@example.test`;
-const start = must(await call("POST", "/auth/register/start", { name: "QA FX", company: `QA-SEC-FX-${stamp}`, email, password: `Qa-${stamp}-fx-pass` }), "register");
-if (!start.devCode) throw new Error("API не вернул код регистрации: нужен MAIL_MODE=console и не production");
+const start = must(await call("POST", "/auth/register/start", { name: "QA FX", company: `QA-SEC-FX-${stamp}`, email, phone: qaPhone() }), "register");
+if (!start.devCode) throw new Error("API не вернул код регистрации: нужен SMS_MODE=console и не production");
 must(await call("POST", "/auth/register/verify", { email, code: start.devCode }), "verify");
 
 const cash = async () => must(await call("GET", "/cash"), "cash");

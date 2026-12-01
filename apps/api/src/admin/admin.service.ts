@@ -101,7 +101,7 @@ export class AdminService {
       prisma.project.groupBy({ by: ["tenantId"], _count: { _all: true } }),
       // Counted per block in the database: reading every unit of every company just to count them does not scale.
       prisma.block.findMany({ select: { project: { select: { tenantId: true } }, _count: { select: { units: true } } } }),
-      prisma.user.findMany({ where: { role: "director", active: true }, orderBy: { createdAt: "asc" }, select: { tenantId: true, email: true, emailVerified: true } }),
+      prisma.user.findMany({ where: { role: "director", active: true }, orderBy: { createdAt: "asc" }, select: { tenantId: true, email: true, phoneKey: true } }),
       prisma.user.groupBy({ by: ["tenantId"], _min: { createdAt: true } }),
       prisma.staffSession.findMany({
         where: { revokedAt: null },
@@ -144,7 +144,8 @@ export class AdminService {
         projects: count(projects, tenant.id),
         units: unitCount.get(tenant.id) ?? 0,
         director: directors.find((row) => row.tenantId === tenant.id)?.email ?? null,
-        directorReady: directors.find((row) => row.tenantId === tenant.id)?.emailVerified ?? true,
+        // Ready = the director has a phone that can receive the sign-in code.
+        directorReady: ((director) => (director ? Boolean(director.phoneKey) : true))(directors.find((row) => row.tenantId === tenant.id)),
         registeredAt: registered.find((row) => row.tenantId === tenant.id)?._min.createdAt?.toISOString() ?? null,
         lastSeenAt: lastSeen.get(tenant.id)?.toISOString() ?? null,
       });

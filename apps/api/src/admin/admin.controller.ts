@@ -83,6 +83,11 @@ class CreateCompanyDto {
   @MaxLength(200)
   directorEmail!: string;
 
+  @IsString()
+  @IsNotEmpty({ message: "Укажите телефон директора" })
+  @MaxLength(40)
+  directorPhone!: string;
+
   @IsOptional()
   @IsString()
   @MaxLength(60)
@@ -228,12 +233,6 @@ export class AdminController {
     return this.companies.create(body, request.admin!.email, ip);
   }
 
-  @Post("tenants/:id/invite")
-  @HttpCode(HttpStatus.OK)
-  @UseGuards(PlatformAdminGuard)
-  resendInvite(@Param("id") id: string, @Req() request: AdminRequest, @Ip() ip: string) {
-    return this.companies.resendInvite(id, request.admin!.email, ip);
-  }
 
   /** Requests from «Связаться с менеджером», the newest first: administrators and managers. */
   @Get("requests")

@@ -1,9 +1,9 @@
 import { createHmac, randomInt, timingSafeEqual } from "node:crypto";
 import { isConsoleMail } from "../common/mailer";
 
-export type CodePurpose = "register" | "login" | "invite";
+export type CodePurpose = "register" | "login" | "invite" | "sms_login";
 
-/** A one-time code lives 15 minutes in every flow: registration, sign-in and invitation. */
+/** Lifetime of an e-mailed one-time code (admin flows); SMS sign-in codes live shorter, see auth.service. */
 export const CODE_TTL_MS = 15 * 60 * 1000;
 
 /**
@@ -23,13 +23,13 @@ export function generateAuthCode(): string {
   return String(randomInt(100000, 1000000));
 }
 
-export function hashAuthCode(purpose: CodePurpose, email: string, code: string): string {
-  return createHmac("sha256", codeSecret()).update(`${purpose}:${email}:${code}`).digest("hex");
+export function hashAuthCode(purpose: CodePurpose, target: string, code: string): string {
+  return createHmac("sha256", codeSecret()).update(`${purpose}:${target}:${code}`).digest("hex");
 }
 
-export function authCodeMatches(purpose: CodePurpose, email: string, code: string, stored: string): boolean {
+export function authCodeMatches(purpose: CodePurpose, target: string, code: string, stored: string): boolean {
   if (!/^[0-9a-f]{64}$/i.test(stored)) return false;
-  const expected = Buffer.from(hashAuthCode(purpose, email, code), "hex");
+  const expected = Buffer.from(hashAuthCode(purpose, target, code), "hex");
   const actual = Buffer.from(stored, "hex");
   return expected.length === actual.length && timingSafeEqual(expected, actual);
 }

@@ -112,8 +112,7 @@ export interface AuthResult {
 
 export interface AuthCodeResult {
   ok: true;
-  email?: string;
-  /** Present only on a local stand whose mail is printed to the API console. Never sent in production. */
+  /** Present only on a local stand whose SMS are printed to the API console. Never sent in production. */
   devCode?: string;
 }
 
@@ -124,12 +123,6 @@ export async function apiHealthy(): Promise<boolean> {
   } catch {
     return false;
   }
-}
-
-export async function apiLogin(email: string, password: string): Promise<AuthResult> {
-  const result = await request<AuthResult>("/auth/login", { method: "POST", body: JSON.stringify({ email, password }) });
-  markSession(true);
-  return result;
 }
 
 export async function apiMe(): Promise<ApiProfile> {
@@ -146,23 +139,16 @@ export async function apiLogout(): Promise<{ ok: boolean }> {
   }
 }
 
-export function apiOtpRequest(email: string): Promise<AuthCodeResult> {
-  return request("/auth/otp/request", { method: "POST", body: JSON.stringify({ email }) });
+/** Step one of the sign-in: a 6-digit code goes by SMS to the employee's phone. */
+export function apiSmsRequest(phone: string): Promise<AuthCodeResult> {
+  return request("/auth/sms/request", { method: "POST", body: JSON.stringify({ phone }) });
 }
 
-export async function apiOtpVerify(email: string, code: string): Promise<AuthResult> {
-  const result = await request<AuthResult>("/auth/otp/verify", { method: "POST", body: JSON.stringify({ email, code }) });
+/** Step two: the code from the SMS opens the session. */
+export async function apiSmsVerify(phone: string, code: string): Promise<AuthResult> {
+  const result = await request<AuthResult>("/auth/sms/verify", { method: "POST", body: JSON.stringify({ phone, code }) });
   markSession(true);
   return result;
-}
-
-export function apiChangePassword(current: string, next: string): Promise<{ ok: boolean }> {
-  return request("/auth/password", { method: "POST", body: JSON.stringify({ current, next }) });
-}
-
-/** Google sign-in only appears when the API has both OAuth credentials and a redirect URI. */
-export function apiGoogleStatus(): Promise<{ enabled: boolean }> {
-  return request("/auth/google/status", {}, 4_000);
 }
 
 /** One live staff session: where it runs, when it was last seen and whether it is this browser. */
@@ -211,29 +197,6 @@ export function apiRevokeOtherSessions(): Promise<{ ok: boolean; revoked: number
 /** Ends one session of the signed-in person. The current browser ends through /auth/logout. */
 export function apiRevokeSession(id: string): Promise<{ ok: boolean }> {
   return request(`/auth/sessions/${encodeURIComponent(id)}`, { method: "DELETE" });
-}
-
-/** Asks the API to send a one-time setup code to a member of staff. */
-export function apiInviteUser(id: string): Promise<AuthCodeResult> {
-  return request(`/users/${encodeURIComponent(id)}/invite`, { method: "POST", body: "{}" });
-}
-
-/** The invited person sets their own password with the code from the letter. */
-export function apiInviteVerify(email: string, code: string, password: string): Promise<AuthResult> {
-  const result = request<AuthResult>("/auth/invite/verify", {
-    method: "POST",
-    body: JSON.stringify({ email, code, password }),
-  });
-  return result.then((value) => {
-    markSession(true);
-    return value;
-  });
-}
-
-/** A full-page navigation: the callback must set the httpOnly session cookie on the API origin. */
-export function googleStartUrl(next: string): string {
-  const params = new URLSearchParams({ next, origin: window.location.origin });
-  return `${API_URL}/auth/google/start?${params.toString()}`;
 }
 
 export function apiGet<T>(path: string): Promise<T> {

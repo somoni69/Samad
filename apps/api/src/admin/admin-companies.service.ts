@@ -1,16 +1,9 @@
-import { randomBytes } from "node:crypto";
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from "@nestjs/common";
 import { prisma, Prisma } from "@wedom/db";
-import { trialLicence } from "@wedom/shared";
-import { devCodeFor, generateAuthCode, hashAuthCode } from "../auth/codes";
+import { phoneKey, trialLicence } from "@wedom/shared";
 import { createCompanyRecords } from "../common/create-company";
-import { newId } from "../common/ids";
-import { sendAuthCode } from "../common/mailer";
-import { hashPassword } from "../common/password";
 import { recordAdminAction } from "./admin-actions";
 
-/** A director connected by Samad may open the letter days later: the first invitation lives longer than a staff code. */
-export const WELCOME_CODE_TTL_MS = 3 * 24 * 60 * 60 * 1000;
 const REQUESTS_LIMIT = 500;
 
 export const REQUEST_STATUSES = ["new", "in_work", "done", "rejected"] as const;
@@ -53,13 +46,13 @@ export interface NewCompanyInput {
   city?: string;
   directorName: string;
   directorEmail: string;
+  directorPhone: string;
   requestId?: string;
 }
 
 /**
  * Companies are connected by Samad: a manager talks to the customer, then an administrator creates the company and
- * its director here. The director gets a letter with a code and sets the password at /crm/invite; until then the
- * account cannot sign in (a random password nobody knows, address not confirmed).
+ * its director here. The director signs in at /crm/login with the phone given here and a code sent by SMS.
  */
 @Injectable()
 export class AdminCompaniesService {
@@ -90,19 +83,25 @@ export class AdminCompaniesService {
     return view(saved);
   }
 
-  async create(input: NewCompanyInput, admin: string, ip: string): Promise<{ tenantId: string; mailSent: boolean; devCode?: string }> {
+  async create(input: NewCompanyInput, admin: string, ip: string): Promise<{ tenantId: string }> {
     const company = input.company.trim();
     const directorName = input.directorName.trim();
     const email = input.directorEmail.trim().toLowerCase();
+    const phone = input.directorPhone.trim();
+    const key = phoneKey(phone);
     if (!company) throw new BadRequestException("Укажите название компании");
     if (!directorName) throw new BadRequestException("Укажите имя директора");
+    if (!key) throw new BadRequestException("Телефон директора: +992 и 9 цифр");
     if (await prisma.user.findUnique({ where: { email }, select: { id: true } })) {
       throw new ConflictException("С этой почтой уже есть учётная запись в Samad");
+    }
+    // The phone is the sign-in identity: one active account per number across all companies.
+    if (await prisma.user.findFirst({ where: { phoneKey: key, active: true }, select: { id: true } })) {
+      throw new ConflictException("С этим телефоном уже есть учётная запись в Samad");
     }
     const request = input.requestId ? await prisma.contactRequest.findUnique({ where: { id: input.requestId } }) : null;
     if (input.requestId && !request) throw new NotFoundException("Заявка не найдена");
 
-    const code = generateAuthCode();
     let tenantId = "";
     try {
       await prisma.$transaction(async (tx) => {
@@ -111,30 +110,19 @@ export class AdminCompaniesService {
           city: input.city,
           directorName,
           email,
-          // Nobody knows this password: the director sets a real one with the code from the letter.
-          passwordHash: hashPassword(randomBytes(24).toString("base64url")),
-          emailVerified: false,
+          phone,
+          phoneKey: key,
           // Starts on the trial licence; the administrator sets the bought packages, seats and date right after.
           licence: trialLicence(),
           actor: "Samad (администратор)",
           auditAction: "create_company",
         });
         tenantId = created.tenantId;
-        await tx.loginCode.create({
-          data: {
-            id: newId("lc"),
-            email,
-            purpose: "invite",
-            codeHash: hashAuthCode("invite", email, code),
-            expiresAt: new Date(Date.now() + WELCOME_CODE_TTL_MS),
-            ip: ip.slice(0, 255),
-          },
-        });
         if (request) {
           await tx.contactRequest.update({ where: { id: request.id }, data: { status: "done", tenantId, handledBy: admin, handledAt: new Date() } });
         }
         await recordAdminAction(
-          { adminEmail: admin, action: "company_created", targetType: "tenant", targetId: tenantId, targetLabel: company, details: `директор: ${directorName}, ${email}${request ? "; по заявке" : ""}`, ip },
+          { adminEmail: admin, action: "company_created", targetType: "tenant", targetId: tenantId, targetLabel: company, details: `директор: ${directorName}, ${phone}${request ? "; по заявке" : ""}`, ip },
           tx,
         );
       });
@@ -144,36 +132,7 @@ export class AdminCompaniesService {
       }
       throw error;
     }
-    // After the commit: a letter about a company that was rolled back must never leave. A failed letter does not undo
-    // the company: the panel says so and «Отправить приглашение» sends a new one.
-    const mailSent = await sendAuthCode(email, code, "welcome").then(
-      () => true,
-      () => false,
-    );
-    const devCode = devCodeFor(code);
-    return devCode ? { tenantId, mailSent, devCode } : { tenantId, mailSent };
-  }
-
-  /** A new letter for a director who has not set the password yet; the previous code stops working. */
-  async resendInvite(tenantId: string, admin: string, ip: string): Promise<{ email: string; devCode?: string }> {
-    const tenant = await prisma.tenant.findUnique({ where: { id: tenantId }, select: { name: true } });
-    if (!tenant) throw new NotFoundException("Компания не найдена");
-    const director = await prisma.user.findFirst({ where: { tenantId, role: "director", active: true }, orderBy: { createdAt: "asc" } });
-    if (!director) throw new NotFoundException("У компании нет действующего директора");
-    if (director.emailVerified) throw new BadRequestException("Директор уже настроил пароль и входит сам. Сбросить пароль можно в его CRM.");
-    const email = director.email;
-    const code = generateAuthCode();
-    const now = new Date();
-    await prisma.$transaction([
-      prisma.loginCode.updateMany({ where: { email, purpose: "invite", consumedAt: null }, data: { consumedAt: now } }),
-      prisma.loginCode.create({
-        data: { id: newId("lc"), email, purpose: "invite", codeHash: hashAuthCode("invite", email, code), expiresAt: new Date(now.getTime() + WELCOME_CODE_TTL_MS), ip: ip.slice(0, 255) },
-      }),
-    ]);
-    await sendAuthCode(email, code, "welcome");
-    await recordAdminAction({ adminEmail: admin, action: "invite_sent", targetType: "tenant", targetId: tenantId, targetLabel: tenant.name, details: email, ip });
-    const devCode = devCodeFor(code);
-    return devCode ? { email, devCode } : { email };
+    return { tenantId };
   }
 }
 

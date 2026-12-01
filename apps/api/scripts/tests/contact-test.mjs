@@ -1,5 +1,5 @@
 // Closed registration, «Связаться с менеджером» and a company connected from the admin panel.
-// Run against an API started WITHOUT SELF_REGISTRATION=open, with MAIL_MODE=console (codes come back as devCode),
+// Run against an API started WITHOUT SELF_REGISTRATION=open, with SMS_MODE=console (codes come back as devCode),
 // not in production, and a throwaway admin account whose second factor is not enrolled yet:
 //   ADMIN_EMAIL=qa-admin@example.test ADMIN_PASSWORD_HASH=<hash of QA_ADMIN_PASSWORD>
 // Usage: QA_ADMIN_PASSWORD=<password> node contact-test.mjs <stamp> [api]
@@ -7,6 +7,11 @@
 import { createHmac } from "node:crypto";
 
 const stamp = process.argv[2];
+
+// Staff sign in by phone and an SMS code: every account in a run needs its own Tajik number.
+let phoneSeq = 0;
+const phoneBase = String(Date.now()).slice(-5);
+const qaPhone = () => `+992 77${phoneBase}${String((phoneSeq += 1) % 100).padStart(2, "0")}`;
 const API = process.argv[3] ?? "http://localhost:4100/api";
 const ORIGIN = "http://localhost:3100";
 if (!stamp) throw new Error("usage: node contact-test.mjs <stamp> [api]");
@@ -57,12 +62,11 @@ function expect(label, actual, wanted) {
 const anyone = client();
 
 // 1. Self-registration is closed at every step, with a sentence that points to the request form.
-const start = await anyone("POST", "/auth/register/start", { name: "QA", company: `QA-CONTACT-SELF-${stamp}`, email: `qa-contact-self-${stamp}@example.test`, password: `Qa-${stamp}-self-pass` });
+const start = await anyone("POST", "/auth/register/start", { name: "QA", company: `QA-CONTACT-SELF-${stamp}`, email: `qa-contact-self-${stamp}@example.test`, phone: qaPhone() });
 expect("register/start closed", start.status, 403);
 expect("register/start says why", typeof start.json?.message === "string" && start.json.message.includes("заявку"), true);
 expect("register/start: no code issued", start.json?.devCode, undefined);
 expect("register/verify closed", (await anyone("POST", "/auth/register/verify", { email: `qa-contact-self-${stamp}@example.test`, code: "123456" })).status, 403);
-expect("register/resend closed", (await anyone("POST", "/auth/register/resend", { email: `qa-contact-self-${stamp}@example.test` })).status, 403);
 
 // 2. The request form: saved, validated, a bot trap, limited per phone.
 const phoneA = `+992 90 ${String(Date.now()).slice(-3)} 12 34`;
@@ -105,16 +109,18 @@ expect("unknown status refused", (await admin("PATCH", `/admin/requests/${first.
 expect("unknown request", (await admin("PATCH", "/admin/requests/req-nope", { status: "done" })).status, 404);
 expect("reject a duplicate", (await admin("PATCH", `/admin/requests/${mine[0].id}`, { status: "rejected" })).json?.status, "rejected");
 
-// 4. The administrator connects the company from the request; the director sets a password with the letter's code.
+// 4. The administrator connects the company from the request; the director signs in with an SMS code.
 const directorEmail = `qa-contact-director-${stamp}@example.test`;
-expect("company needs a valid director email", (await admin("POST", "/admin/tenants", { company: "X", directorName: "X", directorEmail: "nope" })).status, 400);
-const created = await admin("POST", "/admin/tenants", { company: request.company, city: "Худжанд", directorName: "QA Директор", directorEmail, requestId: first.id });
+const directorPhone = qaPhone();
+expect("company needs a valid director email", (await admin("POST", "/admin/tenants", { company: "X", directorName: "X", directorEmail: "nope", directorPhone: qaPhone() })).status, 400);
+expect("company needs a director phone", (await admin("POST", "/admin/tenants", { company: "X", directorName: "X", directorEmail: `qa-contact-x-${stamp}@example.test`, directorPhone: "12" })).status, 400);
+const created = await admin("POST", "/admin/tenants", { company: request.company, city: "Худжанд", directorName: "QA Директор", directorEmail, directorPhone, requestId: first.id });
 expect("company created", created.status, 201);
-expect("letter sent", created.json?.mailSent, true);
-expect("local stand echoes the code", typeof created.json?.devCode === "string" && /^\d{6}$/.test(created.json.devCode), true);
+expect("no code in the answer", created.json?.devCode, undefined);
 const tenantId = created.json?.tenantId;
-expect("same email twice", (await admin("POST", "/admin/tenants", { company: "Y", directorName: "Y", directorEmail })).status, 409);
-expect("unknown request id", (await admin("POST", "/admin/tenants", { company: "Z", directorName: "Z", directorEmail: `qa-contact-z-${stamp}@example.test`, requestId: "req-nope" })).status, 404);
+expect("same email twice", (await admin("POST", "/admin/tenants", { company: "Y", directorName: "Y", directorEmail, directorPhone: qaPhone() })).status, 409);
+expect("same phone twice", (await admin("POST", "/admin/tenants", { company: "Y", directorName: "Y", directorEmail: `qa-contact-y-${stamp}@example.test`, directorPhone })).status, 409);
+expect("unknown request id", (await admin("POST", "/admin/tenants", { company: "Z", directorName: "Z", directorEmail: `qa-contact-z-${stamp}@example.test`, directorPhone: qaPhone(), requestId: "req-nope" })).status, 404);
 
 const afterCreate = (await admin("GET", "/admin/requests")).json?.rows ?? [];
 const closed = afterCreate.find((row) => row.id === first.id);
@@ -124,25 +130,23 @@ const tenants = (await admin("GET", "/admin/tenants")).json ?? [];
 const row = tenants.find((item) => item.id === tenantId);
 expect("company in the list", row?.name, request.company);
 expect("city kept", row?.city, "Худжанд");
-expect("director waits for a password", [row?.director, row?.directorReady].join("|"), [directorEmail, "false"].join("|"));
+expect("director can sign in", [row?.director, row?.directorReady].join("|"), [directorEmail, "true"].join("|"));
 expect("starts on the trial licence", row?.packages?.length === 4 && row?.seatLimit === 3 && typeof row?.paidUntil === "string", true);
 
 const director = client();
-expect("director cannot sign in before the invitation", (await director("POST", "/auth/login", { email: directorEmail, password: "anything-at-all-1" })).status, 401);
-const resent = await admin("POST", `/admin/tenants/${tenantId}/invite`, {});
-expect("letter again", [resent.status, resent.json?.email].join("|"), ["200", directorEmail].join("|"));
-expect("old code stops working", (await director("POST", "/auth/invite/verify", { email: directorEmail, code: created.json.devCode, password: `Qa-${stamp}-director-pass` })).status, [400, 401]);
-const accepted = await director("POST", "/auth/invite/verify", { email: directorEmail, code: resent.json.devCode, password: `Qa-${stamp}-director-pass` });
-expect("director sets the password with the new code", accepted.status, 200);
+expect("wrong SMS code refused", (await director("POST", "/auth/sms/verify", { phone: directorPhone, code: "000000" })).status, 400);
+const sent = await director("POST", "/auth/sms/request", { phone: directorPhone });
+expect("code sent by SMS", [sent.status, typeof sent.json?.devCode === "string" && /^\d{6}$/.test(sent.json.devCode)].join("|"), "200|true");
+expect("unknown number answers the same", JSON.stringify(Object.keys((await client()("POST", "/auth/sms/request", { phone: qaPhone() })).json ?? {})), JSON.stringify(["ok"]));
+expect("director signs in with the code", (await director("POST", "/auth/sms/verify", { phone: directorPhone, code: sent.json?.devCode })).status, 200);
+expect("the code works once", (await client()("POST", "/auth/sms/verify", { phone: directorPhone, code: sent.json?.devCode })).status, 400);
 const me = (await director("GET", "/auth/me")).json;
 expect("director is in the new company", [me?.role, me?.tenant?.id].join("|"), ["director", tenantId].join("|"));
-expect("director signs in with the password", (await client()("POST", "/auth/login", { email: directorEmail, password: `Qa-${stamp}-director-pass` })).status, 200);
 const cash = (await director("GET", "/cash")).json;
 expect("company has the starting accounts and categories", [cash?.accounts?.length, cash?.categories?.length, cash?.rates?.length].join("|"), "4|8|1");
-expect("no letter again once the password is set", (await admin("POST", `/admin/tenants/${tenantId}/invite`, {})).status, 400);
-expect("director is ready in the list", ((await admin("GET", "/admin/tenants")).json ?? []).find((item) => item.id === tenantId)?.directorReady, true);
 const journal = JSON.stringify((await director("GET", "/audit-log")).json);
 expect("company journal starts with the connection", journal.includes("create_company"), true);
+expect("company journal has the SMS sign-in", journal.includes("sign_in_sms"), true);
 
 // 4a. A manager of Samad works with connection requests only: no companies list, licences, failures, journal or accounts.
 const managerEmail = `qa-contact-manager-${stamp}@example.test`;
@@ -166,7 +170,7 @@ for (const [label, method, path, body] of [
   ["accounts", "GET", "/admin/admins"],
   ["add an account", "POST", "/admin/admins", { email: `qa-contact-m2-${stamp}@example.test`, name: "x" }],
 ]) expect(`manager: no ${label}`, (await manager(method, path, body)).status, 403);
-const managerCompany = await manager("POST", "/admin/tenants", { company: `QA-CONTACT-M-${stamp}`, directorName: "QA Директор М", directorEmail: `qa-contact-m-director-${stamp}@example.test`, requestId: middle.id });
+const managerCompany = await manager("POST", "/admin/tenants", { company: `QA-CONTACT-M-${stamp}`, directorName: "QA Директор М", directorEmail: `qa-contact-m-director-${stamp}@example.test`, directorPhone: qaPhone(), requestId: middle.id });
 expect("manager connects a company from the request", managerCompany.status, 201);
 expect("request closed by the manager", ((await manager("GET", "/admin/requests")).json?.rows ?? []).find((row) => row.id === middle.id)?.handledBy, managerEmail);
 expect("owner turns the manager into an administrator", (await admin("PATCH", `/admin/admins/${made.json?.admin?.id}`, { role: "admin" })).json?.admin?.role, "admin");
@@ -174,11 +178,10 @@ expect("now the companies list opens", (await manager("GET", "/admin/tenants")).
 
 // 5. The administrators' journal has every step.
 const acts = (await admin("GET", "/admin/actions")).json?.rows ?? [];
-expect("journal: company connected", acts.some((item) => item.action === "company_created" && item.targetId === tenantId && item.details.includes(directorEmail)), true);
-expect("journal: letter again", acts.some((item) => item.action === "invite_sent" && item.targetId === tenantId), true);
+expect("journal: company connected", acts.some((item) => item.action === "company_created" && item.targetId === tenantId && item.details.includes(directorPhone)), true);
 expect("journal: manager connected a company", acts.some((item) => item.action === "company_created" && item.adminEmail === managerEmail), true);
 expect("journal: request taken into work", acts.some((item) => item.action === "request_updated" && item.targetId === first.id && item.details.includes("в работе")), true);
-expect("journal: no code in it", JSON.stringify(acts).includes(resent.json.devCode), false);
+expect("journal: no code in it", JSON.stringify(acts).includes(sent.json?.devCode), false);
 
 console.log(results.join("\n"));
 console.log(`\n${results.length - failed} ok, ${failed} failed. Tenant: ${tenantId}`);

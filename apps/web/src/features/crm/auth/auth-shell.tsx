@@ -147,7 +147,7 @@ export function CodeField({
 }) {
   return (
     <TextField
-      label="Код из письма"
+      label="Код из SMS"
       value={value}
       onChange={(event) => onChange(event.target.value.replace(/\D/g, "").slice(0, 6))}
       inputMode="numeric"

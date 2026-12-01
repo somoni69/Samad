@@ -1,12 +1,7 @@
 import { safeCrmTarget } from "@wedom/shared";
 
-/** A pending e-mail code step survives a reload without ever storing a password or a code. */
-const EMAIL_KEY = "samad.pending-email";
-const MODE_KEY = "samad.pending-mode";
-
-export type PendingMode = "login-code";
-
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+/** A pending SMS code step survives a reload without ever storing the code itself. */
+const PHONE_KEY = "samad.pending-phone";
 
 function read(key: string): string | null {
   if (typeof window === "undefined") return null;
@@ -17,43 +12,28 @@ function read(key: string): string | null {
   }
 }
 
-function write(key: string, value: string): void {
+/** The phone behind a code step, if this tab is in the middle of one. */
+export function readPendingPhone(): string | null {
+  const phone = read(PHONE_KEY)?.trim();
+  return phone ? phone : null;
+}
+
+export function rememberPendingPhone(phone: string): void {
   if (typeof window === "undefined") return;
   try {
-    window.sessionStorage.setItem(key, value);
+    window.sessionStorage.setItem(PHONE_KEY, phone.trim());
   } catch {
     // Storage may be blocked: the form still works for this tab.
   }
 }
 
-function remove(key: string): void {
+export function clearPendingPhone(): void {
   if (typeof window === "undefined") return;
   try {
-    window.sessionStorage.removeItem(key);
+    window.sessionStorage.removeItem(PHONE_KEY);
   } catch {
     // Nothing to clean up when storage is unavailable.
   }
-}
-
-export function isEmail(value: string): boolean {
-  return EMAIL_PATTERN.test(value.trim());
-}
-
-/** The e-mail behind a code step, but only when it belongs to the same flow. */
-export function readPendingEmail(mode: PendingMode): string | null {
-  if (read(MODE_KEY) !== mode) return null;
-  const email = read(EMAIL_KEY)?.trim();
-  return email ? email : null;
-}
-
-export function rememberPendingEmail(mode: PendingMode, email: string): void {
-  write(MODE_KEY, mode);
-  write(EMAIL_KEY, email.trim());
-}
-
-export function clearPendingEmail(): void {
-  remove(MODE_KEY);
-  remove(EMAIL_KEY);
 }
 
 /**

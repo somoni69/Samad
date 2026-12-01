@@ -1,13 +1,8 @@
 import { Transform } from "class-transformer";
-import { IsEmail, IsNotEmpty, IsString, MinLength } from "class-validator";
-import { MIN_PASSWORD } from "@wedom/shared";
+import { IsEmail, IsNotEmpty, IsString, MaxLength } from "class-validator";
 
 function trimString(value: unknown): unknown {
   return typeof value === "string" ? value.trim() : value;
-}
-
-function normalizeEmail(value: unknown): unknown {
-  return typeof value === "string" ? value.trim().toLowerCase() : value;
 }
 
 function normalizeCode(value: unknown): unknown {
@@ -15,63 +10,49 @@ function normalizeCode(value: unknown): unknown {
   return typeof value === "string" ? value.trim() : value;
 }
 
-export class LoginDto {
-  @Transform(({ value }) => normalizeEmail(value))
+export class SmsRequestDto {
+  @Transform(({ value }) => trimString(value))
   @IsString()
-  @IsNotEmpty()
-  email!: string;
-
-  @IsString()
-  @IsNotEmpty()
-  password!: string;
+  @IsNotEmpty({ message: "Введите номер телефона" })
+  @MaxLength(40)
+  phone!: string;
 }
 
-export class RegisterStartDto {
+export class SmsVerifyDto extends SmsRequestDto {
+  @Transform(({ value }) => normalizeCode(value))
+  @IsString()
+  @IsNotEmpty({ message: "Введите код из SMS" })
+  @MaxLength(12)
+  code!: string;
+}
+
+export class RegisterStartDto extends SmsRequestDto {
   @Transform(({ value }) => trimString(value))
   @IsString()
   @IsNotEmpty({ message: "Укажите имя" })
+  @MaxLength(120)
   name!: string;
 
   @Transform(({ value }) => trimString(value))
   @IsString()
   @IsNotEmpty({ message: "Укажите компанию" })
+  @MaxLength(160)
   company!: string;
 
-  @Transform(({ value }) => normalizeEmail(value))
-  @IsString()
+  @Transform(({ value }) => (typeof value === "string" ? value.trim().toLowerCase() : value))
   @IsEmail({}, { message: "Неверный формат почты" })
+  @MaxLength(200)
   email!: string;
-
-  @IsString()
-  @MinLength(MIN_PASSWORD, { message: `Пароль должен быть не короче ${MIN_PASSWORD} символов` })
-  password!: string;
 }
 
-export class VerifyCodeDto {
-  @Transform(({ value }) => normalizeEmail(value))
-  @IsString()
+export class RegisterVerifyDto {
+  @Transform(({ value }) => (typeof value === "string" ? value.trim().toLowerCase() : value))
   @IsEmail({}, { message: "Неверный формат почты" })
   email!: string;
 
   @Transform(({ value }) => normalizeCode(value))
   @IsString()
-  @IsNotEmpty({ message: "Введите код из письма" })
+  @IsNotEmpty({ message: "Введите код из SMS" })
+  @MaxLength(12)
   code!: string;
-}
-
-export class OtpRequestDto {
-  @Transform(({ value }) => normalizeEmail(value))
-  @IsString()
-  @IsEmail({}, { message: "Неверный формат почты" })
-  email!: string;
-}
-
-export class ChangePasswordDto {
-  @IsString()
-  @IsNotEmpty()
-  current!: string;
-
-  @IsString()
-  @IsNotEmpty()
-  next!: string;
 }

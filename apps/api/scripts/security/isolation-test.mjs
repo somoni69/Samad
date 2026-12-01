@@ -4,6 +4,17 @@
 const API = process.argv[2] ?? "http://localhost:4100/api";
 const ORIGIN = process.argv[3] ?? "http://localhost:3100";
 const stamp = Date.now().toString(36);
+
+// Staff sign in by phone and an SMS code: every account in a run needs its own Tajik number.
+let phoneSeq = 0;
+const phoneBase = String(Date.now()).slice(-5);
+const qaPhone = () => `+992 77${phoneBase}${String((phoneSeq += 1) % 100).padStart(2, "0")}`;
+/** Signs a cookie client in with the code the test API echoes back (SMS_MODE=console, not production). */
+async function smsLogin(call, phone) {
+  const sent = await call("POST", "/auth/sms/request", { phone });
+  if (!sent.json?.devCode) return sent;
+  return call("POST", "/auth/sms/verify", { phone, code: sent.json.devCode });
+}
 const today = new Date().toISOString().slice(0, 10);
 
 function client() {
@@ -34,7 +45,7 @@ function client() {
 async function register(tag) {
   const call = client();
   const email = `qa-sec-${tag}-${stamp}@example.test`;
-  const start = await call("POST", "/auth/register/start", { name: `QA ${tag}`, company: `QA-SEC-${tag}-${stamp}`, email, password: `Qa-${stamp}-${tag}-pass` });
+  const start = await call("POST", "/auth/register/start", { name: `QA ${tag}`, company: `QA-SEC-${tag}-${stamp}`, email, phone: qaPhone() });
   if (start.status !== 200 || !start.json.devCode) throw new Error(`register ${tag}: ${start.status} ${JSON.stringify(start.json)}`);
   const verify = await call("POST", "/auth/register/verify", { email, code: start.json.devCode });
   if (verify.status !== 200) throw new Error(`verify ${tag}: ${verify.status} ${JSON.stringify(verify.json)}`);
@@ -87,7 +98,7 @@ async function seed(t, label) {
   out.contract = idOf(must(await call("POST", "/contracts", { unitId: out.units[0], clientId: out.client, managerId: out.employeeId, downPayment: 0, installmentCount: 2, firstDue: today }), "contract"));
   const invoice = await call("POST", "/invoices", { projectId: out.project, counterpartyId: out.counterparty, supplierDoc: "N-1", settlement: "debt", currency: "TJS", date: today, material: "Песок", unit: "т", quantity: 1, price: 10 });
   out.invoice = invoice.status < 300 ? idOf(invoice.json) ?? invoice.json.invoice?.id : null;
-  const user = must(await call("POST", "/users", { fullName: `Кассир ${label}`, email: `qa-sec-${label.toLowerCase()}-cashier-${stamp}@example.test`, phone: "", role: "cashier", position: "Кассир", password: `Qa-${stamp}-cashier` }), "user");
+  const user = must(await call("POST", "/users", { fullName: `Кассир ${label}`, email: `qa-sec-${label.toLowerCase()}-cashier-${stamp}@example.test`, phone: qaPhone(), role: "cashier", position: "Кассир" }), "user");
   out.user2 = idOf(user);
   const request = await call("POST", "/housing/requests", { unitId: out.units[0], text: "течёт кран", phone: "+992 90 000 00 01" });
   out.housingRequest = request.status < 300 ? idOf(request.json) ?? request.json.request?.id : null;

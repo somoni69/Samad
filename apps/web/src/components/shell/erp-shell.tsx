@@ -6,7 +6,6 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalS
 import { Icon } from "@/components/icons/icon";
 import {
   CRM_MODULES,
-  MIN_PASSWORD,
   MODULES,
   NAV_GROUPS,
   ROLE_LABEL,
@@ -148,7 +147,6 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
   const [profileOpen, setProfileOpen] = useState(false);
   const profileOpenRef = useRef(false);
   profileOpenRef.current = profileOpen;
-  const [passwordOpen, setPasswordOpen] = useState(false);
   const [sessionsNote, setSessionsNote] = useState("");
   const [hintOpen, setHintOpen] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -493,9 +491,6 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
           <button type="button" onClick={() => { setProfileOpen(false); void refresh(); }} className="mt-1 flex h-10 w-full items-center rounded-ctl px-2 text-left text-[13px] text-ink transition-colors duration-100 hover:bg-subtle">
             Обновить данные
           </button>
-          <button type="button" onClick={() => setPasswordOpen(true)} className="mt-2 h-11 w-full border border-line text-[13px] text-ink transition-colors duration-100 hover:bg-canvas md:h-8" style={{ borderRadius: "var(--r-ctl)" }}>
-            Сменить пароль
-          </button>
           <button
             type="button"
             onClick={() => {
@@ -768,7 +763,6 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
           </div>
         </div>
       </div>
-      {passwordOpen ? <PasswordModal onClose={() => setPasswordOpen(false)} /> : null}
       <DoneToast text={doneNotice || null} />
       <SectionPalette
         open={paletteOpen}
@@ -778,61 +772,5 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
         search={apiSearch}
       />
     </div>
-  );
-}
-
-function PasswordModal({ onClose }: { onClose: () => void }) {
-  const actions = useActions();
-  const [current, setCurrent] = useState("");
-  const [next, setNext] = useState("");
-  const [repeat, setRepeat] = useState("");
-  const [error, setError] = useState("");
-  const [saving, setSaving] = useState(false);
-  const [fields, setFields] = useState<{ current?: string; next?: string; repeat?: string }>({});
-
-  async function submit() {
-    if (saving) return;
-    const found: { current?: string; next?: string; repeat?: string } = {};
-    if (!current) found.current = "Введите текущий пароль";
-    if (next.length < MIN_PASSWORD) found.next = `Не короче ${MIN_PASSWORD} символов`;
-    else if (next === current) found.next = "Новый пароль совпадает с текущим";
-    if (!found.next && next !== repeat) found.repeat = "Повтор не совпадает с новым паролем";
-    if (found.current || found.next || found.repeat) {
-      setFields(found);
-      focusFirstInvalid();
-      return;
-    }
-    setError("");
-    setSaving(true);
-    const result = await actions.changePassword(current, next);
-    setSaving(false);
-    if (!result.ok) {
-      setError(result.reason);
-      return;
-    }
-    onClose();
-  }
-
-  return (
-    <Modal
-      open
-      title="Смена пароля"
-      onClose={onClose}
-      footer={
-        <>
-          <Button onClick={onClose}>Отмена</Button>
-          <Button variant="primary" disabled={saving} onClick={submit}>
-            {saving ? "Сохраняю…" : "Сохранить"}
-          </Button>
-        </>
-      }
-    >
-      <div className="grid gap-3">
-        <TextField label="Текущий пароль" type="password" value={current} error={fields.current} onChange={(event) => { setCurrent(event.target.value); setFields((prev) => ({ ...prev, current: undefined })); }} autoComplete="current-password" autoFocus />
-        <TextField label="Новый пароль" type="password" value={next} error={fields.next} onChange={(event) => { setNext(event.target.value); setFields((prev) => ({ ...prev, next: undefined, repeat: undefined })); }} autoComplete="new-password" hint={`Не короче ${MIN_PASSWORD} символов`} />
-        <TextField label="Повторите новый" type="password" value={repeat} error={fields.repeat} onChange={(event) => { setRepeat(event.target.value); setFields((prev) => ({ ...prev, repeat: undefined })); }} autoComplete="new-password" />
-        {error ? <Alert>{error}</Alert> : null}
-      </div>
-    </Modal>
   );
 }

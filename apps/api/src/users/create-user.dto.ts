@@ -1,6 +1,6 @@
 import { Transform } from "class-transformer";
-import { IsBoolean, IsIn, IsNotEmpty, IsOptional, IsString, MinLength } from "class-validator";
-import { MIN_PASSWORD, type Role } from "@wedom/shared";
+import { IsBoolean, IsIn, IsNotEmpty, IsOptional, IsString } from "class-validator";
+import type { Role } from "@wedom/shared";
 
 const ROLES: Role[] = [
   "director",
@@ -29,8 +29,10 @@ export class CreateUserDto {
   @IsNotEmpty()
   email!: string;
 
+  /** The sign-in number: the person signs in with an SMS code sent to it. */
   @Transform(({ value }) => trimString(value))
   @IsString()
+  @IsNotEmpty({ message: "Укажите телефон: по нему сотрудник входит в CRM" })
   phone!: string;
 
   @IsString()
@@ -41,10 +43,6 @@ export class CreateUserDto {
   @IsString()
   position!: string;
 
-  /** Stored as a hash only; the same minimum length as the password forms enforce. */
-  @IsString()
-  @MinLength(MIN_PASSWORD, { message: `Пароль должен быть не короче ${MIN_PASSWORD} символов` })
-  password!: string;
 }
 
 /** fullName is not here: the employee card owns the name and both contours read it from there. */
@@ -67,11 +65,4 @@ export class UpdateUserDto {
   @IsOptional()
   @IsBoolean()
   active?: boolean;
-}
-
-export class SetPasswordDto {
-  @Transform(({ value }) => trimString(value))
-  @IsString()
-  @MinLength(MIN_PASSWORD, { message: `Пароль должен быть не короче ${MIN_PASSWORD} символов` })
-  password!: string;
 }

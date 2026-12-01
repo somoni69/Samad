@@ -1,8 +1,21 @@
 // Licence, role and transport checks on the two throwaway companies made by isolation-test.mjs.
-// Usage: node licence-test.mjs <api> <stamp>
+// Usage: node licence-test.mjs <api> <stamp> <phone of B's director> <phone of C's director> <phone of C's cashier>
+// (the phones the isolation run registered; the test API echoes SMS codes as devCode).
 const API = process.argv[2];
 const stamp = process.argv[3];
+const [phoneB, phoneC, phoneCashier] = process.argv.slice(4);
 const ORIGIN = "http://localhost:3100";
+
+// Staff sign in by phone and an SMS code: every account in a run needs its own Tajik number.
+let phoneSeq = 0;
+const phoneBase = String(Date.now()).slice(-5);
+const qaPhone = () => `+992 77${phoneBase}${String((phoneSeq += 1) % 100).padStart(2, "0")}`;
+/** Signs a cookie client in with the code the test API echoes back (SMS_MODE=console, not production). */
+async function smsLogin(call, phone) {
+  const sent = await call("POST", "/auth/sms/request", { phone });
+  if (!sent.json?.devCode) return sent;
+  return call("POST", "/auth/sms/verify", { phone, code: sent.json.devCode });
+}
 
 function client() {
   let cookie = "";
@@ -37,9 +50,9 @@ const say = (label, value) => out.push(`${label}: ${value}`);
 const b = client();
 const c = client();
 const cashier = client();
-say("login B", (await b("POST", "/auth/login", { email: `qa-sec-b-${stamp}@example.test`, password: `Qa-${stamp}-B-pass` })).status);
-say("login C", (await c("POST", "/auth/login", { email: `qa-sec-c-${stamp}@example.test`, password: `Qa-${stamp}-C-pass` })).status);
-say("login C cashier", (await cashier("POST", "/auth/login", { email: `qa-sec-c-cashier-${stamp}@example.test`, password: `Qa-${stamp}-cashier` })).status);
+say("login B", (await smsLogin(b, phoneB)).status);
+say("login C", (await smsLogin(c, phoneC)).status);
+say("login C cashier", (await smsLogin(cashier, phoneCashier)).status);
 say("session cookie flags", c.cookieLine.replace(/=[^;]+/, "=<token>"));
 
 // --- Modules: is a switched-off module really off on the server?
@@ -52,7 +65,7 @@ say("  tenant re-enables module itself", (await c("POST", "/settings/modules/lea
 // --- Seats: can a company add accounts without a limit?
 let created = 0;
 for (let i = 0; i < 6; i += 1) {
-  const res = await c("POST", "/users", { fullName: `Место ${i}`, email: `qa-sec-c-seat${i}-${stamp}@example.test`, phone: "", role: "sales_manager", position: "Менеджер", password: `Qa-${stamp}-seat-${i}` });
+  const res = await c("POST", "/users", { fullName: `Место ${i}`, email: `qa-sec-c-seat${i}-${stamp}@example.test`, phone: qaPhone(), role: "sales_manager", position: "Менеджер" });
   if (res.status < 300) created += 1;
 }
 say("extra users created without a limit", `${created} of 6`);
@@ -66,7 +79,7 @@ say("  status field writable via PATCH", JSON.stringify((await c("PATCH", "/tena
 // --- Roles inside one company: the cashier against director routes.
 for (const [label, method, path, body] of [
   ["cashier GET /users", "GET", "/users"],
-  ["cashier POST /users", "POST", "/users", { fullName: "x", email: `x-${stamp}@example.test`, phone: "", role: "director", position: "x", password: "long-enough-pass-1" }],
+  ["cashier POST /users", "POST", "/users", { fullName: "x", email: `x-${stamp}@example.test`, phone: qaPhone(), role: "director", position: "x" }],
   ["cashier PATCH /tenants/me", "PATCH", "/tenants/me", { name: "HACK" }],
   ["cashier PUT role matrix", "PUT", "/records/permissions/matrix", { data: { cashier: { users: ["view", "edit", "create"] } } }],
   ["cashier toggle module", "POST", "/settings/modules/leads", { enabled: false }],
@@ -108,7 +121,8 @@ const huge = await c("POST", "/clients", { fullName: "A".repeat(200_000), phone:
 say("200k-char name accepted", huge.status);
 if (huge.status < 300) await c("DELETE", `/clients/${huge.json?.id ?? huge.json?.client?.id}`);
 const wrong = [];
-for (let i = 0; i < 12; i += 1) wrong.push((await client()("POST", "/auth/login", { email: `qa-sec-b-cashier-${stamp}@example.test`, password: "wrong-password" })).status);
-say("12 wrong passwords in a row", wrong.join(","));
-say("register with an existing email", JSON.stringify((await client()("POST", "/auth/register/start", { name: "x", company: "x", email: `qa-sec-b-${stamp}@example.test`, password: "long-enough-pass-1" })).json).slice(0, 120));
+await client()("POST", "/auth/sms/request", { phone: phoneCashier });
+for (let i = 0; i < 12; i += 1) wrong.push((await client()("POST", "/auth/sms/verify", { phone: phoneCashier, code: "000000" })).status);
+say("12 wrong SMS codes in a row", wrong.join(","));
+say("register with an existing email", JSON.stringify((await client()("POST", "/auth/register/start", { name: "x", company: "x", email: `qa-sec-b-${stamp}@example.test`, phone: qaPhone() })).json).slice(0, 120));
 console.log(out.join("\n"));

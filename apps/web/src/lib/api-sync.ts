@@ -13,7 +13,6 @@ import {
 import {
   API_URL,
   ApiError,
-  apiChangePassword,
   apiDelete,
   apiGet,
   apiHealthy,
@@ -799,15 +798,6 @@ function createApiStore(): AppStore {
     write(`setRuleThreshold:${id}`, ["settings"], () => apiPost(`/settings/rules/${encodeURIComponent(id)}`, { thresholdUsd }));
   out.addSmsTemplate = (input: Parameters<AppStore["addSmsTemplate"]>[0]) => write("addSmsTemplate", ["settings"], () => apiPost("/settings/sms-templates", input));
 
-  out.changePassword = async (current: string, next: string): Promise<ActionResult> => {
-    if (!hasSession()) return fail("Сессия закончилась. Войдите снова.");
-    try {
-      await apiChangePassword(current, next);
-      return ok;
-    } catch (error) {
-      return fail(reasonOf(error));
-    }
-  };
 
   out.logout = () => {
     const finish = () => {

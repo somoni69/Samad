@@ -25,9 +25,9 @@ export interface NewCompany {
   city?: string;
   directorName: string;
   email: string;
-  passwordHash: string;
-  /** False for a director created by Samad: the account opens only after the invitation code sets a password. */
-  emailVerified: boolean;
+  /** The director's mobile as typed, and its sign-in key: the director signs in with an SMS code to it. */
+  phone: string;
+  phoneKey: string;
   licence: Licence;
   /** Who appears in the company's journal and on the licence record. */
   actor: string;
@@ -78,7 +78,7 @@ export async function createCompanyRecords(tx: Prisma.TransactionClient, input: 
       fullName: input.directorName,
       position: "Директор",
       department: "Руководство",
-      phone: "",
+      phone: input.phone,
       salaryTjs: 0,
       salesPercent: 0,
       status: "active",
@@ -92,11 +92,12 @@ export async function createCompanyRecords(tx: Prisma.TransactionClient, input: 
       tenantId,
       employeeId,
       email: input.email,
-      phone: "",
+      phone: input.phone,
+      phoneKey: input.phoneKey,
       role: "director",
       active: true,
-      emailVerified: input.emailVerified,
-      passwordHash: input.passwordHash,
+      emailVerified: false,
+      passwordHash: null,
     },
   });
 

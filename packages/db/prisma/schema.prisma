@@ -74,6 +74,8 @@ model User {
   employeeId    String   @unique
   email         String   @unique
   phone         String
+  /// The sign-in number as «992» + nine digits (shared phoneKey); null when the stored phone is not a Tajik mobile.
+  phoneKey      String?
   role          String
   active        Boolean
   emailVerified Boolean  @default(false)
@@ -84,6 +86,7 @@ model User {
   sessions      StaffSession[]
 
   @@index([tenantId])
+  @@index([phoneKey])
 }
 
 model StaffSession {
@@ -103,7 +106,8 @@ model StaffSession {
 
 model LoginCode {
   id         String    @id
-  email      String
+  /// Who the code was sent to: an e-mail address (admin flows) or a phone key (SMS sign-in).
+  target     String
   purpose    String
   codeHash   String
   attempts   Int       @default(0)
@@ -112,7 +116,7 @@ model LoginCode {
   createdAt  DateTime  @default(now())
   ip         String    @default("")
 
-  @@index([email, purpose])
+  @@index([target, purpose])
   @@index([expiresAt])
 }
 
@@ -120,7 +124,10 @@ model PendingRegistration {
   email        String   @id
   name         String
   company      String
-  passwordHash String
+  /// The director's mobile: the confirmation code goes to it by SMS and it becomes the sign-in number.
+  phone        String   @default("")
+  /// Unused since sign-in by SMS; kept so older rows stay readable.
+  passwordHash String   @default("")
   codeHash     String
   attempts     Int      @default(0)
   expiresAt    DateTime
