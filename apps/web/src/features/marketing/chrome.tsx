@@ -7,6 +7,7 @@ import { telHref, whatsappHref } from "@wedom/shared";
 import { Wordmark } from "@/components/brand/wordmark";
 import { SALES_PHONE } from "@/features/marketing/site-pieces";
 import { Arrow, Icon } from "@/features/marketing/frame";
+import { DotHorizon } from "@/features/marketing/dot-horizon";
 
 /** Все страницы сайта: лист «Меню» и карта сайта в подвале. */
 export const SITE_PAGES = [
@@ -260,18 +261,7 @@ export function SiteFooter() {
             <Link href="/" aria-label="Samad — главная" className="inline-flex min-h-11 items-center">
               <Wordmark size={22} onDark />
             </Link>
-            <p>Продажи, касса и стройка застройщика в одной системе.</p>
-            <div className="flex flex-wrap items-center gap-2">
-              <Link href="/crm/contact" className="mkt-btn mkt-btn-solid mkt-btn-sm">
-                Оставить заявку
-              </Link>
-              <a href={whatsappHref(SALES_PHONE)} className="mkt-btn mkt-btn-quiet mkt-btn-sm">
-                WhatsApp
-              </a>
-            </div>
-            <a href={telHref(SALES_PHONE)} className="mkt-foot-phone">
-              {SALES_PHONE}
-            </a>
+            <p>Продажи, касса и стройка.</p>
           </div>
           {FOOTER_GROUPS.map((group) => (
             <nav key={group.id} aria-label={group.label} className="mkt-foot-col">
@@ -285,7 +275,24 @@ export function SiteFooter() {
               </ul>
             </nav>
           ))}
+          <div className="mkt-foot-col">
+            <p className="mkt-foot-label">Связаться</p>
+            <ul>
+              <li>
+                <a href={telHref(SALES_PHONE)}>{SALES_PHONE}</a>
+              </li>
+              <li>
+                <a href={whatsappHref(SALES_PHONE)}>WhatsApp</a>
+              </li>
+              <li>
+                <Link href="/crm/contact">Оставить заявку</Link>
+              </li>
+            </ul>
+          </div>
         </div>
+      </div>
+      <DotHorizon className="mkt-foot-horizon" />
+      <div className="mkt-wrap">
         <div className="mkt-foot-line">
           <span>© 2026 Samad · цифры на сайте учебные</span>
           <div className="flex flex-wrap items-center gap-x-6">

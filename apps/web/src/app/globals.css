@@ -1655,3 +1655,17 @@ tfoot td.num {
   }
   .mkt-foot-line { margin-top: var(--sp-xl); font-size: 0.8125rem; }
 }
+
+/* Подвал, вариант «Горизонт»: марка и четыре колонки, под ними полоса точек во всю ширину, внизу служебная строка. */
+@layer components {
+  .mkt-foot { padding-block: var(--sp-xl) var(--sp-sm); }
+  @media (min-width: 640px) {
+    .mkt-foot-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (min-width: 900px) {
+    .mkt-foot-grid { grid-template-columns: minmax(0, 1.5fr) repeat(4, minmax(0, 1fr)); }
+  }
+  .mkt-foot-brand { gap: 0.5rem; }
+  .mkt-foot-horizon { display: block; width: 100%; height: clamp(5rem, 9vw, 8.5rem); margin-top: var(--sp-xl); }
+  .mkt-foot-line { margin-top: var(--sp-sm); border-top: 0; }
+}
