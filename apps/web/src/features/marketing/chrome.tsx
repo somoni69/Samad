@@ -178,11 +178,11 @@ export function SiteHeader() {
             ))}
             <HeaderMore pathname={pathname} />
           </nav>
-          <div className="flex items-center gap-2 sm:gap-4">
-            <a href={telHref(SALES_PHONE)} className="num hidden text-[0.875rem] text-secondary transition-colors duration-180 hover:text-ink xl:inline">
+          <div className="mkt-nav-actions">
+            <a href={telHref(SALES_PHONE)} className="mkt-nav-phone hidden xl:inline-flex">
               {SALES_PHONE}
             </a>
-            <Link href="/crm/login" className="mkt-topnav-login hidden lg:inline-flex">
+            <Link href="/crm/login" className="mkt-btn mkt-btn-quiet mkt-btn-sm hidden lg:inline-flex">
               Войти
             </Link>
             <button

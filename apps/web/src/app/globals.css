@@ -1596,3 +1596,30 @@ tfoot td.num {
     .mkt-topnav { gap: 1.75rem; margin-left: 2.5rem; }
   }
 }
+
+/* Шапка v3: одна высота у всего справа (36px), телефон простым шрифтом, «Войти» — серая кнопка рядом с белой. */
+@layer components {
+  .mkt-nav { height: 4rem; border-bottom: 1px solid var(--c-rule); background: var(--c-paper); }
+  .mkt-nav[data-scrolled="true"] { background: oklch(0.11 0.004 264 / 0.92); }
+  .mkt-nav .mkt-wrap { gap: 0; }
+  .mkt-topnav { height: 100%; }
+  .mkt-topnav > a,
+  .mkt-more > button { display: inline-flex; align-items: center; height: 2.25rem; font-size: 0.875rem; color: var(--c-ink-3); }
+  .mkt-topnav > a:hover,
+  .mkt-topnav > a[aria-current="page"] { color: var(--c-ink); }
+  .mkt-nav-actions { display: flex; align-items: center; gap: 0.5rem; }
+  .mkt-nav-phone {
+    align-items: center;
+    height: 2.25rem;
+    margin-right: 0.75rem;
+    font-size: 0.875rem;
+    color: var(--c-ink-3);
+    white-space: nowrap;
+    transition: color var(--motion-normal) var(--ease-out);
+  }
+  .mkt-nav-phone:hover { color: var(--c-ink); }
+  .mkt-nav .mkt-btn-sm { height: 2.25rem; padding-inline: 0.875rem; font-size: 0.875rem; }
+  @media (max-width: 1023px) {
+    .mkt-nav { height: 3.5rem; }
+  }
+}
