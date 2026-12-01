@@ -1938,3 +1938,8 @@ tfoot td.num {
   }
   .mkt-an-report .mkt-pkg-list-title { font-size: clamp(1.1rem, 0.6vw + 0.95rem, 1.375rem); }
 }
+
+@layer components {
+  /* Заголовок и текст отчёта — в обычном потоке сетки: области «title»/«text» есть только у строк пакетов. */
+  .mkt-an-report > span { grid-area: auto; }
+}
