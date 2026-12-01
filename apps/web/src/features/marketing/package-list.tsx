@@ -9,14 +9,13 @@ const DETAILS: Record<PackageId, { text: string; href: string }> = {
   finance: { text: "Касса в TJS и USD, ведомость, долги, квартплата сданного дома", href: "/installments" },
 };
 
-/** Пакеты списком, как оглавление: номер, название, одна строка, стрелка. Вся строка — ссылка. */
+/** Пакеты списком, как оглавление: название, одна строка, стрелка. Вся строка — ссылка. */
 export function PackageList() {
   return (
     <ol className="mkt-pkg-list">
-      {PACKAGES.map((pkg, index) => (
+      {PACKAGES.map((pkg) => (
         <li key={pkg.id}>
           <Link href={DETAILS[pkg.id].href}>
-            <span className="mkt-pkg-list-n num">0{index + 1}</span>
             <span className="mkt-pkg-list-title">{pkg.title}</span>
             <span className="mkt-pkg-list-text">{DETAILS[pkg.id].text}</span>
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>

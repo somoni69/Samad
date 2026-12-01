@@ -1785,3 +1785,10 @@ tfoot td.num {
   .mkt-pkg-list a:hover svg { color: var(--c-ink); transform: translateX(3px); }
   .mkt-pkg-list a:hover .mkt-pkg-list-text { color: var(--c-ink-2); }
 }
+
+@layer components {
+  .mkt-pkg-list a { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "title arrow" "text text"; }
+  @media (min-width: 900px) {
+    .mkt-pkg-list a { grid-template-columns: minmax(10rem, 1fr) minmax(0, 2.2fr) 1.5rem; grid-template-areas: "title text arrow"; }
+  }
+}
