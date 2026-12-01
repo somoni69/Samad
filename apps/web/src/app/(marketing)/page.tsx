@@ -2,9 +2,10 @@
 
 import type { CSSProperties, ReactNode } from "react";
 import Link from "next/link";
-import { clientById, contractFacts, formatDate, formatMoney, PACKAGES, scheduleStatus, telHref, unitById, type PackageId } from "@wedom/shared";
+import { clientById, contractFacts, formatDate, formatMoney, scheduleStatus, telHref, unitById } from "@wedom/shared";
 import { useSampleState } from "@/features/marketing/sample-state";
 import { DotField } from "@/features/marketing/dot-field";
+import { PackageTabs } from "@/features/marketing/package-tabs";
 import { SALES_PHONE } from "@/features/marketing/site-pieces";
 
 /* Лендинг v3: чёрный лист, простой гротеск, волосяные линии и ячейки в рамках.
@@ -14,14 +15,6 @@ const ALL_BLOCKS = ["blk-park-b", "blk-park-a", "blk-sample", "blk-park-c", "blk
 const PHONE_BLOCKS = ["blk-park-a", "blk-sample", "blk-park-c"];
 const STATUS_LABEL = { paid: "оплачен", partial: "частично", overdue: "просрочен", pending: "ожидается" } as const;
 const step = (index: number) => ({ "--i": index }) as CSSProperties;
-
-/** Что входит в пакет — три строки, и куда вести за подробностями. */
-const PACKAGE_DETAILS: Record<PackageId, { points: string[]; href: string }> = {
-  sales: { points: ["Шахматка и бронь квартир", "Договор с графиком платежей", "Кабинет покупателя"], href: "/chessboard" },
-  warehouse: { points: ["Остатки по объектам", "Заявки прорабов на склад", "Накладные поставщиков"], href: "/developer" },
-  construction: { points: ["График работ по блокам", "Сроки и отставание", "Задачи бригадам"], href: "/developer" },
-  finance: { points: ["Касса в TJS и USD", "Ведомость и долги", "Квартплата сданного дома"], href: "/installments" },
-};
 
 const FIGURES = [
   { value: "4 пакета", note: "продажи, склад, стройка, финансы" },
@@ -102,10 +95,10 @@ export default function HomePage() {
       </section>
 
       <section className="mkt-wrap mkt-v3-section pt-0" aria-label="Коротко о Samad">
-        <dl className="mkt-cells mkt-cells-4">
+        <dl className="mkt-figures">
           {FIGURES.map((item) => (
-            <div key={item.value} className="mkt-cell">
-              <dt className="mkt-figure-value">{item.value}</dt>
+            <div key={item.value}>
+              <dt>{item.value}</dt>
               <dd>{item.note}</dd>
             </div>
           ))}
@@ -118,22 +111,7 @@ export default function HomePage() {
           <h2 id="packages-title">Четыре пакета. Одна база.</h2>
           <p className="mkt-lede">Берёте только нужные. Проекты, сотрудники, пользователи и права входят в каждую лицензию.</p>
         </div>
-        <div className="mkt-cells mkt-cells-4">
-          {PACKAGES.map((pkg, index) => (
-            <article key={pkg.id} className="mkt-cell mkt-pkg">
-              <span className="mkt-pkg-n num">0{index + 1}</span>
-              <h3>{pkg.title}</h3>
-              <ul>
-                {PACKAGE_DETAILS[pkg.id].points.map((point) => (
-                  <li key={point}>{point}</li>
-                ))}
-              </ul>
-              <Link href={PACKAGE_DETAILS[pkg.id].href} className="mkt-btn mkt-btn-quiet mkt-btn-sm mt-auto self-start">
-                Подробнее <Chevron />
-              </Link>
-            </article>
-          ))}
-        </div>
+        <PackageTabs state={state} />
       </section>
 
       <section className="mkt-wrap mkt-v3-section" aria-labelledby="money-title">
