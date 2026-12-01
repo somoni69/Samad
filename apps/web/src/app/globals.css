@@ -1855,10 +1855,11 @@ tfoot td.num {
   .mkt-chess-stats { display: grid; gap: 1.25rem; padding: 1.25rem; border: 1px solid var(--c-rule); background: var(--c-paper-2); }
   .mkt-chess-strip { display: grid; grid-template-columns: repeat(14, minmax(0, 1fr)); gap: 3px; }
   .mkt-chess-strip i { aspect-ratio: 1.4; }
-  .mkt-chess-stats i[data-s="available"] { background: oklch(0.36 0.012 264); }
-  .mkt-chess-stats i[data-s="reserved"] { background: oklch(0.8 0.12 78); }
-  .mkt-chess-stats i[data-s="installment"] { background: oklch(0.66 0.13 255); }
-  .mkt-chess-stats i[data-s="sold"] { background: var(--c-accent); }
+  /* Цвета как у клеток шахматки CRM ниже на странице: свободно — зелёный, продано — серый. */
+  .mkt-chess-stats i[data-s="available"] { background: #1c8453; }
+  .mkt-chess-stats i[data-s="reserved"] { background: #e8a317; }
+  .mkt-chess-stats i[data-s="installment"] { background: #3a72e0; }
+  .mkt-chess-stats i[data-s="sold"] { background: #2c303c; }
   .mkt-chess-stats dl > div {
     display: flex;
     align-items: baseline;

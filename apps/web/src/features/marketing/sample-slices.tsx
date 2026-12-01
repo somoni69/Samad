@@ -120,16 +120,6 @@ function statusCounts(units: ReturnType<typeof sampleUnits>) {
   return counts;
 }
 
-function Swatch({ status }: { status: string }) {
-  const tone = cellTone(status);
-  return (
-    <span
-      className="inline-block h-4 w-6 shrink-0 border"
-      style={{ borderRadius: 2, background: tone.background, borderColor: tone.border, boxShadow: status === "available" ? "inset 2px 0 0 var(--c-accent)" : undefined }}
-    />
-  );
-}
-
 /** Hero side panel on /chessboard: the block as a strip of cells, then the four statuses with counts and shares. */
 export function ChessStats() {
   const state = useSampleState();
@@ -167,121 +157,6 @@ export function ChessStats() {
   );
 }
 
-export function ChessSlice() {
-  const state = useSampleState();
-  const units = sampleUnits(state);
-  if (!units.length) {
-    return <p className="text-[14px] text-secondary">В примере нет помещений блока А.</p>;
-  }
-
-  const counts = statusCounts(units);
-  const top = Math.max(...units.map((unit) => unit.floor));
-  const floors = [...new Set(units.map((unit) => unit.floor))].sort((a, b) => b - a);
-  const entrances = [...new Set(units.map((unit) => unit.entrance))].sort((a, b) => a - b);
-  const CELL = 44;
-  const GAP = 4;
-  const widest = (entrance: number) =>
-    Math.max(...floors.map((floor) => units.filter((unit) => unit.floor === floor && unit.entrance === entrance).length));
-
-  return (
-    <div className="space-y-4">
-      <div className="w-fit max-w-full border border-strong">
-        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b border-line px-4 py-3">
-          <div className="text-[13px] text-secondary">
-            Сетка блока, этажи <span className="num">1-{top}</span>
-          </div>
-          <div className="flex flex-wrap gap-x-4 gap-y-1">
-            {STATUSES.map((status) => (
-              <span key={status} className="inline-flex items-center gap-1.5 text-[12px] text-secondary">
-                <Swatch status={status} />
-                {STATUS_LABEL[status]}
-                <span className="num text-ink">{counts[status]}</span>
-              </span>
-            ))}
-          </div>
-        </div>
-        <div className="overflow-x-auto px-4 py-4">
-          <div className="w-max">
-            <div className="flex gap-4 pl-[3.5rem] text-[11px] text-muted">
-              {entrances.map((entrance) => (
-                <div key={entrance} style={{ width: widest(entrance) * (CELL + GAP) - GAP }}>
-                  подъезд <span className="num">{entrance}</span>
-                </div>
-              ))}
-            </div>
-            <div className="mt-2 space-y-1">
-              {floors.map((floor) => (
-                <div key={floor} className="flex items-center gap-4">
-                  <div className="num w-10 shrink-0 whitespace-nowrap text-[12px] text-muted">эт. {floor}</div>
-                  {entrances.map((entrance) => {
-                    const cells = units
-                      .filter((unit) => unit.floor === floor && unit.entrance === entrance)
-                      .sort((a, b) => a.unitNumber.localeCompare(b.unitNumber, "ru"));
-                    return (
-                      <div key={entrance} className="flex" style={{ gap: GAP, width: widest(entrance) * (CELL + GAP) - GAP }}>
-                        {cells.map((unit) => {
-                          const tone = cellTone(unit.status);
-                          const kind = unit.category === "commercial" ? "коммерция" : unit.category === "penthouse" ? "пентхаус" : `${unit.rooms} комн.`;
-                          return (
-                            <div
-                              key={unit.id}
-                              title={`${unit.unitNumber} · ${kind} · ${formatArea(unit.areaSqm)}`}
-                              className="flex h-8 items-center justify-center border text-[11px]"
-                              style={{
-                                width: CELL,
-                                borderRadius: 2,
-                                background: tone.background,
-                                borderColor: tone.border,
-                                color: tone.color,
-                                boxShadow: unit.status === "available" ? "inset 2px 0 0 var(--c-accent)" : undefined,
-                              }}
-                            >
-                              <span className="num">{unit.unitNumber.slice(-2)}</span>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    );
-                  })}
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      </div>
-      <Sheet>
-        <table className="w-full text-left text-[13px]">
-          <thead className="whitespace-nowrap border-b border-strong text-[12px] font-medium text-muted">
-            <tr>
-              {["Этаж", "Помещений", "В продаже", "В рассрочке", "Продано"].map((cell) => (
-                <th key={cell} className="h-10 px-3 font-medium">
-                  {cell}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {floors.map((floor) => {
-              const onFloor = units.filter((unit) => unit.floor === floor);
-              return (
-                <tr key={floor} className="border-t border-line">
-                  <td className="num h-9 px-3">эт. {floor}</td>
-                  <td className="num px-3">{onFloor.length}</td>
-                  <td className="num px-3">{onFloor.filter((unit) => unit.status === "available").length}</td>
-                  <td className="num px-3">{onFloor.filter((unit) => unit.status === "installment").length}</td>
-                  <td className="num px-3">{onFloor.filter((unit) => unit.status === "sold").length}</td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </Sheet>
-      <p className="text-[13px] text-secondary">
-        Интерактивный фасад в CRM показывает ту же сводку по этажу. Режим на весь экран прячет меню.
-      </p>
-    </div>
-  );
-}
 export function InstallmentLive() {
   const state = useSampleState();
   const ranked = state.contracts

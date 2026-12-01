@@ -1,3 +1,4 @@
+import "@/styles/landing-chess.css";
 import { RouteWarmup } from "@/components/shell/route-warmup";
 import { SiteFooter, SiteHeader } from "@/features/marketing/chrome";
 
