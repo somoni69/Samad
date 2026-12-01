@@ -1,0 +1,99 @@
+name: Deploy web
+
+# Ships the site to Vercel (project samad-crm) when Tests pass on a push to main. Vercel builds it with the settings
+# and variables stored in the project. Railway deploys the API by itself.
+#
+# Needs one repository secret, VERCEL_TOKEN: a Vercel token limited to the samad-crm project
+# (GitHub: Settings -> Secrets and variables -> Actions).
+#
+# The repository is public, so:
+# - the job runs for pushes to main of this repository only, never for pull requests or forks. A fork can name its
+#   branch "main", so the branch name alone proves nothing: keep every line of the condition below;
+# - only the deploy step sees the token, and the job neither installs nor builds code from the repository.
+on:
+  workflow_run:
+    workflows: [Tests]
+    types: [completed]
+    branches: [main]
+  # By hand: Actions -> Deploy web -> Run workflow, on main. A manual run does not wait for Tests.
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-web-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    if: >-
+      github.repository == 'somoni69/Samad' && (
+        (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+        (github.event_name == 'workflow_run' &&
+          github.event.workflow_run.conclusion == 'success' &&
+          github.event.workflow_run.event == 'push' &&
+          github.event.workflow_run.head_branch == 'main' &&
+          github.event.workflow_run.head_repository.full_name == github.repository)
+      )
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # After Tests: exactly the commit the tests passed on.
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          persist-credentials: false
+
+      # Tests of an older commit can be re-run after a newer push: that must not roll the site back.
+      - name: Check that this is still the newest commit of main
+        id: newest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          newest=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
+          if [ "$(git rev-parse HEAD)" = "$newest" ]; then
+            echo "deploy=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::main has moved on to $newest, so this commit is not deployed"
+          fi
+
+      - name: Install the Vercel CLI
+        if: steps.newest.outputs.deploy == 'true'
+        run: npm install --global --ignore-scripts vercel@66.6.0
+
+      - name: Deploy to production
+        if: steps.newest.outputs.deploy == 'true'
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          # Identifiers, not secrets: they give no access without the token.
+          VERCEL_ORG_ID: team_7R92vByfPpCG5px4316j5YLa
+          VERCEL_PROJECT_ID: prj_p1vvNmIrp27bIuhc3q83XuohfBM8
+        run: |
+          if [ -z "$VERCEL_TOKEN" ]; then
+            echo "::error::The VERCEL_TOKEN secret is missing: Settings -> Secrets and variables -> Actions"
+            exit 1
+          fi
+          # A deployment that Vercel blocks can leave the CLI waiting, hence the time limit.
+          if ! timeout 10m vercel deploy --prod --yes; then
+            echo "::error::Vercel did not finish the deployment. Open its page in Vercel: it may have failed or been blocked"
+            exit 1
+          fi
+
+      # The API may be restarting after the same push, so the check gives it a few minutes.
+      - name: Check that the site works and reaches the API
+        if: steps.newest.outputs.deploy == 'true'
+        run: |
+          for attempt in 1 2 3 4 5 6 7 8 9 10; do
+            if curl -fsS -m 20 -o /dev/null https://samad-crm.vercel.app/crm/login; then
+              health=$(curl -fsS -m 20 https://samad-crm.vercel.app/api/health || true)
+              case "$health" in
+                *'"db":true'*) echo "The site works and reaches the API"; exit 0 ;;
+              esac
+            fi
+            echo "Attempt $attempt: not ready yet"
+            sleep 15
+          done
+          echo "::error::The deployment finished, but the site or its API does not answer"
+          exit 1
