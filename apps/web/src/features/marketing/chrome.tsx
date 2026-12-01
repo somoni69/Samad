@@ -255,28 +255,26 @@ export function SiteFooter() {
   return (
     <footer className="mkt-foot">
       <div className="mkt-wrap">
-        <div className="mkt-foot-mast">
-          <div>
+        <div className="mkt-foot-grid">
+          <div className="mkt-foot-brand">
             <Link href="/" aria-label="Samad — главная" className="inline-flex min-h-11 items-center">
-              <Wordmark size={30} onDark />
+              <Wordmark size={22} onDark />
             </Link>
-            <p className="mt-3 max-w-[40ch] text-secondary">Продажи, касса и стройка застройщика в одной системе: шахматка, рассрочка, касса в TJS и USD, склад и квартплата.</p>
-          </div>
-          <div className="flex flex-wrap items-center gap-x-6 gap-y-1">
-            <a href={telHref(SALES_PHONE)} className="num inline-flex min-h-11 items-center text-[1.125rem] text-ink">
+            <p>Продажи, касса и стройка застройщика в одной системе.</p>
+            <div className="flex flex-wrap items-center gap-2">
+              <Link href="/crm/contact" className="mkt-btn mkt-btn-solid mkt-btn-sm">
+                Оставить заявку
+              </Link>
+              <a href={whatsappHref(SALES_PHONE)} className="mkt-btn mkt-btn-quiet mkt-btn-sm">
+                WhatsApp
+              </a>
+            </div>
+            <a href={telHref(SALES_PHONE)} className="mkt-foot-phone">
               {SALES_PHONE}
             </a>
-            <a href={whatsappHref(SALES_PHONE)} className="mkt-link">
-              WhatsApp
-            </a>
-            <Link href="/crm/contact" className="mkt-link">
-              Оставить заявку
-            </Link>
           </div>
-        </div>
-        <div className="mkt-foot-nav">
           {FOOTER_GROUPS.map((group) => (
-            <nav key={group.id} aria-label={group.label} className="min-w-0">
+            <nav key={group.id} aria-label={group.label} className="mkt-foot-col">
               <p className="mkt-foot-label">{group.label}</p>
               <ul>
                 {SITE_PAGES.filter((page) => page.group === group.id).map((page) => (

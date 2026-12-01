@@ -1623,3 +1623,35 @@ tfoot td.num {
     .mkt-nav { height: 3.5rem; }
   }
 }
+
+/* Подвал v3: слева марка, одна строка и кнопки, справа три колонки ссылок; всё мелким кеглем, линии-волоски. */
+@layer components {
+  .mkt-foot { padding-block: var(--sp-xl) var(--sp-md); border-top: 1px solid var(--c-rule); }
+  .mkt-foot-grid {
+    display: grid;
+    gap: var(--sp-lg) var(--sp-md);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .mkt-foot-brand { grid-column: 1 / -1; display: flex; flex-direction: column; align-items: flex-start; gap: 0.875rem; }
+  .mkt-foot-brand p { max-width: 34ch; font-size: 0.875rem; line-height: 1.55; color: var(--c-ink-3); }
+  .mkt-foot-phone { font-size: 0.875rem; color: var(--c-ink-2); transition: color var(--motion-normal) var(--ease-out); }
+  .mkt-foot-phone:hover { color: var(--c-ink); }
+  @media (min-width: 900px) {
+    .mkt-foot-grid { grid-template-columns: minmax(0, 1.6fr) repeat(3, minmax(0, 1fr)); }
+    .mkt-foot-brand { grid-column: auto; }
+  }
+  .mkt-foot-label { margin-bottom: 0.5rem; font-size: 0.8125rem; font-weight: 500; color: var(--c-ink); }
+  .mkt-foot-col a {
+    display: flex;
+    align-items: center;
+    min-height: 2.5rem;
+    font-size: 0.875rem;
+    color: var(--c-ink-3);
+    transition: color var(--motion-normal) var(--ease-out);
+  }
+  .mkt-foot-col a:hover { color: var(--c-ink); }
+  @media (min-width: 768px) {
+    .mkt-foot-col a { min-height: 1.875rem; }
+  }
+  .mkt-foot-line { margin-top: var(--sp-xl); font-size: 0.8125rem; }
+}
