@@ -48,7 +48,7 @@ export default function DeveloperPage() {
         aside={<ReadinessPanel />}
       />
       <section>
-        <div className="mx-auto max-w-6xl px-5 pt-8 md:pt-10">
+        <div className="mkt-wrap pb-12 md:pb-16">
           <StatStrip
             items={[
               { label: "Модулей в программе", value: String(MODULE_COUNT) },

@@ -19,7 +19,16 @@ export function Arrow({ size = 16 }: { size?: number }) {
 
 const step = (index: number) => ({ "--i": index }) as CSSProperties;
 
-/** Первый экран внутренней страницы: заголовок Unbounded, вводный абзац, действия; справа — живая деталь. */
+/** Уголок «›» у кнопок лендинга v3. */
+export function Chevron({ size = 12 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="m9 6 6 6-6 6" />
+    </svg>
+  );
+}
+
+/** Первый экран внутренней страницы: заголовок, вводный абзац, действия; справа — живая деталь; снизу волосяная линия. */
 export function MarketingHero({
   title,
   lead,
@@ -37,11 +46,11 @@ export function MarketingHero({
         <h1 className="mkt-in max-w-[18ch]" style={step(0)}>
           {title}
         </h1>
-        <p className="mkt-lede mkt-in mt-6 max-w-[56ch]" style={step(1)}>
+        <p className="mkt-lede mkt-in mt-5 max-w-[52ch]" style={step(1)}>
           {lead}
         </p>
         {actions ? (
-          <div className="mkt-in mt-8 flex flex-wrap items-center gap-x-6 gap-y-3" style={step(2)}>
+          <div className="mkt-in mt-7 flex flex-wrap items-center gap-2" style={step(2)}>
             {actions}
           </div>
         ) : null}
@@ -67,9 +76,9 @@ export function ActionLink({
 }) {
   const solid = tone === "primary" || tone === "inverse";
   return (
-    <Link href={href} className={`mkt-btn ${solid ? "mkt-btn-solid" : "mkt-btn-line"}`}>
+    <Link href={href} className={`mkt-btn ${solid ? "mkt-btn-solid" : "mkt-btn-quiet"}`}>
       {children}
-      {solid ? <Arrow /> : null}
+      {solid ? <Chevron /> : null}
     </Link>
   );
 }
@@ -136,11 +145,11 @@ export function CardGrid({ children, cols = 2 }: { children: ReactNode; cols?: 2
 /** Цифры раздела: ячейки на волосяных линиях, как KPI в CRM. */
 export function StatStrip({ items }: { items: { label: string; value: string }[] }) {
   return (
-    <dl className={`grid gap-px overflow-hidden border-y border-line bg-line ${items.length === 4 ? "grid-cols-2 lg:grid-cols-4" : "grid-cols-2 sm:grid-cols-3"}`}>
+    <dl className="mkt-figures" data-count={items.length}>
       {items.map((item) => (
-        <div key={item.label} className="min-w-0 bg-canvas px-4 py-4">
-          <dt className="text-[13px] text-secondary">{item.label}</dt>
-          <dd className="num mt-1 text-[22px] font-medium text-ink">{item.value}</dd>
+        <div key={item.label} className="flex flex-col-reverse">
+          <dd>{item.label}</dd>
+          <dt>{item.value}</dt>
         </div>
       ))}
     </dl>
@@ -148,33 +157,11 @@ export function StatStrip({ items }: { items: { label: string; value: string }[]
 }
 
 /**
- * Финальный блок-утверждение: крупный заголовок, действия и силуэт стройки тонкой линией по низу листа.
- * Силуэт декоративный — aria-hidden.
+ * Финальный блок-утверждение: заголовок, вводный абзац и действия в рамке-ячейке.
  */
 export function CtaBand({ title, text, children }: { title: string; text?: string; children: ReactNode }) {
   return (
     <section className="mkt-cta">
-      <div className="mkt-cta-sky" aria-hidden>
-        <svg viewBox="0 0 1200 190" preserveAspectRatio="xMidYMax slice" className="block h-[110px] w-full md:h-[160px]">
-          <path
-            fill="none"
-            strokeWidth={1.2}
-            strokeLinecap="square"
-            d="M0 185.5H1200
-               M40 185V128H128V185 M48 168h72 M48 152h72 M48 136h72
-               M152 185V96H232V185 M160 168h64 M160 148h64 M160 128h64 M160 108h64
-               M256 185V150H332V185 M264 170h60
-               M356 185V64H452V185 M364 166h80 M364 142h80 M364 118h80 M364 94h80
-               M476 185V118H548V185 M484 160h56 M484 140h56
-               M680 185V30 M666 172l28-14 M666 144l28-14 M666 116l28-14 M666 88l28-14 M666 60l28-14
-               M560 30H856 M680 12l-120 18 M680 12l156 18 M560 30v14 M552 44h16 M856 30v22
-               M836 52v40 M822 92h28 M822 92v9h28v-9
-               M920 185V108H1000V185 M928 166h64 M928 144h64 M928 122h64
-               M1024 185V142H1096V185 M1032 166h56
-               M1120 185V84h68V185 M1128 166h52 M1128 146h52 M1128 126h52 M1128 106h52"
-          />
-        </svg>
-      </div>
       <div className="mkt-wrap mkt-cta-body">
         <div className="min-w-0">
           <h2 className="max-w-[18ch]">{title}</h2>

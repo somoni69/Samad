@@ -79,10 +79,14 @@ export function DeveloperBlocks() {
 export function ReadinessPanel() {
   const state = useSampleState();
   return (
-    <div className="border border-strong p-5">
-      <div className="text-[13px] font-medium text-ink">Готовность блоков</div>
+    <div className="border border-line bg-surface p-5">
+      <div className="flex items-baseline justify-between gap-3 text-[13px]">
+        <span className="font-medium text-ink">Готовность блоков</span>
+        <span className="text-muted">на примере</span>
+      </div>
       <ul className="mt-4 space-y-4">
-        {state.blocks.map((block) => {
+        {/* Пять блоков: длинный список растягивал первый экран и уводил заголовок вниз. */}
+        {state.blocks.slice(0, 5).map((block) => {
           const project = projectById(state, block.projectId);
           return (
             <li key={block.id}>
