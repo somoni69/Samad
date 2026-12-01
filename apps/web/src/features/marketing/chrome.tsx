@@ -13,17 +13,19 @@ import { DotHorizon } from "@/features/marketing/dot-horizon";
 export const SITE_PAGES = [
   { href: "/developer", label: "Программа для застройщика", short: "Застройщику", group: "product" },
   { href: "/chessboard", label: "Шахматка продаж", short: "Шахматка", group: "product" },
-  { href: "/installments", label: "Учёт рассрочки", short: "Рассрочка", group: "product" },
+  { href: "/analytics", label: "Аналитика и отчёты", short: "Аналитика", group: "product" },
   { href: "/buyer-portal", label: "Кабинет покупателя", short: "Кабинет покупателя", group: "product" },
+  { href: "/installments", label: "Учёт рассрочки", short: "Рассрочка", group: "product" },
   { href: "/property-management", label: "Управляющей компании", short: "Управляющей компании", group: "company" },
   { href: "/region-tj", label: "Застройщику в Таджикистане", short: "Застройщику в Таджикистане", group: "company" },
   { href: "/changelog", label: "Журнал обновлений", short: "Журнал обновлений", group: "info" },
   { href: "/about", label: "О нас", short: "О нас", group: "info" },
 ] as const;
 
-/** На широком экране страницы «Продукта» стоят в шапке ссылками, остальные — в списке «Ещё». */
-const HEADER_LINKS = SITE_PAGES.filter((page) => page.group === "product");
-const HEADER_MORE = SITE_PAGES.filter((page) => page.group !== "product");
+/** На широком экране страницы «Продукта» стоят в шапке ссылками, рассрочка и остальные — в списке «Ещё». */
+const IN_MORE: string[] = ["/installments"];
+const HEADER_LINKS = SITE_PAGES.filter((page) => page.group === "product" && !IN_MORE.includes(page.href));
+const HEADER_MORE = SITE_PAGES.filter((page) => page.group !== "product" || IN_MORE.includes(page.href));
 
 /**
  * «Ещё» в шапке: список открывается нажатием (и наведением мыши), закрывается Escape, щелчком мимо

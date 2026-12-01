@@ -1873,3 +1873,68 @@ tfoot td.num {
   .mkt-chess-stats dd { font-size: 1.25rem; font-weight: 500; color: var(--c-ink); font-variant-numeric: tabular-nums; }
   .mkt-chess-stats dd span { margin-left: 0.6rem; font-size: 0.8125rem; font-weight: 400; color: var(--c-ink-3); }
 }
+
+/* Страница «Аналитика»: панели в рамках, столбики и полоски цветами лендинга. */
+@layer components {
+  .mkt-an-kpis { display: grid; gap: 1rem; padding: 1.25rem; border: 1px solid var(--c-rule); background: var(--c-paper-2); }
+  .mkt-an-kpis dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; background: var(--c-rule); border: 1px solid var(--c-rule); }
+  .mkt-an-kpis dl > div { display: grid; gap: 0.2rem; padding: 0.875rem; background: var(--c-paper-2); }
+  .mkt-an-kpis dt { font-size: 0.75rem; color: var(--c-ink-3); }
+  .mkt-an-kpis dd { font-size: 1.125rem; font-weight: 500; color: var(--c-ink); font-variant-numeric: tabular-nums; }
+  .mkt-an-kpis p { font-size: 0.75rem; color: var(--c-ink-3); }
+
+  .mkt-an-grid { display: grid; gap: 1rem; }
+  @media (min-width: 1000px) {
+    .mkt-an-grid { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); }
+    .mkt-an-wide { grid-column: 1 / -1; }
+  }
+  .mkt-an-panel { display: flex; flex-direction: column; gap: 1rem; height: 100%; padding: 1.25rem; border: 1px solid var(--c-rule); background: var(--c-paper-2); }
+  .mkt-an-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.5rem 1.5rem; font-size: 0.8125rem; color: var(--c-ink-3); }
+  .mkt-an-head > span:first-child { color: var(--c-ink); font-weight: 500; }
+  .mkt-an-legend { display: flex; gap: 1rem; }
+  .mkt-an-legend span { display: inline-flex; align-items: center; gap: 0.4rem; }
+  .mkt-an-legend i { width: 8px; height: 8px; }
+  .mkt-an-panel [data-k="in"] { background: var(--c-accent); }
+  .mkt-an-panel [data-k="out"] { background: oklch(0.45 0.01 264); }
+  .mkt-an-panel [data-k="sold"] { background: oklch(0.66 0.13 255); }
+
+  .mkt-an-bars { flex: 1; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; align-items: end; min-height: 13rem; border-bottom: 1px solid var(--c-rule); }
+  .mkt-an-bars li { position: relative; display: flex; justify-content: center; height: 100%; }
+  .mkt-an-pair { display: flex; align-items: flex-end; gap: 3px; height: 100%; }
+  .mkt-an-panel .mkt-an-pair span { width: clamp(10px, 2vw, 28px); background: repeating-linear-gradient(to top, var(--c-accent) 0 5px, transparent 5px 8px); }
+  .mkt-an-month { position: absolute; top: 100%; margin-top: 0.4rem; font-size: 0.6875rem; color: var(--c-ink-3); }
+  .mkt-an-panel:has(.mkt-an-bars) { padding-bottom: 2.25rem; }
+
+  .mkt-an-rows { display: grid; }
+  .mkt-an-rows li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.5rem 1rem;
+    padding-block: 0.65rem;
+    border-top: 1px solid var(--c-rule);
+    font-size: 0.875rem;
+  }
+  .mkt-an-rows li > :first-child { grid-column: 1 / -1; }
+  @media (min-width: 640px) {
+    .mkt-an-rows li { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.5fr) 8rem; }
+    .mkt-an-rows li > :first-child { grid-column: auto; }
+  }
+  .mkt-an-meters { display: grid; gap: 4px; }
+  .mkt-an-meter { display: block; height: 6px; background: var(--c-paper-3); }
+  .mkt-an-meter i { display: block; height: 100%; }
+  .mkt-an-debt { display: flex; flex-direction: column; align-items: flex-end; color: var(--c-ink); font-variant-numeric: tabular-nums; }
+  .mkt-an-debt small { font-size: 0.6875rem; color: var(--c-ink-3); }
+  .mkt-an-forecast .mkt-an-debt { flex-direction: row; }
+
+  .mkt-an-report {
+    display: grid;
+    gap: 0.35rem 1.5rem;
+    padding: 1.25rem 0.25rem;
+    border-top: 1px solid var(--c-rule);
+  }
+  @media (min-width: 900px) {
+    .mkt-an-report { grid-template-columns: minmax(10rem, 1fr) minmax(0, 2.2fr); align-items: center; }
+  }
+  .mkt-an-report .mkt-pkg-list-title { font-size: clamp(1.1rem, 0.6vw + 0.95rem, 1.375rem); }
+}

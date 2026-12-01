@@ -4,7 +4,7 @@ import { SiteFooter, SiteHeader } from "@/features/marketing/chrome";
 
 const WARM = [
   "/", "/developer", "/chessboard", "/changelog", "/about",
-  "/installments", "/buyer-portal", "/property-management", "/region-tj",
+  "/installments", "/analytics", "/buyer-portal", "/property-management", "/region-tj",
   "/lk", "/crm/contact", "/crm/login",
 ];
 
