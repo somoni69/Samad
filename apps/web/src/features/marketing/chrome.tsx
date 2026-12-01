@@ -100,6 +100,13 @@ export function SiteHeader() {
           <Link href="/" aria-label="Samad — главная" className="inline-flex h-11 items-center">
             <Wordmark size={24} onDark />
           </Link>
+          <nav aria-label="Главные разделы" className="mkt-topnav mr-auto hidden lg:flex">
+            {SITE_PAGES.slice(1, 5).map((page) => (
+              <Link key={page.href} href={page.href} aria-current={pathname === page.href ? "page" : undefined}>
+                {page.label}
+              </Link>
+            ))}
+          </nav>
           <div className="flex items-center gap-2 sm:gap-4">
             <a href={telHref(SALES_PHONE)} className="num hidden text-[0.875rem] text-secondary transition-colors duration-180 hover:text-ink xl:inline">
               {SALES_PHONE}
@@ -179,7 +186,7 @@ export function SiteFooter() {
             <Link href="/" aria-label="Samad — главная" className="inline-flex min-h-11 items-center">
               <Wordmark size={30} onDark />
             </Link>
-            <p className="mt-3 max-w-[40ch] text-secondary">Весь дом на одних цифрах: шахматка, рассрочка, касса в USD и TJS, склад и ЖКХ.</p>
+            <p className="mt-3 max-w-[40ch] text-secondary">Продажи, касса и стройка застройщика в одной системе: шахматка, рассрочка, касса в TJS и USD, склад и квартплата.</p>
           </div>
           <div className="flex flex-wrap items-center gap-x-6 gap-y-1">
             <a href={telHref(SALES_PHONE)} className="num inline-flex min-h-11 items-center text-[1.125rem] text-ink">

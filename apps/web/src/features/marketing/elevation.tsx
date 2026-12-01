@@ -24,7 +24,7 @@ const LABEL: Record<UnitStatus, string> = {
   sold: "продана",
 };
 
-type Tower = {
+export type Tower = {
   id: string;
   title: string;
   block: string;
@@ -36,7 +36,7 @@ type Tower = {
   free: number;
 };
 
-function towersOf(state: AppState, ids: string[]): Tower[] {
+export function towersOf(state: AppState, ids: string[]): Tower[] {
   return ids
     .map((id) => state.blocks.find((block) => block.id === id))
     .filter((block): block is NonNullable<typeof block> => Boolean(block))
@@ -70,7 +70,7 @@ function towersOf(state: AppState, ids: string[]): Tower[] {
 }
 
 /** Слот окна в подъезде: по двум последним цифрам номера (701 → 0), иначе по порядку. */
-function slotOf(unit: Unit, per: number, fallback: number) {
+export function slotOf(unit: Unit, per: number, fallback: number) {
   const n = Number.parseInt(unit.unitNumber.slice(-2), 10);
   return Number.isFinite(n) && n > 0 ? (n - 1) % per : fallback;
 }
