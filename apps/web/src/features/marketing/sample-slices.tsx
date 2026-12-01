@@ -214,8 +214,10 @@ function ContractCard({
       <p className="text-[14px] text-ink">
         {contract.number} · {client?.fullName} · {project?.name} · {unitPlace(unit)}
       </p>
+      {/* Сводка и график рядом на широком экране: на всю ширину строки таблиц растягивались и читались хуже. */}
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,27rem)_minmax(0,38rem)]">
       <Sheet>
-        <table className="w-full text-left text-[13px]">
+        <table className="w-full text-left text-[12.5px]">
           <tbody>
             <Fact label="Валюта договора" value={contract.currency} />
             <Fact label="Сумма договора" value={formatMoney(contract.totalAmount, contract.currency)} />
@@ -230,11 +232,11 @@ function ContractCard({
         </table>
       </Sheet>
       <Sheet>
-        <table className="w-full min-w-[520px] text-left text-[13px]">
+        <table className="w-full min-w-[480px] text-left text-[12.5px]">
           <thead className="whitespace-nowrap border-b border-strong text-[12px] font-medium text-muted">
             <tr>
               {["№", "Дата", "План", "Оплачено", "Статус"].map((cell) => (
-                <th key={cell} className="h-9 px-2 font-medium">
+                <th key={cell} className="h-8 px-3 font-medium">
                   {cell}
                 </th>
               ))}
@@ -245,11 +247,11 @@ function ContractCard({
               const status = scheduleStatus(item, state.today);
               return (
                 <tr key={item.id} className="border-t border-line">
-                  <td className="num h-9 px-2">{item.installmentNumber}</td>
-                  <td className="num px-2">{formatDate(item.dueDate)}</td>
-                  <td className="num px-2">{formatMoney(item.plannedAmount, contract.currency)}</td>
-                  <td className="num px-2">{formatMoney(item.paidAmount, contract.currency)}</td>
-                  <td className="px-2">
+                  <td className="num h-8 px-3">{item.installmentNumber}</td>
+                  <td className="num px-3">{formatDate(item.dueDate)}</td>
+                  <td className="num px-3">{formatMoney(item.plannedAmount, contract.currency)}</td>
+                  <td className="num px-3">{formatMoney(item.paidAmount, contract.currency)}</td>
+                  <td className="px-3">
                     <Badge tone={SCHEDULE_TONE[status]}>{SCHEDULE_LABEL[status]}</Badge>
                   </td>
                 </tr>
@@ -258,6 +260,7 @@ function ContractCard({
           </tbody>
         </table>
       </Sheet>
+      </div>
     </div>
   );
 }
@@ -477,8 +480,8 @@ function Fact({
   const color = tone === "debt" ? "var(--c-bad-ink)" : tone === "ok" ? "var(--c-ok-ink)" : undefined;
   return (
     <tr className="border-t border-line first:border-t-0">
-      <th className="h-9 whitespace-nowrap px-2 text-left text-[13px] font-normal text-secondary">{label}</th>
-      <td className={numeric ? "num px-2 text-ink" : "px-2 text-ink"} data-wrap={numeric ? undefined : ""} style={color ? { color } : undefined}>
+      <th className="h-8 whitespace-nowrap px-3 text-left text-[12.5px] font-normal text-secondary">{label}</th>
+      <td className={numeric ? "num px-3 text-ink" : "px-3 text-ink"} data-wrap={numeric ? undefined : ""} style={color ? { color } : undefined}>
         {value}
       </td>
     </tr>

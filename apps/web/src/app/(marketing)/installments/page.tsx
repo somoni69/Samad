@@ -34,12 +34,13 @@ export default function InstallmentsPage() {
         title="Равные доли"
         intro="Учебный график на остаток договора, не строка из базы. Последний платёж забирает хвост округления, чтобы сумма долей сошлась с остатком."
       >
+        <div className="max-w-[34rem]">
         <Sheet>
-          <table className="w-full text-left text-[13px]">
+          <table className="w-full text-left text-[12.5px]">
             <thead className="whitespace-nowrap border-b border-strong text-[12px] font-medium text-muted">
               <tr>
                 {["№", "Дата", "Сумма"].map((cell) => (
-                  <th key={cell} className="h-9 px-2 font-medium">
+                  <th key={cell} className="h-8 px-3 font-medium">
                     {cell}
                   </th>
                 ))}
@@ -48,19 +49,20 @@ export default function InstallmentsPage() {
             <tbody>
               {rows.map((row) => (
                 <tr key={row.installmentNumber} className="border-t border-line">
-                  <td className="num h-9 px-2">{row.installmentNumber}</td>
-                  <td className="num px-2">{formatDate(row.dueDate)}</td>
-                  <td className="num px-2">{formatMoney(row.plannedAmount, "USD")}</td>
+                  <td className="num h-8 px-3">{row.installmentNumber}</td>
+                  <td className="num px-3">{formatDate(row.dueDate)}</td>
+                  <td className="num px-3">{formatMoney(row.plannedAmount, "USD")}</td>
                 </tr>
               ))}
               <tr className="border-t border-line bg-subtle">
-                <td className="h-9 px-2 font-medium">Итого</td>
-                <td className="px-2" />
-                <td className="num px-2 font-medium">{formatMoney(total, "USD")}</td>
+                <td className="h-8 px-3 font-medium">Итого</td>
+                <td className="px-3" />
+                <td className="num px-3 font-medium">{formatMoney(total, "USD")}</td>
               </tr>
             </tbody>
           </table>
         </Sheet>
+        </div>
         <p className="mt-3 text-[13px] text-secondary">
           Остаток примера <span className="num">{formatMoney(PRINCIPAL, "USD")}</span> на {COUNT} платежей с{" "}
           <span className="num">{formatDate(FIRST_DUE)}</span>. Сумма строк{" "}
