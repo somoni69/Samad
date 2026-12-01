@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import shared from "../dist/index.js";
 
-const { licenceToday, licenceDaysLeft, licenceExpired, addLicenceDays, addLicenceMonths, normalizeLicence, trialLicence, moduleLicensed, packageOf, PACKAGE_IDS, TRIAL_DAYS, UNRESTRICTED_LICENCE } = shared;
+const { editsUntil, editsDaysLeft, EDITS_DAYS, licenceToday, licenceDaysLeft, licenceExpired, addLicenceDays, addLicenceMonths, normalizeLicence, trialLicence, moduleLicensed, packageOf, PACKAGE_IDS, TRIAL_DAYS, UNRESTRICTED_LICENCE } = shared;
 
 test("день лицензии считается по Душанбе, а не по часам сервера", () => {
   // 19:30 UTC on the 16th is already 00:30 on the 17th in Dushanbe.
@@ -49,12 +49,33 @@ test("лицензия из базы чистится: чужие пакеты, 
     packages: ["sales", "finance"],
     seatLimit: 5,
     paidUntil: null,
+    paidAt: null,
   });
   assert.equal(normalizeLicence({ paidUntil: "2026-12-31" }).paidUntil, "2026-12-31");
   assert.equal(normalizeLicence({ paidUntil: "31.12.2026" }).paidUntil, null);
   assert.equal(normalizeLicence({ seatLimit: -1 }).seatLimit, null);
   // A record without a package list keeps everything rather than locking the company out.
   assert.deepEqual(normalizeLicence({}).packages, PACKAGE_IDS);
+});
+
+test("оплаченная лицензия бессрочна, пробный срок после оплаты не действует", () => {
+  const paid = normalizeLicence({ paidUntil: "2026-01-01", paidAt: "2026-11-16" });
+  assert.equal(paid.paidUntil, null);
+  assert.equal(paid.paidAt, "2026-11-16");
+  assert.equal(licenceExpired({ paidUntil: "2020-01-01", paidAt: "2026-11-16" }, new Date("2030-01-01T06:00:00Z")), false);
+  assert.equal(licenceDaysLeft(paid), null);
+  assert.equal(normalizeLicence({ paidAt: "2026-02-31" }).paidAt, null);
+});
+
+test("правки принимаются 30 дней после оплаты, потом нет", () => {
+  const paid = { paidAt: "2026-11-16" };
+  assert.equal(EDITS_DAYS, 30);
+  assert.equal(editsUntil(paid), "2026-12-16");
+  assert.equal(editsDaysLeft(paid, new Date("2026-11-16T06:00:00Z")), 30);
+  assert.equal(editsDaysLeft(paid, new Date("2026-12-16T18:00:00Z")), 0);
+  assert.equal(editsDaysLeft(paid, new Date("2026-12-16T19:30:00Z")), -1);
+  assert.equal(editsUntil({ paidAt: null }), null);
+  assert.equal(editsDaysLeft(null), null);
 });
 
 test("некупленный пакет закрывает свои разделы, база открыта всегда", () => {

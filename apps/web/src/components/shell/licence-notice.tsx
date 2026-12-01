@@ -13,7 +13,7 @@ function daysWord(count: number): string {
   return "дней";
 }
 
-/** When the paid period ends, in words: «сегодня последний день», «завтра», «через 5 дней». */
+/** When the trial ends, in words: «сегодня последний день», «завтра», «через 5 дней». */
 export function licenceEndsText(daysLeft: number): string {
   if (daysLeft <= 0) return "сегодня последний день";
   if (daysLeft === 1) return "заканчивается завтра";
@@ -21,8 +21,8 @@ export function licenceEndsText(daysLeft: number): string {
 }
 
 /**
- * A line above every CRM screen during the last LICENCE_WARN_DAYS days of the paid period, so the company
- * learns about the end before the server closes the door. It cannot be dismissed: the date is the vendor's.
+ * A line above every CRM screen during the last LICENCE_WARN_DAYS days of an unpaid trial, so the company
+ * learns about the end before the server closes the door. A paid licence never ends and shows nothing.
  */
 export function LicenceNotice() {
   const { licence } = useLicence();
@@ -37,8 +37,8 @@ export function LicenceNotice() {
         urgent ? "border-bad bg-bad-bg text-bad-ink" : "border-line bg-surface text-ink",
       )}
     >
-      Лицензия Samad оплачена до <span className="num">{formatDate(licence.paidUntil)}</span>: {licenceEndsText(daysLeft)}. После этой даты вход для
-      сотрудников закроется. Чтобы продлить, свяжитесь с Samad.
+      Пробный доступ к Samad до <span className="num">{formatDate(licence.paidUntil)}</span>: {licenceEndsText(daysLeft)}. После этой даты вход для
+      сотрудников закроется. Чтобы оплатить лицензию, свяжитесь с Samad.
     </p>
   );
 }

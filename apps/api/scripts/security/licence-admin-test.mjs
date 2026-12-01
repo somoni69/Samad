@@ -164,7 +164,19 @@ expect("expired: live director session", (await shop.call("GET", "/leads")).stat
 expect("expired: live employee session", (await worker("GET", "/auth/me")).status, 401);
 const expiredLogin = await smsLogin(client(), shop.phone);
 expect("expired: sign-in", expiredLogin.status, 401);
-expect("expired: sign-in message", expiredLogin.json.message, "Срок лицензии Samad истёк. Чтобы продлить доступ, свяжитесь с Samad.");
+expect("expired: sign-in message", expiredLogin.json.message, "Пробный доступ к Samad закончился. Чтобы продолжить работу, свяжитесь с Samad.");
+// One-time payment: the licence becomes permanent, the trial date goes away, change requests are taken for 30 days.
+expect("payment date not in the calendar", (await admin.call("PATCH", `/admin/tenants/${shop.tenantId}`, { paidAt: "2030-02-31" })).status, 400);
+const paid = (await admin.call("PATCH", `/admin/tenants/${shop.tenantId}`, { paidAt: day(-40) })).json;
+expect("paid: date saved, trial date dropped", [paid.paidAt, paid.paidUntil].join("|"), `${day(-40)}|`);
+expect("paid: the expired trial no longer locks the company", (await smsLogin(client(), shop.phone)).status, 200);
+expect("paid: /auth/me shows the payment", (await shop.call("GET", "/auth/me")).json.licence.paidAt, day(-40));
+expect("paid: a trial date sent later is ignored", (await admin.call("PATCH", `/admin/tenants/${shop.tenantId}`, { paidUntil: day(-1) })).json.paidUntil, null);
+const payJournal = (await admin.call("GET", "/admin/actions")).json?.rows ?? [];
+expect("journal: payment and the edits window", payJournal.some((row) => row.targetId === shop.tenantId && row.details.includes("бессрочно; правки до")), true);
+const unpaid = (await admin.call("PATCH", `/admin/tenants/${shop.tenantId}`, { paidAt: null, paidUntil: day(-1) })).json;
+expect("payment removed: back to the expired trial", [unpaid.paidAt, unpaid.paidUntil].join("|"), `|${day(-1)}`);
+expect("payment removed: sign-in closed again", (await smsLogin(client(), shop.phone)).status, 401);
 expect("extended by a year: saved", (await admin.call("PATCH", `/admin/tenants/${shop.tenantId}`, { paidUntil: day(365) })).json.paidUntil, day(365));
 expect("extended: director session back", (await shop.call("GET", "/leads")).status, 200);
 expect("extended: /auth/me shows the date", (await shop.call("GET", "/auth/me")).json.licence.paidUntil, day(365));

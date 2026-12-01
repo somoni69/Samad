@@ -17,11 +17,17 @@ export class UpdateLicenceDto {
   @Max(10_000)
   seatLimit?: number | null;
 
-  /** Last paid day, `YYYY-MM-DD`; null removes the end date. */
+  /** Last day of the trial, `YYYY-MM-DD`; null removes the end date. Ignored once the licence is paid. */
   @IsOptional()
   @ValidateIf((_object, value) => value !== null)
-  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: "Дата «оплачено до» — в виде ГГГГ-ММ-ДД" })
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: "Дата «пробный доступ до» — в виде ГГГГ-ММ-ДД" })
   paidUntil?: string | null;
+
+  /** Day of the one-time payment, `YYYY-MM-DD`: the licence becomes permanent. Null marks it unpaid again. */
+  @IsOptional()
+  @ValidateIf((_object, value) => value !== null)
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: "Дата оплаты — в виде ГГГГ-ММ-ДД" })
+  paidAt?: string | null;
 
   @IsOptional()
   @IsIn(["active", "blocked"])

@@ -1,6 +1,6 @@
 import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
 import { prisma } from "@wedom/db";
-import { formatDate, normalizeLicence, PACKAGES, PACKAGE_IDS, type Licence } from "@wedom/shared";
+import { editsUntil, formatDate, normalizeLicence, PACKAGES, PACKAGE_IDS, type Licence } from "@wedom/shared";
 import { writeAudit } from "../common/ledger";
 import { BLOCKED_STATUS, invalidateLicence, LICENCE_KIND, loadLicence, saveLicence } from "../common/licence";
 import { recordAdminAction } from "./admin-actions";
@@ -20,6 +20,7 @@ export interface AdminTenantRow {
   packages: string[];
   seatLimit: number | null;
   paidUntil: string | null;
+  paidAt: string | null;
   /** False for a company registered before licences: it runs without limits until a licence is saved. */
   licenceSet: boolean;
   seatsUsed: number;
@@ -137,6 +138,7 @@ export class AdminService {
         packages: licence.packages,
         seatLimit: licence.seatLimit,
         paidUntil: licence.paidUntil,
+        paidAt: licence.paidAt,
         licenceSet: licences.some((row) => row.tenantId === tenant.id),
         seatsUsed: count(activeUsers, tenant.id),
         users: count(allUsers, tenant.id),
@@ -165,7 +167,10 @@ export class AdminService {
 
     // A string of the right shape that is not a day (2026-02-31) would be dropped silently on read: refuse it here.
     if (body.paidUntil && normalizeLicence({ paidUntil: body.paidUntil }).paidUntil === null) {
-      throw new BadRequestException("Такой даты «оплачено до» нет в календаре");
+      throw new BadRequestException("Такой даты «пробный доступ до» нет в календаре");
+    }
+    if (body.paidAt && normalizeLicence({ paidAt: body.paidAt }).paidAt === null) {
+      throw new BadRequestException("Такой даты оплаты нет в календаре");
     }
 
     await prisma.$transaction(async (tx) => {
@@ -174,14 +179,20 @@ export class AdminService {
         packages: body.packages ? PACKAGE_IDS.filter((pkg) => body.packages!.includes(pkg)) : current.packages,
         seatLimit: body.seatLimit === undefined ? current.seatLimit : body.seatLimit,
         paidUntil: body.paidUntil === undefined ? current.paidUntil : body.paidUntil,
+        paidAt: body.paidAt === undefined ? current.paidAt : body.paidAt,
       };
+      // Paid once is paid for good: the trial end date goes away with the payment.
+      if (next.paidAt) next.paidUntil = null;
       const notes: string[] = [];
       const hasRecord = await tx.appRecord.count({ where: { tenantId: id, kind: LICENCE_KIND } });
-      if (body.packages !== undefined || body.seatLimit !== undefined || body.paidUntil !== undefined || !hasRecord) {
+      if (body.packages !== undefined || body.seatLimit !== undefined || body.paidUntil !== undefined || body.paidAt !== undefined || !hasRecord) {
         await saveLicence(tx, id, next, admin);
         if (next.packages.join() !== current.packages.join()) notes.push(`пакеты: ${packageTitles(next.packages)}`);
         if (next.seatLimit !== current.seatLimit) notes.push(`мест: ${next.seatLimit ?? "без ограничения"}`);
-        if (next.paidUntil !== current.paidUntil) notes.push(`оплачено до: ${next.paidUntil ? formatDate(next.paidUntil) : "без срока"}`);
+        if (next.paidAt !== current.paidAt) {
+          notes.push(next.paidAt ? `оплачено ${formatDate(next.paidAt)}, бессрочно; правки до ${formatDate(editsUntil(next)!)}` : "оплата снята");
+        }
+        if (next.paidUntil !== current.paidUntil && !next.paidAt) notes.push(`пробный доступ до: ${next.paidUntil ? formatDate(next.paidUntil) : "без срока"}`);
       }
       const data: { status?: string; tariffPerUnit?: number; minAnnualFee?: number } = {};
       if (body.status && body.status !== tenant.status) {

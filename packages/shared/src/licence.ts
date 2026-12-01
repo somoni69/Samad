@@ -5,6 +5,9 @@ import { CRM_MODULES, MODULES, type ModuleDef } from "./modules";
  * A package is one entry of the left rail; «Главная», «Справочники» and «Система» come with every licence,
  * because nothing works without projects, staff, accounts and users.
  * The licence belongs to the vendor: the customer sees it but never writes it (it is set in the admin panel).
+ *
+ * There is no subscription: a company pays once and keeps the licence for good. Until it pays it works on a trial
+ * that ends on `paidUntil`. After the payment Samad takes the customer's change requests for EDITS_DAYS days.
  */
 export type PackageId = "sales" | "warehouse" | "construction" | "finance";
 
@@ -24,12 +27,17 @@ export interface Licence {
   packages: PackageId[];
   /** Active user accounts the company may have; null means no limit. */
   seatLimit: number | null;
-  /** Last paid day, `YYYY-MM-DD`, inclusive; null means no end date. After it nobody of the company signs in. */
+  /** Last day of the trial, `YYYY-MM-DD`, inclusive; null means no end date. After it nobody of the company signs in. Ignored once paid. */
   paidUntil: string | null;
+  /** Day of the one-time payment, `YYYY-MM-DD`; null while unpaid. A paid licence never ends. */
+  paidAt: string | null;
 }
 
 /** A company with no licence record (registered before licences existed) keeps everything, without a limit. */
-export const UNRESTRICTED_LICENCE: Licence = { packages: [...PACKAGE_IDS], seatLimit: null, paidUntil: null };
+export const UNRESTRICTED_LICENCE: Licence = { packages: [...PACKAGE_IDS], seatLimit: null, paidUntil: null, paidAt: null };
+
+/** Days after the payment during which Samad takes the customer's change requests. */
+export const EDITS_DAYS = 30;
 
 /** Length of the trial a self-registered company gets, and how early the customer is warned about the end. */
 export const TRIAL_DAYS = 14;
@@ -67,21 +75,33 @@ export function addLicenceMonths(day: string, months: number): string {
   return first.toISOString().slice(0, 10);
 }
 
-/** Whole days left after today: 0 on the last paid day, negative once expired, null without an end date. */
-export function licenceDaysLeft(licence: Pick<Licence, "paidUntil"> | null | undefined, now: Date = new Date()): number | null {
+/** Whole days of the trial left after today: 0 on its last day, negative once over, null without an end date or once paid. */
+export function licenceDaysLeft(licence: Partial<Pick<Licence, "paidUntil" | "paidAt">> | null | undefined, now: Date = new Date()): number | null {
+  if (licence?.paidAt) return null;
   const until = licence?.paidUntil ? dayNumber(licence.paidUntil) : null;
   if (until === null) return null;
   return until - dayNumber(licenceToday(now))!;
 }
 
-export function licenceExpired(licence: Pick<Licence, "paidUntil"> | null | undefined, now: Date = new Date()): boolean {
+export function licenceExpired(licence: Partial<Pick<Licence, "paidUntil" | "paidAt">> | null | undefined, now: Date = new Date()): boolean {
   const left = licenceDaysLeft(licence, now);
   return left !== null && left < 0;
 }
 
 /** What a company gets right after self-registration, until the vendor sets its real licence. */
 export function trialLicence(now: Date = new Date()): Licence {
-  return { packages: [...PACKAGE_IDS], seatLimit: 3, paidUntil: addLicenceDays(licenceToday(now), TRIAL_DAYS) };
+  return { packages: [...PACKAGE_IDS], seatLimit: 3, paidUntil: addLicenceDays(licenceToday(now), TRIAL_DAYS), paidAt: null };
+}
+
+/** Last day Samad takes change requests, `YYYY-MM-DD`: EDITS_DAYS after the payment. Null while unpaid. */
+export function editsUntil(licence: Partial<Pick<Licence, "paidAt">> | null | undefined): string | null {
+  return licence?.paidAt && dayNumber(licence.paidAt) !== null ? addLicenceDays(licence.paidAt, EDITS_DAYS) : null;
+}
+
+/** Whole days of the change-request window left after today: 0 on its last day, negative once closed, null while unpaid. */
+export function editsDaysLeft(licence: Partial<Pick<Licence, "paidAt">> | null | undefined, now: Date = new Date()): number | null {
+  const until = editsUntil(licence);
+  return until === null ? null : dayNumber(until)! - dayNumber(licenceToday(now))!;
 }
 
 const ALL_MODULES = [...MODULES, ...CRM_MODULES];
@@ -103,10 +123,12 @@ export function moduleLicensed(licence: Licence | null | undefined, moduleKey: s
 
 /** Cleans a licence read from storage or a request: known packages only, a whole non-negative seat count or null, a real calendar day or null. */
 export function normalizeLicence(value: unknown): Licence {
-  const raw = (value ?? {}) as { packages?: unknown; seatLimit?: unknown; paidUntil?: unknown };
+  const raw = (value ?? {}) as { packages?: unknown; seatLimit?: unknown; paidUntil?: unknown; paidAt?: unknown };
   const packages = Array.isArray(raw.packages) ? PACKAGE_IDS.filter((id) => (raw.packages as unknown[]).includes(id)) : [...PACKAGE_IDS];
   const seats = raw.seatLimit;
   const seatLimit = typeof seats === "number" && Number.isFinite(seats) && seats >= 0 ? Math.floor(seats) : null;
-  const paidUntil = typeof raw.paidUntil === "string" && dayNumber(raw.paidUntil) !== null ? raw.paidUntil : null;
-  return { packages, seatLimit, paidUntil };
+  const paidAt = typeof raw.paidAt === "string" && dayNumber(raw.paidAt) !== null ? raw.paidAt : null;
+  // A paid licence has no end date: a trial date left over from before the payment means nothing.
+  const paidUntil = !paidAt && typeof raw.paidUntil === "string" && dayNumber(raw.paidUntil) !== null ? raw.paidUntil : null;
+  return { packages, seatLimit, paidUntil, paidAt };
 }

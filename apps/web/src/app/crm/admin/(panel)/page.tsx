@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { addLicenceDays, addLicenceMonths, formatDate, licenceDaysLeft, licenceToday, PACKAGES, type PackageId } from "@wedom/shared";
+import { addLicenceDays, EDITS_DAYS, editsDaysLeft, editsUntil, formatDate, licenceDaysLeft, licenceToday, PACKAGES, type PackageId } from "@wedom/shared";
 import {
   ActionMenu,
   Alert,
@@ -18,7 +18,6 @@ import {
   type DataColumn,
 } from "@wedom/ui";
 import { apiGet, apiPatch, apiPost, reasonOf } from "@/lib/api-client";
-import { parseDecimal } from "@/features/directories/parse";
 import { announceDone } from "@/lib/action-feedback";
 import { adminTime, adminTimeShort, useAdminGuard } from "../admin-shell";
 import { NewCompanyModal, createdText } from "../requests";
@@ -29,11 +28,11 @@ interface TenantRow {
   inn: string;
   city: string;
   status: string;
-  tariffPerUnit: number;
-  minAnnualFee: number;
   packages: PackageId[];
   seatLimit: number | null;
   paidUntil: string | null;
+  /** Day of the one-time payment; null while the company is on a trial. */
+  paidAt: string | null;
   licenceSet: boolean;
   seatsUsed: number;
   users: number;
@@ -54,12 +53,19 @@ const expired = (row: TenantRow) => (licenceDaysLeft(row) ?? 0) < 0;
 
 function accessText(row: TenantRow): string {
   if (blocked(row)) return "Приостановлен";
-  if (expired(row)) return "Срок истёк";
+  if (expired(row)) return "Пробный истёк";
   return row.licenceSet ? "Открыт" : "Без лицензии";
 }
 
 function paidText(row: TenantRow): string {
-  return row.paidUntil ? formatDate(row.paidUntil) : "без срока";
+  if (row.paidAt) return `оплачено ${formatDate(row.paidAt)}`;
+  return row.paidUntil ? `пробный до ${formatDate(row.paidUntil)}` : "не оплачено";
+}
+
+function editsText(row: TenantRow): string {
+  const until = editsUntil(row);
+  if (!until) return "—";
+  return (editsDaysLeft(row) ?? 0) < 0 ? "закрыты" : `до ${formatDate(until)}`;
 }
 
 /** Пакеты одной строкой: все четыре — одна плашка, а не четыре в столбик. */
@@ -146,20 +152,37 @@ export default function AdminPage() {
       exportValue: (row) => [accessText(row), row.director && !row.directorReady ? "нет телефона для входа" : ""].filter(Boolean).join(", "),
     },
     {
-      id: "paidUntil",
-      header: "Оплачено до",
-      numeric: true,
-      // Companies without an end date go last: the ones about to run out are what the admin looks for.
-      sortValue: (row) => row.paidUntil ?? "9999-12-31",
+      id: "payment",
+      header: "Оплата",
+      // Trials go first, the closest end on top: those are the companies to call about the payment.
+      sortValue: (row) => (row.paidAt ? `2|${row.paidAt}` : row.paidUntil ? `0|${row.paidUntil}` : "1"),
       cell: (row) => {
         const left = licenceDaysLeft(row);
         return (
-          <span className={left !== null && left <= 7 ? "text-bad-ink" : row.paidUntil ? undefined : "text-muted"} title={left !== null && left >= 0 ? `Осталось дней: ${left}` : undefined}>
+          <span
+            className={row.paidAt ? undefined : left !== null && left <= 7 ? "text-bad-ink" : "text-muted"}
+            title={left !== null && left >= 0 ? `Пробного осталось дней: ${left}` : undefined}
+          >
             {paidText(row)}
           </span>
         );
       },
       exportValue: paidText,
+    },
+    {
+      id: "edits",
+      header: "Правки",
+      numeric: true,
+      sortValue: (row) => editsUntil(row) ?? "",
+      cell: (row) => {
+        const left = editsDaysLeft(row);
+        return (
+          <span className={left === null || left < 0 ? "text-muted" : undefined} title={left !== null && left >= 0 ? `Осталось дней: ${left}` : undefined}>
+            {editsText(row)}
+          </span>
+        );
+      },
+      exportValue: editsText,
     },
     {
       id: "packages",
@@ -304,9 +327,9 @@ function LicenceModal({ row, onClose, onSaved }: { row: TenantRow; onClose: () =
   const [seats, setSeats] = useState(row.seatLimit === null ? String(Math.max(row.seatsUsed, 1)) : String(row.seatLimit));
   const [open, setOpen] = useState(!blocked(row));
   const [paidUntil, setPaidUntil] = useState(row.paidUntil ?? "");
-  const [tariff, setTariff] = useState(String(row.tariffPerUnit));
-  const [minFee, setMinFee] = useState(String(row.minAnnualFee));
-  const [errors, setErrors] = useState<{ seats?: string; tariff?: string; minFee?: string }>({});
+  const [paid, setPaid] = useState(Boolean(row.paidAt));
+  const [paidAt, setPaidAt] = useState(row.paidAt ?? licenceToday());
+  const [errors, setErrors] = useState<{ seats?: string; paidAt?: string }>({});
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
 
@@ -317,10 +340,7 @@ function LicenceModal({ row, onClose, onSaved }: { row: TenantRow; onClose: () =
     if (saving) return;
     const found: typeof errors = {};
     if (!unlimited && (!Number.isInteger(seatValue) || seatValue < 1)) found.seats = "Целое число, не меньше 1";
-    const tariffValue = parseDecimal(tariff);
-    const feeValue = parseDecimal(minFee);
-    if (tariffValue === null || tariffValue < 0) found.tariff = "Число, ноль или больше";
-    if (feeValue === null || feeValue < 0) found.minFee = "Число, ноль или больше";
+    if (paid && !paidAt) found.paidAt = "Укажите дату оплаты";
     setErrors(found);
     if (Object.keys(found).length) {
       focusFirstInvalid();
@@ -332,10 +352,9 @@ function LicenceModal({ row, onClose, onSaved }: { row: TenantRow; onClose: () =
       const saved = await apiPatch<TenantRow>(`/admin/tenants/${encodeURIComponent(row.id)}`, {
         packages,
         seatLimit: unlimited ? null : seatValue,
-        paidUntil: paidUntil || null,
+        paidAt: paid ? paidAt : null,
+        paidUntil: paid ? null : paidUntil || null,
         status: open ? "active" : "blocked",
-        tariffPerUnit: tariffValue,
-        minAnnualFee: feeValue,
       });
       onSaved(saved);
     } catch (reason) {
@@ -344,10 +363,12 @@ function LicenceModal({ row, onClose, onSaved }: { row: TenantRow; onClose: () =
     }
   }
 
-  // Extending counts from the paid date while it is still ahead, and from today once it has passed.
+  // Extending the trial counts from its end while it is still ahead, and from today once it has passed.
   const today = licenceToday();
   const extendFrom = paidUntil && paidUntil > today ? paidUntil : today;
-  const paidLeft = licenceDaysLeft({ paidUntil: paidUntil || null });
+  const trialLeft = licenceDaysLeft({ paidUntil: paidUntil || null });
+  const editsEnd = paid && paidAt ? editsUntil({ paidAt }) : null;
+  const editsLeft = paid && paidAt ? editsDaysLeft({ paidAt }) : null;
 
   const toggle = (id: PackageId, on: boolean) => setPackages((current) => (on ? [...current, id] : current.filter((item) => item !== id)));
 
@@ -409,58 +430,58 @@ function LicenceModal({ row, onClose, onSaved }: { row: TenantRow; onClose: () =
           ) : null}
         </section>
         <section className="grid gap-2">
-          <h3 className="wedom-group-title">Срок</h3>
-          <TextField
-            type="date"
-            label="Оплачено до (включительно)"
-            value={paidUntil}
-            onChange={(event) => setPaidUntil(event.target.value)}
-            hint={
-              paidLeft === null
-                ? "Без срока: доступ не закроется сам"
-                : paidLeft < 0
-                  ? "Срок истёк: никто из компании не войдёт"
-                  : `Осталось дней: ${paidLeft}. На следующий день вход закроется сам`
-            }
-          />
-          <div className="flex flex-wrap gap-2">
-            <Button className="h-11 px-2 text-[12px] md:h-7" onClick={() => setPaidUntil(addLicenceDays(extendFrom, 14))}>
-              +14 дней
-            </Button>
-            <Button className="h-11 px-2 text-[12px] md:h-7" onClick={() => setPaidUntil(addLicenceMonths(extendFrom, 1))}>
-              +1 месяц
-            </Button>
-            <Button className="h-11 px-2 text-[12px] md:h-7" onClick={() => setPaidUntil(addLicenceMonths(extendFrom, 12))}>
-              +1 год
-            </Button>
-            <Button className="h-11 px-2 text-[12px] md:h-7" onClick={() => setPaidUntil("")} disabled={!paidUntil}>
-              Без срока
-            </Button>
-          </div>
+          <h3 className="wedom-group-title">Оплата</h3>
+          <Switch checked={paid} onChange={setPaid} label={paid ? "Оплачено — лицензия бессрочная" : "Не оплачено — пробный доступ"} />
+          {paid ? (
+            <TextField
+              type="date"
+              label="Дата оплаты"
+              value={paidAt}
+              error={errors.paidAt}
+              onChange={(event) => {
+                setPaidAt(event.target.value);
+                setErrors((prev) => ({ ...prev, paidAt: undefined }));
+              }}
+              hint={
+                editsEnd === null
+                  ? `Правки от клиента принимаем ${EDITS_DAYS} дней после оплаты`
+                  : (editsLeft ?? 0) < 0
+                    ? `Срок правок закончился ${formatDate(editsEnd)}: правки больше не принимаем`
+                    : `Правки принимаем до ${formatDate(editsEnd)} включительно (${EDITS_DAYS} дней после оплаты)`
+              }
+            />
+          ) : (
+            <>
+              <TextField
+                type="date"
+                label="Пробный доступ до (включительно)"
+                value={paidUntil}
+                onChange={(event) => setPaidUntil(event.target.value)}
+                hint={
+                  trialLeft === null
+                    ? "Без срока: доступ не закроется сам"
+                    : trialLeft < 0
+                      ? "Пробный срок истёк: никто из компании не войдёт"
+                      : `Осталось дней: ${trialLeft}. На следующий день вход закроется сам`
+                }
+              />
+              <div className="flex flex-wrap gap-2">
+                <Button className="h-11 px-2 text-[12px] md:h-7" onClick={() => setPaidUntil(addLicenceDays(extendFrom, 7))}>
+                  +7 дней
+                </Button>
+                <Button className="h-11 px-2 text-[12px] md:h-7" onClick={() => setPaidUntil(addLicenceDays(extendFrom, 14))}>
+                  +14 дней
+                </Button>
+                <Button className="h-11 px-2 text-[12px] md:h-7" onClick={() => setPaidUntil("")} disabled={!paidUntil}>
+                  Без срока
+                </Button>
+              </div>
+            </>
+          )}
         </section>
         <section className="grid gap-2">
           <h3 className="wedom-group-title">Доступ</h3>
           <Switch checked={open} onChange={setOpen} label={open ? "Открыт" : "Приостановлен — никто из компании не войдёт"} />
-        </section>
-        <section className="grid gap-2 sm:grid-cols-2">
-          <NumberField
-            label="Тариф за квартиру в год, TJS"
-            value={tariff}
-            error={errors.tariff}
-            onChange={(event) => {
-              setTariff(event.target.value);
-              setErrors((prev) => ({ ...prev, tariff: undefined }));
-            }}
-          />
-          <NumberField
-            label="Минимальный пакет в год, TJS"
-            value={minFee}
-            error={errors.minFee}
-            onChange={(event) => {
-              setMinFee(event.target.value);
-              setErrors((prev) => ({ ...prev, minFee: undefined }));
-            }}
-          />
         </section>
         {error ? <Alert>{error}</Alert> : null}
       </div>
