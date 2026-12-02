@@ -31,7 +31,8 @@ backend/storage/
 # Local scratch of the tooling and the build output of the static export - never commit
 .zcode/
 .zwork/
-frontend/.next-preview
+# Next.js dist dirs of every local run: .next, .next-dev, .next-qa, .next-build, .next-preview
+.next-*/
 
 # Developer renders (copyrighted, prototype only) - never commit
 frontend/public/twin-private/

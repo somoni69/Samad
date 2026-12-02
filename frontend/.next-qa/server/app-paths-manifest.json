@@ -1,5 +1,0 @@
-{
-  "/crm/login/page": "app/crm/login/page.js",
-  "/app/cashbox/page": "app/app/cashbox/page.js",
-  "/crm/(app)/[...slug]/page": "app/crm/(app)/[...slug]/page.js"
-}
