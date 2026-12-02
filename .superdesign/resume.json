@@ -14,24 +14,24 @@
         "logo": {
           "assetKey": "apps-web-public-brand-wedom-wordmark.svg",
           "url": "https://vgbujcuwptvheqijyjbe.supabase.co/storage/v1/object/public/hmac-uploads/projects/f78eeece-9daf-4427-afbb-da1412d62cc5/brand-assets/apps-web-public-brand-wedom-wordmark.svg/wedom-wordmark.svg",
-          "sourcePath": "apps/web/public/brand/wedom-wordmark.svg"
+          "sourcePath": "frontend/public/brand/wedom-wordmark.svg"
         }
       },
       "contextFiles": [
         ".superdesign/design-system.md",
-        "apps/web/src/app/globals.css",
-        "apps/web/src/components/shell/erp-shell.tsx",
-        "apps/web/src/components/brand/wordmark.tsx",
-        "apps/web/src/app/app/today/page.tsx",
+        "frontend/src/app/globals.css",
+        "frontend/src/components/shell/erp-shell.tsx",
+        "frontend/src/components/brand/wordmark.tsx",
+        "frontend/src/app/app/today/page.tsx",
         "packages/ui/src/button.tsx",
         "packages/ui/src/chrome.tsx"
       ],
       "fingerprints": {
         ".superdesign/design-system.md": "00142fd9855d707683f09e5d87261616ea6a1ee1cc22fdee9f24382498cda126",
-        "apps/web/src/app/globals.css": "99e4c21c7f5141105a5af26d9944eb78798e3d2b40d056b8db3a81f0a0867a17",
-        "apps/web/src/components/shell/erp-shell.tsx": "7c32e0908d4d3e5c49e6a401a33230b464028c6f638f58b66ab7eed736429d65",
-        "apps/web/src/components/brand/wordmark.tsx": "844ee3379fdfeb7cc230abbc13beaf5d503f1d739f71625478de66837a02a143",
-        "apps/web/src/app/app/today/page.tsx": "2e7c2a643614846171185a28bd4122e895d2425585f8c8d0891a084334e23b78",
+        "frontend/src/app/globals.css": "99e4c21c7f5141105a5af26d9944eb78798e3d2b40d056b8db3a81f0a0867a17",
+        "frontend/src/components/shell/erp-shell.tsx": "7c32e0908d4d3e5c49e6a401a33230b464028c6f638f58b66ab7eed736429d65",
+        "frontend/src/components/brand/wordmark.tsx": "844ee3379fdfeb7cc230abbc13beaf5d503f1d739f71625478de66837a02a143",
+        "frontend/src/app/app/today/page.tsx": "2e7c2a643614846171185a28bd4122e895d2425585f8c8d0891a084334e23b78",
         "packages/ui/src/button.tsx": "efad03bd0e3d74124d5c58f94e4bfb5e1112861fad4835edbfc4eda2a6609b28",
         "packages/ui/src/chrome.tsx": "31cacd0750f224ebc272c9c624756546b95800b2ce98fd30d607865ddd234566"
       },
@@ -57,18 +57,18 @@
         "logo": {
           "assetKey": "apps-web-public-brand-wedom-wordmark.svg",
           "url": "https://vgbujcuwptvheqijyjbe.supabase.co/storage/v1/object/public/hmac-uploads/projects/f78eeece-9daf-4427-afbb-da1412d62cc5/brand-assets/apps-web-public-brand-wedom-wordmark.svg/wedom-wordmark.svg",
-          "sourcePath": "apps/web/public/brand/wedom-wordmark.svg"
+          "sourcePath": "frontend/public/brand/wedom-wordmark.svg"
         }
       },
       "contextFiles": [
         ".superdesign/design-system.md",
-        "apps/web/src/app/globals.css",
-        "apps/web/src/components/shell/erp-shell.tsx"
+        "frontend/src/app/globals.css",
+        "frontend/src/components/shell/erp-shell.tsx"
       ],
       "fingerprints": {
         ".superdesign/design-system.md": "00142fd9855d707683f09e5d87261616ea6a1ee1cc22fdee9f24382498cda126",
-        "apps/web/src/app/globals.css": "99e4c21c7f5141105a5af26d9944eb78798e3d2b40d056b8db3a81f0a0867a17",
-        "apps/web/src/components/shell/erp-shell.tsx": "7c32e0908d4d3e5c49e6a401a33230b464028c6f638f58b66ab7eed736429d65"
+        "frontend/src/app/globals.css": "99e4c21c7f5141105a5af26d9944eb78798e3d2b40d056b8db3a81f0a0867a17",
+        "frontend/src/components/shell/erp-shell.tsx": "7c32e0908d4d3e5c49e6a401a33230b464028c6f638f58b66ab7eed736429d65"
       },
       "components": [],
       "sourceTarget": "/app/today",
@@ -95,18 +95,18 @@
         "logo": {
           "assetKey": "apps-web-public-brand-wedom-wordmark.svg",
           "url": "https://vgbujcuwptvheqijyjbe.supabase.co/storage/v1/object/public/hmac-uploads/projects/f78eeece-9daf-4427-afbb-da1412d62cc5/brand-assets/apps-web-public-brand-wedom-wordmark.svg/wedom-wordmark.svg",
-          "sourcePath": "apps/web/public/brand/wedom-wordmark.svg"
+          "sourcePath": "frontend/public/brand/wedom-wordmark.svg"
         }
       },
       "contextFiles": [
         ".superdesign/design-system.md",
-        "apps/web/src/app/globals.css",
-        "apps/web/src/components/shell/erp-shell.tsx"
+        "frontend/src/app/globals.css",
+        "frontend/src/components/shell/erp-shell.tsx"
       ],
       "fingerprints": {
         ".superdesign/design-system.md": "00142fd9855d707683f09e5d87261616ea6a1ee1cc22fdee9f24382498cda126",
-        "apps/web/src/app/globals.css": "99e4c21c7f5141105a5af26d9944eb78798e3d2b40d056b8db3a81f0a0867a17",
-        "apps/web/src/components/shell/erp-shell.tsx": "7c32e0908d4d3e5c49e6a401a33230b464028c6f638f58b66ab7eed736429d65"
+        "frontend/src/app/globals.css": "99e4c21c7f5141105a5af26d9944eb78798e3d2b40d056b8db3a81f0a0867a17",
+        "frontend/src/components/shell/erp-shell.tsx": "7c32e0908d4d3e5c49e6a401a33230b464028c6f638f58b66ab7eed736429d65"
       },
       "components": [],
       "sourceTarget": "/app/today",
@@ -133,18 +133,18 @@
         "logo": {
           "assetKey": "apps-web-public-brand-wedom-wordmark.svg",
           "url": "https://vgbujcuwptvheqijyjbe.supabase.co/storage/v1/object/public/hmac-uploads/projects/f78eeece-9daf-4427-afbb-da1412d62cc5/brand-assets/apps-web-public-brand-wedom-wordmark.svg/wedom-wordmark.svg",
-          "sourcePath": "apps/web/public/brand/wedom-wordmark.svg"
+          "sourcePath": "frontend/public/brand/wedom-wordmark.svg"
         }
       },
       "contextFiles": [
         ".superdesign/design-system.md",
-        "apps/web/src/app/globals.css",
-        "apps/web/src/components/shell/erp-shell.tsx"
+        "frontend/src/app/globals.css",
+        "frontend/src/components/shell/erp-shell.tsx"
       ],
       "fingerprints": {
         ".superdesign/design-system.md": "00142fd9855d707683f09e5d87261616ea6a1ee1cc22fdee9f24382498cda126",
-        "apps/web/src/app/globals.css": "99e4c21c7f5141105a5af26d9944eb78798e3d2b40d056b8db3a81f0a0867a17",
-        "apps/web/src/components/shell/erp-shell.tsx": "7c32e0908d4d3e5c49e6a401a33230b464028c6f638f58b66ab7eed736429d65"
+        "frontend/src/app/globals.css": "99e4c21c7f5141105a5af26d9944eb78798e3d2b40d056b8db3a81f0a0867a17",
+        "frontend/src/components/shell/erp-shell.tsx": "7c32e0908d4d3e5c49e6a401a33230b464028c6f638f58b66ab7eed736429d65"
       },
       "components": [],
       "sourceTarget": "/app/today",
@@ -171,18 +171,18 @@
         "logo": {
           "assetKey": "apps-web-public-brand-wedom-wordmark.svg",
           "url": "https://vgbujcuwptvheqijyjbe.supabase.co/storage/v1/object/public/hmac-uploads/projects/f78eeece-9daf-4427-afbb-da1412d62cc5/brand-assets/apps-web-public-brand-wedom-wordmark.svg/wedom-wordmark.svg",
-          "sourcePath": "apps/web/public/brand/wedom-wordmark.svg"
+          "sourcePath": "frontend/public/brand/wedom-wordmark.svg"
         }
       },
       "contextFiles": [
         ".superdesign/design-system.md",
-        "apps/web/src/app/globals.css",
-        "apps/web/src/components/shell/erp-shell.tsx"
+        "frontend/src/app/globals.css",
+        "frontend/src/components/shell/erp-shell.tsx"
       ],
       "fingerprints": {
         ".superdesign/design-system.md": "00142fd9855d707683f09e5d87261616ea6a1ee1cc22fdee9f24382498cda126",
-        "apps/web/src/app/globals.css": "99e4c21c7f5141105a5af26d9944eb78798e3d2b40d056b8db3a81f0a0867a17",
-        "apps/web/src/components/shell/erp-shell.tsx": "7c32e0908d4d3e5c49e6a401a33230b464028c6f638f58b66ab7eed736429d65"
+        "frontend/src/app/globals.css": "99e4c21c7f5141105a5af26d9944eb78798e3d2b40d056b8db3a81f0a0867a17",
+        "frontend/src/components/shell/erp-shell.tsx": "7c32e0908d4d3e5c49e6a401a33230b464028c6f638f58b66ab7eed736429d65"
       },
       "components": [],
       "sourceTarget": "/app/today",
@@ -209,18 +209,18 @@
         "logo": {
           "assetKey": "apps-web-public-brand-wedom-wordmark.svg",
           "url": "https://vgbujcuwptvheqijyjbe.supabase.co/storage/v1/object/public/hmac-uploads/projects/f78eeece-9daf-4427-afbb-da1412d62cc5/brand-assets/apps-web-public-brand-wedom-wordmark.svg/wedom-wordmark.svg",
-          "sourcePath": "apps/web/public/brand/wedom-wordmark.svg"
+          "sourcePath": "frontend/public/brand/wedom-wordmark.svg"
         }
       },
       "contextFiles": [
         ".superdesign/design-system.md",
-        "apps/web/src/app/globals.css",
-        "apps/web/src/components/shell/erp-shell.tsx"
+        "frontend/src/app/globals.css",
+        "frontend/src/components/shell/erp-shell.tsx"
       ],
       "fingerprints": {
         ".superdesign/design-system.md": "00142fd9855d707683f09e5d87261616ea6a1ee1cc22fdee9f24382498cda126",
-        "apps/web/src/app/globals.css": "99e4c21c7f5141105a5af26d9944eb78798e3d2b40d056b8db3a81f0a0867a17",
-        "apps/web/src/components/shell/erp-shell.tsx": "7c32e0908d4d3e5c49e6a401a33230b464028c6f638f58b66ab7eed736429d65"
+        "frontend/src/app/globals.css": "99e4c21c7f5141105a5af26d9944eb78798e3d2b40d056b8db3a81f0a0867a17",
+        "frontend/src/components/shell/erp-shell.tsx": "7c32e0908d4d3e5c49e6a401a33230b464028c6f638f58b66ab7eed736429d65"
       },
       "components": [],
       "sourceTarget": "/app/today",
@@ -247,18 +247,18 @@
         "logo": {
           "assetKey": "apps-web-public-brand-wedom-wordmark.svg",
           "url": "https://vgbujcuwptvheqijyjbe.supabase.co/storage/v1/object/public/hmac-uploads/projects/f78eeece-9daf-4427-afbb-da1412d62cc5/brand-assets/apps-web-public-brand-wedom-wordmark.svg/wedom-wordmark.svg",
-          "sourcePath": "apps/web/public/brand/wedom-wordmark.svg"
+          "sourcePath": "frontend/public/brand/wedom-wordmark.svg"
         }
       },
       "contextFiles": [
         ".superdesign/design-system.md",
-        "apps/web/src/app/globals.css",
-        "apps/web/src/components/shell/erp-shell.tsx"
+        "frontend/src/app/globals.css",
+        "frontend/src/components/shell/erp-shell.tsx"
       ],
       "fingerprints": {
         ".superdesign/design-system.md": "00142fd9855d707683f09e5d87261616ea6a1ee1cc22fdee9f24382498cda126",
-        "apps/web/src/app/globals.css": "99e4c21c7f5141105a5af26d9944eb78798e3d2b40d056b8db3a81f0a0867a17",
-        "apps/web/src/components/shell/erp-shell.tsx": "7c32e0908d4d3e5c49e6a401a33230b464028c6f638f58b66ab7eed736429d65"
+        "frontend/src/app/globals.css": "99e4c21c7f5141105a5af26d9944eb78798e3d2b40d056b8db3a81f0a0867a17",
+        "frontend/src/components/shell/erp-shell.tsx": "7c32e0908d4d3e5c49e6a401a33230b464028c6f638f58b66ab7eed736429d65"
       },
       "components": [],
       "sourceTarget": "/app/today",
@@ -285,18 +285,18 @@
         "logo": {
           "assetKey": "apps-web-public-brand-wedom-wordmark.svg",
           "url": "https://vgbujcuwptvheqijyjbe.supabase.co/storage/v1/object/public/hmac-uploads/projects/f78eeece-9daf-4427-afbb-da1412d62cc5/brand-assets/apps-web-public-brand-wedom-wordmark.svg/wedom-wordmark.svg",
-          "sourcePath": "apps/web/public/brand/wedom-wordmark.svg"
+          "sourcePath": "frontend/public/brand/wedom-wordmark.svg"
         }
       },
       "contextFiles": [
         ".superdesign/design-system.md",
-        "apps/web/src/app/globals.css",
-        "apps/web/src/components/shell/erp-shell.tsx"
+        "frontend/src/app/globals.css",
+        "frontend/src/components/shell/erp-shell.tsx"
       ],
       "fingerprints": {
         ".superdesign/design-system.md": "00142fd9855d707683f09e5d87261616ea6a1ee1cc22fdee9f24382498cda126",
-        "apps/web/src/app/globals.css": "99e4c21c7f5141105a5af26d9944eb78798e3d2b40d056b8db3a81f0a0867a17",
-        "apps/web/src/components/shell/erp-shell.tsx": "7c32e0908d4d3e5c49e6a401a33230b464028c6f638f58b66ab7eed736429d65"
+        "frontend/src/app/globals.css": "99e4c21c7f5141105a5af26d9944eb78798e3d2b40d056b8db3a81f0a0867a17",
+        "frontend/src/components/shell/erp-shell.tsx": "7c32e0908d4d3e5c49e6a401a33230b464028c6f638f58b66ab7eed736429d65"
       },
       "components": [],
       "sourceTarget": "/app/today",
@@ -323,18 +323,18 @@
         "logo": {
           "assetKey": "apps-web-public-brand-wedom-wordmark.svg",
           "url": "https://vgbujcuwptvheqijyjbe.supabase.co/storage/v1/object/public/hmac-uploads/projects/f78eeece-9daf-4427-afbb-da1412d62cc5/brand-assets/apps-web-public-brand-wedom-wordmark.svg/wedom-wordmark.svg",
-          "sourcePath": "apps/web/public/brand/wedom-wordmark.svg"
+          "sourcePath": "frontend/public/brand/wedom-wordmark.svg"
         }
       },
       "contextFiles": [
         ".superdesign/design-system.md",
-        "apps/web/src/app/globals.css",
-        "apps/web/src/components/shell/erp-shell.tsx"
+        "frontend/src/app/globals.css",
+        "frontend/src/components/shell/erp-shell.tsx"
       ],
       "fingerprints": {
         ".superdesign/design-system.md": "00142fd9855d707683f09e5d87261616ea6a1ee1cc22fdee9f24382498cda126",
-        "apps/web/src/app/globals.css": "99e4c21c7f5141105a5af26d9944eb78798e3d2b40d056b8db3a81f0a0867a17",
-        "apps/web/src/components/shell/erp-shell.tsx": "7c32e0908d4d3e5c49e6a401a33230b464028c6f638f58b66ab7eed736429d65"
+        "frontend/src/app/globals.css": "99e4c21c7f5141105a5af26d9944eb78798e3d2b40d056b8db3a81f0a0867a17",
+        "frontend/src/components/shell/erp-shell.tsx": "7c32e0908d4d3e5c49e6a401a33230b464028c6f638f58b66ab7eed736429d65"
       },
       "components": [],
       "sourceTarget": "/app/today",
@@ -361,18 +361,18 @@
         "logo": {
           "assetKey": "apps-web-public-brand-wedom-wordmark.svg",
           "url": "https://vgbujcuwptvheqijyjbe.supabase.co/storage/v1/object/public/hmac-uploads/projects/f78eeece-9daf-4427-afbb-da1412d62cc5/brand-assets/apps-web-public-brand-wedom-wordmark.svg/wedom-wordmark.svg",
-          "sourcePath": "apps/web/public/brand/wedom-wordmark.svg"
+          "sourcePath": "frontend/public/brand/wedom-wordmark.svg"
         }
       },
       "contextFiles": [
         ".superdesign/design-system.md",
-        "apps/web/src/app/globals.css",
-        "apps/web/src/components/shell/erp-shell.tsx"
+        "frontend/src/app/globals.css",
+        "frontend/src/components/shell/erp-shell.tsx"
       ],
       "fingerprints": {
         ".superdesign/design-system.md": "00142fd9855d707683f09e5d87261616ea6a1ee1cc22fdee9f24382498cda126",
-        "apps/web/src/app/globals.css": "99e4c21c7f5141105a5af26d9944eb78798e3d2b40d056b8db3a81f0a0867a17",
-        "apps/web/src/components/shell/erp-shell.tsx": "7c32e0908d4d3e5c49e6a401a33230b464028c6f638f58b66ab7eed736429d65"
+        "frontend/src/app/globals.css": "99e4c21c7f5141105a5af26d9944eb78798e3d2b40d056b8db3a81f0a0867a17",
+        "frontend/src/components/shell/erp-shell.tsx": "7c32e0908d4d3e5c49e6a401a33230b464028c6f638f58b66ab7eed736429d65"
       },
       "components": [],
       "sourceTarget": "/app/today",
@@ -399,18 +399,18 @@
         "logo": {
           "assetKey": "apps-web-public-brand-wedom-wordmark.svg",
           "url": "https://vgbujcuwptvheqijyjbe.supabase.co/storage/v1/object/public/hmac-uploads/projects/f78eeece-9daf-4427-afbb-da1412d62cc5/brand-assets/apps-web-public-brand-wedom-wordmark.svg/wedom-wordmark.svg",
-          "sourcePath": "apps/web/public/brand/wedom-wordmark.svg"
+          "sourcePath": "frontend/public/brand/wedom-wordmark.svg"
         }
       },
       "contextFiles": [
         ".superdesign/design-system.md",
-        "apps/web/src/app/globals.css",
-        "apps/web/src/components/shell/erp-shell.tsx"
+        "frontend/src/app/globals.css",
+        "frontend/src/components/shell/erp-shell.tsx"
       ],
       "fingerprints": {
         ".superdesign/design-system.md": "00142fd9855d707683f09e5d87261616ea6a1ee1cc22fdee9f24382498cda126",
-        "apps/web/src/app/globals.css": "99e4c21c7f5141105a5af26d9944eb78798e3d2b40d056b8db3a81f0a0867a17",
-        "apps/web/src/components/shell/erp-shell.tsx": "7c32e0908d4d3e5c49e6a401a33230b464028c6f638f58b66ab7eed736429d65"
+        "frontend/src/app/globals.css": "99e4c21c7f5141105a5af26d9944eb78798e3d2b40d056b8db3a81f0a0867a17",
+        "frontend/src/components/shell/erp-shell.tsx": "7c32e0908d4d3e5c49e6a401a33230b464028c6f638f58b66ab7eed736429d65"
       },
       "components": [],
       "sourceTarget": "/app/today",

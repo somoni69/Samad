@@ -8,7 +8,7 @@ export type PortalAccessResult = { ok: true; code: string | null } | { ok: false
 export type ContractResult = { ok: true; id: string } | { ok: false; reason: string };
 export type ImportResult = { ok: true; added: number; skipped: number } | { ok: false; reason: string };
 
-/** Every write the screens can make. The CRM implements it over the API (apps/web/src/lib/api-sync.ts). */
+/** Every write the screens can make. The CRM implements it over the API (frontend/src/lib/api-sync.ts). */
 export interface AppStore {
   getState: () => AppState;
   markNotificationRead: (id: string) => Promise<ActionResult>;

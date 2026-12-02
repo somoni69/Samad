@@ -64,7 +64,7 @@ export function backupDir() {
 }
 
 export function filesDir() {
-  return resolve(ROOT, process.env.FILES_DIR ?? join("apps", "api", "storage"));
+  return resolve(ROOT, process.env.FILES_DIR ?? join("backend", "storage"));
 }
 
 /** Finished backups, oldest first. A folder without a manifest is an interrupted run and does not count. */

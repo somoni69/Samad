@@ -1,7 +1,7 @@
 # Theme — v2 «Проект»
 
 Current system: v2 «Проект» (approved 2026-10-20). Full spec: `.superdesign/design-system.md`.
-Source of truth for values: `apps/web/src/app/globals.css` (`@theme inline` + `:root` + `[data-theme="dark"]`).
+Source of truth for values: `frontend/src/app/globals.css` (`@theme inline` + `:root` + `[data-theme="dark"]`).
 
 ## Tailwind ↔ token mapping
 
@@ -39,8 +39,8 @@ only fixed brand values (`--wm-sa: #2b5ed3`, `--wm-mad: #0b0d12`; dark `#7f9fe6`
 - Landing is always dark: `(marketing)/layout.tsx` renders `.mkt` with `data-theme="dark"`.
 - CRM, auth and buyer cabinet follow the user: light / dark / system.
 - Persistence: `localStorage["samad-theme"]` = `light` | `dark`; absent = follow system.
-- `THEME_SCRIPT` in `apps/web/src/lib/theme-script.ts` sets `<html data-theme>` before first paint.
-- `ThemeToggle` (`apps/web/src/components/theme/theme-toggle.tsx`) uses a circular View Transition; instant
+- `THEME_SCRIPT` in `frontend/src/lib/theme-script.ts` sets `<html data-theme>` before first paint.
+- `ThemeToggle` (`frontend/src/components/theme/theme-toggle.tsx`) uses a circular View Transition; instant
   under `prefers-reduced-motion`.
 
 ## Type
@@ -51,7 +51,7 @@ only fixed brand values (`--wm-sa: #2b5ed3`, `--wm-mad: #0b0d12`; dark `#7f9fe6`
 | Body / UI | Golos Text 400/500/600 | `font-sans` (default `body`), `--ff-body` |
 | Figures | Martian Mono, `wdth 87.5`, tabular | `.num`, `font-mono`, `--ff-num` |
 
-Fonts load in `apps/web/src/app/layout.tsx` via `next/font/google`; the CSS variables are declared on `<html>`.
+Fonts load in `frontend/src/app/layout.tsx` via `next/font/google`; the CSS variables are declared on `<html>`.
 
 ## Shape, space, motion
 

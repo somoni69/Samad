@@ -1,6 +1,6 @@
 # Samad design system — v2 «Проект»
 
-Product: Samad, a Russian-language ERP/CRM for residential developers in Tajikistan. Studio: WeBrand (webrand.tj). Approved by the owner on 2026-10-20 after the first "dark luxury" pass was rejected as AI-looking. This file is the single source of truth; `design.md` at the repo root points here.
+Product: Samad, a Russian-language ERP/CRM for residential developers in Tajikistan. Studio: WeBrand (webrand.tj). Approved by the owner on 2026-10-20 after the first "dark luxury" pass was rejected as AI-looking. This file is the single source of truth; `docs/design.md` points here.
 
 ## Voice
 
@@ -52,7 +52,7 @@ Three surfaces share one token set: the landing is always dark; the CRM, auth an
 
 Status palette (chess cells, badges, drawing): free = paper-2 + field outline; reserved = amber tint + **diagonal hatch**; installment = lapis tint; sold = sage-green tint (app) / brass-light fill (landing drawing); overdue = brick tint. Tokens `--s-free-*`, `--s-res-*`, `--s-ins-*`, `--s-sold-*`, `--s-over-*` with `-bg`, `-line`, `-ink`.
 
-The wordmark (restyled 2026-11-09 after the WeBrand logo) is the designer-supplied SVG (apps/web/public/brand/samad-logo*.svg, favicon in samad-favicon*.svg), inlined in `Wordmark`: "Sa" and the dot in #2B5ED3, "mad" in ink; on dark #4C84F2 and white.
+The wordmark (restyled 2026-11-09 after the WeBrand logo) is the designer-supplied SVG (frontend/public/brand/samad-logo*.svg, favicon in samad-favicon*.svg), inlined in `Wordmark`: "Sa" and the dot in #2B5ED3, "mad" in ink; on dark #4C84F2 and white.
 
 ## Shape, space, motion
 
@@ -80,7 +80,7 @@ The wordmark (restyled 2026-11-09 after the WeBrand logo) is the designer-suppli
 
 ## Imagery
 
-Unsplash photos (Unsplash License, free for commercial use), stored as AVIF/WebP ladders in `apps/web/public/img/photo/`: city-dusk (Curtain inin) — landing photo fold, tower-dusk (Aalo Lens) — CRM sign-in, balcony-warm (Mylène Haudebourg) — landing arch and buyer sign-in. Photos carry an honest caption or credit; never claim a photo shows Dushanbe.
+Unsplash photos (Unsplash License, free for commercial use), stored as AVIF/WebP ladders in `frontend/public/img/photo/`: city-dusk (Curtain inin) — landing photo fold, tower-dusk (Aalo Lens) — CRM sign-in, balcony-warm (Mylène Haudebourg) — landing arch and buyer sign-in. Photos carry an honest caption or credit; never claim a photo shows Dushanbe.
 
 ## Accessibility floor
 
@@ -88,4 +88,4 @@ Contrast: body text ≥ 4.5:1, control borders ≥ 3:1 (values above are checked
 
 ## Icons (workspace, 2026-11-09)
 
-`/crm` and `/app` use Phosphor Icons 2.1.1 (MIT), inlined through `components/icons/icon.tsx` (no dependency). Navigation icons are regular line, the active item is duotone; icons up to 14px are bold. Landing and buyer cabinet keep their previous icons. Add icons with `apps/web/scripts/generate-icons.cjs`.
+`/crm` and `/app` use Phosphor Icons 2.1.1 (MIT), inlined through `components/icons/icon.tsx` (no dependency). Navigation icons are regular line, the active item is duotone; icons up to 14px are bold. Landing and buyer cabinet keep their previous icons. Add icons with `frontend/scripts/generate-icons.cjs`.

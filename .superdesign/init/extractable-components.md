@@ -3,14 +3,14 @@
 Current inventory (2026-10-21). All components already follow the v2 tokens.
 
 ## Layout and chrome
-- `Wordmark` — `apps/web/src/components/brand/wordmark.tsx` — `{ size?, onDark? }`
-- `ErpShell` — `apps/web/src/components/shell/erp-shell.tsx` — `{ children }`; sidebar + top bar + content
-- `NavIcon` — `apps/web/src/components/shell/nav-icons.tsx` — inline SVG menu icon by name
-- `ThemeToggle` — `apps/web/src/components/theme/theme-toggle.tsx` — circular theme switch
-- `Photo` — `apps/web/src/components/media/photo.tsx` — `{ name, widths, sizes, className }`
-- `SiteHeader` / `SiteFooter` — `apps/web/src/features/marketing/chrome.tsx` (dark landing)
-- `AuthFrame` / `AuthCard` / `AuthFallback` / `FormError` / `CodeField` — `apps/web/src/features/crm/auth/auth-shell.tsx`
-- Buyer header — `apps/web/src/app/lk/layout.tsx`
+- `Wordmark` — `frontend/src/components/brand/wordmark.tsx` — `{ size?, onDark? }`
+- `ErpShell` — `frontend/src/components/shell/erp-shell.tsx` — `{ children }`; sidebar + top bar + content
+- `NavIcon` — `frontend/src/components/shell/nav-icons.tsx` — inline SVG menu icon by name
+- `ThemeToggle` — `frontend/src/components/theme/theme-toggle.tsx` — circular theme switch
+- `Photo` — `frontend/src/components/media/photo.tsx` — `{ name, widths, sizes, className }`
+- `SiteHeader` / `SiteFooter` — `frontend/src/features/marketing/chrome.tsx` (dark landing)
+- `AuthFrame` / `AuthCard` / `AuthFallback` / `FormError` / `CodeField` — `frontend/src/features/crm/auth/auth-shell.tsx`
+- Buyer header — `frontend/src/app/lk/layout.tsx`
 
 ## Primitives — `packages/ui/src`
 - `Button` — `{ variant?: "primary" | "secondary" | "danger" | "ghost" }` + native button props

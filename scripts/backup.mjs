@@ -12,7 +12,7 @@
 //                       same disk as the database dies together with it.
 //   BACKUP_KEEP_DAYS    every backup of the last N days is kept; default 14.
 //   BACKUP_KEEP_MONTHS  the first backup of each of the last N months is kept as well; default 12.
-//   FILES_DIR           uploaded files; default apps/api/storage (the same variable the API reads).
+//   FILES_DIR           uploaded files; default backend/storage (the same variable the API reads).
 //   PG_BIN              folder with pg_dump and pg_restore when they are not on PATH.
 import { cpSync, existsSync, mkdirSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";

@@ -1,15 +1,15 @@
 # Layouts — v2 «Проект»
 
-Current shells (2026-10-21). Spec: `.superdesign/design-system.md`; tokens: `apps/web/src/app/globals.css`.
+Current shells (2026-10-21). Spec: `.superdesign/design-system.md`; tokens: `frontend/src/app/globals.css`.
 
-## Root — `apps/web/src/app/layout.tsx`
+## Root — `frontend/src/app/layout.tsx`
 - Loads the three v2 faces with `next/font/google`: Unbounded (`--ff-display`), Golos Text (`--ff-body`),
   Martian Mono with `wdth` axis (`--ff-num`); variables go on `<html>`.
 - Inserts `THEME_SCRIPT` in `<head>` before paint; `suppressHydrationWarning` on `<html>`.
 - Keeps the static-host deep-link redirect script (only runs when the home document has `data-wedom-home`).
 - `body` is `bg-canvas text-ink`, Golos Text, antialiased.
 
-## Landing — `apps/web/src/app/(marketing)/layout.tsx`
+## Landing — `frontend/src/app/(marketing)/layout.tsx`
 - `.mkt` wrapper with `data-theme="dark"` and `id="top"`: the landing is always dark, even if the user chose light.
 - `SiteHeader` / `SiteFooter` from `features/marketing/chrome.tsx`; no generic “logo · five links · CTA” nav,
   no four-column social footer.
@@ -22,11 +22,11 @@ Current shells (2026-10-21). Spec: `.superdesign/design-system.md`; tokens: `app
 - `AuthCard`: Unbounded title 30/34px weight 300, description, form slot, quiet footer with links.
 - Used by `/crm/login` and `/crm/register`; the same tokens as the CRM, light/dark by preference.
 
-## CRM app — `apps/web/src/app/crm/(app)/layout.tsx`
+## CRM app — `frontend/src/app/crm/(app)/layout.tsx`
 - `LiveSession` (live data source, session restore) wraps `ErpShell`.
 - `template.tsx` adds `.page-enter`; `loading.tsx` is the route-level fallback.
 
-## ERP shell — `apps/web/src/components/shell/erp-shell.tsx`
+## ERP shell — `frontend/src/components/shell/erp-shell.tsx`
 Shared by `/app` (demo) and `/crm` (live); the base path is derived from the URL (`/app`, `/crm`, `/demo`).
 - **Sidebar** 248px from 768px (272px mobile drawer). Paper background, hairline right border. Wordmark,
   project scope select, USD/TJS rate and licence block; collapsible sentence-case groups; 36px rows,
@@ -38,7 +38,7 @@ Shared by `/app` (demo) and `/crm` (live); the base path is derived from the URL
 - **Content** `main#workspace`: 16/32px padding, `PageHeader` per screen, max readable measure for prose.
 - Keyboard: skip-link “Перейти к содержимому”, focus-visible rings, 44px targets on touch.
 
-## Buyer cabinet — `apps/web/src/app/lk/layout.tsx`
+## Buyer cabinet — `frontend/src/app/lk/layout.tsx`
 - Sticky 56px paper header: wordmark, “Кабинет покупателя”, `ThemeToggle`, link to the site.
 - Content max-w-6xl, 16/32px padding; same tokens and theme as the CRM.
 

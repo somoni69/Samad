@@ -40,7 +40,7 @@ function report(name, result, okWhen = (r) => r.status === 0) {
 }
 
 // ---- 1. Unit tests
-const unitFiles = [join("packages", "shared", "test"), join("apps", "api", "test")].flatMap((dir) =>
+const unitFiles = [join("packages", "shared", "test"), join("backend", "test")].flatMap((dir) =>
   existsSync(join(ROOT, dir)) ? readdirSync(join(ROOT, dir)).filter((file) => file.endsWith(".test.mjs")).map((file) => join(dir, file)) : [],
 );
 report("модульные тесты", node(["--test", ...unitFiles], { JWT_SECRET: "unit-test-secret-0123456789-abcdefghijklmnop" }));
@@ -122,7 +122,7 @@ async function integration() {
     /** Starts the API on the scratch database and waits for `db:true`. */
     const startApi = async (extra) => {
       apiLog = "";
-      api = spawn(process.execPath, [join("apps", "api", "dist", "main.js")], { cwd: ROOT, env: { ...env, ...extra }, stdio: ["ignore", "pipe", "pipe"] });
+      api = spawn(process.execPath, [join("backend", "dist", "main.js")], { cwd: ROOT, env: { ...env, ...extra }, stdio: ["ignore", "pipe", "pipe"] });
       api.stdout.on("data", (chunk) => (apiLog += chunk));
       api.stderr.on("data", (chunk) => (apiLog += chunk));
       let lastHealth = "";
@@ -151,7 +151,7 @@ async function integration() {
     step("API поднялся на пустой базе", first.ok, first.detail);
     if (!first.ok) return;
 
-    const scripts = join("apps", "api", "scripts");
+    const scripts = join("backend", "scripts");
     report("изоляция компаний", node([join(scripts, "security", "isolation-test.mjs"), API]), (r) => r.status === 0 && /findings: 0\b/.test(r.stdout));
     report("лицензия и админ-панель", node([join(scripts, "security", "licence-admin-test.mjs"), Date.now().toString(36), API], { QA_ADMIN_PASSWORD: adminPassword }));
     report("деньги: график, платежи, касса", node([join(scripts, "tests", "money-test.mjs"), API]));

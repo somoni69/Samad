@@ -13,8 +13,8 @@
 
 - `railway.json` (корень) — сборка API, `prisma migrate deploy` перед запуском новой версии, проверка `/api/health`.
   Если миграция или проверка не прошла — новая версия не включается, работает прежняя. Пересборка только при правках
-  в `apps/api`, `packages/db`, `packages/shared` и файлах зависимостей.
-- `apps/web/vercel.json` — установка из корня монорепозитория, сборка `@wedom/shared` и сайта. Правки только в API
+  в `backend`, `packages/db`, `packages/shared` и файлах зависимостей.
+- `frontend/vercel.json` — установка из корня монорепозитория, сборка `@wedom/shared` и сайта. Правки только в API
   сайт не пересобирают.
 
 **Railway** → сервис API → Settings:
@@ -24,7 +24,7 @@
   `WEB_ORIGIN=https://<домен сайта на Vercel>` (через запятую, если доменов несколько), почта, `ADMIN_EMAIL`, `ADMIN_PASSWORD_HASH`.
 
 **Vercel** → Add New → Project → импорт `somoni69/Samad`:
-- Root Directory: `apps/web` (Framework определится как Next.js; команды возьмутся из `apps/web/vercel.json`).
+- Root Directory: `frontend` (Framework определится как Next.js; команды возьмутся из `frontend/vercel.json`).
 - Settings → Git: Production Branch `main`, Commit Status включён — тогда у коммита на GitHub появится вторая галочка.
 - Environment Variables: `API_PROXY_URL=https://<адрес API на Railway>` (без `/api`) и `NEXT_PUBLIC_API_URL=/api` —
   браузер ходит в API через домен сайта, и cookie входа работает.
@@ -75,7 +75,7 @@ sudo -u samad cp .env.example .env && sudo chmod 600 .env
 | `WEB_ORIGIN` | `https://samad.example.tj` |
 | `NEXT_PUBLIC_API_URL` | `https://samad.example.tj/api` — веб читает её при сборке, поэтому она же стоит в команде `pnpm build` ниже |
 | `TRUST_PROXY` | `1` |
-| `ADMIN_EMAIL`, `ADMIN_PASSWORD_HASH` | владелец админ-панели: `node apps/api/scripts/admin-password.mjs` |
+| `ADMIN_EMAIL`, `ADMIN_PASSWORD_HASH` | владелец админ-панели: `node backend/scripts/admin-password.mjs` |
 | `MAIL_MODE` и `SMTP_*` | почта для кодов входа; в production режим `console` запрещён |
 | `BACKUP_DIR` | папка копий, лучше на другом диске: `/var/backups/samad` |
 | `BACKUP_MIRROR_DIR` | вторая папка **вне сервера** (см. раздел 6) |
@@ -149,7 +149,7 @@ sudo -u postgres psql -c "ALTER DATABASE samad RENAME TO samad_broken"       # �
 sudo -u postgres psql -c "CREATE DATABASE samad OWNER samad"
 sudo -u samad pg_restore --no-owner --no-privileges --exit-on-error \
   --dbname=postgresql://samad:<пароль>@localhost:5432/samad /var/backups/samad/<папка копии>/db.dump
-sudo -u samad cp -a /var/backups/samad/<папка копии>/files/. /opt/samad/apps/api/storage/
+sudo -u samad cp -a /var/backups/samad/<папка копии>/files/. /opt/samad/backend/storage/
 sudo systemctl start samad-api samad-web
 ```
 

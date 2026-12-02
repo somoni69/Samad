@@ -13,7 +13,7 @@ importers:
 
   .: {}
 
-  apps/api:
+  backend:
     dependencies:
       '@nestjs/common':
         specifier: ^11.1.6
@@ -29,10 +29,10 @@ importers:
         version: 11.2.7(@nestjs/common@11.2.7(class-transformer@0.5.1)(class-validator@0.14.4)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@11.2.7)
       '@wedom/db':
         specifier: workspace:*
-        version: link:../../packages/db
+        version: link:../packages/db
       '@wedom/shared':
         specifier: workspace:*
-        version: link:../../packages/shared
+        version: link:../packages/shared
       class-transformer:
         specifier: ^0.5.1
         version: 0.5.1
@@ -80,7 +80,7 @@ importers:
         specifier: ^5.9.2
         version: 5.9.3
 
-  apps/web:
+  frontend:
     dependencies:
       '@react-three/drei':
         specifier: ^10.7.9
@@ -99,10 +99,10 @@ importers:
         version: 3.14.19(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@wedom/shared':
         specifier: workspace:*
-        version: link:../../packages/shared
+        version: link:../packages/shared
       '@wedom/ui':
         specifier: workspace:*
-        version: link:../../packages/ui
+        version: link:../packages/ui
       clsx:
         specifier: ^2.1.1
         version: 2.1.1

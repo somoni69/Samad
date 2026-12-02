@@ -10,7 +10,7 @@ dist
 coverage
 .DS_Store
 Thumbs.db
-apps/api/dist
+backend/dist
 packages/db/src/generated
 .superdesign/tmp/
 
@@ -20,21 +20,21 @@ packages/db/src/generated
 !.env.example
 *.log
 out
-apps/web/out
+frontend/out
 .WeDom.qoder.site
 .vercel
 
-apps/api/storage/
+backend/storage/
 
 .dev-mkt
 
 # Local scratch of the tooling and the build output of the static export - never commit
 .zcode/
 .zwork/
-apps/web/.next-preview
+frontend/.next-preview
 
 # Developer renders (copyrighted, prototype only) - never commit
-apps/web/public/twin-private/
+frontend/public/twin-private/
 
 # Local secrets handed to the owner (admin password) - never commit
 *.local.txt

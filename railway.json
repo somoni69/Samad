@@ -3,7 +3,7 @@
   "build": {
     "buildCommand": "pnpm --filter @wedom/shared build && pnpm --filter @wedom/db generate && pnpm --filter @wedom/db build && pnpm --filter @wedom/api build",
     "watchPatterns": [
-      "apps/api/**",
+      "backend/**",
       "packages/db/**",
       "packages/shared/**",
       "package.json",
@@ -14,7 +14,7 @@
   },
   "deploy": {
     "preDeployCommand": "pnpm --filter @wedom/db exec prisma migrate deploy",
-    "startCommand": "node apps/api/dist/main.js",
+    "startCommand": "node backend/dist/main.js",
     "healthcheckPath": "/api/health",
     "healthcheckTimeout": 120,
     "restartPolicyType": "ON_FAILURE",

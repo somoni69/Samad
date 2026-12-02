@@ -9,7 +9,7 @@ Group=samad
 WorkingDirectory=/opt/samad
 Environment=NODE_ENV=production
 # Bound to localhost: the outside world reaches it only through nginx.
-ExecStart=/usr/bin/node apps/web/node_modules/next/dist/bin/next start apps/web --port 3000 --hostname 127.0.0.1
+ExecStart=/usr/bin/node frontend/node_modules/next/dist/bin/next start frontend --port 3000 --hostname 127.0.0.1
 Restart=always
 RestartSec=3
 NoNewPrivileges=true

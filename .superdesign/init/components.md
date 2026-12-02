@@ -1,6 +1,6 @@
 # Shared UI — v2 «Проект»
 
-Current inventory (2026-10-21). Spec: `.superdesign/design-system.md`; tokens: `apps/web/src/app/globals.css`.
+Current inventory (2026-10-21). Spec: `.superdesign/design-system.md`; tokens: `frontend/src/app/globals.css`.
 Everything below is already v2: 2px radius, hairline borders, OKLCH tokens, Golos Text UI and Martian Mono figures.
 No third-party component library; only `@tanstack/react-table`, `lucide-react`, `qrcode.react` as helpers.
 
@@ -63,7 +63,7 @@ the column picker for >5 columns.
 `Badge`, `STATUS_LABEL`, `Modal`, `DataTable`, `PageHeader`, `KpiGrid`, `Tabs`, `FilterBar`, `Panel`,
 `PeriodFilter`, `cn`.
 
-## apps/web/src/components
+## frontend/src/components
 
 - `brand/wordmark.tsx` — `Wordmark({ size, onDark })`; “Sa” brand blue with the dot, “mad” ink. Do not replace.
 - `theme/theme-toggle.tsx` — `ThemeToggle`; sun ↔ crescent, circular View Transition.
