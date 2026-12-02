@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { ASSISTANT_STEPS, NAV_GROUPS, telHref, whatsappHref } from "@wedom/shared";
-import { ActionLink, Card, CardGrid, CtaBand, Icon, IconTile, MODULE_COUNT, MarketingHero, Section, type IconName } from "@/features/marketing/frame";
+import { ActionLink, Card, CardGrid, CtaBand, Icon, MODULE_COUNT, MarketingHero, Section, type IconName } from "@/features/marketing/frame";
 
 export const metadata: Metadata = {
   title: "О нас",
@@ -9,7 +9,6 @@ export const metadata: Metadata = {
 
 const SALES_PHONE = "+992 07 079 77 88";
 
-const ROLE_ICON: IconName[] = ["table", "doc", "lock", "users"];
 
 const ROLES = [
   ["Разбор таблиц", "Сверяет Excel с шахматкой: подъезд, этаж, номер, площадь, цена, валюта."],
@@ -69,8 +68,7 @@ export default function AboutPage() {
         <CardGrid cols={3}>
           {PRINCIPLES.map((item) => (
             <Card key={item.title}>
-              <IconTile name={item.icon} />
-              <h3 className="mt-4 text-[16px] font-semibold tracking-[-0.01em] text-ink">{item.title}</h3>
+              <h3 className="text-[16px] font-semibold tracking-[-0.01em] text-ink">{item.title}</h3>
               <p className="mt-2 text-[14px] leading-6 text-secondary">{item.text}</p>
             </Card>
           ))}
@@ -111,10 +109,9 @@ export default function AboutPage() {
       </Section>
       <Section title="Команда внедрения" intro="Запуск описан по ролям. Имена сотрудников на сайте не публикуются." band>
         <CardGrid cols={2}>
-          {ROLES.map(([role, work], index) => (
+          {ROLES.map(([role, work]) => (
             <Card key={role}>
               <div className="flex gap-4">
-                <IconTile name={ROLE_ICON[index] ?? "users"} />
                 <div className="min-w-0">
                   <h3 className="text-[15px] font-semibold tracking-[-0.01em] text-ink">{role}</h3>
                   <p className="mt-1 text-[14px] leading-6 text-secondary">{work}</p>
@@ -132,7 +129,6 @@ export default function AboutPage() {
               href={contact.href}
               className="group flex min-h-11 min-w-0 items-center gap-4 border-t border-strong py-4 transition-colors duration-[180ms] ease-out hover:border-ink"
             >
-              <IconTile name={contact.icon} />
               <span className="min-w-0 flex-1">
                 <span className="block text-[13px] text-secondary">{contact.label}</span>
                 <span className={`mt-0.5 block truncate text-[16px] text-ink transition-colors duration-[180ms] group-hover:text-accent ${contact.mono ? "num" : ""}`}>{contact.value}</span>

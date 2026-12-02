@@ -1,5 +1,5 @@
 import { telHref, whatsappHref } from "@wedom/shared";
-import { ActionLink, Icon, IconTile, type IconName } from "@/features/marketing/frame";
+import { ActionLink, Icon, type IconName } from "@/features/marketing/frame";
 import { CopyPhone } from "@/features/marketing/chrome";
 
 export const SALES_PHONE = "+992 07 079 77 88";
@@ -91,7 +91,6 @@ export function ContactsStrip() {
       <div className="grid gap-x-8 sm:grid-cols-3">
         <div>
           <div className="flex min-h-11 min-w-0 items-center gap-3.5 border-t border-strong py-4">
-            <IconTile name="phone" />
             <span className="min-w-0 flex-1">
               <span className="block text-[13px] text-secondary">Телефон</span>
               <a href={telHref(SALES_PHONE)} className="num mt-0.5 block truncate text-[16px] text-ink transition-colors duration-[180ms] ease-out hover:text-accent">
@@ -107,7 +106,6 @@ export function ContactsStrip() {
               href={contact.href}
               className="group flex min-h-11 min-w-0 items-center gap-3.5 border-t border-strong py-4 transition-colors duration-[180ms] ease-out hover:border-ink"
             >
-              <IconTile name={contact.icon} />
               <span className="min-w-0 flex-1">
                 <span className="block text-[13px] text-secondary">{contact.label}</span>
                 <span className={`mt-0.5 block truncate text-[16px] text-ink transition-colors duration-[180ms] group-hover:text-accent ${contact.mono ? "num" : ""}`}>{contact.value}</span>

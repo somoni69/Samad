@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { ActionLink, Card, CardGrid, CtaBand, IconTile, MarketingHero, Section, type IconName } from "@/features/marketing/frame";
+import { ActionLink, Card, CardGrid, CtaBand, MarketingHero, Section } from "@/features/marketing/frame";
 import { ChessStats } from "@/features/marketing/sample-slices";
 import { LandingChess } from "@/features/marketing/landing-chess";
 
@@ -8,7 +8,6 @@ export const metadata: Metadata = {
   description: "Три режима шахматки Samad: сетка, интерактивный фасад и презентация во весь экран.",
 };
 
-const MODE_ICON: IconName[] = ["grid", "layers", "building"];
 
 const MODES = [
   {
@@ -46,10 +45,9 @@ export default function ChessboardPage() {
       />
       <Section title="Три режима">
         <CardGrid cols={3}>
-          {MODES.map((mode, index) => (
+          {MODES.map((mode) => (
             <Card key={mode.name}>
-              <IconTile name={MODE_ICON[index] ?? "grid"} />
-              <h3 className="mt-4 text-[16px] font-semibold tracking-[-0.01em] text-ink">{mode.name}</h3>
+              <h3 className="text-[16px] font-semibold tracking-[-0.01em] text-ink">{mode.name}</h3>
               <p className="mt-2 text-[14px] leading-6 text-secondary">{mode.screen}</p>
               <div className="mt-4 border-t border-line pt-3 text-[13px] text-secondary">
                 Где включают: <span className="text-ink">{mode.who}</span>

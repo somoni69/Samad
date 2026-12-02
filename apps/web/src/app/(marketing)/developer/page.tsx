@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { NAV_GROUPS } from "@wedom/shared";
-import { ActionLink, Card, CardGrid, CtaBand, IconTile, MODULE_COUNT, MarketingHero, Section, StatStrip, type IconName } from "@/features/marketing/frame";
+import { ActionLink, Card, CardGrid, CtaBand, MODULE_COUNT, MarketingHero, Section, StatStrip } from "@/features/marketing/frame";
 import { DeveloperBlocks, ReadinessPanel } from "@/features/marketing/sample-slices";
 
 export const metadata: Metadata = {
@@ -8,7 +8,6 @@ export const metadata: Metadata = {
   description: "Сценарий Samad: жилой комплекс, шахматка, график стройки, себестоимость и движение денег.",
 };
 
-const ICON_OF: Record<string, IconName> = { "01": "building", "02": "grid", "03": "bars", "04": "chart" };
 
 const STEPS = [
   {
@@ -63,8 +62,7 @@ export default function DeveloperPage() {
         <CardGrid cols={2}>
           {STEPS.map((step) => (
             <Card key={step.n}>
-              <IconTile name={ICON_OF[step.n] ?? "layers"} />
-              <h3 className="mt-4 text-[16px] font-semibold tracking-[-0.01em] text-ink">{step.title}</h3>
+              <h3 className="text-[16px] font-semibold tracking-[-0.01em] text-ink">{step.title}</h3>
               <p className="mt-2 text-[14px] leading-6 text-secondary">{step.text}</p>
             </Card>
           ))}

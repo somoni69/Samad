@@ -132,14 +132,15 @@ export function Sheet({ children }: { children: ReactNode }) {
   return <div className="min-w-0 overflow-auto border border-line">{children}</div>;
 }
 
-/** Пункт в сетке возможностей: линейка сверху вместо коробки-карточки. */
+/** Пункт в сетке возможностей: ячейка в общей рамке из волосяных линий. */
 export function Card({ children, className = "" }: { children: ReactNode; className?: string }) {
-  return <div className={`min-w-0 border-t border-strong pt-5 ${className}`}>{children}</div>;
+  return <div className={`mkt-cell ${className}`}>{children}</div>;
 }
 
+/** Ячейки на волосяных линиях, как полоса цифр и сводки на главной. */
 export function CardGrid({ children, cols = 2 }: { children: ReactNode; cols?: 2 | 3 | 4 }) {
   const map = { 2: "md:grid-cols-2", 3: "md:grid-cols-2 lg:grid-cols-3", 4: "sm:grid-cols-2 lg:grid-cols-4" } as const;
-  return <div className={`grid gap-x-8 gap-y-10 ${map[cols]}`}>{children}</div>;
+  return <div className={`mkt-cells ${map[cols]}`}>{children}</div>;
 }
 
 /** Цифры раздела: ячейки на волосяных линиях, как KPI в CRM. */
