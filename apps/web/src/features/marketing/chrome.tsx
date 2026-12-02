@@ -297,9 +297,10 @@ export function SiteFooter() {
         <div className="mkt-foot-line">
           <span>© 2026 Samad · цифры на сайте учебные</span>
           <div className="flex flex-wrap items-center gap-x-6">
-            <a href="https://www.webrand.tj/" className="mkt-foot-studio" aria-label="Сайт сделан в студии WeBrand">
+            <a href="https://www.webrand.tj/" className="mkt-foot-studio" aria-label="Продукт студии WeBrand">
+              <span>Продукт</span>
               {/* eslint-disable-next-line @next/next/no-img-element -- маленький статичный логотип, оптимизатор не нужен */}
-              <img src="/brand/webrand-logo.webp" alt="WeBrand" width={85} height={18} loading="lazy" decoding="async" />
+              <img src="/brand/webrand-logo.webp" alt="" width={85} height={18} loading="lazy" decoding="async" />
             </a>
             <TopButton />
           </div>

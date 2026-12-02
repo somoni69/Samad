@@ -1949,3 +1949,12 @@ tfoot td.num {
   .mkt-foot-studio img { display: block; height: 18px; width: auto; opacity: 0.75; transition: opacity var(--motion-normal) var(--ease-out); }
   .mkt-foot-studio:hover img { opacity: 1; }
 }
+
+/* Служебная строка подвала: копирайт, «Продукт WeBrand» и «Наверх» по одной средней линии. */
+@layer components {
+  .mkt-foot-line { align-items: center; }
+  .mkt-foot-line > span { display: inline-flex; align-items: center; min-height: 2.75rem; }
+  .mkt-foot-line > div { align-items: center; }
+  .mkt-foot-studio { gap: 0.5rem; }
+  .mkt-foot-studio img { height: 15px; }
+}
