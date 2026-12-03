@@ -1,0 +1,1071 @@
+/*
+ * Лендинг «Светлый чертёж» (2026-12). Подключается только в app/(marketing)/layout.tsx — CRM его не видит.
+ * Всё под .lp. Белый лист, графитовый текст, тонкие линии, фирменный зелёный акцент.
+ * Анимации короткие и мягкие; при «уменьшить движение» в системе — без движения.
+ * Запрещено (docs/design.md): градиентные и курсивные заголовки, «брови» капсом, стекло, свечение, плавающие анимации.
+ */
+
+@layer components {
+  .lp {
+    /* Светлые значения общих токенов (globals.css, :root) — явно: тёмная тема системы посетителя сюда не проникает,
+       а утилиты Tailwind в живых примерах (text-ink, border-line, bg-surface…) рисуются светлыми. */
+    --c-paper: oklch(0.987 0.003 95);
+    --c-paper-2: oklch(1 0 0);
+    --c-paper-3: oklch(0.962 0.005 95);
+    --c-rule: oklch(0.905 0.006 262);
+    --c-rule-2: oklch(0.83 0.008 262);
+    --c-field: oklch(0.64 0.012 264);
+    --c-ink: oklch(0.22 0.014 262);
+    --c-ink-2: oklch(0.43 0.012 262);
+    --c-ink-3: oklch(0.53 0.01 262);
+    --c-action: oklch(0.51 0.12 164);
+    --c-action-hover: oklch(0.45 0.11 165);
+    --c-on-action: oklch(1 0 0);
+    --c-primary: oklch(0.51 0.12 164);
+    --c-on-primary: oklch(1 0 0);
+    --c-primary-hover: oklch(0.45 0.11 165);
+    --c-wash: oklch(0.96 0.03 165);
+    --c-wash-line: oklch(0.86 0.07 165);
+    --c-accent: oklch(0.51 0.12 164);
+    --c-accent-ink: oklch(0.46 0.105 164);
+    --c-focus: oklch(0.51 0.12 164);
+    --c-ok: oklch(0.58 0.11 155);
+    --c-ok-ink: oklch(0.42 0.09 155);
+    --c-ok-bg: oklch(0.95 0.035 155);
+    --c-bad: oklch(0.55 0.17 28);
+    --c-bad-ink: oklch(0.45 0.15 28);
+    --c-bad-bg: oklch(0.955 0.028 28);
+    --c-scroll: oklch(0.8 0.01 264);
+    --c-scrim: oklch(0.23 0.018 264 / 0.42);
+    --s-free-bg: oklch(1 0 0);
+    --s-free-line: oklch(0.72 0.01 262);
+    --s-free-ink: oklch(0.22 0.014 262);
+    --s-res-bg: oklch(0.955 0.045 85);
+    --s-res-line: oklch(0.78 0.1 78);
+    --s-res-ink: oklch(0.42 0.08 70);
+    --s-ins-bg: oklch(0.945 0.025 255);
+    --s-ins-line: oklch(0.72 0.07 255);
+    --s-ins-ink: oklch(0.38 0.09 258);
+    --s-sold-bg: oklch(0.945 0.03 150);
+    --s-sold-line: oklch(0.74 0.07 155);
+    --s-sold-ink: oklch(0.37 0.07 155);
+    --s-over-bg: oklch(0.955 0.028 28);
+    --s-over-line: oklch(0.75 0.1 28);
+    --s-over-ink: oklch(0.45 0.15 28);
+    --shadow-panel: 0 1px 2px oklch(0.22 0.014 262 / 0.04);
+    --shadow-popover: 0 16px 40px -18px oklch(0.22 0.014 262 / 0.35), 0 2px 6px oklch(0.22 0.014 262 / 0.06);
+    /* Шрифты и радиусы общих утилит (font-sans, num, rounded-ctl…) внутри лендинга — новые. */
+    --ff-display: var(--lp-ff-display);
+    --ff-body: var(--lp-ff-body);
+    --ff-num: var(--lp-ff-mono);
+    --r-ctl: 8px;
+    --r-cell: 6px;
+    --radius-panel: 12px;
+
+    /* Токены лендинга. Контраст (посчитан): ink 16.7:1, ink-2 7.8:1, ink-3 5.1:1 на листе и 4.8:1 на серой полосе,
+       белый на зелёной кнопке 5.3:1, зелёная ссылка 6.4:1, красный 6:1. */
+    --lp-paper: oklch(0.987 0.003 95);
+    --lp-white: oklch(1 0 0);
+    --lp-sheet: oklch(0.968 0.005 95);
+    --lp-ink: oklch(0.22 0.014 262);
+    --lp-ink-2: oklch(0.43 0.012 262);
+    --lp-ink-3: oklch(0.53 0.01 262);
+    --lp-line: oklch(0.905 0.006 262);
+    --lp-line-2: oklch(0.83 0.008 262);
+    --lp-grid: oklch(0.935 0.005 240);
+    --lp-green: oklch(0.51 0.12 164);
+    --lp-green-hover: oklch(0.45 0.11 165);
+    --lp-green-ink: oklch(0.46 0.105 164);
+    --lp-green-soft: oklch(0.955 0.03 165);
+    --lp-green-line: oklch(0.8 0.08 164);
+    --lp-bad: oklch(0.52 0.16 28);
+
+    /* Статусы квартир — как в шахматке CRM: в продаже зелёная, в оформлении жёлтая, в рассрочке синяя, продана графитовая. */
+    --lp-s-free: oklch(0.6 0.12 162);
+    --lp-s-free-line: oklch(0.5 0.11 162);
+    --lp-s-res: oklch(0.8 0.13 78);
+    --lp-s-res-line: oklch(0.68 0.13 72);
+    --lp-s-ins: oklch(0.62 0.14 258);
+    --lp-s-ins-line: oklch(0.52 0.15 260);
+    --lp-s-sold: oklch(0.33 0.015 262);
+    --lp-s-sold-line: oklch(0.26 0.015 262);
+
+    --lp-ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+    --lp-r: 8px;
+    --lp-r-sm: 6px;
+
+    position: relative;
+    min-height: 100dvh;
+    overflow-x: clip;
+    background: var(--lp-paper);
+    color: var(--lp-ink);
+    color-scheme: light;
+    font-family: var(--lp-ff-body), "Segoe UI", system-ui, sans-serif;
+    font-size: 1rem;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  .lp ::selection { background: var(--lp-green-soft); color: var(--lp-ink); }
+  .lp [id] { scroll-margin-top: 84px; }
+  /* :where — нулевая специфичность: цвет кнопок и ссылок-акцентов задают их собственные классы. */
+  :where(.lp) a { color: inherit; text-decoration: none; }
+  .lp :focus-visible { outline: 2px solid var(--lp-green); outline-offset: 3px; border-radius: 4px; }
+
+  .lp-wrap {
+    width: 100%;
+    max-width: 1240px;
+    margin-inline: auto;
+    padding-inline: 20px;
+  }
+  @media (min-width: 768px) { .lp-wrap { padding-inline: 40px; } }
+
+  .lp-mono {
+    font-family: var(--lp-ff-mono), ui-monospace, monospace;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.01em;
+  }
+
+  /* Заголовки: Geologica, плотные, без курсива и градиентов. */
+  .lp h1,
+  .lp h2,
+  .lp h3 {
+    font-family: var(--lp-ff-display), "Segoe UI", sans-serif;
+    color: var(--lp-ink);
+    font-weight: 600;
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+    min-width: 0;
+  }
+  .lp h1 {
+    font-size: clamp(2.3rem, 2.6vw + 1.2rem, 3.85rem);
+    line-height: 1.03;
+    letter-spacing: -0.035em;
+  }
+  .lp h2 {
+    font-size: clamp(1.85rem, 1.9vw + 1.05rem, 3rem);
+    line-height: 1.08;
+    letter-spacing: -0.03em;
+  }
+  .lp h3 {
+    font-size: 1.125rem;
+    line-height: 1.3;
+    letter-spacing: -0.015em;
+  }
+  .lp-accent-text { color: var(--lp-green-ink); }
+
+  .lp-lead {
+    color: var(--lp-ink-2);
+    font-size: clamp(1.0625rem, 0.3vw + 1rem, 1.1875rem);
+    line-height: 1.6;
+    max-width: 56ch;
+    text-wrap: pretty;
+  }
+
+  /* ---------- Кнопки ---------- */
+  .lp-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    min-height: 48px;
+    padding: 0 20px;
+    border-radius: var(--lp-r);
+    border: 1px solid transparent;
+    font-size: 0.975rem;
+    font-weight: 600;
+    line-height: 1;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color 180ms ease, border-color 180ms ease, color 180ms ease, transform 180ms var(--lp-ease);
+  }
+  .lp-btn:active { transform: translateY(1px); }
+  .lp-btn-sm { min-height: 40px; padding: 0 14px; font-size: 0.9rem; }
+  .lp-btn-primary { background: var(--lp-green); color: var(--lp-white); }
+  .lp-btn-primary:hover { background: var(--lp-green-hover); }
+  .lp-btn-ghost { background: var(--lp-white); border-color: var(--lp-line-2); color: var(--lp-ink); }
+  .lp-btn-ghost:hover { border-color: var(--lp-ink); }
+  .lp-btn .lp-arrow,
+  .lp-link .lp-arrow,
+  .lp-card-title .lp-arrow { transition: transform 220ms var(--lp-ease); }
+  .lp-btn:hover .lp-arrow,
+  .lp-link:hover .lp-arrow { transform: translateX(3px); }
+
+  .lp-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    color: var(--lp-green-ink);
+    font-weight: 600;
+    text-decoration: underline;
+    text-decoration-color: var(--lp-green-line);
+    text-underline-offset: 5px;
+    text-decoration-thickness: 1px;
+    transition: text-decoration-color 180ms ease;
+  }
+  .lp-link:hover { text-decoration-color: currentColor; }
+
+  .lp-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+
+  /* ---------- Появление ---------- */
+  /* Первый экран проявляется сам, без JS: короткий подъём по очереди (--i). */
+  @keyframes lp-rise {
+    from { opacity: 0; transform: translateY(14px); }
+    to { opacity: 1; transform: none; }
+  }
+  .lp-rise { animation: lp-rise 700ms var(--lp-ease) both; animation-delay: calc(var(--i, 0) * 90ms + 60ms); }
+
+  /* Ниже — при прокрутке: скрытое состояние только когда работает JS (класс lp-js ставит RevealRoot). */
+  .lp-js [data-reveal]:not([data-shown]) { opacity: 0; transform: translateY(16px); }
+  .lp [data-reveal] {
+    transition: opacity 650ms var(--lp-ease), transform 650ms var(--lp-ease);
+    transition-delay: calc(var(--i, 0) * 70ms);
+  }
+
+  /* ---------- Шапка ---------- */
+  .lp-header {
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    height: 68px;
+    background: transparent;
+    border-bottom: 1px solid transparent;
+    transition: background-color 220ms ease, border-color 220ms ease;
+  }
+  .lp-header[data-scrolled="true"] { background: var(--lp-white); border-bottom-color: var(--lp-line); }
+  .lp-header-row { display: flex; height: 68px; align-items: center; gap: 24px; }
+  .lp-logo { display: inline-flex; min-height: 44px; align-items: center; flex-shrink: 0; }
+
+  .lp-topnav { display: none; margin-right: auto; }
+  @media (min-width: 1024px) { .lp-topnav { display: block; } }
+  .lp-topnav-links { position: relative; display: flex; align-items: center; gap: 2px; }
+  /* Плашка-подсветка переезжает между пунктами (идея NavBar из 21st.dev). Слой во всю строку, видимый кусок
+     вырезает clip-path со скруглением: двигается без пересчёта раскладки (ширина не анимируется). */
+  .lp-pill {
+    position: absolute;
+    top: 50%;
+    left: 0;
+    right: 0;
+    height: 38px;
+    background: var(--lp-sheet);
+    transform: translateY(-50%);
+    clip-path: inset(0 calc(100% - var(--pill-x, 0px) - var(--pill-w, 0px)) 0 var(--pill-x, 0px) round var(--lp-r-sm));
+    opacity: 0;
+    pointer-events: none;
+    transition: clip-path 280ms var(--lp-ease), opacity 160ms ease;
+  }
+  .lp-topnav-links[data-pill] .lp-pill { opacity: 1; }
+  .lp-navlink {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 44px;
+    padding: 0 12px;
+    border-radius: var(--lp-r-sm);
+    color: var(--lp-ink-2);
+    font-size: 0.94rem;
+    font-weight: 500;
+    background: none;
+    border: 0;
+    cursor: pointer;
+    transition: color 160ms ease;
+  }
+  .lp-navlink:hover,
+  .lp-navlink[aria-current="page"],
+  .lp-navlink[data-current] { color: var(--lp-ink); }
+  .lp-navlink[aria-current="page"]::after,
+  .lp-navlink[data-current]::after {
+    content: "";
+    position: absolute;
+    left: 12px;
+    right: 12px;
+    bottom: 6px;
+    height: 2px;
+    border-radius: 2px;
+    background: var(--lp-green);
+  }
+  .lp-more { position: relative; }
+  .lp-more .lp-chevron { transition: transform 200ms var(--lp-ease); }
+  .lp-more[data-open="true"] .lp-chevron { transform: rotate(180deg); }
+  .lp-more-list {
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 0;
+    min-width: 290px;
+    padding: 6px;
+    border: 1px solid var(--lp-line);
+    border-radius: var(--lp-r);
+    background: var(--lp-white);
+    box-shadow: 0 18px 40px -22px oklch(0.22 0.014 262 / 0.35), 0 2px 6px oklch(0.22 0.014 262 / 0.05);
+    animation: lp-pop 180ms var(--lp-ease);
+  }
+  .lp-more-list[hidden] { display: none; }
+  /* Мостик над зазором: курсор не «теряет» список по пути вниз. */
+  .lp-more-list::before { content: ""; position: absolute; left: 0; right: 0; top: -8px; height: 8px; }
+  .lp-more-list a {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-height: 44px;
+    padding: 0 12px;
+    border-radius: var(--lp-r-sm);
+    color: var(--lp-ink-2);
+    font-size: 0.94rem;
+    transition: background-color 150ms ease, color 150ms ease;
+  }
+  .lp-more-list a .lp-arrow { opacity: 0; transform: translateX(-4px); transition: opacity 150ms ease, transform 200ms var(--lp-ease); }
+  .lp-more-list a:hover,
+  .lp-more-list a[aria-current="page"] { background: var(--lp-sheet); color: var(--lp-ink); }
+  .lp-more-list a:hover .lp-arrow { opacity: 1; transform: none; }
+  @keyframes lp-pop {
+    from { opacity: 0; transform: translateY(-4px); }
+    to { opacity: 1; transform: none; }
+  }
+
+  .lp-header-actions { display: flex; align-items: center; gap: 10px; margin-left: auto; }
+  .lp-header-phone {
+    display: none;
+    min-height: 44px;
+    align-items: center;
+    padding: 0 6px;
+    color: var(--lp-ink-2);
+    font-size: 0.875rem;
+    transition: color 160ms ease;
+  }
+  .lp-header-phone:hover { color: var(--lp-ink); }
+  @media (min-width: 1280px) { .lp-header-phone { display: inline-flex; } }
+  .lp-only-wide { display: none; }
+  @media (min-width: 1024px) { .lp-only-wide { display: inline-flex; } }
+  .lp-only-sm { display: none; }
+  @media (min-width: 560px) { .lp-only-sm { display: inline-flex; } }
+
+  .lp-menu-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 44px;
+    padding: 0 12px;
+    border: 1px solid var(--lp-line-2);
+    border-radius: var(--lp-r);
+    background: var(--lp-white);
+    color: var(--lp-ink);
+    font-size: 0.94rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: border-color 160ms ease;
+  }
+  .lp-menu-btn:hover { border-color: var(--lp-ink); }
+  @media (min-width: 1024px) { .lp-header .lp-menu-btn { display: none; } }
+  .lp-burger { display: inline-flex; flex-direction: column; gap: 4px; width: 16px; }
+  .lp-burger i { display: block; height: 1.5px; border-radius: 2px; background: currentColor; }
+
+  /* Лист меню на узком экране. */
+  .lp-sheet {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+    background: var(--lp-white);
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(-8px);
+    transition: opacity 220ms ease, transform 260ms var(--lp-ease), visibility 0s linear 260ms;
+  }
+  .lp-sheet[data-open="true"] {
+    opacity: 1;
+    visibility: visible;
+    transform: none;
+    transition: opacity 220ms ease, transform 260ms var(--lp-ease), visibility 0s;
+  }
+  .lp-sheet .lp-header-row { border-bottom: 1px solid var(--lp-line); justify-content: space-between; }
+  .lp-sheet-body { padding-top: 8px; padding-bottom: 40px; }
+  .lp-sheet-list li { border-bottom: 1px solid var(--lp-line); }
+  .lp-sheet-list a {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-height: 58px;
+    font-family: var(--lp-ff-display), sans-serif;
+    font-size: 1.2rem;
+    font-weight: 500;
+    letter-spacing: -0.015em;
+    color: var(--lp-ink);
+  }
+  .lp-sheet-list a[aria-current="page"] { color: var(--lp-green-ink); }
+  .lp-sheet-list .lp-arrow { color: var(--lp-ink-3); }
+  .lp-sheet-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 28px; }
+  .lp-sheet-contacts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; margin-top: 24px; color: var(--lp-ink-2); }
+  .lp-sheet-contacts a { display: inline-flex; min-height: 44px; align-items: center; }
+  .lp-sheet-contacts a:first-child { color: var(--lp-ink); font-size: 1.05rem; }
+
+  /* ---------- Первый экран ---------- */
+  .lp-hero {
+    position: relative;
+    margin-top: -68px;
+    padding-top: calc(68px + clamp(40px, 6vw, 88px));
+    padding-bottom: clamp(48px, 6vw, 88px);
+    isolation: isolate;
+  }
+  /* Сетка чертёжной бумаги: тонкая, гаснет к краям. */
+  .lp-hero::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background-image:
+      linear-gradient(to right, var(--lp-grid) 1px, transparent 1px),
+      linear-gradient(to bottom, var(--lp-grid) 1px, transparent 1px);
+    background-size: 32px 32px;
+    background-position: center top;
+    -webkit-mask-image: radial-gradient(ellipse 80% 70% at 60% 40%, #000 30%, transparent 78%);
+    mask-image: radial-gradient(ellipse 80% 70% at 60% 40%, #000 30%, transparent 78%);
+  }
+  .lp-hero-grid { display: grid; gap: 48px; align-items: center; }
+  @media (min-width: 1100px) {
+    .lp-hero-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr); gap: 64px; }
+  }
+  .lp-hero-copy { min-width: 0; }
+  .lp-hero-for {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 22px;
+    color: var(--lp-ink-2);
+    font-size: 0.95rem;
+    font-weight: 500;
+  }
+  .lp-hero-for::before { content: ""; width: 18px; height: 2px; border-radius: 2px; background: var(--lp-green); }
+  .lp-hero .lp-lead { margin-top: 22px; }
+  .lp-hero .lp-actions { margin-top: 32px; }
+  .lp-hero-note { margin-top: 18px; color: var(--lp-ink-3); font-size: 0.92rem; max-width: 46ch; }
+  .lp-hero-visual { min-width: 0; }
+
+  /* ---------- Чертёж фасадов ---------- */
+  .lp-facade {
+    position: relative;
+    margin: 0;
+    padding: 20px 20px 16px;
+    border: 1px solid var(--lp-line);
+    border-radius: 12px;
+    background: var(--lp-white);
+  }
+  .lp-facade-svg { display: block; width: 100%; height: auto; overflow: visible; }
+  .lp-facade-body { fill: oklch(0.985 0.002 262); stroke: var(--lp-ink-2); stroke-width: 1; }
+  .lp-facade-roof { stroke: var(--lp-ink); stroke-width: 1.6; stroke-linecap: round; }
+  .lp-facade-ground { stroke: var(--lp-ink); stroke-width: 1.4; }
+  .lp-facade-hatch { stroke: var(--lp-line-2); stroke-width: 1; }
+  .lp-facade-mark path { fill: var(--lp-ink-2); }
+  .lp-facade-mark text {
+    font-family: var(--lp-ff-mono), monospace;
+    font-size: 8.5px;
+    fill: var(--lp-ink-2);
+    letter-spacing: -0.02em;
+  }
+  .lp-facade-label { font-family: var(--lp-ff-body), sans-serif; font-size: 9.5px; font-weight: 600; fill: var(--lp-ink); }
+  .lp-facade-sub { font-family: var(--lp-ff-body), sans-serif; font-size: 8.5px; fill: var(--lp-ink-3); }
+
+  .lp-u {
+    fill: var(--lp-s-free);
+    stroke: var(--lp-s-free-line);
+    stroke-width: 0.8;
+    transform-box: fill-box;
+    transform-origin: 50% 100%;
+    transition: fill 700ms ease, stroke 700ms ease, opacity 450ms ease, transform 550ms var(--lp-ease);
+    transition-delay: 0ms, 0ms, var(--d, 0ms), var(--d, 0ms);
+  }
+  .lp-u[data-s="sold"] { fill: var(--lp-s-sold); stroke: var(--lp-s-sold-line); }
+  .lp-u[data-s="installment"] { fill: var(--lp-s-ins); stroke: var(--lp-s-ins-line); }
+  .lp-u[data-s="reserved"] { fill: var(--lp-s-res); stroke: var(--lp-s-res-line); }
+  /* Только что изменилась: короткое «дыхание» обводки, без свечения. */
+  .lp-u[data-flash] { stroke: var(--lp-ink); stroke-width: 1.4; }
+  .lp-js .lp-facade:not([data-in]) .lp-u { opacity: 0; transform: scaleY(0.35); }
+
+  .lp-facade-legend {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 18px;
+    margin-top: 14px;
+    padding-top: 12px;
+    border-top: 1px solid var(--lp-line);
+    color: var(--lp-ink-2);
+    font-size: 0.86rem;
+  }
+  .lp-facade-legend-item { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
+  .lp-facade-legend-item b { color: var(--lp-ink); font-weight: 500; font-size: 0.85rem; }
+  .lp-facade-legend i { width: 11px; height: 9px; border-radius: 2px; border: 1px solid var(--lp-s-free-line); background: var(--lp-s-free); }
+  .lp-facade-legend i[data-s="sold"] { background: var(--lp-s-sold); border-color: var(--lp-s-sold-line); }
+  .lp-facade-legend i[data-s="installment"] { background: var(--lp-s-ins); border-color: var(--lp-s-ins-line); }
+  .lp-facade-legend i[data-s="reserved"] { background: var(--lp-s-res); border-color: var(--lp-s-res-line); }
+  .lp-facade-news {
+    flex-basis: 100%;
+    min-height: 1.4em;
+    color: var(--lp-ink-3);
+    font-size: 0.8rem;
+  }
+  @media (min-width: 1100px) { .lp-facade-news { flex-basis: auto; margin-left: auto; } }
+
+  .lp-only-desktop { display: none; }
+  .lp-only-phone { display: block; }
+  @media (min-width: 640px) {
+    .lp-only-desktop { display: block; }
+    .lp-only-phone { display: none; }
+  }
+
+  /* ---------- Цифры ---------- */
+  .lp-figures {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    border-top: 1px solid var(--lp-line);
+    border-bottom: 1px solid var(--lp-line);
+  }
+  @media (min-width: 900px) { .lp-figures { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+  .lp-figure { padding: 26px 20px 26px 0; min-width: 0; }
+  .lp-figure + .lp-figure { padding-left: 20px; border-left: 1px solid var(--lp-line); }
+  @media (max-width: 899px) {
+    .lp-figure:nth-child(3) { padding-left: 0; border-left: 0; }
+    .lp-figure:nth-child(n + 3) { border-top: 1px solid var(--lp-line); }
+  }
+  .lp-figure dt {
+    font-family: var(--lp-ff-display), sans-serif;
+    font-size: clamp(1.35rem, 1vw + 1rem, 1.9rem);
+    font-weight: 600;
+    letter-spacing: -0.03em;
+    color: var(--lp-ink);
+  }
+  .lp-figure dd { margin-top: 6px; color: var(--lp-ink-2); font-size: 0.92rem; line-height: 1.45; }
+
+  /* ---------- Разделы ---------- */
+  .lp-section { padding-block: clamp(72px, 9vw, 128px); }
+  .lp-section-sheet { background: var(--lp-sheet); border-block: 1px solid var(--lp-line); }
+  .lp-head { display: grid; gap: 18px; margin-bottom: clamp(36px, 4vw, 56px); }
+  .lp-head h2 { max-width: 20ch; }
+  @media (min-width: 1024px) {
+    .lp-head-split { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); align-items: end; gap: 48px; }
+  }
+  .lp-head-aside { display: grid; gap: 10px; justify-items: start; }
+
+  /* ---------- Карточки на рельсах с перекрестьями (идея Feature Grid из 21st.dev) ---------- */
+  .lp-cards {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1px;
+    padding: 1px;
+    background: var(--lp-line);
+    border-radius: 2px;
+  }
+  @media (min-width: 640px) { .lp-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (min-width: 1100px) { .lp-cards[data-cols="4"] { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+  .lp-card-cell { display: flex; min-width: 0; }
+  .lp-card {
+    position: relative;
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 12px;
+    padding: 28px 26px 30px;
+    background: var(--lp-paper);
+    transition: background-color 220ms ease;
+  }
+  .lp-card:hover { background: var(--lp-white); }
+  .lp-cross {
+    position: absolute;
+    z-index: 2;
+    width: 14px;
+    height: 14px;
+    color: var(--lp-line-2);
+    pointer-events: none;
+    transition: color 220ms ease;
+  }
+  .lp-cross[data-at="tl"] { top: -7px; left: -7px; }
+  .lp-cross[data-at="br"] { bottom: -7px; right: -7px; }
+  .lp-card:hover .lp-cross { color: var(--lp-green); }
+  .lp-card-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 10px;
+    font-family: var(--lp-ff-display), sans-serif;
+    font-size: 1.3rem;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    color: var(--lp-ink);
+  }
+  .lp-card-title .lp-arrow { color: var(--lp-ink-3); }
+  .lp-card:hover .lp-card-title .lp-arrow { color: var(--lp-green); transform: translateX(4px); }
+  .lp-card-text { color: var(--lp-ink-2); font-size: 0.97rem; line-height: 1.55; }
+
+  /* Маленькие чертежи пакетов. */
+  .lp-art { width: 100%; max-width: 168px; height: auto; overflow: visible; }
+  .lp-art rect[data-s] { stroke-width: 1; transition: fill 500ms ease, stroke 500ms ease; }
+  .lp-art rect[data-s="s"] { fill: var(--lp-s-sold); stroke: var(--lp-s-sold-line); }
+  .lp-art rect[data-s="i"] { fill: var(--lp-s-ins); stroke: var(--lp-s-ins-line); }
+  .lp-art rect[data-s="r"] { fill: var(--lp-s-res); stroke: var(--lp-s-res-line); }
+  .lp-art rect[data-s="f"] { fill: var(--lp-s-free); stroke: var(--lp-s-free-line); }
+  .lp-card:hover .lp-art .lp-art-live { fill: var(--lp-s-sold); stroke: var(--lp-s-sold-line); }
+  .lp-art-base { stroke: var(--lp-line-2); stroke-width: 1; }
+  .lp-art-bar { fill: var(--lp-white); stroke: var(--lp-ink-2); stroke-width: 1; }
+  .lp-art-grow { transform-box: fill-box; transform-origin: 50% 100%; transition: transform 500ms var(--lp-ease), fill 400ms ease; }
+  .lp-card:hover .lp-art-grow { transform: scaleY(2); fill: var(--lp-green-soft); stroke: var(--lp-green); }
+  .lp-art-plan { fill: var(--lp-white); stroke: var(--lp-line-2); stroke-width: 1; }
+  .lp-art-fact { fill: var(--lp-green); }
+  .lp-art-move { transform-box: fill-box; transform-origin: 0 50%; transition: transform 600ms var(--lp-ease); }
+  .lp-card:hover .lp-art-move { transform: scaleX(1.45); }
+  .lp-art-today { stroke: var(--lp-bad); stroke-width: 1; stroke-dasharray: 2 3; }
+  .lp-art-in { fill: var(--lp-green); }
+  .lp-art-out { fill: var(--lp-white); stroke: var(--lp-ink-2); stroke-width: 1; }
+  .lp-art-line {
+    fill: none;
+    stroke: var(--lp-ink);
+    stroke-width: 1.4;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-dasharray: 140;
+    stroke-dashoffset: 0;
+    transition: stroke-dashoffset 900ms var(--lp-ease);
+  }
+  .lp-card:hover .lp-art-line { animation: lp-draw 900ms var(--lp-ease); }
+  @keyframes lp-draw { from { stroke-dashoffset: 140; } to { stroke-dashoffset: 0; } }
+
+  /* ---------- Деньги: график взносов и цифры договора ---------- */
+  .lp-panel {
+    position: relative;
+    border: 1px solid var(--lp-line);
+    border-radius: 12px;
+    background: var(--lp-white);
+  }
+  .lp-money { display: grid; gap: 16px; }
+  @media (min-width: 1024px) { .lp-money { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); } }
+  .lp-plan { margin: 0; padding: 22px 22px 18px; min-width: 0; }
+  .lp-plan-head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 8px 20px;
+    color: var(--lp-ink-2);
+    font-size: 0.9rem;
+  }
+  .lp-plan-head > span:first-child { color: var(--lp-ink); font-weight: 500; }
+  .lp-plan-legend { display: inline-flex; flex-wrap: wrap; gap: 4px 14px; }
+  .lp-plan-legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .lp-plan-legend i { width: 10px; height: 10px; border-radius: 2px; border: 1px solid var(--lp-line-2); background: var(--lp-white); }
+  .lp-plan-legend i[data-s="paid"] { background: var(--lp-green); border-color: var(--lp-green-hover); }
+  .lp-plan-legend i[data-s="overdue"] { background: var(--lp-bad); border-color: var(--lp-bad); }
+  .lp-plan-bars {
+    display: flex;
+    align-items: flex-end;
+    gap: clamp(3px, 0.6vw, 8px);
+    height: clamp(170px, 18vw, 240px);
+    margin-top: 22px;
+    padding-bottom: 22px;
+    border-bottom: 1px solid var(--lp-line);
+  }
+  .lp-plan-bars li { position: relative; display: flex; flex: 1; min-width: 0; height: 100%; flex-direction: column; justify-content: flex-end; }
+  .lp-plan-bar {
+    position: relative;
+    display: block;
+    width: 100%;
+    overflow: hidden;
+    border: 1px solid var(--lp-line-2);
+    border-radius: 3px 3px 1px 1px;
+    background: var(--lp-white);
+    transform-origin: 50% 100%;
+    transition: transform 700ms var(--lp-ease);
+    transition-delay: calc(var(--i, 0) * 40ms + 150ms);
+  }
+  .lp-plan-bar > span { position: absolute; left: 0; right: 0; bottom: 0; background: var(--lp-green); }
+  .lp-plan-bars li[data-s="paid"] .lp-plan-bar { border-color: var(--lp-green-hover); }
+  .lp-plan-bars li[data-s="overdue"] .lp-plan-bar { border-color: var(--lp-bad); background: oklch(0.96 0.025 28); }
+  .lp-plan-bars li[data-s="partial"] .lp-plan-bar { border-color: var(--lp-green-hover); }
+  .lp-js .lp-plan:not([data-shown]) .lp-plan-bar { transform: scaleY(0.04); }
+  .lp-plan-n {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: -20px;
+    text-align: center;
+    color: var(--lp-ink-3);
+    font-size: 0.68rem;
+  }
+  .lp-money-figures { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+  .lp-money-figure { padding: 20px; min-width: 0; }
+  .lp-money-figure dt { color: var(--lp-ink-2); font-size: 0.9rem; }
+  .lp-money-figure dd { margin-top: 8px; font-size: clamp(1.05rem, 0.6vw + 0.9rem, 1.35rem); font-weight: 500; color: var(--lp-ink); overflow-wrap: anywhere; }
+  .lp-money-figure p { margin-top: 6px; color: var(--lp-ink-3); font-size: 0.84rem; line-height: 1.45; }
+  .lp-money-figure[data-bad] dd { color: var(--lp-bad); }
+
+  /* ---------- Шаги подключения ---------- */
+  .lp-steps { position: relative; display: grid; gap: 28px; }
+  @media (min-width: 900px) { .lp-steps { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 32px; } }
+  /* Линия пути: прорисовывается слева направо, когда шаги появляются. */
+  .lp-steps::before {
+    content: "";
+    position: absolute;
+    left: 15px;
+    top: 16px;
+    bottom: 16px;
+    width: 1px;
+    background: var(--lp-line-2);
+    transform-origin: top;
+    transition: transform 1100ms var(--lp-ease) 150ms;
+  }
+  @media (min-width: 900px) {
+    .lp-steps::before { left: 16px; right: 16px; top: 15px; bottom: auto; width: auto; height: 1px; transform-origin: left; }
+  }
+  .lp-js .lp-steps:not([data-shown])::before { transform: scaleY(0); }
+  @media (min-width: 900px) { .lp-js .lp-steps:not([data-shown])::before { transform: scaleX(0); } }
+  .lp-step { position: relative; padding-left: 52px; min-width: 0; }
+  @media (min-width: 900px) { .lp-step { padding-left: 0; padding-top: 52px; } }
+  .lp-step-dot {
+    position: absolute;
+    left: 0;
+    top: 0;
+    display: inline-flex;
+    width: 32px;
+    height: 32px;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid var(--lp-green-line);
+    border-radius: 999px;
+    background: var(--lp-white);
+    color: var(--lp-green-ink);
+  }
+  .lp-step h3 { font-size: 1.15rem; }
+  .lp-step p { margin-top: 8px; color: var(--lp-ink-2); font-size: 0.97rem; line-height: 1.55; }
+  .lp-steps .lp-step { transition: opacity 600ms var(--lp-ease), transform 600ms var(--lp-ease); transition-delay: calc(var(--i, 0) * 120ms + 200ms); }
+  .lp-js .lp-steps:not([data-shown]) .lp-step { opacity: 0; transform: translateY(10px); }
+
+  /* ---------- Финальный призыв ---------- */
+  .lp-cta-wrap { padding-bottom: clamp(72px, 9vw, 128px); }
+  .lp-cta {
+    position: relative;
+    display: grid;
+    gap: 28px;
+    padding: clamp(28px, 4vw, 56px);
+    border: 1px solid var(--lp-line);
+    border-radius: 2px;
+    background-color: var(--lp-white);
+    background-image:
+      linear-gradient(to right, var(--lp-grid) 1px, transparent 1px),
+      linear-gradient(to bottom, var(--lp-grid) 1px, transparent 1px);
+    background-size: 32px 32px;
+  }
+  @media (min-width: 1024px) { .lp-cta { grid-template-columns: minmax(0, 1.3fr) auto; align-items: end; } }
+  .lp-cta .lp-cross { color: var(--lp-ink-3); }
+  .lp-cta-copy { display: grid; gap: 16px; }
+  .lp-cta h2 { max-width: 18ch; }
+
+  /* ---------- Подвал ---------- */
+  .lp-footer { border-top: 1px solid var(--lp-line); background: var(--lp-white); padding-top: 56px; }
+  .lp-footer-grid { display: grid; gap: 36px 24px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  @media (min-width: 1024px) { .lp-footer-grid { grid-template-columns: minmax(0, 1.4fr) repeat(4, minmax(0, 1fr)); } }
+  .lp-footer-brand { grid-column: 1 / -1; display: grid; gap: 10px; align-content: start; }
+  @media (min-width: 1024px) { .lp-footer-brand { grid-column: auto; } }
+  .lp-footer-brand p { color: var(--lp-ink-2); font-size: 0.95rem; max-width: 30ch; }
+  .lp-footer-label { margin-bottom: 8px; color: var(--lp-ink); font-size: 0.9rem; font-weight: 600; }
+  .lp-footer-col { min-width: 0; }
+  .lp-footer-col a {
+    display: inline-flex;
+    min-height: 40px;
+    align-items: center;
+    color: var(--lp-ink-2);
+    font-size: 0.94rem;
+    transition: color 150ms ease;
+  }
+  .lp-footer-col a:hover { color: var(--lp-ink); }
+  .lp-footer-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 24px;
+    margin-top: 44px;
+    padding-block: 18px 22px;
+    border-top: 1px solid var(--lp-line);
+    color: var(--lp-ink-3);
+    font-size: 0.86rem;
+  }
+  .lp-footer-line-end { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; }
+  .lp-studio { display: inline-flex; min-height: 44px; align-items: center; gap: 8px; color: var(--lp-ink-3); }
+  /* Логотип студии сделан для тёмного фона: на белом инвертируем, синий оттенок сохраняется. */
+  .lp-studio img { filter: invert(1) hue-rotate(180deg); opacity: 0.85; transition: opacity 150ms ease; }
+  .lp-studio:hover img { opacity: 1; }
+  .lp-top {
+    display: inline-flex;
+    min-height: 44px;
+    align-items: center;
+    gap: 8px;
+    border: 0;
+    background: none;
+    color: var(--lp-ink-2);
+    font: inherit;
+    cursor: pointer;
+    transition: color 150ms ease;
+  }
+  .lp-top:hover { color: var(--lp-ink); }
+
+  /* ---------- Внутренние страницы ---------- */
+  .lp-page-hero {
+    position: relative;
+    margin-top: -68px;
+    padding-top: calc(68px + clamp(36px, 5vw, 72px));
+    padding-bottom: clamp(48px, 6vw, 80px);
+    border-bottom: 1px solid var(--lp-line);
+    isolation: isolate;
+  }
+  .lp-page-hero::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background-image:
+      linear-gradient(to right, var(--lp-grid) 1px, transparent 1px),
+      linear-gradient(to bottom, var(--lp-grid) 1px, transparent 1px);
+    background-size: 32px 32px;
+    -webkit-mask-image: radial-gradient(ellipse 75% 80% at 70% 30%, #000 25%, transparent 75%);
+    mask-image: radial-gradient(ellipse 75% 80% at 70% 30%, #000 25%, transparent 75%);
+  }
+  .lp-page-hero-grid { display: grid; gap: 40px; align-items: center; }
+  @media (min-width: 1100px) {
+    .lp-page-hero[data-aside] .lp-page-hero-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 64px; }
+  }
+  .lp-page-hero-copy { min-width: 0; }
+  .lp-page-hero h1 { max-width: 16ch; font-size: clamp(2.2rem, 2.4vw + 1.15rem, 3.6rem); }
+  .lp-page-hero .lp-lead { margin-top: 20px; }
+  .lp-page-hero .lp-actions { margin-top: 30px; }
+  .lp-page-hero-aside { min-width: 0; }
+
+  .lp-section-body { min-width: 0; }
+  @media (min-width: 1024px) {
+    .lp-split { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); gap: 56px; align-items: start; }
+    .lp-split .lp-head { position: sticky; top: 100px; margin-bottom: 0; }
+  }
+
+  /* Ячейки на тонких линиях (CardGrid). */
+  .lp-cells {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1px;
+    padding: 1px;
+    background: var(--lp-line);
+  }
+  @media (min-width: 768px) {
+    .lp-cells[data-cols="2"],
+    .lp-cells[data-cols="3"],
+    .lp-cells[data-cols="4"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (min-width: 1100px) {
+    .lp-cells[data-cols="3"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .lp-cells[data-cols="4"] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  }
+  .lp-cells > * { min-width: 0; }
+  .lp-cell {
+    position: relative;
+    padding: 26px 24px 28px;
+    background: var(--lp-paper);
+    transition: background-color 220ms ease;
+  }
+  .lp-section-sheet .lp-cell { background: var(--lp-sheet); }
+  .lp-cell:hover,
+  .lp-section-sheet .lp-cell:hover { background: var(--lp-white); }
+  .lp-cell:hover .lp-cross { color: var(--lp-green); }
+  .lp-cell h3 { font-size: 1.15rem; }
+  .lp-cells a.min-h-11 { padding-inline: 20px; background: var(--lp-paper); }
+
+  /* Таблица на листе (рассрочка). */
+  .lp-table-sheet {
+    min-width: 0;
+    overflow: auto;
+    border: 1px solid var(--lp-line);
+    border-radius: 12px;
+    background: var(--lp-white);
+  }
+  .lp-table-sheet table { font-size: 0.92rem; }
+  .lp-table-sheet th,
+  .lp-table-sheet td { height: 44px; padding-inline: 16px; }
+
+  /* Отчёты (страница «Аналитика»): классы живых примеров v3 в светлом виде. */
+  .lp .mkt-an-grid { display: grid; gap: 16px; }
+  @media (min-width: 1024px) { .lp .mkt-an-grid { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); } }
+  .lp .mkt-an-wide { grid-column: 1 / -1; min-width: 0; }
+  .lp .mkt-pkg-list { border-top: 1px solid var(--lp-line); }
+  .lp .mkt-pkg-list li { border-bottom: 1px solid var(--lp-line); }
+  .lp .mkt-an-report {
+    display: grid;
+    gap: 4px 32px;
+    padding: 20px 0;
+  }
+  @media (min-width: 768px) { .lp .mkt-an-report { grid-template-columns: minmax(0, 18rem) minmax(0, 1fr); align-items: baseline; } }
+  .lp .mkt-pkg-list-title { font-family: var(--lp-ff-display), sans-serif; font-size: 1.12rem; font-weight: 600; letter-spacing: -0.015em; color: var(--lp-ink); }
+  .lp .mkt-pkg-list-text { color: var(--lp-ink-2); }
+
+  /* ---------- Заявка (/crm/contact) ---------- */
+  .lp-contact-hero { border-bottom: 0; padding-bottom: clamp(64px, 8vw, 112px); }
+  .lp-contact-grid { display: grid; gap: 40px; align-items: start; }
+  @media (min-width: 1024px) { .lp-contact-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: 64px; } }
+  .lp-contact-copy { min-width: 0; }
+  .lp-contact-copy h1 { max-width: 14ch; }
+  .lp-contact-copy .lp-lead { margin-top: 20px; }
+  .lp-contact-steps { display: grid; gap: 22px; margin-top: 36px; }
+  .lp-contact-steps li { position: relative; display: flex; gap: 16px; }
+  .lp-contact-steps .lp-step-dot { position: static; flex-shrink: 0; }
+  .lp-contact-step-title { font-size: 1.05rem !important; line-height: 1.3; letter-spacing: -0.01em; }
+  .lp-contact-steps p { margin-top: 4px; color: var(--lp-ink-2); font-size: 0.97rem; line-height: 1.55; }
+  .lp-contact-direct { margin-top: 36px; padding-top: 24px; border-top: 1px solid var(--lp-line); }
+  .lp-contact-direct p { margin-bottom: 12px; color: var(--lp-ink-2); font-size: 0.95rem; }
+
+  .lp-contact-panel {
+    position: relative;
+    min-width: 0;
+    padding: clamp(22px, 3vw, 36px);
+    border: 1px solid var(--lp-line);
+    border-radius: 2px;
+    background: var(--lp-white);
+    box-shadow: 0 24px 48px -36px oklch(0.22 0.014 262 / 0.35);
+  }
+  .lp-contact-panel .lp-cross { color: var(--lp-ink-3); }
+  .lp-form { display: grid; gap: 18px; }
+  .lp-form-title { font-size: 1.35rem !important; letter-spacing: -0.02em; }
+  .lp-form-pair { display: grid; gap: 18px; }
+  @media (min-width: 560px) { .lp-form-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .lp-field { display: grid; gap: 7px; min-width: 0; }
+  .lp-field label { display: flex; align-items: baseline; gap: 8px; color: var(--lp-ink); font-size: 0.93rem; font-weight: 500; }
+  .lp-field-opt { color: var(--lp-ink-3); font-size: 0.82rem; font-weight: 400; }
+  .lp-field input,
+  .lp-field textarea {
+    width: 100%;
+    min-height: 48px;
+    padding: 12px 14px;
+    border: 1px solid var(--lp-line-2);
+    border-radius: var(--lp-r);
+    background: var(--lp-white);
+    color: var(--lp-ink);
+    font: inherit;
+    font-size: 1rem;
+    transition: border-color 160ms ease, box-shadow 160ms ease;
+  }
+  .lp-field textarea { min-height: 96px; resize: vertical; line-height: 1.5; }
+  .lp-field input::placeholder,
+  .lp-field textarea::placeholder { color: var(--lp-ink-3); }
+  .lp-field input:hover,
+  .lp-field textarea:hover { border-color: var(--lp-ink-3); }
+  .lp-field input:focus,
+  .lp-field textarea:focus { outline: none; border-color: var(--lp-green); box-shadow: 0 0 0 3px var(--lp-green-soft); }
+  .lp-field input:disabled,
+  .lp-field textarea:disabled { background: var(--lp-sheet); color: var(--lp-ink-3); }
+  .lp-field[data-invalid] input,
+  .lp-field[data-invalid] textarea { border-color: var(--lp-bad); }
+  .lp-field[data-invalid] input:focus,
+  .lp-field[data-invalid] textarea:focus { box-shadow: 0 0 0 3px oklch(0.95 0.03 28); }
+  .lp-field[data-invalid] input:focus-visible,
+  .lp-field[data-invalid] textarea:focus-visible { outline-color: var(--lp-bad); }
+  .lp-field-error { color: var(--lp-bad); font-size: 0.88rem; line-height: 1.4; animation: lp-pop 180ms var(--lp-ease); }
+  .lp-form-alert {
+    padding: 12px 14px;
+    border: 1px solid oklch(0.85 0.06 28);
+    border-radius: var(--lp-r);
+    background: oklch(0.97 0.018 28);
+    color: oklch(0.42 0.14 28);
+    font-size: 0.93rem;
+  }
+  .lp-form-submit { width: 100%; margin-top: 4px; }
+  .lp-form-submit:disabled { cursor: progress; opacity: 0.75; }
+  .lp-form-foot { color: var(--lp-ink-2); font-size: 0.93rem; text-align: center; }
+  .lp-form-foot .lp-link { min-height: 0; display: inline-block; padding-block: 6px; }
+
+  /* «Перейти к содержанию»: невидима, пока не получит фокус с клавиатуры. */
+  .lp-skip {
+    position: absolute;
+    left: 12px;
+    top: -60px;
+    z-index: 80;
+    padding: 10px 16px;
+    border-radius: var(--lp-r);
+    background: var(--lp-ink);
+    color: var(--lp-white) !important;
+    font-weight: 600;
+    transition: top 160ms ease;
+  }
+  .lp-skip:focus { top: 12px; }
+  .lp-page:focus { outline: none; }
+  .lp-trap { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+  .lp-contact-done { display: grid; gap: 16px; justify-items: start; animation: lp-rise 600ms var(--lp-ease) both; }
+  .lp-contact-done h2 { font-size: 1.7rem !important; }
+  .lp-contact-done p { color: var(--lp-ink-2); }
+  .lp-contact-done-mark {
+    display: inline-flex;
+    width: 48px;
+    height: 48px;
+    align-items: center;
+    justify-content: center;
+    border-radius: 999px;
+    background: var(--lp-green-soft);
+    color: var(--lp-green-ink);
+  }
+
+  /* Панели живых примеров (аналитика, шахматка): белый лист, тонкая рамка. */
+  .lp .mkt-an-panel,
+  .lp .mkt-an-kpis,
+  .lp .mkt-chess-stats {
+    border: 1px solid var(--lp-line);
+    border-radius: 12px;
+    background: var(--lp-white);
+    padding: 20px;
+  }
+  .lp .mkt-an-head { font-size: 0.86rem; color: var(--lp-ink-3); }
+  .lp .mkt-an-head > span:first-child { color: var(--lp-ink); font-weight: 500; }
+  .lp .mkt-an-legend i { border-radius: 2px; }
+  .lp .mkt-an-kpis dl { border-radius: 8px; overflow: hidden; }
+  .lp .mkt-an-kpis dl > div { background: var(--lp-white); }
+  .lp .mkt-an-kpis dt { font-size: 0.8rem; }
+  .lp .mkt-an-kpis dd { font-family: var(--lp-ff-mono), monospace; font-size: clamp(0.86rem, 2.9vw, 1.08rem); letter-spacing: -0.03em; white-space: nowrap; }
+  .lp .mkt-an-panel [data-k="in"] { background: var(--lp-green); }
+  .lp .mkt-an-panel [data-k="sold"] { background: var(--lp-s-ins); }
+  /* Столбики поступлений: сплошные, скруглённый верх, растут снизу, когда раздел появляется. */
+  .lp .mkt-an-panel .mkt-an-pair span {
+    background: var(--lp-green);
+    border-radius: 4px 4px 1px 1px;
+    transform-origin: 50% 100%;
+    transition: transform 800ms var(--lp-ease), background-color 180ms ease;
+  }
+  .lp .mkt-an-bars li:nth-child(1) span { transition-delay: 100ms; }
+  .lp .mkt-an-bars li:nth-child(2) span { transition-delay: 150ms; }
+  .lp .mkt-an-bars li:nth-child(3) span { transition-delay: 200ms; }
+  .lp .mkt-an-bars li:nth-child(4) span { transition-delay: 250ms; }
+  .lp .mkt-an-bars li:nth-child(5) span { transition-delay: 300ms; }
+  .lp .mkt-an-bars li:nth-child(6) span { transition-delay: 350ms; }
+  .lp .mkt-an-bars li:nth-child(7) span { transition-delay: 400ms; }
+  .lp .mkt-an-bars li:nth-child(8) span { transition-delay: 450ms; }
+  .lp .mkt-an-bars li:hover .mkt-an-pair span { background: var(--lp-green-hover); }
+  .lp-js .lp-section-body:not([data-shown]) .mkt-an-pair span { transform: scaleY(0.03); }
+  .lp .mkt-an-meter { border-radius: 99px; overflow: hidden; background: var(--lp-sheet); }
+  .lp .mkt-an-meter i { border-radius: 99px; transform-origin: 0 50%; transition: transform 900ms var(--lp-ease) 200ms; }
+  .lp-js .lp-section-body:not([data-shown]) .mkt-an-meter i { transform: scaleX(0); }
+  .lp .mkt-an-debt { font-family: var(--lp-ff-mono), monospace; letter-spacing: -0.02em; }
+  .lp .mkt-an-month { color: var(--lp-ink-3); }
+  .lp .mkt-chess-strip i { border-radius: 2px; }
+  .lp .mkt-chess-stats dd { font-family: var(--lp-ff-mono), monospace; letter-spacing: -0.02em; }
+
+  /* Заголовок раздела может быть длиннее: «Пример: ЖК Сомон-Парк, блок А» без переноса по дефису. */
+  .lp-head h2 { max-width: 24ch; }
+
+  /* ---------- Уменьшить движение ---------- */
+  @media (prefers-reduced-motion: reduce) {
+    .lp *,
+    .lp *::before,
+    .lp *::after {
+      animation-duration: 1ms !important;
+      animation-delay: 0ms !important;
+      transition-duration: 1ms !important;
+      transition-delay: 0ms !important;
+    }
+    .lp-js [data-reveal]:not([data-shown]) { opacity: 1; transform: none; }
+  }
+}

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { ActionLink, CtaBand, MarketingHero, Section } from "@/features/marketing/frame";
+import { ActionLink, CtaBand, MarketingHero, Section } from "@/features/landing/frame";
 import { BuyerSlice } from "@/features/marketing/sample-slices";
 import { PortalQr } from "@/features/marketing/portal-qr";
 
@@ -23,7 +23,7 @@ export default function BuyerPortalPage() {
       />
       <Section title="Вход по телефону и QR">
         <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_160px]">
-          <div className="max-w-2xl space-y-3 text-[14px] leading-6 text-secondary">
+          <div className="max-w-2xl space-y-3 text-[15.5px] leading-[1.65] text-secondary">
             <p>Адрес кабинета /lk. Покупатель вводит телефон, который стоит в договоре. Отдельный пароль для входа не задаётся.</p>
             <p>На ресепшене печатают QR на этот адрес. В офисе продаж видно, у каких номеров открыт кабинет и где номер задвоился.</p>
             <p>Если по блоку включён показ хода стройки, покупатель видит готовность и текущий этап. Чужие договоры в кабинет не попадают.</p>

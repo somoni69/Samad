@@ -17,7 +17,7 @@ import {
   sum2,
   unitById,
 } from "@wedom/shared";
-import { Section, Sheet, TextLink } from "@/features/marketing/frame";
+import { Section, Sheet, TextLink } from "@/features/landing/frame";
 import { useSampleState } from "@/features/marketing/sample-state";
 
 function Progress({ value }: { value: number }) {
@@ -32,8 +32,8 @@ export function DeveloperBlocks() {
   const state = useSampleState();
   return (
     <Sheet>
-      <table className="w-full min-w-[720px] text-left text-[13px]">
-        <thead className="whitespace-nowrap border-b border-strong text-[12px] font-medium text-muted">
+      <table className="w-full min-w-[720px] text-left text-[14px]">
+        <thead className="whitespace-nowrap border-b border-strong text-[13px] font-medium text-muted">
           <tr>
             {["Объект", "Статус", "Этап", "Готовность", "Сдача", "Отставание"].map((cell) => (
               <th key={cell} className="h-10 px-3 font-medium">
@@ -80,7 +80,7 @@ export function ReadinessPanel() {
   const state = useSampleState();
   return (
     <div className="border border-line bg-surface p-5">
-      <div className="flex items-baseline justify-between gap-3 text-[13px]">
+      <div className="flex items-baseline justify-between gap-3 text-[14px]">
         <span className="font-medium text-ink">Готовность блоков</span>
         <span className="text-muted">на примере</span>
       </div>
@@ -90,7 +90,7 @@ export function ReadinessPanel() {
           const project = projectById(state, block.projectId);
           return (
             <li key={block.id}>
-              <div className="flex items-baseline justify-between gap-3 text-[13px]">
+              <div className="flex items-baseline justify-between gap-3 text-[14px]">
                 <span className="min-w-0 truncate text-ink">
                   {project?.name} · {block.name}
                 </span>
@@ -99,7 +99,7 @@ export function ReadinessPanel() {
               <div className="mt-1.5">
                 <Progress value={block.readinessPct} />
               </div>
-              <div className="mt-1 text-[12px] text-muted">{block.constructionStatus === "commissioned" ? "Сдан" : block.currentStage}</div>
+              <div className="mt-1 text-[13px] text-muted">{block.constructionStatus === "commissioned" ? "Сдан" : block.currentStage}</div>
             </li>
           );
         })}
@@ -130,7 +130,7 @@ export function ChessStats() {
   const strip = STATUSES.flatMap((status) => Array.from({ length: counts[status] }, () => status));
   return (
     <div className="mkt-chess-stats">
-      <div className="flex items-baseline justify-between gap-3 text-[13px]">
+      <div className="flex items-baseline justify-between gap-3 text-[14px]">
         <span className="font-medium text-ink">Блок А на примере</span>
         <span className="text-muted">{units.length} помещений</span>
       </div>
@@ -172,7 +172,7 @@ export function InstallmentLive() {
         intro="Отклонение равно оплаченному минус то, что уже должно было поступить: первоначальный взнос и строки графика с наступившей датой. Минус это долг. Курс в договоре зафиксирован на день подписи."
         band
       >
-        {sample ? <ContractCard sample={sample} /> : <p className="text-[14px] text-secondary">В примере нет активного договора.</p>}
+        {sample ? <ContractCard sample={sample} /> : <p className="text-[15.5px] text-secondary">В примере нет активного договора.</p>}
       </Section>
       <Section
         title="SMS и WhatsApp"
@@ -182,10 +182,10 @@ export function InstallmentLive() {
           {state.smsTemplates.map((template) => (
             <li key={template.id} className="border-b border-line py-4">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="text-[14px] font-medium text-ink">{template.name}</span>
+                <span className="text-[15.5px] font-medium text-ink">{template.name}</span>
                 <Badge tone="neutral">{template.channel === "sms" ? "SMS" : "WhatsApp"}</Badge>
               </div>
-              <p className="mt-2 text-[14px] leading-6 text-secondary">{template.body}</p>
+              <p className="mt-2 text-[15.5px] leading-[1.65] text-secondary">{template.body}</p>
             </li>
           ))}
         </ul>
@@ -211,13 +211,13 @@ function ContractCard({
 
   return (
     <div className="space-y-4">
-      <p className="text-[14px] text-ink">
+      <p className="text-[15.5px] text-ink">
         {contract.number} · {client?.fullName} · {project?.name} · {unitPlace(unit)}
       </p>
       {/* Сводка и график рядом на широком экране: на всю ширину строки таблиц растягивались и читались хуже. */}
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,27rem)_minmax(0,38rem)]">
       <Sheet>
-        <table className="w-full text-left text-[12.5px]">
+        <table className="w-full text-left text-[13.5px]">
           <tbody>
             <Fact label="Валюта договора" value={contract.currency} />
             <Fact label="Сумма договора" value={formatMoney(contract.totalAmount, contract.currency)} />
@@ -232,8 +232,8 @@ function ContractCard({
         </table>
       </Sheet>
       <Sheet>
-        <table className="w-full min-w-[480px] text-left text-[12.5px]">
-          <thead className="whitespace-nowrap border-b border-strong text-[12px] font-medium text-muted">
+        <table className="w-full min-w-[480px] text-left text-[13.5px]">
+          <thead className="whitespace-nowrap border-b border-strong text-[13px] font-medium text-muted">
             <tr>
               {["№", "Дата", "План", "Оплачено", "Статус"].map((cell) => (
                 <th key={cell} className="h-8 px-3 font-medium">
@@ -281,7 +281,7 @@ export function BuyerSlice() {
     }) ?? ranked[0];
 
   if (!contract) {
-    return <p className="text-[14px] text-secondary">В примере нет покупателя с открытым кабинетом.</p>;
+    return <p className="text-[15.5px] text-secondary">В примере нет покупателя с открытым кабинетом.</p>;
   }
 
   const client = clientById(state, contract.clientId);
@@ -292,11 +292,11 @@ export function BuyerSlice() {
 
   return (
     <div className="space-y-4">
-      <p className="max-w-2xl text-[14px] leading-6 text-secondary">
+      <p className="max-w-2xl text-[15.5px] leading-[1.65] text-secondary">
         Карточка на примере. Покупатель входит на /lk по телефону из договора и коду из офиса. Паспорт и ИНН на этой странице не показываем.
       </p>
       <Sheet>
-        <table className="w-full text-left text-[13px]">
+        <table className="w-full text-left text-[14px]">
           <tbody>
             <Fact label="Покупатель" value={client?.fullName ?? ""} numeric={false} />
             <Fact label="Телефон для входа" value={client?.phone ?? ""} />
@@ -333,7 +333,7 @@ export function HousingSlice() {
 
   return (
     <div className="space-y-4">
-      <p className="max-w-2xl text-[14px] leading-6 text-secondary">
+      <p className="max-w-2xl text-[15.5px] leading-[1.65] text-secondary">
         {commissioned.map((block) => {
           const project = projectById(state, block.projectId);
           const when = block.commissionedAt ? formatDate(block.commissionedAt) : "";
@@ -342,7 +342,7 @@ export function HousingSlice() {
         Тариф периода <span className="num">{formatMoney(tariff, "TJS")}</span> за 1 м². Квитанция печатается из строки оплаты.
       </p>
       <Sheet>
-        <table className="w-full text-left text-[13px]">
+        <table className="w-full text-left text-[14px]">
           <tbody>
             <Fact label="Период" value={period ? period.split("-").reverse().join(".") : ""} />
             <Fact label="Квартир в начислении" value={String(monthRows.length)} />
@@ -353,8 +353,8 @@ export function HousingSlice() {
         </table>
       </Sheet>
       <Sheet>
-        <table className="w-full min-w-[640px] text-left text-[13px]">
-          <thead className="whitespace-nowrap border-b border-strong text-[12px] font-medium text-muted">
+        <table className="w-full min-w-[640px] text-left text-[14px]">
+          <thead className="whitespace-nowrap border-b border-strong text-[13px] font-medium text-muted">
             <tr>
               {["Квартира", "Площадь", "Начислено", "Оплачено", "Долг"].map((cell) => (
                 <th key={cell} className="h-9 px-2 font-medium">
@@ -379,12 +379,12 @@ export function HousingSlice() {
           </tbody>
         </table>
       </Sheet>
-      <p className="text-[13px] text-secondary">
+      <p className="text-[14px] text-secondary">
         В таблице 6 из <span className="num">{monthRows.length}</span> квартир периода. Остальные строки в модуле квартплаты.
       </p>
       <Sheet>
-        <table className="w-full text-left text-[13px]">
-          <thead className="whitespace-nowrap border-b border-strong text-[12px] font-medium text-muted">
+        <table className="w-full text-left text-[14px]">
+          <thead className="whitespace-nowrap border-b border-strong text-[13px] font-medium text-muted">
             <tr>
               {["Дата", "Заявка", "Статус"].map((cell) => (
                 <th key={cell} className="h-9 px-2 font-medium">
@@ -419,7 +419,7 @@ export function RegionSlice() {
   return (
     <div className="space-y-4">
       <Sheet>
-        <table className="w-full text-left text-[13px]">
+        <table className="w-full text-left text-[14px]">
           <tbody>
             <Fact label="Покупка" value={rate ? `1 USD = ${formatRate(rate.buyUsdToTjs)} TJS` : "курс не задан"} />
             <Fact label="Продажа" value={rate ? `1 TJS = ${formatRate(rate.sellTjsToUsd)} USD` : "курс не задан"} />
@@ -431,8 +431,8 @@ export function RegionSlice() {
         </table>
       </Sheet>
       <Sheet>
-        <table className="w-full text-left text-[13px]">
-          <thead className="whitespace-nowrap border-b border-strong text-[12px] font-medium text-muted">
+        <table className="w-full text-left text-[14px]">
+          <thead className="whitespace-nowrap border-b border-strong text-[13px] font-medium text-muted">
             <tr>
               <th className="h-9 px-2 font-medium">Счёт</th>
               <th className="h-9 px-2 font-medium">Валюта</th>
@@ -480,7 +480,7 @@ function Fact({
   const color = tone === "debt" ? "var(--c-bad-ink)" : tone === "ok" ? "var(--c-ok-ink)" : undefined;
   return (
     <tr className="border-t border-line first:border-t-0">
-      <th className="h-8 whitespace-nowrap px-3 text-left text-[12.5px] font-normal text-secondary">{label}</th>
+      <th className="h-8 whitespace-nowrap px-3 text-left text-[13.5px] font-normal text-secondary">{label}</th>
       <td className={numeric ? "num px-3 text-ink" : "px-3 text-ink"} data-wrap={numeric ? undefined : ""} style={color ? { color } : undefined}>
         {value}
       </td>

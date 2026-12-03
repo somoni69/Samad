@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { ASSISTANT_STEPS, NAV_GROUPS, telHref, whatsappHref } from "@wedom/shared";
-import { ActionLink, Card, CardGrid, CtaBand, Icon, MODULE_COUNT, MarketingHero, Section, type IconName } from "@/features/marketing/frame";
+import { ActionLink, Card, CardGrid, CtaBand, Icon, MODULE_COUNT, MarketingHero, Section, type IconName } from "@/features/landing/frame";
 
 export const metadata: Metadata = {
   title: "О нас",
@@ -57,7 +57,7 @@ export default function AboutPage() {
               ["Ролей доступа", "8"],
             ].map(([label, value]) => (
               <div key={label} className="min-w-0 bg-canvas px-5 py-5">
-                <dt className="text-[13px] text-secondary">{label}</dt>
+                <dt className="text-[14px] text-secondary">{label}</dt>
                 <dd className="num mt-2.5 whitespace-nowrap text-[22px] font-medium leading-none text-ink sm:text-[28px]">{value}</dd>
               </div>
             ))}
@@ -68,8 +68,8 @@ export default function AboutPage() {
         <CardGrid cols={3}>
           {PRINCIPLES.map((item) => (
             <Card key={item.title}>
-              <h3 className="text-[16px] font-semibold tracking-[-0.01em] text-ink">{item.title}</h3>
-              <p className="mt-2 text-[14px] leading-6 text-secondary">{item.text}</p>
+              <h3 className="text-[17px] font-semibold tracking-[-0.01em] text-ink">{item.title}</h3>
+              <p className="mt-2 text-[15.5px] leading-[1.65] text-secondary">{item.text}</p>
             </Card>
           ))}
         </CardGrid>
@@ -77,8 +77,8 @@ export default function AboutPage() {
       <Section title="От таблиц к одной базе" band>
         <div className="grid gap-3 md:grid-cols-2">
           <div className="border-t-2 border-strong p-5">
-            <div className="text-[13px] font-medium text-secondary">Было</div>
-            <ul className="mt-3 space-y-2.5 text-[14px] leading-6 text-secondary">
+            <div className="text-[14px] font-medium text-secondary">Было</div>
+            <ul className="mt-3 space-y-2.5 text-[15.5px] leading-[1.65] text-secondary">
               {WAS.map((line) => (
                 <li key={line} className="flex gap-2.5">
                   <span className="mt-3 h-px w-3 shrink-0 bg-strong" aria-hidden />
@@ -88,8 +88,8 @@ export default function AboutPage() {
             </ul>
           </div>
           <div className="border-t-2 border-accent bg-surface p-5">
-            <div className="text-[14px] font-semibold text-accent">Стало</div>
-            <p className="mt-3 text-[15px] leading-7 text-ink">
+            <div className="text-[15.5px] font-semibold text-accent">Стало</div>
+            <p className="mt-3 text-[16px] leading-7 text-ink">
               Samad держит помещение, договор, кассу, склад, график стройки и квартплату вместе. Это самостоятельный продукт. Чужие реквизиты и чужой ИНН здесь не публикуются.
             </p>
           </div>
@@ -100,8 +100,8 @@ export default function AboutPage() {
           {ASSISTANT_STEPS.map((step) => (
             <li key={step.title} className="border-b border-line py-4 md:py-5">
               <div className="min-w-0">
-                <h3 className="text-[15px] font-semibold tracking-[-0.01em] text-ink">{step.title}</h3>
-                <p className="mt-1 text-[14px] leading-6 text-secondary">{step.text}</p>
+                <h3 className="text-[16px] font-semibold tracking-[-0.01em] text-ink">{step.title}</h3>
+                <p className="mt-1 text-[15.5px] leading-[1.65] text-secondary">{step.text}</p>
               </div>
             </li>
           ))}
@@ -113,8 +113,8 @@ export default function AboutPage() {
             <Card key={role}>
               <div className="flex gap-4">
                 <div className="min-w-0">
-                  <h3 className="text-[15px] font-semibold tracking-[-0.01em] text-ink">{role}</h3>
-                  <p className="mt-1 text-[14px] leading-6 text-secondary">{work}</p>
+                  <h3 className="text-[16px] font-semibold tracking-[-0.01em] text-ink">{role}</h3>
+                  <p className="mt-1 text-[15.5px] leading-[1.65] text-secondary">{work}</p>
                 </div>
               </div>
             </Card>
@@ -130,14 +130,14 @@ export default function AboutPage() {
               className="group flex min-h-11 min-w-0 items-center gap-4 border-t border-strong py-4 transition-colors duration-[180ms] ease-out hover:border-ink"
             >
               <span className="min-w-0 flex-1">
-                <span className="block text-[13px] text-secondary">{contact.label}</span>
-                <span className={`mt-0.5 block truncate text-[16px] text-ink transition-colors duration-[180ms] group-hover:text-accent ${contact.mono ? "num" : ""}`}>{contact.value}</span>
+                <span className="block text-[14px] text-secondary">{contact.label}</span>
+                <span className={`mt-0.5 block truncate text-[17px] text-ink transition-colors duration-[180ms] group-hover:text-accent ${contact.mono ? "num" : ""}`}>{contact.value}</span>
               </span>
               <Icon name="arrow" size={16} className="shrink-0 text-muted transition-transform duration-[120ms] ease-out group-hover:translate-x-0.5" />
             </a>
           ))}
         </CardGrid>
-        <p className="mt-4 max-w-2xl text-[14px] leading-6 text-secondary">
+        <p className="mt-4 max-w-2xl text-[15.5px] leading-[1.65] text-secondary">
           Это контакты отдела продаж Samad. ИНН и юридический адрес здесь не указаны.
         </p>
       </Section>

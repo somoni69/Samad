@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { ActionLink, CtaBand, MarketingHero, Section } from "@/features/marketing/frame";
+import { ActionLink, CtaBand, MarketingHero, Section } from "@/features/landing/frame";
 import { RegionSlice } from "@/features/marketing/sample-slices";
 
 export const metadata: Metadata = {
@@ -23,7 +23,7 @@ export default function RegionPage() {
         }
       />
       <Section title="Сомони и доллар">
-        <div className="max-w-2xl space-y-3 text-[14px] leading-6 text-secondary">
+        <div className="max-w-2xl space-y-3 text-[15.5px] leading-[1.65] text-secondary">
           <p>Договор хранит свою валюту и курс на дату подписи. Поздняя запись в журнале курса не переписывает старые проводки и старые графики.</p>
           <p>Обмен в кассе пишет две строки: доллары и сомони по курсу сделки. Перевод между кассой, сейфом и расчётным счётом не смешивает валюты.</p>
           <p>Интерфейс сотрудников на русском. Печатную форму договора на русском или таджикском загружает застройщик. Образец юридического договора здесь не приводится.</p>
