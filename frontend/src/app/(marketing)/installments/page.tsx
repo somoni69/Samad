@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { buildEqualSchedule, formatDate, formatMoney, sum2 } from "@wedom/shared";
-import { ActionLink, CtaBand, MarketingHero, Section, Sheet } from "@/features/marketing/frame";
+import { ActionLink, CtaBand, MarketingHero, Section, Sheet } from "@/features/landing/frame";
 import { InstallmentLive } from "@/features/marketing/sample-slices";
 
 export const metadata: Metadata = {
@@ -36,8 +36,8 @@ export default function InstallmentsPage() {
       >
         <div className="max-w-[34rem]">
         <Sheet>
-          <table className="w-full text-left text-[12.5px]">
-            <thead className="whitespace-nowrap border-b border-strong text-[12px] font-medium text-muted">
+          <table className="w-full text-left text-[13.5px]">
+            <thead className="whitespace-nowrap border-b border-strong text-[13px] font-medium text-muted">
               <tr>
                 {["№", "Дата", "Сумма"].map((cell) => (
                   <th key={cell} className="h-8 px-3 font-medium">
@@ -63,7 +63,7 @@ export default function InstallmentsPage() {
           </table>
         </Sheet>
         </div>
-        <p className="mt-3 text-[13px] text-secondary">
+        <p className="mt-3 text-[14px] text-secondary">
           Остаток примера <span className="num">{formatMoney(PRINCIPAL, "USD")}</span> на {COUNT} платежей с{" "}
           <span className="num">{formatDate(FIRST_DUE)}</span>. Сумма строк{" "}
           <span className="num">{formatMoney(total, "USD")}</span>.

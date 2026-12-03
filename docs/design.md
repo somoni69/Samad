@@ -13,8 +13,20 @@ Supporting docs, all aligned to v2 as of 2026-10-21:
 - Genre: editorial. Landing macrostructure: Map / Diagram (elevation drawing). App: Workbench.
 - Fonts: Unbounded (display) · Golos Text (body/UI) · Martian Mono wdth 87.5 (figures).
 - Theme: custom OKLCH — graphite / limestone neutrals, lapis action colour, flat brass accent ≤ 5 %.
-- Landing is always dark; CRM, auth and buyer cabinet follow light / dark / system.
+- The landing is always light (see «Landing layer» below); CRM, auth and buyer cabinet follow light / dark / system.
 - Banned: gradient or italic headings, eyebrows, glass, glow, floating animations, generic nav and footer, icon-tile cards.
+
+## Landing layer «Светлый чертёж» (2026-12-03)
+
+The landing (`app/(marketing)`, including the request form at `/crm/contact`) replaced the dark v3 look. The CRM does not see any of it.
+
+- **Scope:** everything lives under `.lp` in [`frontend/src/styles/landing-light.css`](../frontend/src/styles/landing-light.css), imported only by `app/(marketing)/layout.tsx`. `.lp` repeats the light values of the shared tokens (`--c-*`, `--s-*`), so a visitor whose system theme is dark still gets the light site, and the Tailwind utilities inside the live samples (`text-ink`, `border-line`…) draw light.
+- **Fonts, landing only:** Geologica (headings), Onest (text and controls), JetBrains Mono (figures, phone, drawing marks). They come from `features/landing/fonts.ts` and set `--ff-display`, `--ff-body` and `--ff-num` inside `.lp`.
+- **Pieces:** `features/landing/` holds the header, footer, page blocks (`frame.tsx`), hero drawing (`facade.tsx`), package drawings, request form, `site.ts` (phone, page list) and `reveal.tsx`. The live samples on sample data stay in `features/marketing/`.
+- **Colour:** brand green (`oklch(0.51 0.12 164)`) for actions and money. Flat statuses follow the CRM chessboard: for sale green, being processed amber, in instalments blue, sold graphite.
+- **Motion:** blocks rise on scroll (`data-reveal`, 650 ms), the hero drawing fills in once and then shows a deal every few seconds, and the hover states are short. With reduced motion nothing moves, and without JS everything is visible. Only transform, opacity and clip-path are animated.
+- **From 21st.dev:** the corner crosshairs on hairline rails (Feature Grid Spotlight Cards, without its glow) and the sliding nav highlight (NavBar, redone without framer-motion).
+- **Still to remove:** the old `.mkt-*` rules in `globals.css`. Some are still used by the live samples (`.mkt-an-*`, `.mkt-chess*`, `.mkt-pkg-list`).
 
 ## Workspace layer (`/crm` and `/app`), 2026-11-09
 

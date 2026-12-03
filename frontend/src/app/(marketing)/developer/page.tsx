@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { NAV_GROUPS } from "@wedom/shared";
-import { ActionLink, Card, CardGrid, CtaBand, MODULE_COUNT, MarketingHero, Section, StatStrip } from "@/features/marketing/frame";
+import { ActionLink, Card, CardGrid, CtaBand, MODULE_COUNT, MarketingHero, Section, StatStrip } from "@/features/landing/frame";
 import { DeveloperBlocks, ReadinessPanel } from "@/features/marketing/sample-slices";
 
 export const metadata: Metadata = {
@@ -47,7 +47,7 @@ export default function DeveloperPage() {
         aside={<ReadinessPanel />}
       />
       <section>
-        <div className="mkt-wrap pb-12 md:pb-16">
+        <div className="lp-wrap pb-12 md:pb-16">
           <StatStrip
             items={[
               { label: "Модулей в программе", value: String(MODULE_COUNT) },
@@ -62,8 +62,8 @@ export default function DeveloperPage() {
         <CardGrid cols={2}>
           {STEPS.map((step) => (
             <Card key={step.n}>
-              <h3 className="text-[16px] font-semibold tracking-[-0.01em] text-ink">{step.title}</h3>
-              <p className="mt-2 text-[14px] leading-6 text-secondary">{step.text}</p>
+              <h3 className="text-[17px] font-semibold tracking-[-0.01em] text-ink">{step.title}</h3>
+              <p className="mt-2 text-[15.5px] leading-[1.65] text-secondary">{step.text}</p>
             </Card>
           ))}
         </CardGrid>

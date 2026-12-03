@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { ActionLink, Card, CardGrid, CtaBand, MarketingHero, Section } from "@/features/marketing/frame";
+import { ActionLink, Card, CardGrid, CtaBand, MarketingHero, Section } from "@/features/landing/frame";
 import { ChessStats } from "@/features/marketing/sample-slices";
 import { LandingChess } from "@/features/marketing/landing-chess";
 
@@ -47,9 +47,9 @@ export default function ChessboardPage() {
         <CardGrid cols={3}>
           {MODES.map((mode) => (
             <Card key={mode.name}>
-              <h3 className="text-[16px] font-semibold tracking-[-0.01em] text-ink">{mode.name}</h3>
-              <p className="mt-2 text-[14px] leading-6 text-secondary">{mode.screen}</p>
-              <div className="mt-4 border-t border-line pt-3 text-[13px] text-secondary">
+              <h3 className="text-[17px] font-semibold tracking-[-0.01em] text-ink">{mode.name}</h3>
+              <p className="mt-2 text-[15.5px] leading-[1.65] text-secondary">{mode.screen}</p>
+              <div className="mt-4 border-t border-line pt-3 text-[14px] text-secondary">
                 Где включают: <span className="text-ink">{mode.who}</span>
               </div>
             </Card>
