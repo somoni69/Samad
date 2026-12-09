@@ -13,7 +13,8 @@
   "scripts": {
     "generate": "prisma generate",
     "build": "tsc -p tsconfig.json",
-    "lint": "tsc -p tsconfig.json --noEmit"
+    "lint": "tsc -p tsconfig.json --noEmit",
+    "demo": "tsx prisma/demo-company.ts"
   },
   "dependencies": {
     "@prisma/client": "^6.16.2",
