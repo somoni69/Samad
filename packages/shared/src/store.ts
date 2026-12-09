@@ -30,6 +30,8 @@ export interface AppStore {
   terminateContract: (id: string, reason: string) => Promise<ActionResult>;
   bookUnit: (unitId: string) => Promise<ActionResult>;
   createContract: (input: { unitId: string; clientId: string; managerId: string; downPayment: number; installmentCount: number; firstDue: string; accountId?: string }) => Promise<ContractResult>;
+  /** Переоформление: the buyer moves to another unit, everything paid so far is credited to the new contract. */
+  reissueContract: (id: string, input: { unitId: string; installmentCount: number; firstDue: string; reason: string }) => Promise<ContractResult>;
   postPayment: (input: { contractId: string; amount: number; paidAt: string; paymentType: PaymentType; purpose: string; accountId?: string }) => Promise<ActionResult>;
   liquidatePayment: (id: string, reason: string) => Promise<ActionResult>;
   postCash: (input: { type: "income" | "expense" | "exchange" | "transfer"; accountId: string; counterAccountId?: string; projectId?: string; categoryId?: string; counterpartyId?: string; amount: number; currency: Currency; purpose: string; txDate: string }) => Promise<ActionResult>;

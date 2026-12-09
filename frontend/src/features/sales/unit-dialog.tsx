@@ -18,6 +18,7 @@ import { Alert, Badge, Button, Modal, NumberField, SelectField, TextField, focus
 import { run } from "@/lib/action-feedback";
 import { useAppState, useActions } from "@/lib/app-state";
 import { useCan } from "@/lib/permissions";
+import { ContractReissue } from "@/features/sales/contract-reissue";
 import { CATEGORY_LABEL, unitRoomsLabel } from "@/features/sales/labels";
 import { PhoneActions } from "@/features/sales/phone-actions";
 import { StatusTag } from "@/features/sales/status-tag";
@@ -50,6 +51,8 @@ function UnitBody({ unit, present }: { unit: Unit; present: boolean }) {
   const client = contract ? clientById(state, contract.clientId) : undefined;
   const manager = contract ? employeeById(state, contract.managerId) : undefined;
   const facts = contract ? contractFacts(state, contract, state.today) : null;
+  const successor = contract?.reissuedToId ? state.contracts.find((item) => item.id === contract.reissuedToId) : undefined;
+  const successorUnit = successor ? unitById(state, successor.unitId) : undefined;
 
   return (
     <div className="flex flex-col gap-4">
@@ -105,6 +108,17 @@ function UnitBody({ unit, present }: { unit: Unit; present: boolean }) {
             <Fact label="Остаток" value={formatMoney(facts.remaining, contract.currency)} num />
             <Fact label="Дата договора" value={formatDate(contract.signedDate)} num />
           </dl>
+          {successor ? (
+            <p className="mt-2 text-[12px] text-secondary">
+              Переоформлен на договор <span className="num text-ink">{successor.number}</span>
+              {successorUnit ? (
+                <>
+                  , помещение № <span className="num text-ink">{successorUnit.unitNumber}</span>
+                </>
+              ) : null}
+            </p>
+          ) : null}
+          <ContractReissue contract={contract} paid={facts.paid} />
         </div>
       ) : null}
       {!present && unit.status === "available" ? <AvailableActions unit={unit} /> : null}

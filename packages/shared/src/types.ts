@@ -155,6 +155,10 @@ export interface Contract {
   totalAmount: number;
   downPayment: number;
   status: ContractStatus;
+  /** Переоформление: the contract whose paid money was carried over into this one. */
+  reissuedFromId?: string | null;
+  /** Set on a contract closed by переоформление (status "terminated"): the contract that replaced it. */
+  reissuedToId?: string | null;
 }
 
 export interface ScheduleItem {

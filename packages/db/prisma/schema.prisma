@@ -345,6 +345,9 @@ model Contract {
   totalAmount  Decimal  @db.Decimal(18, 2)
   downPayment  Decimal  @db.Decimal(18, 2)
   status       String
+  /// Переоформление: the contract this one replaced (its paid money was carried over here) and, on the old one, its successor.
+  reissuedFromId String?
+  reissuedToId   String?
   tenant       Tenant   @relation(fields: [tenantId], references: [id])
   client       Client   @relation(fields: [clientId], references: [id])
   schedule     PaymentScheduleItem[]

@@ -358,12 +358,14 @@ function moneyColumn(id: string, header: string, read: (row: ContractRow) => num
 }
 
 function statusTone(row: ContractRow): BadgeTone {
+  if (row.contract.reissuedToId) return "neutral";
   if (row.contract.status === "terminated" || row.facts.overdue > 0) return "overdue";
   if (row.contract.status === "completed") return "sold";
   return "installment";
 }
 
 function statusLabel(row: ContractRow) {
+  if (row.contract.reissuedToId) return CONTRACT_LABEL.reissued;
   if (row.contract.status === "terminated") return CONTRACT_LABEL.terminated;
   if (row.contract.status === "completed") return CONTRACT_LABEL.completed;
   if (row.facts.overdue > 0) return "Просрочен";

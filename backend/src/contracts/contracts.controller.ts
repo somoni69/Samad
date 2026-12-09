@@ -3,6 +3,7 @@ import { CurrentUser, type AuthUser } from "../auth/auth-user";
 import { RequirePermission } from "../auth/require-permission.decorator";
 import { CreateContractDto } from "./create-contract.dto";
 import { RefundContractDto } from "./refund-contract.dto";
+import { ReissueContractDto } from "./reissue-contract.dto";
 import { TerminateContractDto } from "./terminate-contract.dto";
 import { ContractsService } from "./contracts.service";
 
@@ -33,6 +34,13 @@ export class ContractsController {
   @RequirePermission("contracts", "liquidate")
   terminate(@Param("id") id: string, @Body() body: TerminateContractDto, @CurrentUser() user: AuthUser) {
     return this.contracts.terminate(user.tenantId, id, body.reason, user.name);
+  }
+
+  /** Переоформление: the buyer moves to another unit; the old contract closes and its paid money moves to a new one. */
+  @Post(":id/reissue")
+  @RequirePermission("contracts", "liquidate")
+  reissue(@Param("id") id: string, @Body() body: ReissueContractDto, @CurrentUser() user: AuthUser) {
+    return this.contracts.reissue(user.tenantId, id, body, user.name);
   }
 
   /** Возврат покупателю: money of a terminated contract leaves the chosen account as a refund cash order. */

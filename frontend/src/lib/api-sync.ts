@@ -170,6 +170,7 @@ function adaptContract(r: Row): Of<"contracts"> {
     id: text(r.id), number: text(r.number), unitId: text(r.unitId), clientId: text(r.clientId), managerId: text(r.managerId),
     signedDate: text(r.signedDate), currency: r.currency as Of<"contracts">["currency"], exchangeRate: num(r.exchangeRate),
     totalAmount: num(r.totalAmount), downPayment: num(r.downPayment), status: r.status as Of<"contracts">["status"],
+    reissuedFromId: textOrNull(r.reissuedFromId), reissuedToId: textOrNull(r.reissuedToId),
   };
 }
 
@@ -707,6 +708,18 @@ function createApiStore(): AppStore {
     if (!client) return { ok: false, reason: "Клиент не найден" };
     try {
       const created = await apiPost<{ id: string }>("/contracts", input);
+      await hydrate(true);
+      return { ok: true, id: text(created.id) };
+    } catch (error) {
+      if (isSessionError(error)) markSession(false);
+      return { ok: false, reason: reasonOf(error) };
+    }
+  };
+
+  out.reissueContract = async (id: string, input: Parameters<AppStore["reissueContract"]>[1]): Promise<ContractResult> => {
+    if (!canRoute(CONTRACT_DOMAINS)) return { ok: false, reason: UNAVAILABLE };
+    try {
+      const created = await apiPost<{ id: string }>(`/contracts/${encodeURIComponent(id)}/reissue`, input);
       await hydrate(true);
       return { ok: true, id: text(created.id) };
     } catch (error) {

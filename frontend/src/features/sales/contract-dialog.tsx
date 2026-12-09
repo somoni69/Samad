@@ -16,6 +16,7 @@ import { Alert, Badge, Button, Modal, NumberField, SelectField, TextArea, TextFi
 import { useAppState, useActions } from "@/lib/app-state";
 import { useCan } from "@/lib/permissions";
 import { ContractRefund } from "@/features/sales/contract-refund";
+import { ContractReissue } from "@/features/sales/contract-reissue";
 import { CATEGORY_LABEL, CONTRACT_LABEL, SCHEDULE_LABEL, SCHEDULE_TONE } from "@/features/sales/labels";
 import { PhoneActions } from "@/features/sales/phone-actions";
 
@@ -31,10 +32,15 @@ export function ContractDialog({
   onNote?: (contractId: string) => void;
 }) {
   const state = useAppState();
-  const contract = state.contracts.find((item) => item.id === contractId);
+  // Переоформление links the old and the new contract: following a link swaps the dialog to the other one until the
+  // parent opens a different contract.
+  const [jump, setJump] = useState<{ from: string | null; to: string } | null>(null);
+  const shownId = jump && jump.from === contractId ? jump.to : contractId;
+  const contract = state.contracts.find((item) => item.id === shownId);
+  const open = (id: string) => setJump({ from: contractId, to: id });
   return (
     <Modal open={Boolean(contract)} title={contract ? `Договор ${contract.number}` : "Договор"} onClose={onClose}>
-      {contract ? <ContractBody key={contract.id} contractId={contract.id} onPrint={onPrint} onNote={onNote} /> : null}
+      {contract ? <ContractBody key={contract.id} contractId={contract.id} onPrint={onPrint} onNote={onNote} onOpen={open} /> : null}
     </Modal>
   );
 }
@@ -43,10 +49,12 @@ function ContractBody({
   contractId,
   onPrint,
   onNote,
+  onOpen,
 }: {
   contractId: string;
   onPrint?: (contractId: string) => void;
   onNote?: (contractId: string) => void;
+  onOpen?: (contractId: string) => void;
 }) {
   const state = useAppState();
   const actions = useActions();
@@ -79,9 +87,18 @@ function ContractBody({
   const schedule = state.scheduleItems
     .filter((item) => item.contractId === contract.id)
     .sort((a, b) => a.installmentNumber - b.installmentNumber);
-  const contractTone = contract.status === "terminated" || facts.overdue > 0 ? "overdue" : contract.status === "completed" ? "sold" : "installment";
-  const contractStatus =
-    contract.status === "terminated" ? CONTRACT_LABEL.terminated : contract.status === "completed" ? CONTRACT_LABEL.completed : facts.overdue > 0 ? "Просрочен" : CONTRACT_LABEL.active;
+  const successor = contract.reissuedToId ? state.contracts.find((item) => item.id === contract.reissuedToId) : undefined;
+  const predecessor = contract.reissuedFromId ? state.contracts.find((item) => item.id === contract.reissuedFromId) : undefined;
+  const contractTone = contract.reissuedToId
+    ? "neutral"
+    : contract.status === "terminated" || facts.overdue > 0
+      ? "overdue"
+      : contract.status === "completed"
+        ? "sold"
+        : "installment";
+  const contractStatus = contract.reissuedToId
+    ? CONTRACT_LABEL.reissued
+    : contract.status === "terminated" ? CONTRACT_LABEL.terminated : contract.status === "completed" ? CONTRACT_LABEL.completed : facts.overdue > 0 ? "Просрочен" : CONTRACT_LABEL.active;
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -163,6 +180,8 @@ function ContractBody({
         <p className="mt-1 text-[12px] text-secondary">
           Менеджер: {manager?.fullName ?? "—"} · от <span className="num">{formatDate(contract.signedDate)}</span>
         </p>
+        {successor ? <ReissueLink text="Переоформлен на договор" contractId={successor.id} onOpen={onOpen} /> : null}
+        {predecessor ? <ReissueLink text="Переоформлен с договора" contractId={predecessor.id} onOpen={onOpen} /> : null}
       </div>
       {onPrint || onNote ? (
         <div className="flex flex-wrap gap-2">
@@ -266,9 +285,12 @@ function ContractBody({
           <p className="text-[13px] text-secondary">Нет прав на приём платежей. Права выдаёт директор в разделе «Пользователи и роли».</p>
         )
       ) : (
-        <p className="text-[13px] text-secondary">{contract.status === "completed" ? "Договор закрыт." : "Договор расторгнут."}</p>
+        <p className="text-[13px] text-secondary">
+          {contract.status === "completed" ? "Договор закрыт." : contract.reissuedToId ? "Договор переоформлен: платежи перенесены в новый договор." : "Договор расторгнут."}
+        </p>
       )}
-      {contract.status === "terminated" ? <ContractRefund contract={contract} paid={facts.paid} clientName={client?.fullName ?? ""} /> : null}
+      <ContractReissue contract={contract} paid={facts.paid} onDone={onOpen} />
+      {contract.status === "terminated" && !contract.reissuedToId ? <ContractRefund contract={contract} paid={facts.paid} clientName={client?.fullName ?? ""} /> : null}
       {contract.status === "active" && canContract.liquidate ? (
         <div className="border-t border-line pt-3">
           {terminateOpen ? (
@@ -314,6 +336,26 @@ function ContractBody({
         </div>
       ) : null}
     </div>
+  );
+}
+
+function ReissueLink({ text, contractId, onOpen }: { text: string; contractId: string; onOpen?: (contractId: string) => void }) {
+  const state = useAppState();
+  const other = state.contracts.find((item) => item.id === contractId);
+  const unit = unitById(state, other?.unitId);
+  if (!other) return null;
+  const label = `${other.number}${unit ? `, помещение № ${unit.unitNumber}` : ""}`;
+  return (
+    <p className="mt-1 text-[12px] text-secondary">
+      {text}{" "}
+      {onOpen ? (
+        <button type="button" className="num text-ink underline underline-offset-2" onClick={() => onOpen(other.id)}>
+          {label}
+        </button>
+      ) : (
+        <span className="num text-ink">{label}</span>
+      )}
+    </p>
   );
 }
 

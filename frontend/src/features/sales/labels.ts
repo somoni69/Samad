@@ -65,6 +65,7 @@ export const CONTRACT_LABEL = {
   active: "Действует",
   completed: "Закрыт",
   terminated: "Расторгнут",
+  reissued: "Переоформлен",
 } as const;
 
 export const SCHEDULE_LABEL = {

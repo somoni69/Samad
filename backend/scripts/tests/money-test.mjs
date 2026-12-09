@@ -289,6 +289,50 @@ expect("после отмены возврата снова можно верн�
 expect("и ровно 600 проходят", (await refund({ amount: 600 })).status, 201);
 expect("в аудите есть возвраты", must(await call("GET", "/audit-log"), "audit").filter((row) => row.action === "refund_contract").length, 3);
 
+// --- 8. Переоформление: the buyer moves to another unit, everything paid is credited to a new contract, no money moves.
+must(await call("POST", "/units/import", { blockId, rows: [
+  { entrance: 1, floor: 2, unitNumber: "4", category: "apartment", rooms: 3, areaSqm: 60, pricePerSqm: 1000, currency: "USD" },
+  { entrance: 1, floor: 2, unitNumber: "5", category: "storage", rooms: 0, areaSqm: 10, pricePerSqm: 1000, currency: "USD" },
+  { entrance: 1, floor: 2, unitNumber: "6", category: "apartment", rooms: 2, areaSqm: 50, pricePerSqm: 11000, currency: "TJS" },
+  { entrance: 1, floor: 2, unitNumber: "7", category: "apartment", rooms: 2, areaSqm: 50, pricePerSqm: 1000, currency: "USD" },
+] }), "units for reissue");
+const unitNo = async (no) => (await unitsNow()).find((unit) => unit.unitNumber === no);
+const [bigger, cheap, inTjs, same] = [await unitNo("4"), await unitNo("5"), await unitNo("6"), await unitNo("7")];
+const moving = must(await call("POST", "/contracts", { unitId: units[1].id, clientId, managerId: me.employee.id, downPayment: 5000, installmentCount: 5, firstDue }), "contract to reissue");
+const monthly = must(await call("POST", "/payments", { contractId: moving.id, amount: 6000, paidAt: today, paymentType: "installment", purpose: "Рассрочка" }), "payment to carry");
+const cashBefore = await balanceOf(cashUsd.id);
+const reissue = (id, body) => call("POST", `/contracts/${id}/reissue`, { unitId: bigger.id, installmentCount: 4, firstDue, reason: "выбрал квартиру побольше", ...body });
+expect("переоформление на помещение дешевле оплаченного отклонено", (await reissue(moving.id, { unitId: cheap.id })).status, 400);
+expect("переоформление в другую валюту отклонено", (await reissue(moving.id, { unitId: inTjs.id })).status, 400);
+expect("переоформление на то же помещение отклонено", (await reissue(moving.id, { unitId: units[1].id })).status, 400);
+expect("переоформление на проданное помещение отклонено", (await reissue(moving.id, { unitId: units[0].id })).status, 409);
+expect("переоформление без причины отклонено", (await reissue(moving.id, { reason: "  " })).status, 400);
+expect("переоформление без платежей на остаток отклонено", (await reissue(moving.id, { installmentCount: 0 })).status, 400);
+expect("отклонённые попытки ничего не заняли", [await statusOf(bigger.id), await statusOf(units[1].id), (await contractOf(moving.id)).status], ["available", "installment", "active"]);
+const reissued = await reissue(moving.id, {});
+expect("договор переоформлен", reissued.status, 201);
+const successor = await contractOf(reissued.json.id);
+const replaced = await contractOf(moving.id);
+expect("старый договор закрыт со ссылкой на новый", [replaced.status, replaced.reissuedToId, replaced.payments.length], ["terminated", successor.id, 0]);
+expect("старое помещение вернулось в продажу, новое в рассрочке", [await statusOf(units[1].id), await statusOf(bigger.id)], ["available", "installment"]);
+expect("новый договор: цена нового помещения, взнос зачтён", [successor.status, money(successor.totalAmount), money(successor.downPayment), successor.reissuedFromId, successor.clientId, successor.unitId], ["active", 60000, 5000, moving.id, clientId, bigger.id]);
+expect("новый договор под своим номером", successor.number !== replaced.number, true);
+expect("все платежи перенесены в новый договор", successor.payments.map((row) => [row.id, money(row.amount), row.unitId]).sort(), [[`pay-${moving.id}-down`, 5000, bigger.id], [monthly.id, 6000, bigger.id]].sort());
+expect("график: оплаченное — первой строкой, остаток на 4 платежа", successor.schedule.map((row) => [money(row.plannedAmount), money(row.paidAmount)]), [[6000, 6000], [12250, 0], [12250, 0], [12250, 0], [12250, 0]]);
+expect("график: план равен цене без взноса", total(successor.schedule.map((row) => row.plannedAmount)), 55000);
+expect("касса не изменилась", await balanceOf(cashUsd.id), cashBefore);
+const carried = (await cash()).transactions.filter((row) => [`pay-${moving.id}-down`, monthly.id].includes(row.paymentId));
+expect("ордера платежей теперь у нового договора", carried.map((row) => row.contractId), [successor.id, successor.id]);
+expect("на старый договор платёж не принимается", (await call("POST", "/payments", { contractId: moving.id, amount: 100, paidAt: today, paymentType: "installment", purpose: "x" })).status, 409);
+expect("второй раз старый договор не переоформить", (await reissue(moving.id, { unitId: same.id })).status, 409);
+expect("по переоформленному договору возвращать нечего", (await call("POST", `/contracts/${moving.id}/refund`, { amount: 1, accountId: cashUsd.id, date: today })).status, 409);
+const toPay = await call("POST", "/payments", { contractId: successor.id, amount: 12250, paidAt: today, paymentType: "installment", purpose: "Рассрочка" });
+expect("новый договор принимает платежи по новому графику", [toPay.status, (await contractOf(successor.id)).schedule.map((row) => money(row.paidAmount))], [201, [6000, 12250, 0, 0, 0]]);
+const fullyPaid = await reissue(again.json.id, { unitId: same.id, installmentCount: 0 });
+const fullSuccessor = await contractOf(fullyPaid.json.id);
+expect("оплаченный договор переоформляется на равное по цене помещение сразу закрытым", [fullyPaid.status, fullSuccessor.status, fullSuccessor.schedule.length, await statusOf(same.id), await statusOf(units[0].id)], [201, "completed", 0, "sold", "available"]);
+expect("в аудите есть переоформления", must(await call("GET", "/audit-log"), "audit").filter((row) => row.action === "reissue_contract").length, 2);
+
 console.log(results.join("\n"));
 console.log(`\n${results.length - failed} ok, ${failed} failed.`);
 process.exitCode = failed ? 1 : 0;

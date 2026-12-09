@@ -1,5 +1,5 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from "@nestjs/common";
-import { prisma } from "@wedom/db";
+import { prisma, type Prisma } from "@wedom/db";
 import { buildEqualSchedule, equivalents, formatMoney, mul2, round2, sub2, type Currency } from "@wedom/shared";
 import { isFutureDate, todayIso } from "../common/clock";
 import { newId } from "../common/ids";
@@ -9,6 +9,30 @@ import { toPlain } from "../common/plain";
 import { ownedAccount, ownedClient, ownedContract, ownedEmployee, ownedUnit } from "../common/tenant-scope";
 import type { CreateContractDto } from "./create-contract.dto";
 import type { RefundContractDto } from "./refund-contract.dto";
+import type { ReissueContractDto } from "./reissue-contract.dto";
+
+type Tx = Prisma.TransactionClient;
+
+/** A terminated contract stays in the ledger, so the next one on the same unit gets an id of its own. */
+async function freeContractId(tx: Tx, unitId: string): Promise<string> {
+  const base = `ct-new-${unitId}`;
+  const taken = new Set((await tx.contract.findMany({ where: { unitId }, select: { id: true } })).map((row) => row.id));
+  let id = base;
+  for (let n = 2; taken.has(id); n += 1) id = `${base}-${n}`;
+  return id;
+}
+
+/** ВД-<год>-NNN, unique per company; the series lock keeps two contracts signed at once from sharing a number. */
+async function nextContractNumber(tx: Tx, tenantId: string, signedDate: string): Promise<string> {
+  const prefix = `ВД-${signedDate.slice(0, 4)}-`;
+  await lockNumberSeries(tx, `contract:${tenantId}:${prefix}`);
+  const used = new Set(
+    (await tx.contract.findMany({ where: { tenantId, number: { startsWith: prefix } }, select: { number: true } })).map((row) => row.number),
+  );
+  let seq = used.size + 1;
+  while (used.has(`${prefix}${String(seq).padStart(3, "0")}`)) seq += 1;
+  return `${prefix}${String(seq).padStart(3, "0")}`;
+}
 
 @Injectable()
 export class ContractsService {
@@ -45,10 +69,7 @@ export class ContractsService {
 
       // A terminated contract stays in the ledger but must not own the premises forever, so the next contract on
       // the same unit gets its own id; the atomic unit claim below is what still blocks a double sale.
-      const base = `ct-new-${unit.id}`;
-      const taken = new Set((await tx.contract.findMany({ where: { unitId: unit.id }, select: { id: true } })).map((row) => row.id));
-      let id = base;
-      for (let n = 2; taken.has(id); n += 1) id = `${base}-${n}`;
+      const id = await freeContractId(tx, unit.id);
 
       const currency = unit.currency as Currency;
       const total = mul2(Number(unit.areaSqm), Number(unit.pricePerSqm));
@@ -67,14 +88,7 @@ export class ContractsService {
       if (!settled && body.installmentCount < 1) {
         throw new BadRequestException("Для рассрочки нужен хотя бы один платёж");
       }
-      const prefix = `ВД-${signedDate.slice(0, 4)}-`;
-      await lockNumberSeries(tx, `contract:${tenantId}:${prefix}`);
-      const used = new Set(
-        (await tx.contract.findMany({ where: { tenantId, number: { startsWith: prefix } }, select: { number: true } })).map((row) => row.number),
-      );
-      let seq = used.size + 1;
-      while (used.has(`${prefix}${String(seq).padStart(3, "0")}`)) seq += 1;
-      const number = `${prefix}${String(seq).padStart(3, "0")}`;
+      const number = await nextContractNumber(tx, tenantId, signedDate);
 
       const contract = await tx.contract.create({
         data: {
@@ -156,6 +170,124 @@ export class ContractsService {
         body: `${number}: ${client.fullName}`,
         href: "/crm/contracts",
         audience: [...forRoles("director", "sales_head"), ...(await userOfEmployee(tx, body.managerId))],
+      });
+      return contract;
+    });
+    return toPlain(result);
+  }
+
+  /**
+   * Переоформление: the buyer gives up the unit of a live contract and takes another one. The old contract closes as
+   * terminated with a link to its successor and its unit returns to sale; the new contract is signed on the chosen
+   * unit at that unit's price, and every payment of the old one moves over with its cash order. No money moves: it
+   * was received once and is now credited to the new premises. Paid down payments stay the new down payment, paid
+   * installments become one settled line at the head of the new schedule, and the rest of the price is split anew.
+   */
+  async reissue(tenantId: string, id: string, body: ReissueContractDto, actor: string): Promise<unknown> {
+    const reason = body.reason.trim();
+    if (!reason) throw new BadRequestException("Укажите причину переоформления");
+    const result = await prisma.$transaction(async (tx) => {
+      const old = await ownedContract(tx, tenantId, id);
+      if (old.status === "terminated") throw new ConflictException("Договор расторгнут: переоформить его нельзя");
+      // Same lock as a payment on this contract: no payment may land on the old contract while its money is moved.
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${old.id}))`;
+      const unit = await ownedUnit(tx, tenantId, body.unitId);
+      if (unit.id === old.unitId) throw new BadRequestException("Выберите другое помещение: это уже в договоре");
+      const currency = old.currency as Currency;
+      if (unit.currency !== currency) {
+        throw new BadRequestException(`Помещение продаётся в ${unit.currency}, договор в ${currency}: переоформление только в той же валюте`);
+      }
+
+      const posted = await tx.clientPayment.findMany({ where: { contractId: old.id, status: "posted" }, select: { amount: true, paymentType: true } });
+      const paid = round2(posted.reduce((acc, row) => acc + Number(row.amount), 0));
+      const paidDown = round2(posted.filter((row) => row.paymentType === "down").reduce((acc, row) => acc + Number(row.amount), 0));
+      const paidRest = round2(sub2(paid, paidDown));
+      const total = mul2(Number(unit.areaSqm), Number(unit.pricePerSqm));
+      if (paid > total + 0.001) {
+        throw new BadRequestException(
+          `Оплачено ${formatMoney(paid, currency)}, а новое помещение стоит ${formatMoney(total, currency)}: выберите помещение не дешевле оплаченного`,
+        );
+      }
+      const settled = paid >= total - 0.001;
+      const remaining = settled ? 0 : round2(sub2(total, paid));
+      if (!settled && body.installmentCount < 1) throw new BadRequestException("Для остатка нужен хотя бы один платёж");
+
+      const claimed = await tx.unit.updateMany({
+        where: { id: unit.id, status: { in: ["available", "reserved"] } },
+        data: { status: settled ? "sold" : "installment" },
+      });
+      if (claimed.count === 0) throw new ConflictException("Помещение уже продано или оформляется");
+
+      const successorId = await freeContractId(tx, unit.id);
+      const closed = await tx.contract.updateMany({
+        where: { id: old.id, status: { in: ["active", "completed"] } },
+        data: { status: "terminated", reissuedToId: successorId },
+      });
+      if (closed.count === 0) throw new ConflictException("Договор уже расторгнут");
+      await tx.unit.updateMany({
+        where: { id: old.unitId, block: { project: { tenantId } }, status: { in: ["installment", "sold"] } },
+        data: { status: "available" },
+      });
+
+      const signedDate = stamp().slice(0, 10);
+      const rate = await rateOnDate(tx, tenantId, todayIso());
+      const number = await nextContractNumber(tx, tenantId, signedDate);
+      const contract = await tx.contract.create({
+        data: {
+          id: successorId,
+          tenantId,
+          number,
+          unitId: unit.id,
+          clientId: old.clientId,
+          managerId: old.managerId,
+          signedDate,
+          currency,
+          exchangeRate: rate,
+          totalAmount: total,
+          downPayment: paidDown,
+          status: settled ? "completed" : "active",
+          reissuedFromId: old.id,
+        },
+      });
+      // The installments already paid on the old contract are one settled line, so the new schedule starts where the
+      // buyer actually is instead of crediting old money against future months.
+      const head = paidRest > 0.001 ? [{ dueDate: signedDate, plannedAmount: paidRest }] : [];
+      const tail = buildEqualSchedule(remaining, settled ? 0 : body.installmentCount, body.firstDue);
+      const rows = [...head, ...tail].map((row, index) => ({ ...row, installmentNumber: index + 1 }));
+      if (rows.length > 0) {
+        await tx.paymentScheduleItem.createMany({
+          data: rows.map((row) => ({
+            id: `sch-${successorId}-${row.installmentNumber}`,
+            contractId: successorId,
+            installmentNumber: row.installmentNumber,
+            dueDate: row.dueDate,
+            plannedAmount: row.plannedAmount,
+            paidAmount: 0,
+          })),
+        });
+      }
+      // Payments and their cash orders follow the buyer: the money is now the new unit's, in the new unit's project.
+      const moved = await tx.clientPayment.findMany({ where: { contractId: old.id }, select: { id: true } });
+      await tx.clientPayment.updateMany({ where: { contractId: old.id }, data: { contractId: successorId, unitId: unit.id } });
+      if (moved.length > 0) {
+        await tx.cashTransaction.updateMany({
+          where: { tenantId, contractId: old.id, paymentId: { in: moved.map((row) => row.id) } },
+          data: { contractId: successorId, projectId: unit.projectId },
+        });
+      }
+      await reallocateContract(tx, old.id);
+      await reallocateContract(tx, successorId);
+
+      const client = await tx.client.findFirst({ where: { id: old.clientId, tenantId }, select: { fullName: true } });
+      const credited = formatMoney(paid, currency);
+      await writeAudit(tx, tenantId, actor, "reissue_contract", "contract", old.id, `${old.number} → ${number}, помещение ${unit.unitNumber}, зачтено ${credited}: ${reason}`);
+      await writeAudit(tx, tenantId, actor, "create_contract", "contract", successorId, `${number} (переоформление ${old.number})`);
+      await notify(tx, tenantId, {
+        author: actor,
+        title: "Договор переоформлен",
+        body: `${old.number} → ${number}: ${client?.fullName ?? ""}, зачтено ${credited}`,
+        href: "/crm/contracts",
+        audience: [...forRoles("director", "sales_head", "accountant"), ...(await userOfEmployee(tx, old.managerId))],
       });
       return contract;
     });
