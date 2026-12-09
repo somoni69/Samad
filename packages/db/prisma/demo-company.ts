@@ -16,6 +16,10 @@
  *   DEMO_PASSWORD=... pnpm --filter @wedom/db demo        (DATABASE_URL — база, куда писать)
  *   DEMO_TODAY=2026-12-15 ...                             «сегодня» для данных, если презентация в другой день
  *   DEMO_TENANT_ID=ten-... pnpm --filter @wedom/db demo   наполнить компанию, созданную в /crm/admin
+ *   DEMO_NBT=off ...                                      не брать курс Нацбанка (по умолчанию берётся)
+ *
+ * Курс доллара на «сегодня» берётся с сайта Национального банка Таджикистана (nbt.tj, выгрузка XML) и становится
+ * действующим курсом компании. Если сайт не ответил, остаётся последний курс из примера, скрипт об этом пишет.
  *
  * С DEMO_TENANT_ID данные пишутся в уже существующую компанию: её название, модули, лицензия, настройки, журнал
  * действий и сотрудники с доступом (вход тот же, что выдан в /crm/admin) остаются, демо-логины не создаются, пароль
@@ -23,7 +27,7 @@
  * id данных получают суффикс компании, поэтому в одной базе могут жить несколько демо-компаний.
  */
 import { PrismaClient, type Prisma } from "@prisma/client";
-import { TODAY, createSampleState, type AppState, type Lead } from "@wedom/shared";
+import { TODAY, createSampleState, sellOf, type AppState, type Lead } from "@wedom/shared";
 // The API owns password hashing; the script only needs the same `salt:hash` format.
 import { hashPassword } from "../../../backend/src/common/password";
 
@@ -205,6 +209,47 @@ function withIdSuffix(state: AppState, suffix: string): { state: AppState; ids: 
   return { state: swap(state) as AppState, ids: new Set(map.values()) };
 }
 
+/**
+ * The official USD rate of the National Bank of Tajikistan for the day, or the nearest earlier day it published one
+ * (no rate is set on some holidays). Null when nbt.tj does not answer: the demo then keeps the sample's last rate.
+ */
+async function nbtUsdRate(today: string): Promise<{ date: string; value: number } | null> {
+  for (let back = 0; back < 7; back += 1) {
+    const date = fromDayNumber(dayNumber(today) - back);
+    try {
+      const response = await fetch(`https://nbt.tj/ru/kurs/export_xml.php?date=${date}&export=xmlout`, { signal: AbortSignal.timeout(15_000) });
+      if (!response.ok) continue;
+      const xml = await response.text();
+      const usd = /<Valute[^>]*>(?:(?!<\/Valute>)[\s\S])*?<CharCode>USD<\/CharCode>(?:(?!<\/Valute>)[\s\S])*?<\/Valute>/.exec(xml)?.[0];
+      const nominal = Number(/<Nominal>([\d.,]+)<\/Nominal>/.exec(usd ?? "")?.[1]?.replace(",", ".") ?? "");
+      const value = Number(/<Value>([\d.,]+)<\/Value>/.exec(usd ?? "")?.[1]?.replace(",", ".") ?? "");
+      if (nominal > 0 && value > 0) return { date, value: Math.round((value / nominal) * 10_000) / 10_000 };
+    } catch {
+      return null;
+    }
+  }
+  return null;
+}
+
+/** Today's official rate becomes the company's rate in effect; the sample's history stays as it was. */
+async function withNbtRate(state: AppState, today: string): Promise<AppState> {
+  if (process.env.DEMO_NBT === "off") return state;
+  const rate = await nbtUsdRate(today);
+  if (!rate) {
+    console.log("Курс НБТ получить не удалось (nbt.tj не ответил): действует последний курс примера.");
+    return state;
+  }
+  console.log(`Курс НБТ на ${rate.date}: 1 USD = ${rate.value} TJS.`);
+  const effectiveFrom = `${today}T08:00:00`;
+  return {
+    ...state,
+    rates: [
+      ...state.rates.filter((row) => row.effectiveFrom < effectiveFrom),
+      { id: `fx-nbt-${rate.date}`, effectiveFrom, buyUsdToTjs: rate.value, sellTjsToUsd: sellOf(rate.value), createdBy: "Национальный банк (nbt.tj)" },
+    ],
+  };
+}
+
 async function writeChunks<T>(rows: T[], write: (chunk: T[]) => Promise<unknown>) {
   for (let offset = 0; offset < rows.length; offset += 200) {
     const chunk = rows.slice(offset, offset + 200);
@@ -369,7 +414,7 @@ async function main() {
   const password = process.env.DEMO_PASSWORD ?? "";
   if (password && password.length < 10) throw new Error("DEMO_PASSWORD короче 10 символов: для компании, которую показывают людям, нужен пароль понадёжнее");
 
-  let demo = buildState(today);
+  let demo = await withNbtRate(buildState(today), today);
   let sampleIds = new Set<string>();
   if (OWN_COMPANY) {
     const company = await prisma.tenant.findUnique({ where: { id: TENANT_ID }, select: { name: true, status: true } });
