@@ -15,13 +15,22 @@
  *
  *   DEMO_PASSWORD=... pnpm --filter @wedom/db demo        (DATABASE_URL — база, куда писать)
  *   DEMO_TODAY=2026-12-15 ...                             «сегодня» для данных, если презентация в другой день
+ *   DEMO_TENANT_ID=ten-... pnpm --filter @wedom/db demo   наполнить компанию, созданную в /crm/admin
+ *
+ * С DEMO_TENANT_ID данные пишутся в уже существующую компанию: её название, модули, лицензия, настройки, журнал
+ * действий и сотрудники с доступом (вход тот же, что выдан в /crm/admin) остаются, демо-логины не создаются, пароль
+ * не нужен. Заменяются только рабочие данные: объекты, квартиры, клиенты, договоры, касса, склад, стройка и т. д.
+ * id данных получают суффикс компании, поэтому в одной базе могут жить несколько демо-компаний.
  */
 import { PrismaClient, type Prisma } from "@prisma/client";
 import { TODAY, createSampleState, type AppState, type Lead } from "@wedom/shared";
 // The API owns password hashing; the script only needs the same `salt:hash` format.
 import { hashPassword } from "../../../backend/src/common/password";
 
-const TENANT_ID = "ten-demo";
+const DEMO_TENANT = "ten-demo";
+const TENANT_ID = process.env.DEMO_TENANT_ID?.trim() || DEMO_TENANT;
+/** A company created in the admin panel: only its working data is replaced, its people and settings stay. */
+const OWN_COMPANY = TENANT_ID !== DEMO_TENANT;
 const TENANT_NAME = "Samad Демо";
 const EMAIL_DOMAIN = "samad.demo";
 /** The example ЖК SAMAD (744 units at a negotiable price, no sales) is the real company's sample, not a showcase. */
@@ -167,6 +176,35 @@ function buildState(today: string): AppState {
   };
 }
 
+/**
+ * Gives every record id of the sample a company suffix (`prj-park` → `prj-park-9a1f67`) and rewrites every reference,
+ * so the same sample can fill several companies of one database. A suffix keeps the id prefixes the code relies on
+ * (`cash-…`, `cash-refund-…`) and the `cash-<payment id>` convention. References such as `payroll:<id>` follow too.
+ */
+function withIdSuffix(state: AppState, suffix: string): { state: AppState; ids: Set<string> } {
+  const lists: { id: string }[][] = [
+    state.projects, state.blocks, state.units, state.employees, state.users, state.clients, state.leads, state.contracts, state.scheduleItems,
+    state.payments, state.accounts, state.categories, state.counterparties, state.cashTx, state.rates, state.stocks, state.invoices,
+    state.requisitions, state.tasks, state.notifications, state.construction, state.assets, state.payroll, state.housingCharges,
+    state.housingRequests, state.rules, state.smsTemplates, state.audit,
+  ];
+  const map = new Map<string, string>();
+  for (const list of lists) for (const row of list) map.set(row.id, `${row.id}${suffix}`);
+  const swap = (value: unknown): unknown => {
+    if (typeof value === "string") {
+      const direct = map.get(value);
+      if (direct) return direct;
+      const colon = value.indexOf(":");
+      if (colon > 0 && map.has(value.slice(colon + 1))) return `${value.slice(0, colon + 1)}${map.get(value.slice(colon + 1))}`;
+      return value;
+    }
+    if (Array.isArray(value)) return value.map(swap);
+    if (value && typeof value === "object") return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, swap(item)]));
+    return value;
+  };
+  return { state: swap(state) as AppState, ids: new Set(map.values()) };
+}
+
 async function writeChunks<T>(rows: T[], write: (chunk: T[]) => Promise<unknown>) {
   for (let offset = 0; offset < rows.length; offset += 200) {
     const chunk = rows.slice(offset, offset + 200);
@@ -174,13 +212,19 @@ async function writeChunks<T>(rows: T[], write: (chunk: T[]) => Promise<unknown>
   }
 }
 
-/** Deletes every row of the demo company, children before parents (the schema has no cascades). Keeps the tenant row. */
-async function clearCompany(tx: Tx) {
+/**
+ * Deletes the working data of the company, children before parents (the schema has no cascades). Keeps the tenant
+ * row and its licence; for a company of its own also its modules, settings, audit trail and staff who can sign in.
+ */
+async function clearCompany(tx: Tx, sampleIds: Set<string>) {
   const tenantId = TENANT_ID;
+  const keptEmployees = OWN_COMPANY
+    ? (await tx.user.findMany({ where: { tenantId }, select: { employeeId: true } })).map((row) => row.employeeId)
+    : [];
   const projectIds = (await tx.project.findMany({ where: { tenantId }, select: { id: true } })).map((row) => row.id);
   const unitIds = (await tx.unit.findMany({ where: { projectId: { in: projectIds } }, select: { id: true } })).map((row) => row.id);
   await tx.notificationRead.deleteMany({ where: { notification: { tenantId } } });
-  await tx.appRecord.deleteMany({ where: { tenantId, kind: { not: "licence" } } });
+  if (!OWN_COMPANY) await tx.appRecord.deleteMany({ where: { tenantId, kind: { not: "licence" } } });
   await tx.leadNote.deleteMany({ where: { lead: { tenantId } } });
   await tx.paymentScheduleItem.deleteMany({ where: { contract: { tenantId } } });
   await tx.clientPayment.deleteMany({ where: { tenantId } });
@@ -196,8 +240,8 @@ async function clearCompany(tx: Tx) {
   await tx.supplierInvoice.deleteMany({ where: { tenantId } });
   await tx.requisition.deleteMany({ where: { tenantId } });
   await tx.block.deleteMany({ where: { projectId: { in: projectIds } } });
-  await tx.user.deleteMany({ where: { tenantId } });
-  await tx.employee.deleteMany({ where: { tenantId } });
+  if (!OWN_COMPANY) await tx.user.deleteMany({ where: { tenantId } });
+  await tx.employee.deleteMany({ where: { tenantId, id: { notIn: keptEmployees } } });
   await tx.project.deleteMany({ where: { tenantId } });
   await tx.client.deleteMany({ where: { tenantId } });
   await tx.cashTransaction.deleteMany({ where: { tenantId } });
@@ -212,21 +256,24 @@ async function clearCompany(tx: Tx) {
   await tx.payrollItem.deleteMany({ where: { tenantId } });
   await tx.alertRule.deleteMany({ where: { tenantId } });
   await tx.smsTemplate.deleteMany({ where: { tenantId } });
-  await tx.auditLog.deleteMany({ where: { tenantId } });
-  await tx.tenantModule.deleteMany({ where: { tenantId } });
+  // A company of its own keeps its audit trail: only the sample's own entries from an earlier run are replaced.
+  await tx.auditLog.deleteMany({ where: OWN_COMPANY ? { tenantId, id: { in: [...sampleIds] } } : { tenantId } });
+  if (!OWN_COMPANY) await tx.tenantModule.deleteMany({ where: { tenantId } });
 }
 
 async function writeCompany(tx: Tx, demo: AppState, passwordOf: (email: string) => string) {
   const tenantId = TENANT_ID;
   const t = demo.tenant;
-  const tenant = { name: TENANT_NAME, inn: t.inn, city: t.city, baseCurrency: t.baseCurrency, secondaryCurrency: t.secondaryCurrency, tariffPerUnit: t.tariffPerUnit, minAnnualFee: t.minAnnualFee, status: "active" };
-  await tx.tenant.upsert({ where: { id: tenantId }, update: tenant, create: { id: tenantId, ...tenant } });
-  await tx.tenantModule.createMany({ data: Object.entries(demo.modules).map(([moduleKey, isEnabled]) => ({ tenantId, moduleKey, isEnabled })) });
+  if (!OWN_COMPANY) {
+    const tenant = { name: TENANT_NAME, inn: t.inn, city: t.city, baseCurrency: t.baseCurrency, secondaryCurrency: t.secondaryCurrency, tariffPerUnit: t.tariffPerUnit, minAnnualFee: t.minAnnualFee, status: "active" };
+    await tx.tenant.upsert({ where: { id: tenantId }, update: tenant, create: { id: tenantId, ...tenant } });
+    await tx.tenantModule.createMany({ data: Object.entries(demo.modules).map(([moduleKey, isEnabled]) => ({ tenantId, moduleKey, isEnabled })) });
+  }
 
   await writeChunks(demo.employees, (rows) => tx.employee.createMany({
     data: rows.map((row) => ({ id: row.id, tenantId, fullName: row.fullName, position: row.position, department: row.department, phone: row.phone, salaryTjs: row.salaryTjs, salesPercent: row.salesPercent, status: row.status })),
   }));
-  await writeChunks(demo.users, (rows) => tx.user.createMany({
+  await writeChunks(OWN_COMPANY ? [] : demo.users, (rows) => tx.user.createMany({
     data: rows.map((row) => ({ id: row.id, tenantId, employeeId: row.employeeId, email: row.email, phone: row.phone, phoneKey: null, role: row.role, active: row.active, emailVerified: true, passwordHash: passwordOf(row.email) })),
   }));
   await tx.project.createMany({ data: demo.projects.map((row) => ({ id: row.id, tenantId, name: row.name, address: row.address, status: row.status })) });
@@ -322,7 +369,22 @@ async function main() {
   const password = process.env.DEMO_PASSWORD ?? "";
   if (password && password.length < 10) throw new Error("DEMO_PASSWORD короче 10 символов: для компании, которую показывают людям, нужен пароль понадёжнее");
 
-  const demo = buildState(today);
+  let demo = buildState(today);
+  let sampleIds = new Set<string>();
+  if (OWN_COMPANY) {
+    const company = await prisma.tenant.findUnique({ where: { id: TENANT_ID }, select: { name: true, status: true } });
+    if (!company) throw new Error(`Компании ${TENANT_ID} нет в этой базе: сначала создайте её в /crm/admin`);
+    ({ state: demo, ids: sampleIds } = withIdSuffix(demo, `-${TENANT_ID.replace(/^ten-/, "").replace(/[^a-z0-9]/gi, "").slice(0, 6)}`));
+    await prisma.$transaction(async (tx) => {
+      await clearCompany(tx, sampleIds);
+      await writeCompany(tx, demo, () => "");
+    }, { maxWait: 20_000, timeout: 300_000 });
+    const people = await prisma.user.findMany({ where: { tenantId: TENANT_ID }, select: { email: true, phone: true, role: true } });
+    report(demo, today, company.name);
+    console.log(`Вход — прежний: ${people.map((user) => `${user.email || user.phone} (${user.role})`).join(", ")}`);
+    if (company.status !== "active") console.log(`Внимание: компания в статусе «${company.status}», вход в неё закрыт.`);
+    return;
+  }
   const existing = new Map(
     (await prisma.user.findMany({ where: { tenantId: TENANT_ID }, select: { email: true, passwordHash: true } })).map((row) => [row.email, row.passwordHash]),
   );
@@ -338,19 +400,23 @@ async function main() {
   demo.users.forEach((user) => passwordOf(user.email));
 
   await prisma.$transaction(async (tx) => {
-    await clearCompany(tx);
+    await clearCompany(tx, sampleIds);
     await writeCompany(tx, demo, passwordOf);
   }, { maxWait: 20_000, timeout: 300_000 });
 
+  report(demo, today, TENANT_NAME);
+  console.log(`Вход: ${demo.users.map((user) => `${user.email} (${user.role})`).join(", ")}`);
+  console.log(password ? "Пароль: тот, что в DEMO_PASSWORD." : "Пароли прежние.");
+}
+
+function report(demo: AppState, today: string, name: string) {
   const sold = demo.units.filter((unit) => unit.status === "sold" || unit.status === "installment").length;
-  console.log(`«${TENANT_NAME}» (${TENANT_ID}) заполнена на ${today}.`);
+  console.log(`«${name}» (${TENANT_ID}) заполнена на ${today}.`);
   console.log(
     `объекты ${demo.projects.length}, блоки ${demo.blocks.length}, помещения ${demo.units.length} (продано и в рассрочке ${sold}), клиенты ${demo.clients.length}, ` +
       `лиды ${demo.leads.length}, договоры ${demo.contracts.length}, платежи ${demo.payments.length}, ордера ${demo.cashTx.length}, ` +
       `накладные ${demo.invoices.length}, заявки ${demo.requisitions.length}, задачи ${demo.tasks.length}, этапы стройки ${demo.construction.length}`,
   );
-  console.log(`Вход: ${demo.users.map((user) => `${user.email} (${user.role})`).join(", ")}`);
-  console.log(password ? "Пароль: тот, что в DEMO_PASSWORD." : "Пароли прежние.");
 }
 
 main()
