@@ -1,4 +1,5 @@
-import { Injectable } from "@nestjs/common";
+import { BadRequestException, Injectable } from "@nestjs/common";
+import { phoneProblem } from "@wedom/shared";
 import { prisma } from "@wedom/db";
 import { nowStamp, todayIso } from "../common/clock";
 import { newId } from "../common/ids";
@@ -6,6 +7,16 @@ import { writeAudit } from "../common/ledger";
 import { toPlain } from "../common/plain";
 import { ownedEmployee, ownedLead, ownedProject } from "../common/tenant-scope";
 import type { CreateLeadDto, CreateLeadNoteDto, UpdateLeadDto } from "./lead.dto";
+
+/** Этапы воронки словами: в журнале «Новая → Договор», а не ключи. */
+const LEAD_STAGE_LABEL: Record<string, string> = {
+  new: "Новая",
+  progress: "В работе",
+  showing: "Показ",
+  reserve: "Бронь",
+  contract: "Договор",
+  lost: "Отказ",
+};
 
 @Injectable()
 export class LeadsService {
@@ -19,10 +30,13 @@ export class LeadsService {
   }
 
   /** The project and the manager must belong to this tenant. */
-  async create(tenantId: string, body: CreateLeadDto): Promise<unknown> {
+  async create(tenantId: string, body: CreateLeadDto, actor: string): Promise<unknown> {
+    const problem = phoneProblem(body.phone);
+    if (problem) throw new BadRequestException(problem);
     await ownedProject(prisma, tenantId, body.projectId);
     await ownedEmployee(prisma, tenantId, body.managerId);
-    const created = await prisma.lead.create({
+    const created = await prisma.$transaction(async (tx) => {
+      const row = await tx.lead.create({
       data: {
         id: newId("ld"),
         tenantId,
@@ -39,19 +53,31 @@ export class LeadsService {
         waiting: true,
       },
       include: { notes: true },
+      });
+      await writeAudit(tx, tenantId, actor, "add_lead", "lead", row.id, `${row.clientName} · ${row.phone}`);
+      return row;
     });
     return toPlain(created);
   }
 
-  async move(tenantId: string, id: string, stage: string): Promise<unknown> {
-    await ownedLead(prisma, tenantId, id);
-    await prisma.lead.update({ where: { id }, data: { stage } });
+  async move(tenantId: string, id: string, stage: string, actor: string): Promise<unknown> {
+    const before = await ownedLead(prisma, tenantId, id);
+    await prisma.$transaction(async (tx) => {
+      // Закрытый лид («Договор», «Отказ») больше не ждёт ответа и не висит в напоминаниях.
+      const closed = stage === "contract" || stage === "lost";
+      await tx.lead.update({ where: { id }, data: { stage, ...(closed ? { waiting: false, nextFollowupAt: null } : {}) } });
+      if (before.stage !== stage) {
+        await writeAudit(tx, tenantId, actor, "move_lead", "lead", id, `${before.clientName}: ${LEAD_STAGE_LABEL[before.stage] ?? before.stage} → ${LEAD_STAGE_LABEL[stage] ?? stage}`);
+      }
+    });
     const lead = await prisma.lead.findUniqueOrThrow({ where: { id }, include: { notes: true } });
     return toPlain(lead);
   }
 
   async update(tenantId: string, id: string, body: UpdateLeadDto, actor: string): Promise<unknown> {
     await ownedLead(prisma, tenantId, id);
+    const problem = body.phone !== undefined ? phoneProblem(body.phone) : null;
+    if (problem) throw new BadRequestException(problem);
     if (body.projectId !== undefined) await ownedProject(prisma, tenantId, body.projectId);
     if (body.managerId !== undefined) await ownedEmployee(prisma, tenantId, body.managerId);
     const lead = await prisma.lead.update({
@@ -94,11 +120,11 @@ export class LeadsService {
   }
 
   async remove(tenantId: string, id: string, actor: string): Promise<unknown> {
-    await ownedLead(prisma, tenantId, id);
+    const lead = await ownedLead(prisma, tenantId, id);
     await prisma.$transaction(async (tx) => {
       await tx.leadNote.deleteMany({ where: { leadId: id } });
       await tx.lead.delete({ where: { id } });
-      await writeAudit(tx, tenantId, actor, "delete_lead", "lead", id, null);
+      await writeAudit(tx, tenantId, actor, "delete_lead", "lead", id, `${lead.clientName} · ${lead.phone}`);
     });
     return { id };
   }

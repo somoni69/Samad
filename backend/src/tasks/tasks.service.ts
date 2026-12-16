@@ -16,6 +16,16 @@ async function employeeIdOf(db: Db, userId: string): Promise<string | null> {
   return user?.employeeId ?? null;
 }
 
+/** Сроки задачи словами — для журнала действий. */
+const BUCKET_WORDS: Record<string, string> = {
+  overdue: "просрочено",
+  today: "на сегодня",
+  tomorrow: "на завтра",
+  week: "на этой неделе",
+  next_week: "на следующей неделе",
+  later: "позже",
+};
+
 @Injectable()
 export class TasksService {
   async list(tenantId: string, userId: string): Promise<unknown> {
@@ -41,7 +51,7 @@ export class TasksService {
         where: { id },
         data: { bucket, dueDate: bucketDueDate(todayIso(), bucket as TaskBucket) },
       });
-      await writeAudit(tx, tenantId, actor, "move_task", "task", id, bucket);
+      await writeAudit(tx, tenantId, actor, "move_task", "task", id, `${row.title}: ${BUCKET_WORDS[bucket] ?? bucket}`);
       return toPlain(row);
     });
   }
@@ -52,7 +62,7 @@ export class TasksService {
       await ownedTask(tx, tenantId, id);
       const task = await tx.workTask.findUniqueOrThrow({ where: { id } });
       const row = await tx.workTask.update({ where: { id }, data: { done: !task.done } });
-      await writeAudit(tx, tenantId, actor, "toggle_task", "task", id, row.done ? "done" : "open");
+      await writeAudit(tx, tenantId, actor, "toggle_task", "task", id, `${row.title}: ${row.done ? "выполнена" : "снова открыта"}`);
       return toPlain(row);
     });
   }

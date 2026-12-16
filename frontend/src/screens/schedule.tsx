@@ -8,6 +8,7 @@ import {
   ganttModel,
   projectById,
   type GanttRow,
+  currentStageOf,
 } from "@wedom/shared";
 import { ActionMenu, Alert, Button, Modal, NumberField, PageHeader, Panel, Select, SelectField, Switch, Tabs, TextArea, TextField, focusFirstInvalid } from "@wedom/ui";
 import { Icon } from "@/components/icons/icon";
@@ -305,9 +306,9 @@ export default function SchedulePage() {
                   ) : null}
                 </span>
               )}
-              {!block.commissionedAt && block.currentStage ? (
+              {!block.commissionedAt && currentStageOf(state, block) ? (
                 <span>
-                  Сейчас <span className="font-semibold text-ink">{block.currentStage}</span>
+                  Сейчас <span className="font-semibold text-ink">{currentStageOf(state, block)}</span>
                 </span>
               ) : null}
             </p>

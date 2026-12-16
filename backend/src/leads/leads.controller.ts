@@ -17,14 +17,14 @@ export class LeadsController {
   @Post()
   @RequirePermission("leads", "create")
   create(@Body() body: CreateLeadDto, @CurrentUser() user: AuthUser) {
-    return this.leads.create(user.tenantId, body);
+    return this.leads.create(user.tenantId, body, user.name);
   }
 
   @Post(":id/stage")
   @HttpCode(HttpStatus.OK)
   @RequirePermission("leads", "edit")
   move(@Param("id") id: string, @Body() body: MoveLeadDto, @CurrentUser() user: AuthUser) {
-    return this.leads.move(user.tenantId, id, body.stage);
+    return this.leads.move(user.tenantId, id, body.stage, user.name);
   }
 
   @Post(":id/notes")

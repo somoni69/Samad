@@ -46,8 +46,10 @@ async function recalcBlock(tx: Db, blockId: string, currentStageOverride?: strin
     return;
   }
   const sum = rows.reduce((acc, item) => acc + Number(item.progressPct), 0);
-  const running = rows.find((item) => item.factStart && !item.factEnd);
-  const pending = rows.find((item) => Number(item.progressPct) < 100);
+  // A work at 100% is finished even when nobody typed its end date: it is no longer the current stage.
+  const open = (item: (typeof rows)[number]) => Number(item.progressPct) < 100 && !item.factEnd;
+  const running = rows.find((item) => open(item) && (item.factStart || Number(item.progressPct) > 0));
+  const pending = rows.find(open);
   await tx.block.update({
     where: { id: blockId },
     data: {
@@ -96,8 +98,8 @@ export class ConstructionService {
       const row = await ownedStage(tx, tenantId, id);
       const pct = Math.max(0, Math.min(100, progressPct));
       await tx.constructionTask.update({ where: { id }, data: { progressPct: pct } });
-      await recalcBlock(tx, row.blockId, row.stageName);
-      await writeAudit(tx, tenantId, actor, "update_construction", "construction", id, String(pct));
+      await recalcBlock(tx, row.blockId, pct < 100 ? row.stageName : undefined);
+      await writeAudit(tx, tenantId, actor, "update_construction", "construction", id, `${row.stageName}: готовность ${pct}%`);
       return toPlain(await tx.constructionTask.findUniqueOrThrow({ where: { id } }));
     });
   }
@@ -200,7 +202,7 @@ export class ConstructionService {
       const existing = await ownedStage(tx, tenantId, id);
       if (deltaDays === 0) {
         await recalcBlock(tx, existing.blockId);
-        await writeAudit(tx, tenantId, actor, "move_work", "construction", id, "0");
+        await writeAudit(tx, tenantId, actor, "move_work", "construction", id, `${existing.stageName}: без сдвига`);
         return toPlain(existing);
       }
       const shift = Math.round(deltaDays);
@@ -214,7 +216,7 @@ export class ConstructionService {
           : Math.max(seeded, 0);
       const row = await tx.constructionTask.update({ where: { id }, data: { plannedStart, plannedEnd, delayDays } });
       await recalcBlock(tx, existing.blockId);
-      await writeAudit(tx, tenantId, actor, "move_work", "construction", id, String(shift));
+      await writeAudit(tx, tenantId, actor, "move_work", "construction", id, `${existing.stageName}: сдвиг на ${shift > 0 ? "+" : ""}${shift} дн.`);
       return toPlain(row);
     });
   }
@@ -254,7 +256,7 @@ export class ConstructionService {
       });
       await tx.constructionTask.createMany({ data });
       await recalcBlock(tx, blockId);
-      await writeAudit(tx, tenantId, actor, "add_typical_schedule", "block", blockId, String(data.length));
+      await writeAudit(tx, tenantId, actor, "add_typical_schedule", "block", blockId, `${data.length} работ`);
       const rows = await tx.constructionTask.findMany({
         where: { blockId },
         orderBy: [{ plannedStart: "asc" }, { id: "asc" }],

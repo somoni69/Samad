@@ -1,4 +1,5 @@
 import { BadRequestException, HttpException, HttpStatus, Injectable, NotFoundException, UnauthorizedException } from "@nestjs/common";
+import { businessStamp } from "../common/clock";
 import { prisma, Prisma } from "@wedom/db";
 import { formatPhoneKey, MIN_PASSWORD, MODULES, moduleLicensed, phoneKey, trialLicence, type Role } from "@wedom/shared";
 import { clearAttempts, recordFailure, tooMany } from "../common/auth-throttle";
@@ -345,9 +346,10 @@ export class AuthService {
     return {
       sessions: rows.map((row) => ({
         id: row.id,
-        createdAt: row.createdAt,
-        lastSeenAt: row.lastSeenAt,
-        expiresAt: row.expiresAt,
+        // Время входа показывается как время Душанбе, а не UTC сервера.
+        createdAt: businessStamp(new Date(row.createdAt)),
+        lastSeenAt: businessStamp(new Date(row.lastSeenAt)),
+        expiresAt: businessStamp(new Date(row.expiresAt)),
         ip: row.ip,
         userAgent: row.userAgent,
         current: row.id === user.sessionId,
@@ -390,9 +392,10 @@ export class AuthService {
     return {
       sessions: rows.map((row) => ({
         id: row.id,
-        createdAt: row.createdAt,
-        lastSeenAt: row.lastSeenAt,
-        expiresAt: row.expiresAt,
+        // Время входа показывается как время Душанбе, а не UTC сервера.
+        createdAt: businessStamp(new Date(row.createdAt)),
+        lastSeenAt: businessStamp(new Date(row.lastSeenAt)),
+        expiresAt: businessStamp(new Date(row.expiresAt)),
         ip: row.ip,
         userAgent: row.userAgent,
         current: row.id === user.sessionId,

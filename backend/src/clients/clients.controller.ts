@@ -18,7 +18,7 @@ export class ClientsController {
   @Post()
   @RequirePermission("clients", "create")
   create(@Body() body: CreateClientDto, @CurrentUser() user: AuthUser) {
-    return this.clients.create(user.tenantId, body);
+    return this.clients.create(user.tenantId, body, user.name);
   }
 
   @Patch(":id")

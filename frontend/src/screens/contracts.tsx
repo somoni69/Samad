@@ -341,8 +341,10 @@ export default function ContractsPage() {
 
 /** Dollars and somoni never add up: a mixed list shows one sum per currency, one under the other. */
 function moneyFooter(items: ContractRow[], read: (row: ContractRow) => number) {
-  if (!items.length) return "";
-  return formatCurrencyTotals(items.map((row) => ({ currency: row.contract.currency, amount: read(row) })));
+  // Расторгнутый договор остаётся в списке как история, но в итог продаж и долгов не входит.
+  const live = items.filter((row) => row.contract.status !== "terminated");
+  if (!live.length) return "";
+  return formatCurrencyTotals(live.map((row) => ({ currency: row.contract.currency, amount: read(row) })));
 }
 
 function moneyColumn(id: string, header: string, read: (row: ContractRow) => number): DataColumn<ContractRow> {

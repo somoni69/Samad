@@ -1,4 +1,6 @@
-import { ConflictException, Injectable } from "@nestjs/common";
+import { BadRequestException, ConflictException, Injectable } from "@nestjs/common";
+import { birthDateProblem, innProblem, pastDateProblem, phoneMatchKey, phoneProblem } from "@wedom/shared";
+import { todayIso } from "../common/clock";
 import { prisma } from "@wedom/db";
 import { newId } from "../common/ids";
 import { writeAudit } from "../common/ledger";
@@ -7,6 +9,31 @@ import { ownedClient } from "../common/tenant-scope";
 import type { CreateClientDto } from "./create-client.dto";
 import type { UpdateClientDto } from "./update-client.dto";
 
+/** Phone, INN and dates are checked here too: the API is reachable without the form. */
+function checkClientFields(body: { phone?: string; inn?: string; birthDate?: string; passportIssuedAt?: string }): void {
+  const today = todayIso();
+  const problem =
+    (body.phone !== undefined ? phoneProblem(body.phone) : null) ??
+    innProblem(body.inn ?? "") ??
+    birthDateProblem(body.birthDate ?? "", today) ??
+    pastDateProblem(body.passportIssuedAt ?? "", today, "Дата выдачи паспорта");
+  if (problem) throw new BadRequestException(problem);
+}
+
+/** «+992 90 123 45 67» and «901234567» are one phone: the buyer signs in to the cabinet with it. */
+async function refuseClash(tenantId: string, selfId: string | null, phone: string, passportSeries: string): Promise<void> {
+  const key = phoneMatchKey(phone);
+  const others = await prisma.client.findMany({
+    where: { tenantId, ...(selfId ? { id: { not: selfId } } : {}) },
+    select: { fullName: true, phone: true, passportSeries: true },
+  });
+  const samePhone = others.find((row) => phoneMatchKey(row.phone) === key);
+  if (samePhone) throw new ConflictException(`Клиент с этим телефоном уже есть: ${samePhone.fullName}. Откройте его карточку в списке клиентов.`);
+  const series = passportSeries.trim().toUpperCase();
+  const samePassport = series ? others.find((row) => row.passportSeries.trim().toUpperCase() === series) : undefined;
+  if (samePassport) throw new ConflictException(`Клиент с этим паспортом уже есть: ${samePassport.fullName}`);
+}
+
 @Injectable()
 export class ClientsService {
   async list(tenantId: string): Promise<unknown> {
@@ -14,14 +41,11 @@ export class ClientsService {
     return toPlain(rows);
   }
 
-  /** A phone or passport series clash inside the tenant is refused. */
-  async create(tenantId: string, body: CreateClientDto): Promise<unknown> {
+  /** A phone or passport series clash inside the tenant is refused; the phone is compared by its digits. */
+  async create(tenantId: string, body: CreateClientDto, actor: string): Promise<unknown> {
     const passportSeries = body.passportSeries ?? "";
-    const clash = await prisma.client.findFirst({
-      where: { tenantId, OR: [{ phone: body.phone }, ...(passportSeries ? [{ passportSeries }] : [])] },
-      select: { id: true },
-    });
-    if (clash) throw new ConflictException("Клиент с таким телефоном или паспортом уже есть");
+    checkClientFields(body);
+    await refuseClash(tenantId, null, body.phone, passportSeries);
     const created = await prisma.client.create({
       data: {
         id: newId("cl"),
@@ -38,6 +62,7 @@ export class ClientsService {
         portalActive: false,
       },
     });
+    await writeAudit(prisma, tenantId, actor, "add_client", "client", created.id, `${created.fullName} · ${created.phone}`);
     return toPlain(created);
   }
 
@@ -45,15 +70,8 @@ export class ClientsService {
     const client = await ownedClient(prisma, tenantId, id);
     const phone = body.phone ?? client.phone;
     const passportSeries = body.passportSeries ?? client.passportSeries;
-    const clash = await prisma.client.findFirst({
-      where: {
-        tenantId,
-        id: { not: id },
-        OR: [{ phone }, ...(passportSeries ? [{ passportSeries }] : [])],
-      },
-      select: { id: true },
-    });
-    if (clash) throw new ConflictException("Клиент с таким телефоном или паспортом уже есть");
+    checkClientFields(body);
+    await refuseClash(tenantId, id, phone, passportSeries);
     const updated = await prisma.client.update({
       where: { id },
       data: {

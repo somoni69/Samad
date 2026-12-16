@@ -116,6 +116,7 @@ export class PaymentsService {
 
       await reallocateContract(tx, contract.id);
       await settleContract(tx, contract.id);
+      await writeAudit(tx, tenantId, actor, "post_payment", "payment", payment.id, `${contract.number}: ${formatMoney(body.amount, currency)}`);
 
       const rule = await tx.alertRule.findFirst({ where: { tenantId, eventType: "large_income", active: true } });
       if (rule?.thresholdUsd != null && eq.usd >= Number(rule.thresholdUsd)) {

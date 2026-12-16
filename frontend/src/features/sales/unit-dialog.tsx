@@ -121,7 +121,7 @@ function UnitBody({ unit, present }: { unit: Unit; present: boolean }) {
           <ContractReissue contract={contract} paid={facts.paid} />
         </div>
       ) : null}
-      {!present && unit.status === "available" ? <AvailableActions unit={unit} /> : null}
+      {!present && (unit.status === "available" || unit.status === "reserved") ? <AvailableActions unit={unit} /> : null}
     </div>
   );
 }
@@ -131,7 +131,10 @@ function AvailableActions({ unit }: { unit: Unit }) {
   const actions = useActions();
   const canBook = useCan("chess").edit;
   const canContract = useCan("contracts").create;
-  const [clientId, setClientId] = useState("");
+  const reserved = unit.status === "reserved";
+  const reservedClient = unit.reservedClientId ? clientById(state, unit.reservedClientId) : undefined;
+  const [clientId, setClientId] = useState(reservedClient?.id ?? "");
+  const [until, setUntil] = useState(() => addDaysIso(state.today, 3));
   const [clientQuery, setClientQuery] = useState("");
   const sessionEmployee = state.employees.find((employee) => employee.id === state.users.find((user) => user.id === state.sessionUserId)?.employeeId);
   const [managerId, setManagerId] = useState(sessionEmployee?.id ?? state.employees.find((employee) => employee.status === "active")?.id ?? "");
@@ -140,7 +143,7 @@ function AvailableActions({ unit }: { unit: Unit }) {
   const [firstDue, setFirstDue] = useState(state.today);
   const [accountId, setAccountId] = useState("");
   const [error, setError] = useState("");
-  const [fieldErrors, setFieldErrors] = useState<Partial<Record<"clientId" | "down" | "count" | "firstDue" | "accountId", string>>>({});
+  const [fieldErrors, setFieldErrors] = useState<Partial<Record<"clientId" | "until" | "down" | "count" | "firstDue" | "accountId", string>>>({});
   const clearField = (key: keyof typeof fieldErrors) => setFieldErrors((prev) => (prev[key] ? { ...prev, [key]: undefined } : prev));
   const [pending, setPending] = useState(false);
   const cashAccounts = state.accounts.filter((account) => account.type === "cash" && account.currency === unit.currency);
@@ -165,7 +168,16 @@ function AvailableActions({ unit }: { unit: Unit }) {
     });
 
   async function book() {
-    await run(actions.bookUnit(unit.id), setError);
+    const found: typeof fieldErrors = {};
+    if (!clientId) found.clientId = "Выберите клиента, за которым бронь";
+    if (!until || until < state.today) found.until = "Срок брони — сегодня или позже";
+    setFieldErrors(found);
+    if (Object.keys(found).length > 0) return;
+    await run(actions.bookUnit(unit.id, { clientId, until }), setError);
+  }
+
+  async function release() {
+    await run(actions.releaseUnit(unit.id), setError);
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -210,27 +222,56 @@ function AvailableActions({ unit }: { unit: Unit }) {
     }
   }
 
+  const clientPicker = (
+    <>
+      <TextField className="col-span-2" label="Поиск клиента" value={clientQuery} onChange={(event) => setClientQuery(event.target.value)} placeholder="ФИО или телефон" />
+      <SelectField className="col-span-2" label="Клиент" value={clientId} error={fieldErrors.clientId} onChange={(event) => { setClientId(event.target.value); clearField("clientId"); }}>
+        <option value="">Выберите клиента</option>
+        {visible.map((client) => (
+          <option key={client.id} value={client.id}>
+            {client.fullName} · {client.phone}
+          </option>
+        ))}
+      </SelectField>
+    </>
+  );
+
   return (
     <div className="flex flex-col gap-3 border-t border-line pt-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      {reserved ? (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="min-w-0">
+            <p className="text-[13px] font-medium text-ink">Бронь: {reservedClient?.fullName ?? "клиент не указан"}</p>
+            <p className="text-[12px] text-secondary">
+              {unit.reservedUntil ? <>до <span className="num">{formatDate(unit.reservedUntil)}</span></> : "срок не указан"}
+              {reservedClient ? <> · <span className="num">{reservedClient.phone}</span></> : null}
+            </p>
+          </div>
+          {canBook ? (
+            <Button variant="secondary" onClick={release}>
+              Снять бронь
+            </Button>
+          ) : null}
+        </div>
+      ) : (
         <p className="text-[13px] font-medium text-ink">Свободное помещение</p>
-        {canBook ? (
+      )}
+      {!canContract && canBook && !reserved ? (
+        <div className="grid grid-cols-2 gap-2">
+          {clientPicker}
+        </div>
+      ) : null}
+      {canBook && !reserved ? (
+        <div className="flex flex-wrap items-end gap-2">
+          <TextField label="Бронь до" type="date" value={until} min={state.today} error={fieldErrors.until} onChange={(event) => { setUntil(event.target.value); clearField("until"); }} />
           <Button variant="secondary" onClick={book}>
             Забронировать
           </Button>
-        ) : null}
-      </div>
+        </div>
+      ) : null}
       {canContract ? (
         <form className="grid grid-cols-2 gap-2" onSubmit={submit}>
-        <TextField className="col-span-2" label="Поиск клиента" value={clientQuery} onChange={(event) => setClientQuery(event.target.value)} placeholder="ФИО или телефон" />
-        <SelectField className="col-span-2" label="Клиент" value={clientId} error={fieldErrors.clientId} onChange={(event) => { setClientId(event.target.value); clearField("clientId"); }}>
-          <option value="">Выберите клиента</option>
-          {visible.map((client) => (
-            <option key={client.id} value={client.id}>
-              {client.fullName} · {client.phone}
-            </option>
-          ))}
-        </SelectField>
+        {clientPicker}
         <NumberField label="Первоначальный взнос" value={down} error={fieldErrors.down} onChange={(event) => { setDown(event.target.value); clearField("down"); clearField("accountId"); }} />
         <NumberField label="Число платежей" value={count} error={fieldErrors.count} onChange={(event) => { setCount(event.target.value); clearField("count"); }} min={0} />
         <TextField label="Первый платёж" type="date" value={firstDue} error={fieldErrors.firstDue} onChange={(event) => { setFirstDue(event.target.value); clearField("firstDue"); }} />
@@ -263,10 +304,20 @@ function AvailableActions({ unit }: { unit: Unit }) {
         </div>
       </form>
       ) : (
-        <p className="text-[12px] text-secondary">Нет прав на оформление договора. Права выдаёт директор в разделе «Пользователи и роли».</p>
+        <>
+          {error ? <Alert>{error}</Alert> : null}
+          <p className="text-[12px] text-secondary">Нет прав на оформление договора. Права выдаёт директор в разделе «Пользователи и роли».</p>
+        </>
       )}
     </div>
   );
+}
+
+/** `YYYY-MM-DD` a number of days after another. */
+function addDaysIso(iso: string, days: number): string {
+  const date = new Date(`${iso}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
 }
 
 function Fact({ label, value, num = false }: { label: string; value: ReactNode; num?: boolean }) {

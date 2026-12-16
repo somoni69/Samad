@@ -79,7 +79,7 @@ export class ContractsService {
       // One atomic claim: a unit that is already sold or in another contract cannot be taken twice.
       const claimed = await tx.unit.updateMany({
         where: { id: unit.id, status: { in: ["available", "reserved"] } },
-        data: { status: settled ? "sold" : "installment" },
+        data: { status: settled ? "sold" : "installment", reservedClientId: null, reservedUntil: null },
       });
       if (claimed.count === 0) throw new ConflictException("Помещение уже продано или оформляется");
 
@@ -214,7 +214,7 @@ export class ContractsService {
 
       const claimed = await tx.unit.updateMany({
         where: { id: unit.id, status: { in: ["available", "reserved"] } },
-        data: { status: settled ? "sold" : "installment" },
+        data: { status: settled ? "sold" : "installment", reservedClientId: null, reservedUntil: null },
       });
       if (claimed.count === 0) throw new ConflictException("Помещение уже продано или оформляется");
 

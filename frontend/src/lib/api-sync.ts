@@ -162,6 +162,7 @@ function adaptUnit(r: Row): Of<"units"> {
     id: text(r.id), blockId: text(r.blockId), projectId: text(r.projectId), entrance: num(r.entrance), floor: num(r.floor),
     unitNumber: text(r.unitNumber), category: r.category as Of<"units">["category"], rooms: num(r.rooms), areaSqm: num(r.areaSqm),
     pricePerSqm: num(r.pricePerSqm), currency: r.currency as Of<"units">["currency"], status: r.status as Of<"units">["status"],
+    reservedClientId: textOrNull(r.reservedClientId), reservedUntil: textOrNull(r.reservedUntil),
   };
 }
 
@@ -667,7 +668,10 @@ function createApiStore(): AppStore {
     }
   };
 
-  out.bookUnit = (unitId: string) => write(`bookUnit:${unitId}`, ["structure"], () => apiPost(`/units/${encodeURIComponent(unitId)}/book`, {}));
+  out.bookUnit = (unitId: string, input: { clientId: string; until: string }) =>
+    write(`bookUnit:${unitId}`, ["structure"], () => apiPost(`/units/${encodeURIComponent(unitId)}/book`, input));
+  out.releaseUnit = (unitId: string) =>
+    write(`releaseUnit:${unitId}`, ["structure"], () => apiPost(`/units/${encodeURIComponent(unitId)}/release`, {}));
   out.addProject = (input: Parameters<AppStore["addProject"]>[0]) => write("addProject", ["structure"], () => apiPost("/projects", input));
   out.addBlock = (input: Parameters<AppStore["addBlock"]>[0]) =>
     write("addBlock", ["structure"], () => apiPost(`/projects/${encodeURIComponent(input.projectId)}/blocks`, { name: input.name, floors: input.floors, entrances: input.entrances }));

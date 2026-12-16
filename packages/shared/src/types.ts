@@ -85,6 +85,9 @@ export interface Unit {
   pricePerSqm: number;
   currency: Currency;
   status: UnitStatus;
+  /** Set only while the unit is reserved: the client it is held for and the last day of the booking. */
+  reservedClientId?: string | null;
+  reservedUntil?: string | null;
 }
 
 export interface Employee {

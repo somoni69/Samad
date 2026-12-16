@@ -683,7 +683,8 @@ export function createSampleState(): AppState {
       type: "purchase",
       fromProjectId: "prj-sample",
       toLabel: "Закупка · котлован",
-      amountUsd: 0,
+      // Заявка в сомони: долларовый эквивалент по тому же курсу, что у остальных заявок.
+      amountUsd: round2(22000 / RATE),
       amountTjs: 22000,
       createdBy: "Мирзоев Бахтиёр Саидович",
       issuedBy: null,

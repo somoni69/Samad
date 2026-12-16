@@ -30,14 +30,19 @@ export default function HomePage() {
 
   const open = state.tasks.filter((task) => !task.done);
   const overdue = open.filter((task) => task.bucket === "overdue").length;
-  const waiting = state.leads.filter((lead) => lead.waiting).length;
+  const waiting = state.leads.filter((lead) => lead.waiting && lead.stage !== "contract" && lead.stage !== "lost").length;
   const tjs = state.accounts.filter((account) => account.currency === "TJS").reduce((sum, account) => sum + account.balance, 0);
   const usd = state.accounts.filter((account) => account.currency === "USD").reduce((sum, account) => sum + account.balance, 0);
   const total = state.units.length;
   const sold = state.units.filter((unit) => unit.status === "sold" || unit.status === "installment").length;
   const free = state.units.filter((unit) => unit.status === "available").length;
   const month = state.today.slice(0, 7);
-  const monthPay = state.payments.filter((payment) => payment.status === "posted" && payment.paidAt.startsWith(month)).reduce((sum, payment) => sum + payment.amountTjs, 0);
+  const monthIn = state.payments.filter((payment) => payment.status === "posted" && payment.paidAt.startsWith(month)).reduce((sum, payment) => sum + payment.amountTjs, 0);
+  // Возврат покупателю по расторгнутому договору уменьшает поступления месяца: деньги ушли обратно.
+  const monthRefund = state.cashTx
+    .filter((tx) => tx.status === "posted" && tx.id.startsWith("cash-refund-") && tx.txDate.startsWith(month))
+    .reduce((sum, tx) => sum + tx.amountTjs, 0);
+  const monthPay = monthIn - monthRefund;
   const newReq = state.requisitions.filter((item) => item.status === "open").length;
 
   const modules = MODULES.filter((item) => perms.canView(state.role, item.key) && (item.toggleable ? state.modules[item.key] !== false : true));
@@ -45,7 +50,7 @@ export default function HomePage() {
     { key: "today", href: "/crm/today", title: "Дела на сегодня", value: `${open.length}`, unit: "задач", lines: [overdue ? `${overdue} просрочено` : "Просрочек нет", `${waiting} клиентов ждут ответа`], alert: overdue > 0 },
     { key: "cashbox", href: "/crm/cashbox", title: "Касса", value: whole(tjs, "c."), lines: [whole(usd, "$"), "Сейф и банк · все комплексы"] },
     { key: "chess", href: "/crm/chess", title: "Продажи", value: `${sold}`, unit: `из ${total}`, lines: [`${total ? ((sold / total) * 100).toFixed(1).replace(".", ",") : "0"} % реализации`, `${free} свободно`] },
-    { key: "income", href: "/crm/income", title: "Платежи за месяц", value: whole(monthPay, "c."), lines: ["Проведённые оплаты клиентов"] },
+    { key: "income", href: "/crm/income", title: "Платежи за месяц", value: whole(monthPay, "c."), lines: [monthRefund > 0 ? `Оплаты клиентов за вычетом возвратов ${whole(monthRefund, "c.")}` : "Проведённые оплаты клиентов"] },
     { key: "requisitions", href: "/crm/requisitions", title: "Заявки склада", value: `${newReq}`, unit: "новых", lines: ["Ждут решения"] },
   ].filter((tile) => modules.some((item) => item.key === tile.key));
   // Ближайшие дела: свои открытые задачи, а если своих нет — все открытые; просроченные идут первыми (дата раньше).

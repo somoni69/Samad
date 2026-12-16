@@ -1,5 +1,5 @@
 import { Type } from "class-transformer";
-import { IsArray, IsIn, IsInt, IsNumber, IsOptional, IsPositive, IsString, Min, ValidateNested } from "class-validator";
+import { IsArray, IsIn, IsInt, IsNumber, IsOptional, IsPositive, IsString, Matches, Min, ValidateNested } from "class-validator";
 import type { Currency, UnitCategory } from "@wedom/shared";
 
 const CATEGORIES: UnitCategory[] = ["apartment", "penthouse", "commercial", "parking", "storage"];
@@ -94,4 +94,13 @@ export class UpdateUnitDto {
   @IsOptional()
   @IsIn(CURRENCIES)
   currency?: Currency;
+}
+
+export class BookUnitDto {
+  @IsString()
+  clientId!: string;
+
+  /** Last day of the booking, `YYYY-MM-DD`. */
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: "Срок брони — дата в формате ГГГГ-ММ-ДД" })
+  until!: string;
 }

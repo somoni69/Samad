@@ -151,27 +151,7 @@ export function debtRows(state: AppState): DebtRow[] {
       href: "/crm/contracts",
     });
   }
-  for (const invoice of payableRows(state)) {
-    if (invoice.remaining <= 0) continue;
-    rows.push({
-      id: invoice.id,
-      status: "open",
-      date: invoice.date,
-      projectName: invoice.projectName,
-      counterparty: invoice.supplier,
-      phone: counterpartyById(state, invoice.counterpartyId)?.phone ?? "",
-      kind: "поставщик",
-      currency: invoice.currency,
-      amount: invoice.amount,
-      paid: invoice.paid,
-      paidPercent: invoice.amount > 0 ? round2((invoice.paid / invoice.amount) * 100) : 0,
-      deviation: round2(-invoice.remaining),
-      days: Math.max(0, daysBetween(invoice.date, state.today)),
-      dueNow: invoice.remaining,
-      remaining: invoice.remaining,
-      href: "/crm/payables",
-    });
-  }
+  // Долги поставщикам — это кредиторка (payableRows), в дебиторке только то, что должны нам покупатели.
   return rows.sort((a, b) => b.days - a.days);
 }
 
@@ -268,7 +248,8 @@ export function projectSummary(state: AppState): ProjectSummaryRow[] {
     const units = state.units.filter((unit) => unit.blockId === block.id);
     const fundArea = sum2(units.map((unit) => unit.areaSqm));
     const sold = units.filter((unit) => unit.status === "sold" || unit.status === "installment");
-    const free = units.filter((unit) => unit.status === "available" || unit.status === "reserved");
+    // Бронь — не свободное помещение: на главной и в шахматке она считается отдельно, и отчёт должен сходиться с ними.
+    const free = units.filter((unit) => unit.status === "available");
     const contracts = state.contracts.filter((contract) => contract.status !== "terminated" && unitById(state, contract.unitId)?.blockId === block.id);
     const contractSumUsd = sum2(contracts.map((contract) => toUsd(contract.totalAmount, contract.currency, rate)));
     // state.today, not the TODAY constant of the sample: a live tenant's debts are due against the real calendar.
@@ -392,11 +373,27 @@ export interface GanttModel {
 export function workStatus(task: ConstructionTask, today = TODAY): { status: WorkStatus; lateDays: number } {
   const finished = task.progressPct >= 100 || Boolean(task.factEnd);
   if (finished) return { status: "done", lateDays: 0 };
-  const factLag = task.factEnd ? Math.max(0, daysBetween(task.plannedEnd, task.factEnd)) : 0;
-  const lateDays = Math.max(task.delayDays, factLag, 0);
+  // Срок прошёл, а работа не закрыта — она опаздывает, даже если опоздание ещё никто не внёс вручную.
+  const overdueDays = task.plannedEnd < today ? Math.max(0, daysBetween(task.plannedEnd, today)) : 0;
+  const lateDays = Math.max(task.delayDays, overdueDays, 0);
   if (lateDays > 0 && task.plannedEnd < today) return { status: "late", lateDays };
   if (task.plannedStart > today && !task.factStart) return { status: "ahead", lateDays: 0 };
   return { status: "run", lateDays };
+}
+
+/**
+ * Этап, который идёт сейчас: начатая и не закрытая работа, иначе первая незавершённая по плану. Готовая на 100%
+ * работа текущей уже не считается, даже если дату окончания не внесли.
+ */
+export function currentStageOf(state: Pick<AppState, "construction">, block: AppState["blocks"][number]): string {
+  if (block.constructionStatus === "commissioned") return "Сдан";
+  const works = state.construction
+    .filter((task) => task.blockId === block.id)
+    .sort((a, b) => a.plannedStart.localeCompare(b.plannedStart) || a.id.localeCompare(b.id));
+  if (works.length === 0) return block.currentStage;
+  const open = (task: ConstructionTask) => task.progressPct < 100 && !task.factEnd;
+  const running = works.find((task) => open(task) && (task.factStart || task.progressPct > 0));
+  return running?.stageName ?? works.find(open)?.stageName ?? block.currentStage;
 }
 
 /** Completion date stretched by the block's accumulated delay, until the block is commissioned. */

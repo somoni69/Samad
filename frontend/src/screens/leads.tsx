@@ -7,6 +7,7 @@ import {
   formatDate,
   formatDateTime,
   formatMoney,
+  phoneProblem,
   projectById,
   shiftDays,
   telHref,
@@ -49,7 +50,8 @@ export default function LeadsPage() {
   }, [findTerm]);
   const [dragId, setDragId] = useState<string | null>(null);
   const [overStage, setOverStage] = useState<LeadStage | null>(null);
-  const reminders = state.leads.filter((lead) => lead.nextFollowupAt).length;
+  // Напоминания — только по активным лидам: с «Договором» и «Отказом» связываться уже не нужно.
+  const reminders = state.leads.filter((lead) => lead.nextFollowupAt && !isClosedLead(lead)).length;
   const mineId = state.users.find((user) => user.id === state.sessionUserId)?.employeeId ?? "";
   const needle = query.trim();
   const visible = useMemo(
@@ -242,7 +244,7 @@ export default function LeadsPage() {
             </div>
           ) : (
             <ReminderTable
-              leads={visible.filter((lead) => lead.nextFollowupAt)}
+              leads={visible.filter((lead) => lead.nextFollowupAt && !isClosedLead(lead))}
               state={state}
               canEdit={can.edit}
               exportName={can.export ? "leads" : undefined}
@@ -278,8 +280,8 @@ function isOverdue(lead: Lead, today: string) {
 
 function matchLead(lead: Lead, filter: LeadFilter, today: string, mineId: string) {
   if (filter === "overdue") return isOverdue(lead, today);
-  if (filter === "today") return Boolean(lead.nextFollowupAt && lead.nextFollowupAt.slice(0, 10) <= today);
-  if (filter === "waiting") return lead.waiting;
+  if (filter === "today") return !isClosedLead(lead) && Boolean(lead.nextFollowupAt && lead.nextFollowupAt.slice(0, 10) <= today);
+  if (filter === "waiting") return lead.waiting && !isClosedLead(lead);
   if (filter === "mine") return Boolean(mineId) && lead.managerId === mineId;
   return true;
 }
@@ -519,7 +521,8 @@ function LeadModal({
     // Каждая ошибка стоит у своего поля, а курсор встаёт на первое из них: плашка внизу окна могла остаться за краем экрана.
     const found: typeof fieldErrors = {};
     if (!name.trim()) found.name = "Укажите ФИО";
-    if (!phone.trim()) found.phone = "Укажите телефон";
+    const phoneError = phoneProblem(phone);
+    if (phoneError) found.phone = phoneError;
     if (!projectId) found.projectId = "Выберите ЖК";
     if (budget.trim() === "") found.budget = "Укажите бюджет";
     else if (!Number.isFinite(amount) || amount < 0) found.budget = "Бюджет — число, ноль или больше";

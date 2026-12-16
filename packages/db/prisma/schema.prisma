@@ -275,6 +275,9 @@ model Unit {
   pricePerSqm Decimal @db.Decimal(18, 2)
   currency    String
   status      String
+  /// A booking is held for one client until a date; both are cleared when the booking ends.
+  reservedClientId String?
+  reservedUntil    String?
   block       Block   @relation(fields: [blockId], references: [id])
 
   @@index([blockId])

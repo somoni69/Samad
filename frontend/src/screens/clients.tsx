@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState, type FormEvent } from "react";
-import { formatDate, textMatches, type Client } from "@wedom/shared";
+import { birthDateProblem, formatDate, innProblem, pastDateProblem, phoneMatchKey, phoneProblem, textMatches, type Client } from "@wedom/shared";
 import { Alert, Button, DataTable, FileField, Modal, PageHeader, TextArea, TextField, focusFirstInvalid, type DataColumn } from "@wedom/ui";
 import { scanObjectUrl, uploadScan, useRecords } from "@/lib/records";
 import { useJumpApply } from "@/lib/find-param";
@@ -156,6 +156,7 @@ function parseDocumentText(text: string) {
 
 function ClientModal({ open, client, onClose }: { open: boolean; client: Client | null; onClose: () => void }) {
   const actions = useActions();
+  const state = useAppState();
   const can = useCan("clients");
   const editing = client !== null;
   // A scan is attached to an existing card as much as to a new one, so either right is enough — as on the server.
@@ -170,9 +171,10 @@ function ClientModal({ open, client, onClose }: { open: boolean; client: Client 
   const [address, setAddress] = useState(client?.address ?? "");
   const [note, setNote] = useState(client?.note ?? "");
   const [error, setError] = useState("");
-  const [fieldErrors, setFieldErrors] = useState<{ fullName?: string; phone?: string }>({});
+  const [fieldErrors, setFieldErrors] = useState<{ fullName?: string; phone?: string; inn?: string; birthDate?: string; passportIssuedAt?: string }>({});
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [files, setFiles] = useState<File[]>([]);
   const [pasted, setPasted] = useState("");
@@ -209,10 +211,12 @@ function ClientModal({ open, client, onClose }: { open: boolean; client: Client 
   async function remove() {
     if (!client) return;
     setDeleting(true);
+    setDeleteError("");
     const result = await actions.deleteClient(client.id);
     setDeleting(false);
     if (!result.ok) {
-      setError(result.reason);
+      // Отказ стоит рядом с кнопкой «Удалить»: плашка внизу длинного окна оставалась за краем экрана.
+      setDeleteError(result.reason);
       return;
     }
     onClose();
@@ -225,9 +229,22 @@ function ClientModal({ open, client, onClose }: { open: boolean; client: Client 
     // Окно длинное (паспорт, сканы): ошибка стоит у своего поля, а не плашкой внизу, откуда её не видно.
     const found: typeof fieldErrors = {};
     if (!fullName.trim()) found.fullName = "Укажите ФИО";
-    if (!phone.trim()) found.phone = "Укажите телефон";
+    const phoneError = phoneProblem(phone);
+    if (phoneError) found.phone = phoneError;
+    else {
+      // Телефон — логин в кабинет покупателя: второй клиент с тем же номером не сможет войти.
+      const key = phoneMatchKey(phone);
+      const twin = state.clients.find((row) => row.id !== client?.id && phoneMatchKey(row.phone) === key);
+      if (twin) found.phone = `Этот телефон уже у клиента ${twin.fullName}`;
+    }
+    const innError = innProblem(inn);
+    if (innError) found.inn = innError;
+    const birthError = birthDateProblem(birthDate, state.today);
+    if (birthError) found.birthDate = birthError;
+    const issuedError = pastDateProblem(passportIssuedAt, state.today, "Дата выдачи");
+    if (issuedError) found.passportIssuedAt = issuedError;
     setFieldErrors(found);
-    if (found.fullName || found.phone) {
+    if (Object.keys(found).length > 0) {
       setError("");
       focusFirstInvalid(form);
       return;
@@ -386,11 +403,13 @@ function ClientModal({ open, client, onClose }: { open: boolean; client: Client 
       footer={
         client && can.edit && confirmDelete ? (
           <>
-            <span className="mr-auto text-[12px] text-bad-ink">Карточка будет удалена без возможности восстановления.</span>
-            <Button onClick={() => setConfirmDelete(false)} disabled={deleting}>
+            <span className="mr-auto text-[12px] text-bad-ink" role={deleteError ? "alert" : undefined}>
+              {deleteError || "Карточка будет удалена без возможности восстановления."}
+            </span>
+            <Button onClick={() => { setConfirmDelete(false); setDeleteError(""); }} disabled={deleting}>
               Отмена
             </Button>
-            <Button variant="danger" onClick={remove} disabled={deleting}>
+            <Button variant="danger" onClick={remove} disabled={deleting || Boolean(deleteError)}>
               {deleting ? "Удаляю…" : "Удалить безвозвратно"}
             </Button>
           </>
@@ -415,9 +434,9 @@ function ClientModal({ open, client, onClose }: { open: boolean; client: Client 
         <TextField className="col-span-2" label="ФИО" value={fullName} error={fieldErrors.fullName} onChange={(event) => { setFullName(event.target.value); setFieldErrors((prev) => (prev.fullName ? { ...prev, fullName: undefined } : prev)); }} />
         <TextField className="col-span-2" label="Телефон" value={phone} error={fieldErrors.phone} onChange={(event) => { setPhone(event.target.value); setFieldErrors((prev) => (prev.phone ? { ...prev, phone: undefined } : prev)); }} placeholder="+992 90 000 00 00" />
         <TextField label="Паспорт" value={passportSeries} onChange={(event) => setPassportSeries(event.target.value)} />
-        <TextField label="ИНН" value={inn} onChange={(event) => setInn(event.target.value)} />
-        <TextField label="Дата рождения" type="date" value={birthDate} onChange={(event) => setBirthDate(event.target.value)} />
-        <TextField label="Паспорт выдан" type="date" value={passportIssuedAt} onChange={(event) => setPassportIssuedAt(event.target.value)} />
+        <TextField label="ИНН" inputMode="numeric" value={inn} error={fieldErrors.inn} onChange={(event) => { setInn(event.target.value); setFieldErrors((prev) => (prev.inn ? { ...prev, inn: undefined } : prev)); }} />
+        <TextField label="Дата рождения" type="date" max={state.today} value={birthDate} error={fieldErrors.birthDate} onChange={(event) => { setBirthDate(event.target.value); setFieldErrors((prev) => (prev.birthDate ? { ...prev, birthDate: undefined } : prev)); }} />
+        <TextField label="Паспорт выдан" type="date" max={state.today} value={passportIssuedAt} error={fieldErrors.passportIssuedAt} onChange={(event) => { setPassportIssuedAt(event.target.value); setFieldErrors((prev) => (prev.passportIssuedAt ? { ...prev, passportIssuedAt: undefined } : prev)); }} />
         <TextField className="col-span-2" label="Орган выдачи" value={passportIssuedBy} onChange={(event) => setPassportIssuedBy(event.target.value)} />
         <TextField className="col-span-2" label="Адрес" value={address} onChange={(event) => setAddress(event.target.value)} />
         {editing ? (

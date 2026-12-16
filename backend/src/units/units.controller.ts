@@ -1,7 +1,7 @@
 import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Patch, Post } from "@nestjs/common";
 import { CurrentUser, type AuthUser } from "../auth/auth-user";
 import { RequirePermission } from "../auth/require-permission.decorator";
-import { CreateUnitDto, ImportUnitsDto, UpdateUnitDto } from "./import-units.dto";
+import { BookUnitDto, CreateUnitDto, ImportUnitsDto, UpdateUnitDto } from "./import-units.dto";
 import { UnitsService } from "./units.service";
 
 @Controller("units")
@@ -23,8 +23,15 @@ export class UnitsController {
   @Post(":id/book")
   @HttpCode(HttpStatus.OK)
   @RequirePermission("chess", "edit")
-  book(@Param("id") id: string, @CurrentUser() user: AuthUser) {
-    return this.units.book(user.tenantId, id);
+  book(@Param("id") id: string, @Body() body: BookUnitDto, @CurrentUser() user: AuthUser) {
+    return this.units.book(user.tenantId, id, body, user.name);
+  }
+
+  @Post(":id/release")
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission("chess", "edit")
+  release(@Param("id") id: string, @CurrentUser() user: AuthUser) {
+    return this.units.release(user.tenantId, id, user.name);
   }
 
   @Patch(":id")

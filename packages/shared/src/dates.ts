@@ -44,19 +44,36 @@ export function accrualPeriodProblem(period: string, today: string, what: string
 }
 
 /** Due date used when a task is dropped into a bucket of the deadline board. */
+/** Сколько дней осталось до воскресенья этой недели (неделя — с понедельника по воскресенье). */
+function daysLeftInWeek(today: string): number {
+  const weekday = (new Date(`${today.slice(0, 10)}T00:00:00Z`).getUTCDay() + 6) % 7; // пн = 0 … вс = 6
+  return 6 - weekday;
+}
+
 export function bucketDueDate(today: string, bucket: "overdue" | "today" | "tomorrow" | "week" | "next_week" | "later"): string {
-  const days = { overdue: -1, today: 0, tomorrow: 1, week: 3, next_week: 8, later: 21 }[bucket];
+  const left = daysLeftInWeek(today);
+  const days = {
+    overdue: -1,
+    today: 0,
+    tomorrow: 1,
+    // Внутри этой недели; в субботу и воскресенье от неё остаются только «сегодня» и «завтра».
+    week: Math.min(3, left),
+    // Вторник следующей недели.
+    next_week: left + 2,
+    later: 21,
+  }[bucket];
   return shiftDays(today, days);
 }
 
-/** Effective board column on a given day: a task saved as «today» yesterday is overdue today. */
+/** Effective board column on a given day: a task saved as «today» yesterday is overdue today. Weeks are calendar weeks. */
 export function taskBucketForDate(today: string, dueDate: string): "overdue" | "today" | "tomorrow" | "week" | "next_week" | "later" {
   const days = daysBetween(today, dueDate);
+  const left = daysLeftInWeek(today);
   if (days < 0) return "overdue";
   if (days === 0) return "today";
   if (days === 1) return "tomorrow";
-  if (days <= 7) return "week";
-  if (days <= 14) return "next_week";
+  if (days <= left) return "week";
+  if (days <= left + 7) return "next_week";
   return "later";
 }
 

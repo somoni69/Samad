@@ -1,19 +1,71 @@
-import { ConflictException, Injectable } from "@nestjs/common";
+import { BadRequestException, ConflictException, Injectable } from "@nestjs/common";
 import { prisma } from "@wedom/db";
 import { newId } from "../common/ids";
 import { toPlain } from "../common/plain";
-import type { ImportUnitsDto, ImportUnitRowDto, UpdateUnitDto } from "./import-units.dto";
+import type { BookUnitDto, ImportUnitsDto, ImportUnitRowDto, UpdateUnitDto } from "./import-units.dto";
 import { writeAudit } from "../common/ledger";
-import { ownedBlock, ownedUnit } from "../common/tenant-scope";
+import { ownedBlock, ownedClient, ownedUnit } from "../common/tenant-scope";
+import { todayIso } from "../common/clock";
+
+const MAX_BOOKING_DAYS = 90;
+
+function addDays(iso: string, days: number): string {
+  const date = new Date(`${iso}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+}
 
 @Injectable()
 export class UnitsService {
-  /** Only a free unit can be reserved. */
-  async book(tenantId: string, id: string): Promise<unknown> {
-    await ownedUnit(prisma, tenantId, id);
-    const claimed = await prisma.unit.updateMany({ where: { id, status: "available" }, data: { status: "reserved" } });
-    if (claimed.count === 0) throw new ConflictException("Помещение уже занято");
-    return toPlain(await prisma.unit.findUniqueOrThrow({ where: { id } }));
+  /** Only a free unit can be reserved, and always for a named client until a date: otherwise nobody knows whose it is. */
+  async book(tenantId: string, id: string, body: BookUnitDto, actor: string): Promise<unknown> {
+    const today = todayIso();
+    if (body.until < today) throw new BadRequestException("Срок брони уже прошёл");
+    if (body.until > addDays(today, MAX_BOOKING_DAYS)) throw new BadRequestException(`Бронь держится не дольше ${MAX_BOOKING_DAYS} дней`);
+    return prisma.$transaction(async (tx) => {
+      const unit = await ownedUnit(tx, tenantId, id);
+      const client = await ownedClient(tx, tenantId, body.clientId);
+      const claimed = await tx.unit.updateMany({
+        where: { id, status: "available" },
+        data: { status: "reserved", reservedClientId: client.id, reservedUntil: body.until },
+      });
+      if (claimed.count === 0) throw new ConflictException("Помещение уже занято");
+      await writeAudit(tx, tenantId, actor, "book_unit", "unit", id, `№${unit.unitNumber} · ${client.fullName} · до ${body.until}`);
+      return toPlain(await tx.unit.findUniqueOrThrow({ where: { id } }));
+    });
+  }
+
+  /** Ends a booking by hand: the unit is on sale again. */
+  async release(tenantId: string, id: string, actor: string): Promise<unknown> {
+    return prisma.$transaction(async (tx) => {
+      const unit = await ownedUnit(tx, tenantId, id);
+      const freed = await tx.unit.updateMany({
+        where: { id, status: "reserved" },
+        data: { status: "available", reservedClientId: null, reservedUntil: null },
+      });
+      if (freed.count === 0) throw new ConflictException("Помещение не забронировано");
+      const client = unit.reservedClientId ? await tx.client.findFirst({ where: { id: unit.reservedClientId, tenantId }, select: { fullName: true } }) : null;
+      await writeAudit(tx, tenantId, actor, "release_unit", "unit", id, [`№${unit.unitNumber}`, client?.fullName].filter(Boolean).join(" · "));
+      return toPlain(await tx.unit.findUniqueOrThrow({ where: { id } }));
+    });
+  }
+
+  /** A booking past its last day ends by itself: the unit must not hang without payment. */
+  private async releaseExpired(tenantId: string): Promise<void> {
+    const expired = await prisma.unit.findMany({
+      where: { block: { project: { tenantId } }, status: "reserved", reservedUntil: { lt: todayIso() } },
+      select: { id: true, unitNumber: true },
+    });
+    if (expired.length === 0) return;
+    await prisma.$transaction(async (tx) => {
+      for (const unit of expired) {
+        const freed = await tx.unit.updateMany({
+          where: { id: unit.id, status: "reserved" },
+          data: { status: "available", reservedClientId: null, reservedUntil: null },
+        });
+        if (freed.count > 0) await writeAudit(tx, tenantId, "Система", "release_unit", "unit", unit.id, `№${unit.unitNumber} · срок брони истёк`);
+      }
+    });
   }
 
   /** One available unit in a block of this tenant. */
@@ -90,6 +142,7 @@ export class UnitsService {
   }
 
   async list(tenantId: string): Promise<unknown> {
+    await this.releaseExpired(tenantId);
     const rows = await prisma.unit.findMany({
       where: { block: { project: { tenantId } } },
       orderBy: [{ blockId: "asc" }, { entrance: "asc" }, { floor: "asc" }, { unitNumber: "asc" }],

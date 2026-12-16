@@ -1,4 +1,4 @@
-import { periodLabel, type AppState } from "@wedom/shared";
+import { formatMoney, periodLabel, type AppState } from "@wedom/shared";
 
 /**
  * Журнал действий хранит технические ключи (`sign_in`, `delete_lead`) и id записей. Директору они ничего не говорят:
@@ -40,10 +40,13 @@ const ACTION_LABEL: Record<string, string> = {
   set_show_progress: "Показ хода покупателям",
   add_unit: "Новое помещение",
   update_unit: "Изменение помещения",
+  book_unit: "Бронь помещения",
+  release_unit: "Снятие брони",
   delete_unit: "Удаление помещения",
   create_contract: "Новый договор",
   terminate_contract: "Расторжение договора",
   refund_contract: "Возврат покупателю",
+  post_payment: "Приём платежа",
   update_payment: "Изменение платежа",
   liquidate_payment: "Ликвидация платежа",
   post_cash: "Кассовый ордер",
@@ -86,9 +89,12 @@ const ACTION_LABEL: Record<string, string> = {
   delete_housing_request: "Удаление заявки жильцов",
   create_housing_request: "Новая заявка жильца",
   close_housing_request: "Заявка жильца закрыта",
+  add_lead: "Новый лид",
+  move_lead: "Смена этапа лида",
   update_lead: "Изменение лида",
   add_lead_note: "Заметка по лиду",
   delete_lead: "Удаление лида",
+  add_client: "Новый клиент",
   update_client: "Изменение клиента",
   delete_client: "Удаление клиента",
   issue_portal_access: "Доступ в кабинет покупателя",
@@ -207,6 +213,16 @@ export function auditEntityName(state: AppState, entity: string, id: string): st
       return byId(state.assets)?.name ?? null;
     case "task":
       return byId(state.tasks)?.title ?? null;
+    case "stock":
+      return byId(state.stocks)?.material ?? null;
+    case "construction":
+      return byId(state.construction)?.stageName ?? null;
+    case "payment": {
+      const payment = byId(state.payments);
+      if (!payment) return null;
+      const contract = state.contracts.find((row) => row.id === payment.contractId);
+      return contract ? `${contract.number} · ${formatMoney(payment.amount, payment.currency)}` : formatMoney(payment.amount, payment.currency);
+    }
     case "sms_template":
       return byId(state.smsTemplates)?.name ?? null;
     case "payroll": {

@@ -28,7 +28,10 @@ export interface AppStore {
   updateClient: (id: string, input: { fullName: string; phone: string; passportSeries: string; inn: string; address: string; note: string; birthDate?: string; passportIssuedBy?: string; passportIssuedAt?: string }) => Promise<ActionResult>;
   deleteClient: (id: string) => Promise<ActionResult>;
   terminateContract: (id: string, reason: string) => Promise<ActionResult>;
-  bookUnit: (unitId: string) => Promise<ActionResult>;
+  /** Holds a free unit for one client until a date; the contract can then be signed from the booking. */
+  bookUnit: (unitId: string, input: { clientId: string; until: string }) => Promise<ActionResult>;
+  /** Ends a booking: the unit is free again. */
+  releaseUnit: (unitId: string) => Promise<ActionResult>;
   createContract: (input: { unitId: string; clientId: string; managerId: string; downPayment: number; installmentCount: number; firstDue: string; accountId?: string }) => Promise<ContractResult>;
   /** Переоформление: the buyer moves to another unit, everything paid so far is credited to the new contract. */
   reissueContract: (id: string, input: { unitId: string; installmentCount: number; firstDue: string; reason: string }) => Promise<ContractResult>;

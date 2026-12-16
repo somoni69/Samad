@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
-import { clientById, currentRate, formatArea, formatMoney, unitTotal, type Unit, type UnitStatus } from "@wedom/shared";
+import { clientById, currentRate, currentStageOf, formatArea, formatMoney, unitTotal, type Unit, type UnitStatus } from "@wedom/shared";
 import { Button, DataTable, FileField, PageHeader, Select, SelectField, STATUS_LABEL, TextField, type DataColumn } from "@wedom/ui";
 import { Icon, type PhName } from "@/components/icons/icon";
 import { useAppState, useActions } from "@/lib/app-state";
@@ -99,11 +99,18 @@ export default function ChessPage() {
 
   const clientNames = useMemo(() => {
     const map = new Map<string, string>();
+    // Клиент помещения — по действующему договору или по брони; расторгнутый договор помещение уже не держит.
     for (const contract of state.contracts) {
+      if (contract.status === "terminated") continue;
       const name = clientById(state, contract.clientId)?.fullName;
       if (!name) continue;
       const prev = map.get(contract.unitId);
       map.set(contract.unitId, prev ? `${prev} ${name}` : name);
+    }
+    for (const unit of state.units) {
+      if (unit.status !== "reserved" || !unit.reservedClientId || map.has(unit.id)) continue;
+      const name = clientById(state, unit.reservedClientId)?.fullName;
+      if (name) map.set(unit.id, `${name} (бронь)`);
     }
     return map;
   }, [state]);
@@ -444,7 +451,7 @@ export default function ChessPage() {
               <>
                 <span className="num">{block.floors}</span> эт. · <span className="num">{block.entrances}</span> под. ·{" "}
               </>
-              {block.currentStage} · готовность <span className="num">{block.readinessPct}%</span>
+              {currentStageOf(state, block)} · готовность <span className="num">{block.readinessPct}%</span>
               {block.delayDays > 0 ? (
                 <>
                   {" "}
