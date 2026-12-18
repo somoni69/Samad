@@ -451,7 +451,7 @@ export default function InvoicesPage() {
         <PeriodFilter today={state.today} from={range.from} to={range.to} onChange={setRange} />
       </Filters>
       </div>
-      <DataTable compactTools exportName={can.export ? "invoices" : undefined} initialQuery={findTerm} rows={(tab === "all" ? state.invoices : state.invoices.filter((row) => (tab === "posted") === (row.status === "posted"))).filter(inRange)} columns={columns} getRowId={(row) => row.id} onRowClick={(row) => setOpenedId(row.id)} empty="Нет накладных" />
+      <DataTable search compactTools exportName={can.export ? "invoices" : undefined} initialQuery={findTerm} rows={(tab === "all" ? state.invoices : state.invoices.filter((row) => (tab === "posted") === (row.status === "posted"))).filter(inRange)} columns={columns} getRowId={(row) => row.id} onRowClick={(row) => setOpenedId(row.id)} empty="Нет накладных" />
       {opened ? (
         <div ref={detailRef} className="scroll-mb-4">
         <Panel className="mt-3 px-3 py-3">

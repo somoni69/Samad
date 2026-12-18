@@ -387,7 +387,7 @@ export function CashJournal({
           тогда здесь появятся проведённые документы.
         </p>
       ) : null}
-      <DataTable
+      <DataTable search
         initialQuery={findTerm}
         moreItems={can.export ? [{ label: "Печать журнала", onSelect: printJournal }, { label: "Скачать CSV", onSelect: exportCsv }] : undefined}
         rows={exported}

@@ -1,5 +1,5 @@
 import { BadRequestException, Injectable } from "@nestjs/common";
-import { phoneProblem } from "@wedom/shared";
+import { normalizePhone, phoneProblem } from "@wedom/shared";
 import { prisma } from "@wedom/db";
 import { nowStamp, todayIso } from "../common/clock";
 import { newId } from "../common/ids";
@@ -42,7 +42,7 @@ export class LeadsService {
         tenantId,
         stage: "new",
         clientName: body.clientName,
-        phone: body.phone,
+        phone: normalizePhone(body.phone),
         source: body.source,
         projectId: body.projectId,
         roomsLabel: body.roomsLabel,
@@ -84,7 +84,7 @@ export class LeadsService {
       where: { id },
       data: {
         ...(body.clientName !== undefined ? { clientName: body.clientName } : {}),
-        ...(body.phone !== undefined ? { phone: body.phone } : {}),
+        ...(body.phone !== undefined ? { phone: normalizePhone(body.phone) } : {}),
         ...(body.source !== undefined ? { source: body.source } : {}),
         ...(body.projectId !== undefined ? { projectId: body.projectId } : {}),
         ...(body.roomsLabel !== undefined ? { roomsLabel: body.roomsLabel } : {}),

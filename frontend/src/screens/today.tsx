@@ -89,8 +89,9 @@ export default function TodayPage() {
           variant="segmented"
           label="Чьи задачи"
           tabs={[
-            { id: "mine", label: "Мои", count: state.tasks.filter((task) => task.mine).length },
-            { id: "all", label: "Все", count: state.tasks.length },
+            // Счётчик — то, что видно на доске: выполненные показываются только по кнопке.
+            { id: "mine", label: "Мои", count: state.tasks.filter((task) => task.mine && (showDone || !task.done)).length },
+            { id: "all", label: "Все", count: state.tasks.filter((task) => showDone || !task.done).length },
           ]}
           value={scope}
           onChange={(id) => setScope(id as "mine" | "all")}

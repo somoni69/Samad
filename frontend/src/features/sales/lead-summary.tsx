@@ -131,14 +131,14 @@ export function LeadSummary({ onShowOverdue, onOpenLead }: { onShowOverdue: () =
           <h3 className="wedom-block-title">Менеджеры</h3>
           <p className="mt-1 text-[12px] text-muted">Активные лиды, просроченные контакты и лиды на договоре.</p>
           <div className="mt-3 grid gap-1.5">
-            <div className="grid grid-cols-[minmax(0,1fr)_2.5rem_2.5rem_2.5rem] items-center gap-2 text-[12px] leading-4 text-muted">
+            <div className="grid grid-cols-[minmax(0,1fr)_repeat(3,4rem)] items-center gap-x-3 text-[12px] leading-4 text-muted">
               <span>Менеджер</span>
               <span className="text-right">В работе</span>
               <span className="text-right">Просроч.</span>
               <span className="text-right">Договор</span>
             </div>
             {managers.map((row) => (
-              <div key={row.id} className="grid grid-cols-[minmax(0,1fr)_2.5rem_2.5rem_2.5rem] items-center gap-2 text-[12px] leading-5">
+              <div key={row.id} className="grid grid-cols-[minmax(0,1fr)_repeat(3,4rem)] items-center gap-x-3 text-[12px] leading-5">
                 <span className="truncate text-ink" title={row.name}>{row.name}</span>
                 <span className="num text-right text-ink">{row.active}</span>
                 <span className={`num text-right ${row.overdue > 0 ? "text-bad-ink" : "text-muted"}`}>{row.overdue}</span>

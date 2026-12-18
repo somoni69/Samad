@@ -454,12 +454,11 @@ export function CashboxScreen() {
         ]
       : []),
   ];
-  // Счётчик на вкладке — проведённые операции, как в «Приходах» и «Расходах»; ликвидированные остаются в журнале как история.
-  const postedTx = state.cashTx.filter((tx) => tx.status === "posted");
-  const countOfType = (type: CashType) => postedTx.filter((tx) => tx.type === type).length;
+  // Счётчик вкладки равен числу строк в таблице под ней: журнал показывает и ликвидированные ордера (они помечены).
+  const countOfType = (type: CashType) => state.cashTx.filter((tx) => tx.type === type).length;
   // Тип операции переключают вкладки: прежний отдельный select «Тип» делал то же самое.
   const typeTabs = [
-    { id: "", label: "Все операции", count: postedTx.length },
+    { id: "", label: "Все операции", count: state.cashTx.length },
     { id: "income", label: "Поступления", count: countOfType("income") },
     { id: "expense", label: "Расходы", count: countOfType("expense") },
     ...(countOfType("exchange") > 0 || typeFilter === "exchange" ? [{ id: "exchange", label: "Обмены", count: countOfType("exchange") }] : []),

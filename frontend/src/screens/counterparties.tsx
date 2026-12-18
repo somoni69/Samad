@@ -78,7 +78,7 @@ export default function CounterpartiesPage() {
           ) : null
         }
       />
-      <DataTable
+      <DataTable search
         compactTools
         exportName={can.export ? "counterparties" : undefined}
         initialQuery={findTerm}

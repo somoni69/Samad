@@ -26,6 +26,7 @@ export function LoginScreen() {
   const [mode, setMode] = useState<Mode>("password");
   const [login, setLogin] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [step, setStep] = useState<Step>("phone");
   const [phone, setPhone] = useState("+992 ");
   const [code, setCode] = useState("");
@@ -196,25 +197,45 @@ export function LoginScreen() {
             }}
             placeholder="name@company.tj или +992"
           />
-          <TextField
-            label="Пароль"
-            name="password"
-            type="password"
-            autoComplete="current-password"
-            required
-            value={password}
-            disabled={pending}
-            aria-invalid={errorField === "password" || undefined}
-            aria-describedby={errorField === "password" ? AUTH_ERROR_ID : undefined}
-            onChange={(event) => {
-              setPassword(event.target.value);
-              clearError();
-            }}
-          />
+          <div className="relative [&_input]:pr-11">
+            <TextField
+              label="Пароль"
+              name="password"
+              type={showPassword ? "text" : "password"}
+              autoComplete="current-password"
+              required
+              value={password}
+              disabled={pending}
+              placeholder="Ваш пароль"
+              aria-invalid={errorField === "password" || undefined}
+              aria-describedby={errorField === "password" ? AUTH_ERROR_ID : undefined}
+              onChange={(event) => {
+                setPassword(event.target.value);
+                clearError();
+              }}
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword((value) => !value)}
+              aria-label={showPassword ? "Скрыть пароль" : "Показать пароль"}
+              aria-pressed={showPassword}
+              className="absolute bottom-0 right-0 grid h-11 w-11 place-items-center text-muted outline-none hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-navy md:h-9 md:w-10"
+            >
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z" />
+                <circle cx="12" cy="12" r="3" />
+                {showPassword ? null : <path d="M4 4l16 16" />}
+              </svg>
+            </button>
+          </div>
           {error ? <FormError>{error}</FormError> : null}
           <Button type="submit" variant="primary" className="w-full" disabled={pending}>
             {busy === "password" ? "Проверяю…" : "Войти"}
           </Button>
+          <p className="text-[12px] leading-5 text-secondary">
+            Забыли пароль? Новый задаёт директор компании в разделе «Пользователи и роли». Если вы директор — напишите в поддержку через{" "}
+            <a href="/crm/contact" className="font-medium text-navy hover:underline">форму связи</a>.
+          </p>
         </form>
       ) : step === "phone" ? (
         <form

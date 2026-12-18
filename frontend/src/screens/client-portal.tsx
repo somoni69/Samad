@@ -184,6 +184,9 @@ export default function ClientPortalPage() {
         <Panel className="p-4">
           <h2 className="wedom-block-title">Публичная ссылка</h2>
           <p className="mt-1 max-w-xl text-[13px] leading-5 text-secondary">Напечатайте QR на ресепшен. Покупатель открывает кабинет, вводит свой телефон и код, выданный офисом.</p>
+          <p className="mt-1 text-[13px] text-secondary">
+            Доступ открыт: <span className="num font-medium text-ink">{buyers.filter((row) => row.active).length}</span> из <span className="num">{buyers.length}</span> покупателей
+          </p>
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <a href={portalUrl} className="text-[13px] font-medium text-navy">
               {portalUrl}
@@ -198,7 +201,7 @@ export default function ClientPortalPage() {
         variant="segmented"
         label="Вид раздела"
         tabs={[
-          { id: "buyers", label: "Доступ покупателей", count: buyers.filter((row) => row.active).length },
+          { id: "buyers", label: "Доступ покупателей", count: buyers.length },
           { id: "sessions", label: "Сессии кабинета", count: sessions.length },
           { id: "duplicates", label: "Дубли телефонов", count: duplicates.length },
         ]}

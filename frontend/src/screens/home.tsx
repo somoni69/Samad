@@ -3,7 +3,7 @@
 import type { CSSProperties } from "react";
 import Link from "next/link";
 import { Icon } from "@/components/icons/icon";
-import { MODULES, NAV_GROUPS, ROLE_LABEL, daysBetween, formatDate, projectById } from "@wedom/shared";
+import { MODULES, NAV_GROUPS, ROLE_LABEL, countForm, countText, daysBetween, formatDate, projectById } from "@wedom/shared";
 import { NavIcon } from "@/components/shell/nav-icons";
 import { usePermissions } from "@/lib/permissions";
 import { useAppState } from "@/lib/app-state";
@@ -11,6 +11,13 @@ import { useAppState } from "@/lib/app-state";
 const whole = (value: number, suffix: string) => `${Math.round(value).toLocaleString("ru-RU")} ${suffix}`;
 const WEEKDAYS = ["воскресенье", "понедельник", "вторник", "среда", "четверг", "пятница", "суббота"];
 const MONTHS = ["января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря"];
+
+/** «Иванов Иван Иванович» → «Иван Иванович», «Самад Самад» → «Самад»: обращение без фамилии и без повтора. */
+function greetingName(fullName: string): string {
+  const parts = fullName.trim().split(/\s+/).filter(Boolean);
+  const named = parts.length >= 3 ? parts.slice(1, 3) : parts.length === 2 ? [parts[1]] : parts;
+  return [...new Set(named)].join(" ");
+}
 
 function greeting(hour: number) {
   if (hour < 5) return "Доброй ночи";
@@ -47,11 +54,11 @@ export default function HomePage() {
 
   const modules = MODULES.filter((item) => perms.canView(state.role, item.key) && (item.toggleable ? state.modules[item.key] !== false : true));
   const tiles: { key: string; href: string; title: string; value: string; unit?: string; lines: string[]; alert?: boolean }[] = [
-    { key: "today", href: "/crm/today", title: "Дела на сегодня", value: `${open.length}`, unit: "задач", lines: [overdue ? `${overdue} просрочено` : "Просрочек нет", `${waiting} клиентов ждут ответа`], alert: overdue > 0 },
-    { key: "cashbox", href: "/crm/cashbox", title: "Касса", value: whole(tjs, "c."), lines: [whole(usd, "$"), "Сейф и банк · все комплексы"] },
+    { key: "today", href: "/crm/today", title: "Дела на сегодня", value: `${open.length}`, unit: countForm(open.length, ["задача", "задачи", "задач"]), lines: [overdue ? `${overdue} просрочено` : "Просрочек нет", `${countText(waiting, ["клиент ждёт", "клиента ждут", "клиентов ждут"])} ответа`], alert: overdue > 0 },
+    { key: "cashbox", href: "/crm/cashbox", title: "Касса", value: whole(tjs, "с."), lines: [whole(usd, "$"), "Сейф и банк · все комплексы"] },
     { key: "chess", href: "/crm/chess", title: "Продажи", value: `${sold}`, unit: `из ${total}`, lines: [`${total ? ((sold / total) * 100).toFixed(1).replace(".", ",") : "0"} % реализации`, `${free} свободно`] },
-    { key: "income", href: "/crm/income", title: "Платежи за месяц", value: whole(monthPay, "c."), lines: [monthRefund > 0 ? `Оплаты клиентов за вычетом возвратов ${whole(monthRefund, "c.")}` : "Проведённые оплаты клиентов"] },
-    { key: "requisitions", href: "/crm/requisitions", title: "Заявки склада", value: `${newReq}`, unit: "новых", lines: ["Ждут решения"] },
+    { key: "income", href: "/crm/income", title: "Платежи за месяц", value: whole(monthPay, "с."), lines: [monthRefund > 0 ? `Оплаты клиентов за вычетом возвратов ${whole(monthRefund, "с.")}` : "Проведённые оплаты клиентов"] },
+    { key: "requisitions", href: "/crm/requisitions", title: "Заявки склада", value: `${newReq}`, unit: countForm(newReq, ["новая", "новые", "новых"]), lines: [newReq === 1 ? "Ждёт решения" : "Ждут решения"] },
   ].filter((tile) => modules.some((item) => item.key === tile.key));
   // Ближайшие дела: свои открытые задачи, а если своих нет — все открытые; просроченные идут первыми (дата раньше).
   const canToday = modules.some((item) => item.key === "today");
@@ -75,7 +82,7 @@ export default function HomePage() {
       <header className="mb-5 flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <h1 className="font-display text-ink [text-wrap:balance]">
-            {greeting(now.getHours())}, {employee?.fullName ?? user?.email ?? "коллега"}
+            {greeting(now.getHours())}, {(employee ? greetingName(employee.fullName) : "") || user?.email || "коллега"}
           </h1>
           <p className="mt-1 text-[13px] leading-5 text-secondary">{state.tenant.name} · {dateLine} · {ROLE_LABEL[state.role]}</p>
         </div>

@@ -2,7 +2,7 @@ import { randomInt } from "node:crypto";
 import { Injectable, NotFoundException, UnauthorizedException } from "@nestjs/common";
 import { JwtService } from "@nestjs/jwt";
 import { prisma } from "@wedom/db";
-import { phoneDigits } from "@wedom/shared";
+import { phoneMatchKey } from "@wedom/shared";
 import { todayIso } from "../common/clock";
 import { newSeqId } from "../common/ids";
 import { stamp, writeAudit } from "../common/ledger";
@@ -19,7 +19,7 @@ export class PortalService {
    * hash in a tenant AppRecord, so a phone shared by two companies cannot open the wrong cabinet.
    */
   async login(phone: string, codeRaw?: string): Promise<unknown> {
-    const needle = phoneDigits(phone);
+    const needle = phoneMatchKey(phone);
     if (needle.length < 9) throw new UnauthorizedException("Телефон или код доступа неверны");
     // Only open cabinets are read: this endpoint is public, and loading every buyer of every company on each
     // attempt would grow with the customer base.
@@ -27,7 +27,7 @@ export class PortalService {
       where: { portalActive: true },
       select: { id: true, tenantId: true, fullName: true, phone: true, portalActive: true },
     });
-    const matches = clients.filter((client) => client.portalActive && phoneDigits(client.phone) === needle);
+    const matches = clients.filter((client) => client.portalActive && phoneMatchKey(client.phone) === needle);
     if (matches.length === 0) throw new UnauthorizedException("Телефон или код доступа неверны");
 
     const code = codeRaw?.trim() ?? "";

@@ -12,7 +12,7 @@ export function Money({ value, currency }: { value: number; currency?: Currency 
   return (
     <span className="num inline-flex whitespace-nowrap">
       <span>{formatMoney(value)}</span>
-      {sign ? <span className="w-6 shrink-0 text-right">{sign}</span> : null}
+      {sign ? <span className="ml-1 w-[1.1rem] shrink-0 text-left">{sign}</span> : null}
     </span>
   );
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { formatMoney, sum2, telHref, textMatches, type Employee } from "@wedom/shared";
+import { formatMoney, normalizePhone, sum2, telHref, textMatches, type Employee } from "@wedom/shared";
 import { Alert, Badge, Button, DataTable, Modal, NumberField, PageHeader, SelectField, Tabs, TextField, focusFirstInvalid, type DataColumn } from "@wedom/ui";
 import { parseDecimal } from "@/features/directories/parse";
 import { apiDelete, apiPatch, reasonOf } from "@/lib/api-client";
@@ -52,7 +52,7 @@ const COLUMNS: DataColumn<EmployeeRow>[] = [
     sortValue: (row) => row.phone,
     cell: (row) => (
       <a href={telHref(row.phone)} className="num whitespace-nowrap text-navy">
-        {row.phone}
+        {normalizePhone(row.phone)}
       </a>
     ),
   },

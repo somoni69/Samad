@@ -1,7 +1,7 @@
 "use client";
 
 import { Icon } from "@/components/icons/icon";
-import { telHref, whatsappHref } from "@wedom/shared";
+import { normalizePhone, telHref, whatsappHref } from "@wedom/shared";
 
 /** Номер — сразу ссылка на звонок, рядом один значок WhatsApp: в строке таблицы больше ничего не нужно. */
 export function PhoneActions({ phone, wrap = false }: { phone: string; wrap?: boolean }) {
@@ -9,7 +9,7 @@ export function PhoneActions({ phone, wrap = false }: { phone: string; wrap?: bo
   return (
     <span className={wrap ? "inline-flex flex-wrap items-center gap-1.5" : "inline-flex items-center gap-1.5 whitespace-nowrap"}>
       <a href={telHref(phone)} aria-label={`Позвонить ${phone}`} onClick={(event) => event.stopPropagation()} className="wedom-phone num">
-        {phone}
+        {normalizePhone(phone)}
       </a>
       <a
         href={whatsappHref(phone)}

@@ -13,7 +13,7 @@ import {
   criticalCount,
   currentRate,
   formatRate,
-  licenseOf,
+  formatDate,
   unreadCount,
   type ModuleDef,
 } from "@wedom/shared";
@@ -23,6 +23,7 @@ import { SectionPalette } from "@/components/shell/section-palette";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { getScope, loadScope, setScope, subscribeScope } from "@/lib/project-scope";
 import { usePermissions } from "@/lib/permissions";
+import { useLicence } from "@/lib/licence";
 import { RouteWarmup } from "@/components/shell/route-warmup";
 import { Alert, Button, Modal, Select, TableFitProvider, TextField, focusFirstInvalid, usePresence } from "@wedom/ui";
 import { apiRevokeOtherSessions } from "@/lib/api-client";
@@ -132,7 +133,7 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
   const navModules = useMemo(() => [...MODULES, ...CRM_MODULES], []);
   const hrefs = useMemo(() => navModules.map((item) => item.href), [navModules]);
   const rate = currentRate(state);
-  const license = licenseOf(state);
+  const profileLicence = useLicence().licence;
   const unread = unreadCount(state);
   const critical = criticalCount(state);
   // Красное число — критические непрочитанные, а не все непрочитанные: подпись называет обе цифры, иначе 45 у колокольчика
@@ -306,7 +307,7 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
           <span className="truncate">{item.title}</span>
         </span>
         {item.key === "notifications" && unread > 0 ? (
-          <span className="num rounded-ctl bg-bad-bg px-1.5 text-[12px] font-medium leading-5 text-bad-ink">{critical || unread}</span>
+          <span className="num rounded-ctl bg-bad-bg px-1.5 text-[12px] font-medium leading-5 text-bad-ink">{unread}</span>
         ) : null}
       </Link>
     );
@@ -450,7 +451,8 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
     requestAnimationFrame(() => requestAnimationFrame(() => setScope(next)));
   };
   const rateText = rate ? `USD/TJS ${formatRate(rate.buyUsdToTjs)}` : "USD/TJS —";
-  const notifyBadge = critical || unread;
+  // На значке — все непрочитанные, как на вкладке «Непрочитанные»; сколько из них критических, говорит подсказка.
+  const notifyBadge = unread;
   const rateInner = (
     <>
       <span>USD/TJS</span>
@@ -481,10 +483,19 @@ export function ErpShell({ children }: { children: React.ReactNode }) {
             <p className="truncate text-[13px] text-ink">{userEmail}</p>
             <p className="truncate text-[12px] text-muted">{ROLE_LABEL[state.role]} · {state.tenant.name}</p>
           </div>
-          <div className="flex items-center justify-between gap-2 border-b border-line px-1 py-2 text-[12px] leading-4 text-secondary">
-            <span>Лицензия · {license.activeUnits} кв.</span>
-            <span className="num font-medium text-ink">{license.annual.toLocaleString("ru-RU")} с.</span>
-          </div>
+          {/* Лицензия продаётся пакетами и местами, один раз и бессрочно: число квартир и годовая сумма здесь только путали. */}
+          <Link href="/crm/company" onClick={() => setProfileOpen(false)} className="flex items-center justify-between gap-2 border-b border-line px-1 py-2 text-[12px] leading-4 text-secondary hover:text-ink">
+            <span>Лицензия</span>
+            <span className="num font-medium text-ink">
+              {profileLicence
+                ? profileLicence.paidAt
+                  ? `бессрочная · мест ${profileLicence.seatsUsed}${profileLicence.seatLimit !== null ? ` из ${profileLicence.seatLimit}` : ""}`
+                  : profileLicence.paidUntil
+                    ? `пробная до ${formatDate(profileLicence.paidUntil)}`
+                    : "без ограничений"
+                : "—"}
+            </span>
+          </Link>
           {hint ? (
             <button type="button" onClick={() => { setProfileOpen(false); setHintOpen(true); }} className="mt-1 flex h-10 w-full items-center rounded-ctl px-2 text-left text-[13px] text-ink transition-colors duration-100 hover:bg-subtle">
               Памятка по разделу

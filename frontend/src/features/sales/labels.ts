@@ -26,7 +26,7 @@ export const STAGE_MARK: Record<LeadStage, string> = {
 
 export const SOURCE_LABEL: Record<LeadSource, string> = {
   instagram: "Инстаграм",
-  facebook: "Facebook",
+  facebook: "Фейсбук",
   site: "Сайт",
   call: "Звонок",
   banner: "Баннер",

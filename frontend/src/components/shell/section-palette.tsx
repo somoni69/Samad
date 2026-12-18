@@ -56,6 +56,8 @@ export function SectionPalette({
   const [active, setActive] = useState(0);
   const [hits, setHits] = useState<SearchGroup[]>([]);
   const [searching, setSearching] = useState(false);
+  // Слово, по которому поиск записей уже ответил: до ответа пустое состояние не показывается.
+  const [doneTerm, setDoneTerm] = useState("");
   const [searchFailed, setSearchFailed] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   // Responses arrive out of order while the user types: only the newest term may paint the list.
@@ -140,7 +142,9 @@ export function SectionPalette({
           setSearchFailed(true);
         })
         .finally(() => {
-          if (requestId.current === id) setSearching(false);
+          if (requestId.current !== id) return;
+          setSearching(false);
+          setDoneTerm(term);
         });
     }, DEBOUNCE_MS);
     return () => window.clearTimeout(timer);
@@ -300,7 +304,7 @@ export function SectionPalette({
             </div>
           ))}
 
-          {rows.length === 0 ? (
+          {rows.length === 0 && Boolean(search) && query.trim().length >= MIN_TERM && (searching || doneTerm !== query.trim()) ? null : rows.length === 0 ? (
             <p className="px-2 py-8 text-center text-[13px] leading-5 text-secondary">
               {needle ? "Ни раздел, ни запись не найдены. Попробуйте другое слово." : "Разделы недоступны для этой роли."}
             </p>

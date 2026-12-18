@@ -15,7 +15,8 @@ export type GanttUnit = "week" | "month" | "quarter";
 
 const STATUS_META: Record<WorkStatus, { label: string; color: string }> = {
   done: { label: "Готово", color: "var(--color-ok)" },
-  run: { label: "Идёт", color: "var(--color-navy)" },
+  // «Идёт» синим: зелёный цвет действия почти не отличался от «Готово».
+  run: { label: "Идёт", color: "var(--s-ins-line)" },
   ahead: { label: "Впереди", color: "var(--color-strong)" },
   late: { label: "Опаздывает", color: "var(--color-bad)" },
 };

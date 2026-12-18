@@ -70,7 +70,7 @@ export function projectModel(state: AppState, view: Currency, rate: number): Pro
     freeCount: row.freeCount,
     freeArea: row.freeArea,
     contractSum: toCurrency(row.contractSumUsd, "USD", view, rate),
-    paidSum: toCurrency(row.paidUsd, "USD", view, rate),
+    paidSum: view === "USD" ? row.paidUsd : row.paidTjs,
     revenuePercent: row.revenuePercent,
     debtSum: toCurrency(row.debtUsd, "USD", view, rate),
     contractSumUsd: row.contractSumUsd,

@@ -7,6 +7,7 @@ import { Icon, type PhName } from "@/components/icons/icon";
 import { useAppState, useActions } from "@/lib/app-state";
 import { useJump } from "@/lib/find-param";
 import { useCan } from "@/lib/permissions";
+import { getScope, setScope, subscribeScope } from "@/lib/project-scope";
 import { prepareFacadeImage } from "@/lib/facade-image";
 import { ChessFacade } from "@/features/sales/chess-facade";
 import {
@@ -59,7 +60,8 @@ export default function ChessPage() {
   const canFacade = useCan("projects").edit;
   const [mode, setMode] = useState("grid");
   const [full, setFull] = useState(false);
-  const [projectId, setProjectId] = useState("prj-park");
+  // Комплекс доски следует за выбором в шапке: «Все комплексы» наверху и «ЖК Навбахор» на доске больше не расходятся.
+  const [projectId, setProjectId] = useState(() => getScope() || "prj-park");
   const [blockId, setBlockId] = useState("blk-park-a");
   const [kind, setKind] = useState<Kind>("");
   const [statuses, setStatuses] = useState<UnitStatus[]>([]);
@@ -195,8 +197,22 @@ export default function ChessPage() {
     setFitError("");
   }, [block?.id, block?.facadeImageUrl]);
 
+  useEffect(
+    () =>
+      subscribeScope(() => {
+        const scoped = getScope();
+        if (!scoped) return;
+        setProjectId(scoped);
+        setBlockId(state.blocks.find((item) => item.projectId === scoped)?.id ?? "");
+        setFloor(null);
+      }),
+    [state.blocks],
+  );
+
   function pickProject(next: string) {
     setProjectId(next);
+    // Выбор на доске переключает и комплекс в шапке, если там уже выбран один комплекс.
+    if (getScope() && getScope() !== next) setScope(next);
     const first = state.blocks.find((item) => item.projectId === next);
     setBlockId(first?.id ?? "");
     setFloor(null);
@@ -471,7 +487,7 @@ export default function ChessPage() {
                   disabled={facadeBusy}
                   onChange={onFacadeFile}
                 />
-                <Button variant="secondary" onClick={clearFacade} disabled={facadeBusy}>
+                <Button variant="secondary" onClick={clearFacade} disabled={facadeBusy || !block?.facadeImageUrl} title={block?.facadeImageUrl ? undefined : "Рендер не загружен"}>
                   Убрать рендер
                 </Button>
               </div>

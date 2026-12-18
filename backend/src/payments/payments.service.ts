@@ -120,12 +120,12 @@ export class PaymentsService {
 
       const rule = await tx.alertRule.findFirst({ where: { tenantId, eventType: "large_income", active: true } });
       if (rule?.thresholdUsd != null && eq.usd >= Number(rule.thresholdUsd)) {
-        await writeNotification(tx, tenantId, actor, "Крупный приход", `Платёж ${eq.usd.toFixed(2)} USD выше порога.`, "/crm/income");
+        await writeNotification(tx, tenantId, actor, "Крупный приход", `Платёж ${formatMoney(eq.usd, "USD")} выше порога.`, "/crm/income");
       }
       await notify(tx, tenantId, {
         author: actor,
         title: "Платёж получен",
-        body: `${contract.number}: ${body.amount.toFixed(2)} ${currency}`,
+        body: `${contract.number}: ${formatMoney(body.amount, currency)}`,
         href: "/crm/income",
         audience: [...forRoles("director", "accountant"), ...(await userOfEmployee(tx, contract.managerId))],
       });

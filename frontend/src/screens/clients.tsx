@@ -47,17 +47,20 @@ export default function ClientsPage() {
     { id: "n", header: "№", numeric: true, width: "56px", sortValue: (row) => row.n, cell: (row) => row.n },
     { id: "name", header: "ФИО", pin: true, card: "title", sortValue: (row) => row.fullName, cell: (row) => row.fullName },
     { id: "phone", header: "Телефон", card: "value", sortValue: (row) => row.phone, cell: (row) => <PhoneActions phone={row.phone} /> },
-    { id: "birth", header: "Дата рождения", numeric: true, sortValue: (row) => row.birthDate, cell: (row) => formatDate(row.birthDate) },
+    { id: "birth", header: "Дата рождения", numeric: true, sortValue: (row) => row.birthDate, cell: (row) => (row.birthDate ? formatDate(row.birthDate) : "—") },
     { id: "passport", header: "Паспорт", card: "value", sortValue: (row) => row.passportSeries, cell: (row) => row.passportSeries || "—" },
     {
       id: "issued",
       header: "Кем и когда выдан",
       sortValue: (row) => row.passportIssuedAt,
-      cell: (row) => (
-        <span>
-          {row.passportIssuedBy} <span className="num">{formatDate(row.passportIssuedAt)}</span>
-        </span>
-      ),
+      cell: (row) =>
+        row.passportIssuedBy || row.passportIssuedAt ? (
+          <span>
+            {row.passportIssuedBy} {row.passportIssuedAt ? <span className="num">{formatDate(row.passportIssuedAt)}</span> : null}
+          </span>
+        ) : (
+          "—"
+        ),
     },
     {
       id: "scans",

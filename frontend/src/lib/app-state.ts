@@ -60,7 +60,7 @@ const DONE_TEXT: Record<string, string> = {
   addHousingRequest: "Заявка жильца добавлена",
   closeHousingRequest: "Заявка жильца закрыта",
   createContract: "Договор оформлен",
-  terminateContract: "Договор аннулирован",
+  terminateContract: "Договор расторгнут",
   reissueContract: "Договор переоформлен",
   addLead: "Лид добавлен",
   addClient: "Клиент добавлен",

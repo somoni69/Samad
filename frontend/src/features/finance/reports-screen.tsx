@@ -155,7 +155,15 @@ function ProjectReport({ view, rate }: { view: Currency; rate: number }) {
     { id: "revenue", header: "Оплата, %", numeric: true, sortValue: (row) => row.revenuePercent, footer: () => <Percent value={model.totals.revenuePercent} />, cell: (row) => <Percent value={row.revenuePercent} /> },
     { id: "debt", header: `Долг, ${view}`, numeric: true, sortValue: (row) => row.debtSum, footer: () => <Money value={model.totals.debtSum} currency={view} />, cell: (row) => <Money value={row.debtSum} currency={view} /> },
   ];
-  return <DataTable rows={model.rows} columns={columns} getRowId={(row) => row.id} empty="Нет объектов" />;
+  return (
+    <>
+      <DataTable rows={model.rows} columns={columns} getRowId={(row) => row.id} empty="Нет объектов" />
+      <p className="mt-2 text-[12px] text-secondary">
+        «Оплачено» — проведённые платежи по действующим договорам в пересчёте по курсу дня платежа, как в разделе «Платежи». Платежи по расторгнутым договорам сюда не входят.
+        «Договоры» и «Долг» пересчитаны по текущему курсу.
+      </p>
+    </>
+  );
 }
 
 function CashflowReport({ view, from, to }: { view: Currency; from: string; to: string }) {

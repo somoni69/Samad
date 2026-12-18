@@ -65,3 +65,9 @@ export function pastDateProblem(raw: string, today: string, label: string): stri
   if (text > today) return `${label} не может быть в будущем`;
   return null;
 }
+
+/** A Tajik number is stored as «+992 90 123 45 67»; any other number is kept as typed. */
+export function normalizePhone(raw: string): string {
+  const key = phoneKey(raw);
+  return key ? formatPhoneKey(key) : raw.trim();
+}

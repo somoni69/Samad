@@ -248,7 +248,7 @@ export function PayablesScreen() {
           цифры показаны только по оплатам, и судить по ним о задолженности нельзя.
         </p>
       ) : null}
-      <DataTable
+      <DataTable search
         moreItems={[{ label: "Скачать CSV", onSelect: exportCsv }]}
         rows={rows}
         columns={columns}

@@ -242,7 +242,7 @@ export default function ContractsPage() {
           { id: "active", label: "В рассрочке", count: count("active") },
           { id: "overdue", label: "С просрочкой", count: count("overdue") },
           { id: "completed", label: "Полный расчёт", count: count("completed") },
-          { id: "terminated", label: "Аннулированные", count: count("terminated") },
+          { id: "terminated", label: "Расторгнутые", count: count("terminated") },
         ]}
         value={tab}
         onChange={setTab}
@@ -255,7 +255,7 @@ export default function ContractsPage() {
           setCurrency("");
           setManager("");
         }}
-        primary={<TextField className="w-full md:w-80" aria-label="Поиск" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="ФИО, телефон, договор, помещение" />}
+        primary={<TextField className="w-full" aria-label="Поиск" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="ФИО, телефон, договор, помещение" />}
       >
         <SelectField
           label="ЖК"

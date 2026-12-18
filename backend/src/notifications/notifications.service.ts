@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException } from "@nestjs/common";
 import { prisma } from "@wedom/db";
-import { NOTIFICATIONS_LIST_LIMIT } from "@wedom/shared";
+import { NOTIFICATIONS_LIST_LIMIT, countText, formatDate, formatMoney, type Currency } from "@wedom/shared";
 import { todayIso } from "../common/clock";
 import type { AuthUser } from "../auth/auth-user";
 import { ruleActive } from "../common/ledger";
@@ -97,7 +97,7 @@ export class NotificationsService {
         created += await notify(tx, tenantId, {
           author: "Система",
           title: "Просрочена рассрочка",
-          body: `${first.contract.number}: ${rows.length} плат., ${debt.toFixed(2)} ${first.contract.currency}, с ${first.dueDate}`,
+          body: `${first.contract.number}: ${countText(rows.length, ["платёж", "платежа", "платежей"])}, ${formatMoney(debt, first.contract.currency as Currency)}, с ${formatDate(first.dueDate)}`,
           href: "/crm/debts",
           critical: true,
           rule: true,

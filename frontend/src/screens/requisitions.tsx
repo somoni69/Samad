@@ -362,7 +362,7 @@ export default function RequisitionsPage() {
         variant="segmented"
         label="Статус заявки"
         tabs={[
-          { id: "open", label: "Новые", count: state.requisitions.filter((row) => row.status === "open").length },
+          { id: "open", label: "В работе", count: state.requisitions.filter((row) => row.status === "open").length },
           { id: "issued", label: "Отпущено", count: state.requisitions.filter((row) => row.status === "issued").length },
           { id: "cancelled", label: "Отменённые", count: state.requisitions.filter((row) => row.status === "cancelled").length },
           { id: "all", label: "Все", count: state.requisitions.length },
@@ -370,7 +370,7 @@ export default function RequisitionsPage() {
         value={tab}
         onChange={setTab}
       />
-      <DataTable compactTools exportName={can.export ? "requisitions" : undefined} initialQuery={findTerm}
+      <DataTable search compactTools exportName={can.export ? "requisitions" : undefined} initialQuery={findTerm}
         rows={tab === "all" ? state.requisitions : state.requisitions.filter((row) => row.status === tab)}
         columns={columns}
         getRowId={(row) => row.id}

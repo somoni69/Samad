@@ -1,5 +1,5 @@
 import { BadRequestException, ConflictException, Injectable } from "@nestjs/common";
-import { birthDateProblem, innProblem, pastDateProblem, phoneMatchKey, phoneProblem } from "@wedom/shared";
+import { birthDateProblem, innProblem, normalizePhone, pastDateProblem, phoneMatchKey, phoneProblem } from "@wedom/shared";
 import { todayIso } from "../common/clock";
 import { prisma } from "@wedom/db";
 import { newId } from "../common/ids";
@@ -51,7 +51,7 @@ export class ClientsService {
         id: newId("cl"),
         tenantId,
         fullName: body.fullName,
-        phone: body.phone,
+        phone: normalizePhone(body.phone),
         birthDate: body.birthDate ?? "",
         passportSeries,
         passportIssuedBy: body.passportIssuedBy ?? "",
@@ -76,7 +76,7 @@ export class ClientsService {
       where: { id },
       data: {
         ...(body.fullName !== undefined ? { fullName: body.fullName } : {}),
-        ...(body.phone !== undefined ? { phone: body.phone } : {}),
+        ...(body.phone !== undefined ? { phone: normalizePhone(body.phone) } : {}),
         ...(body.birthDate !== undefined ? { birthDate: body.birthDate } : {}),
         ...(body.passportSeries !== undefined ? { passportSeries: body.passportSeries } : {}),
         ...(body.passportIssuedBy !== undefined ? { passportIssuedBy: body.passportIssuedBy } : {}),

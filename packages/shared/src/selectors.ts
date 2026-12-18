@@ -216,6 +216,8 @@ export interface ProjectSummaryRow {
   freeArea: number;
   contractSumUsd: number;
   paidUsd: number;
+  /** Оплачено в сомони по курсу дня каждого платежа — как в разделе «Платежи». */
+  paidTjs: number;
   revenuePercent: number;
   debtUsd: number;
 }
@@ -243,6 +245,29 @@ export function moneyBasis(state: AppState, currencies: Currency[]): {
 
 export function projectSummary(state: AppState): ProjectSummaryRow[] {
   const rate = currentRate(state)?.buyUsdToTjs ?? DEFAULT_USD_TO_TJS;
+  // Проведённые платежи по договору вместе с договорами, из которых он переоформлен: их деньги зачтены в него.
+  const postedByContract = new Map<string, { usd: number; tjs: number }>();
+  for (const payment of state.payments) {
+    if (payment.status !== "posted" || !payment.contractId) continue;
+    const prev = postedByContract.get(payment.contractId) ?? { usd: 0, tjs: 0 };
+    postedByContract.set(payment.contractId, { usd: prev.usd + payment.amountUsd, tjs: prev.tjs + payment.amountTjs });
+  }
+  const paidOf = (contract: AppState["contracts"][number]) => {
+    let usd = 0;
+    let tjs = 0;
+    const seen = new Set<string>();
+    for (let current: AppState["contracts"][number] | undefined = contract; current && !seen.has(current.id); ) {
+      seen.add(current.id);
+      const sums = postedByContract.get(current.id);
+      if (sums) {
+        usd += sums.usd;
+        tjs += sums.tjs;
+      }
+      const fromId: string | null | undefined = current.reissuedFromId;
+      current = fromId ? state.contracts.find((row) => row.id === fromId) : undefined;
+    }
+    return { usd, tjs };
+  };
   return state.blocks.map((block) => {
     const project = projectById(state, block.projectId);
     const units = state.units.filter((unit) => unit.blockId === block.id);
@@ -253,7 +278,10 @@ export function projectSummary(state: AppState): ProjectSummaryRow[] {
     const contracts = state.contracts.filter((contract) => contract.status !== "terminated" && unitById(state, contract.unitId)?.blockId === block.id);
     const contractSumUsd = sum2(contracts.map((contract) => toUsd(contract.totalAmount, contract.currency, rate)));
     // state.today, not the TODAY constant of the sample: a live tenant's debts are due against the real calendar.
-    const paidUsd = sum2(contracts.map((contract) => toUsd(contractFacts(state, contract, state.today).paid, contract.currency, rate)));
+    // Оплачено — по эквивалентам на дату платежа, тот же источник, что итог раздела «Платежи», а не пересчёт по сегодняшнему курсу.
+    const paid = contracts.map(paidOf);
+    const paidUsd = round2(sum2(paid.map((row) => row.usd)));
+    const paidTjs = round2(sum2(paid.map((row) => row.tjs)));
     const debtUsd = sum2(contracts.map((contract) => toUsd(contractFacts(state, contract, state.today).remaining, contract.currency, rate)));
     return {
       id: block.id,
@@ -267,6 +295,7 @@ export function projectSummary(state: AppState): ProjectSummaryRow[] {
       freeArea: sum2(free.map((unit) => unit.areaSqm)),
       contractSumUsd,
       paidUsd,
+      paidTjs,
       revenuePercent: contractSumUsd ? round2((paidUsd / contractSumUsd) * 100) : 0,
       debtUsd,
     };

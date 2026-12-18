@@ -77,7 +77,7 @@ export default function SmsPage() {
           </span>
         ))}
       </Panel>
-      <DataTable
+      <DataTable search
         compactTools
         exportName={can.export ? "sms" : undefined}
         rows={rows}
