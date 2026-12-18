@@ -1370,10 +1370,12 @@ html:has(.erp-theme) .kpi-grid > * { padding: 10px 14px; }
 html:has(.erp-theme) .kpi-grid [data-kpi-value] { margin-top: 2px; line-height: 26px; }
 html:has(.erp-theme) .kpi-grid [data-kpi-value]:not(.kpi-money) { font-size: 22px; }
 @media (min-width: 768px) {
-  html:has(.erp-theme) .kpi-grid > * { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 10px; align-content: start; }
-  html:has(.erp-theme) .kpi-grid > * > :first-child { grid-area: 1 / 1; }
-  html:has(.erp-theme) .kpi-grid > * > [data-kpi-value] { grid-area: 2 / 1 / 3 / 3; }
-  html:has(.erp-theme) .kpi-grid > * > :nth-child(3) { grid-area: 1 / 2; margin-top: 0; }
+  /* Подпись и пояснение в одну строку, значение под ними. Не влезает пояснение — оно уходит строкой ниже целиком,
+     а не заезжает на подпись и не сжимается в узкий столбик. */
+  html:has(.erp-theme) .kpi-grid > * { display: flex; flex-wrap: wrap; align-items: baseline; align-content: start; column-gap: 10px; }
+  html:has(.erp-theme) .kpi-grid > * > :first-child { flex: 1 0 auto; }
+  html:has(.erp-theme) .kpi-grid > * > :nth-child(3) { order: 2; flex: 0 0 auto; max-width: 100%; margin-top: 0; margin-left: auto; text-align: right; }
+  html:has(.erp-theme) .kpi-grid > * > [data-kpi-value] { order: 3; flex: 1 0 100%; }
 }
 
 /* Закреплённая колонка при прокрутке вбок. */

@@ -211,8 +211,8 @@ export default function ChessPage() {
 
   function pickProject(next: string) {
     setProjectId(next);
-    // Выбор на доске переключает и комплекс в шапке, если там уже выбран один комплекс.
-    if (getScope() && getScope() !== next) setScope(next);
+    // Выбор на доске переключает и комплекс в шапке: наверху и на доске всегда один и тот же ЖК.
+    if (getScope() !== next) setScope(next);
     const first = state.blocks.find((item) => item.projectId === next);
     setBlockId(first?.id ?? "");
     setFloor(null);

@@ -460,11 +460,12 @@ export function factModel(state: AppState): FactModel {
   };
 }
 
-export function factCsv(model: FactModel) {
+export function factCsv(model: FactModel, view: Currency = "TJS", rate = 0) {
+  const money = (value: number) => formatMoney(toCurrency(value, "TJS", view, rate), view);
   return [
-    ["ЖК", "План, TJS", "Факт, TJS", "Отклонение, TJS"],
-    ...model.rows.map((row) => [row.label, formatMoney(row.plan, "TJS"), formatMoney(row.fact, "TJS"), formatMoney(row.variance, "TJS")]),
-    ["Итого", formatMoney(model.totals.plan, "TJS"), formatMoney(model.totals.fact, "TJS"), formatMoney(model.totals.variance, "TJS")],
+    ["ЖК", `План, ${view}`, `Факт, ${view}`, `Отклонение, ${view}`],
+    ...model.rows.map((row) => [row.label, money(row.plan), money(row.fact), money(row.variance)]),
+    ["Итого", money(model.totals.plan), money(model.totals.fact), money(model.totals.variance)],
   ];
 }
 

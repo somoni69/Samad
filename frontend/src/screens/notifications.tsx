@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { formatDateTime, moduleByKey, type AppNotification } from "@wedom/shared";
+import { formatDateTime, moduleByKey, tidyMoneyText, type AppNotification } from "@wedom/shared";
 import { Badge, Button, DataTable, PageHeader, Tabs, type DataColumn } from "@wedom/ui";
 import { run } from "@/lib/action-feedback";
 import { useJumpApply } from "@/lib/find-param";
@@ -78,7 +78,8 @@ export default function NotificationsPage() {
         header: "Текст",
         wrap: true,
         sortValue: (row) => row.body,
-        cell: (row) => <span className={row.read ? "text-secondary" : "text-ink"}>{row.body}</span>,
+        exportValue: (row) => tidyMoneyText(row.body),
+        cell: (row) => <span className={row.read ? "text-secondary" : "text-ink"}>{tidyMoneyText(row.body)}</span>,
       },
       {
         id: "href",

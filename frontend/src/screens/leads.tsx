@@ -456,8 +456,10 @@ function ReminderTable({
     {
       id: "stage",
       header: "Этап",
+      // Выбор этапа не сжимается: в узкой колонке оставалось «В ра», «Пок».
+      width: "9.5rem",
       cell: (lead) => (
-        <SelectField aria-label="Перевести лид" value={lead.stage} disabled={!canEdit} onChange={(event) => onMove(lead.id, event.target.value as LeadStage)}>
+        <SelectField className="min-w-[8.5rem]" aria-label="Перевести лид" value={lead.stage} disabled={!canEdit} onChange={(event) => onMove(lead.id, event.target.value as LeadStage)}>
           {LEAD_STAGES.map((stage) => (
             <option key={stage} value={stage}>
               {STAGE_LABEL[stage]}
@@ -467,7 +469,8 @@ function ReminderTable({
       ),
     },
   ];
-  return <DataTable exportName={exportName} rows={rows} columns={columns} getRowId={(lead) => lead.id} empty="Нет напоминаний" />;
+  // Поиск по лидам уже стоит над видом: второй поиск внутри таблицы только путал.
+  return <DataTable search={false} exportName={exportName} rows={rows} columns={columns} getRowId={(lead) => lead.id} empty="Нет напоминаний" />;
 }
 
 function LeadModal({

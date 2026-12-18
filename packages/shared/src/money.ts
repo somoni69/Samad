@@ -67,10 +67,13 @@ export function equivalents(amount: number, currency: Currency, usdToTjs = DEFAU
 }
 
 export function formatMoney(value: number, currency?: Currency): string {
+  // Типографский минус «−», а не дефис: так пишутся отрицательные суммы в отчётах.
   const formatted = new Intl.NumberFormat("ru-RU", {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
-  }).format(round2(value));
+  })
+    .format(round2(value))
+    .replace(/^-/, "\u2212");
   if (currency === "USD") return `${formatted} $`;
   if (currency === "TJS") return `${formatted} с.`;
   return formatted;
@@ -133,4 +136,14 @@ export function toCsv(rows: string[][]): string {
       .join(";"),
   );
   return `\uFEFF${lines.join("\n")}`;
+}
+
+/**
+ * Notification text written before sums and dates were formatted on the server: «100.00 USD», «4758.69 USD»,
+ * «с 2026-12-09». Shown the same way as new records: «100,00 $», «09.12.2026».
+ */
+export function tidyMoneyText(text: string): string {
+  return text
+    .replace(/(-?\d+(?:\.\d+)?) (USD|TJS)\b/g, (_, amount: string, currency: Currency) => formatMoney(Number(amount), currency))
+    .replace(/\b(\d{4})-(\d{2})-(\d{2})\b/g, (_, year: string, month: string, day: string) => `${day}.${month}.${year}`);
 }

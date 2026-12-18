@@ -192,7 +192,7 @@ export function Tabs({
               )}
             >
               {tab.label}
-              {tab.count ? <span className={cn("num inline-block text-[11px] leading-5", active ? "text-ink" : "text-muted")}>{tab.count}</span> : null}
+              {tab.count !== undefined ? <span className={cn("num inline-block text-[11px] leading-5", active ? "text-ink" : "text-muted")}>{tab.count}</span> : null}
             </button>
           );
         })}

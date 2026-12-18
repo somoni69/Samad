@@ -7,6 +7,7 @@ import { useCan } from "@/lib/permissions";
 import { useAppState } from "@/lib/app-state";
 import { escapeHtml, openPrint } from "@/features/print/open-print";
 import { downloadCsv } from "./csv";
+import { toCurrency } from "./convert";
 import { Area, Count, Money, Percent, Qty } from "./display";
 import { periodLabel } from "./labels";
 import {
@@ -78,7 +79,7 @@ export function ReportsScreen() {
     if (tab === "categories") return categoryFlowCsv(categoryFlowModel(state, view, range.from, range.to), view);
     if (tab === "settlements") return settlementCsv(settlementModel(state, view, rate), view);
     if (tab === "stock") return stockCsv(stockModel(state, view, rate), view);
-    if (tab === "fact") return factCsv(factModel(state));
+    if (tab === "fact") return factCsv(factModel(state), view, rate);
     return forecastCsv(forecastModel(state, view), view);
   }
 
@@ -127,7 +128,7 @@ export function ReportsScreen() {
       {tab === "categories" ? <CategoryReport view={view} from={range.from} to={range.to} /> : null}
       {tab === "settlements" ? <SettlementReport view={view} rate={rate} /> : null}
       {tab === "stock" ? <StockReport view={view} rate={rate} /> : null}
-      {tab === "fact" ? <FactReport /> : null}
+      {tab === "fact" ? <FactReport view={view} rate={rate} /> : null}
       {tab === "forecast" ? <ForecastReport view={view} /> : null}
     </>
   );
@@ -151,7 +152,7 @@ function ProjectReport({ view, rate }: { view: Currency; rate: number }) {
     { id: "freeCount", header: "Свободно, шт", numeric: true, sortValue: (row) => row.freeCount, footer: () => <Count value={model.totals.freeCount} />, cell: (row) => <Count value={row.freeCount} /> },
     { id: "freeArea", header: "Свободно, м²", hideByDefault: true, numeric: true, sortValue: (row) => row.freeArea, footer: () => <Area value={model.totals.freeArea} />, cell: (row) => <Area value={row.freeArea} /> },
     { id: "contract", header: `Договоры, ${view}`, numeric: true, sortValue: (row) => row.contractSum, footer: () => <Money value={model.totals.contractSum} currency={view} />, cell: (row) => <Money value={row.contractSum} currency={view} /> },
-    { id: "paid", header: `Оплачено, ${view}`, numeric: true, sortValue: (row) => row.paidSum, footer: () => <Money value={model.totals.paidSum} currency={view} />, cell: (row) => <Money value={row.paidSum} currency={view} /> },
+    { id: "paid", header: `Оплачено, ${view}`, headerHint: "Проведённые платежи по действующим договорам по курсу дня платежа, как в разделе «Платежи». Платежи по расторгнутым договорам не входят.", numeric: true, sortValue: (row) => row.paidSum, footer: () => <Money value={model.totals.paidSum} currency={view} />, cell: (row) => <Money value={row.paidSum} currency={view} /> },
     { id: "revenue", header: "Оплата, %", numeric: true, sortValue: (row) => row.revenuePercent, footer: () => <Percent value={model.totals.revenuePercent} />, cell: (row) => <Percent value={row.revenuePercent} /> },
     { id: "debt", header: `Долг, ${view}`, numeric: true, sortValue: (row) => row.debtSum, footer: () => <Money value={model.totals.debtSum} currency={view} />, cell: (row) => <Money value={row.debtSum} currency={view} /> },
   ];
@@ -233,6 +234,7 @@ function SettlementReport({ view, rate }: { view: Currency; rate: number }) {
     {
       id: "view",
       header: `Остаток, ${view}`,
+      headerHint: `Долг в валюте накладной, пересчитанный по текущему курсу ${formatRate(rate)}. В «Накладных» сумма в другой валюте — по курсу дня накладной, поэтому цифры отличаются.`,
       numeric: true,
       footer: () => <Money value={model.payableTotal} currency={view} />,
       cell: (row) => <Money value={row.viewAmount} currency={view} />,
@@ -243,7 +245,7 @@ function SettlementReport({ view, rate }: { view: Currency; rate: number }) {
       <KpiGrid
         items={[
           { label: "Дебиторка", value: formatMoney(model.debtTotal, view), hint: "остаток реестра долгов" },
-          { label: "Кредиторка", value: formatMoney(model.payableTotal, view), hint: "непогашенный остаток" },
+          { label: "Кредиторка", value: formatMoney(model.payableTotal, view), hint: `непогашенный остаток по текущему курсу ${formatRate(rate)}` },
           { label: "Дебиторка минус кредиторка", value: formatMoney(model.delta, view) },
         ]}
       />
@@ -300,8 +302,13 @@ function StockReport({ view, rate }: { view: Currency; rate: number }) {
   );
 }
 
-function FactReport() {
+/** Бюджет стройки ведётся в сомони; при выборе USD суммы пересчитываются по текущему курсу. */
+function FactReport({ view: wanted, rate }: { view: Currency; rate: number }) {
+  // Без курса пересчитать нельзя: тогда честно остаёмся в сомони.
+  const view: Currency = rate > 0 ? wanted : "TJS";
   const model = factModel(useAppState());
+  const money = (value: number) => toCurrency(value, "TJS", view, rate);
+  const hint = view === "TJS" ? undefined : `Бюджет ведётся в сомони, пересчитан по текущему курсу ${formatRate(rate)}`;
   const columns: DataColumn<FactLine>[] = [
     {
       id: "label",
@@ -310,30 +317,15 @@ function FactReport() {
       footer: () => "Итого",
       cell: (row) => <span className="whitespace-nowrap">{row.label}</span>,
     },
-    {
-      id: "plan",
-      header: "План, TJS",
+    ...(["plan", "fact", "variance"] as const).map((key): DataColumn<FactLine> => ({
+      id: key,
+      header: `${{ plan: "План", fact: "Факт", variance: "Отклонение" }[key]}, ${view}`,
+      headerHint: hint,
       numeric: true,
-      sortValue: (row) => row.plan,
-      footer: () => <Money value={model.totals.plan} currency="TJS" />,
-      cell: (row) => <Money value={row.plan} currency="TJS" />,
-    },
-    {
-      id: "fact",
-      header: "Факт, TJS",
-      numeric: true,
-      sortValue: (row) => row.fact,
-      footer: () => <Money value={model.totals.fact} currency="TJS" />,
-      cell: (row) => <Money value={row.fact} currency="TJS" />,
-    },
-    {
-      id: "variance",
-      header: "Отклонение, TJS",
-      numeric: true,
-      sortValue: (row) => row.variance,
-      footer: () => <Money value={model.totals.variance} currency="TJS" />,
-      cell: (row) => <Money value={row.variance} currency="TJS" />,
-    },
+      sortValue: (row) => row[key],
+      footer: () => <Money value={money(model.totals[key])} currency={view} />,
+      cell: (row) => <Money value={money(row[key])} currency={view} />,
+    })),
   ];
   return <DataTable rows={model.rows} columns={columns} getRowId={(row) => row.id} empty="Нет блоков" />;
 }

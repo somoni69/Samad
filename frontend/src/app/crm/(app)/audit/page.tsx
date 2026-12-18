@@ -71,9 +71,10 @@ function columnsFor(state: AppState): DataColumn<AuditEntry>[] {
       cell: (row) => {
         const { kind, name } = entityText(state, row);
         return (
-          <span className="whitespace-nowrap" title={`${row.entity} ${row.entityId}`}>
+          <span className="flex min-w-0 max-w-[260px] whitespace-nowrap" title={`${kind} ${name}`}>
             {kind}
-            <span className="ml-2 text-secondary">{name}</span>
+            {/* Длинное имя без пробелов обрезается многоточием, а не растягивает таблицу за край экрана. */}
+            <span className="ml-2 min-w-0 truncate text-secondary">{name}</span>
           </span>
         );
       },
@@ -163,7 +164,7 @@ export default function AuditPage() {
       <Filters
         activeCount={(actor ? 1 : 0) + (action ? 1 : 0) + (period !== "week" ? 1 : 0)}
         onReset={reset}
-        primary={<TextField className="w-full" aria-label="Поиск" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="объект, номер или детали" />}
+        primary={<TextField className="w-full" aria-label="Поиск" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Объект, номер или детали" />}
       >
         <SelectField label="Кто" value={actor} onChange={(event) => setActor(event.target.value)} className="md:min-w-44">
           <option value="">Все</option>

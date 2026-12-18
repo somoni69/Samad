@@ -17,6 +17,8 @@ function textIn(text: string, term: string): boolean {
 export interface DataColumn<T> {
   id: string;
   header: string;
+  /** Пояснение к заголовку: подсказка при наведении на заголовок колонки. */
+  headerHint?: string;
   cell: (row: T) => ReactNode;
   numeric?: boolean;
   footer?: (rows: T[]) => ReactNode;
@@ -164,6 +166,7 @@ export function DataTable<T>({
   getRowId,
   empty = "Нет записей",
   onRowClick,
+  onVisibleRowsChange,
   dense = false,
   search,
   initialQuery,
@@ -183,6 +186,8 @@ export function DataTable<T>({
   getRowId: (row: T) => string;
   empty?: string;
   onRowClick?: (row: T) => void;
+  /** Строки после поиска по таблице: экран с панелью деталей не должен показывать скрытую поиском запись. */
+  onVisibleRowsChange?: (rows: T[]) => void;
   dense?: boolean;
   /** Search box above the table: true/false, default on for more than 8 rows. */
   search?: boolean;
@@ -271,6 +276,9 @@ export function DataTable<T>({
     [rows, columns, needsSearchText],
   );
   const filtered = useMemo(() => (needle && texts ? rows.filter((_, index) => rowMatches(texts[index] ?? "", deferredQuery)) : rows), [rows, texts, needle, deferredQuery, rowMatches]);
+  useEffect(() => {
+    onVisibleRowsChange?.(filtered);
+  }, [filtered, onVisibleRowsChange]);
 
   const columnDefs = useMemo<ColumnDef<T>[]>(
     () =>
@@ -427,7 +435,7 @@ export function DataTable<T>({
               {row.getVisibleCells().map((cell, index) => {
                 const source = shown[index];
                 return (
-                  <td key={cell.id} data-pin={source?.id === pinId ? "" : undefined} data-wrap={source?.wrap ? "" : undefined} className={cn("border-b border-line px-3 text-ink", height, source?.wrap ? "min-w-64" : "whitespace-nowrap", source?.numeric && "num text-right")}>
+                  <td key={cell.id} data-pin={source?.id === pinId ? "" : undefined} data-wrap={source?.wrap ? "" : undefined} className={cn("border-b border-line px-3 text-ink", height, source?.wrap ? "min-w-64 [overflow-wrap:anywhere]" : "whitespace-nowrap", source?.numeric && "num text-right")}>
                     {flexRender(cell.column.columnDef.cell, cell.getContext())}
                   </td>
                 );
@@ -626,6 +634,7 @@ export function DataTable<T>({
                     <th
                       key={header.id}
                       scope="col"
+                      title={source?.headerHint}
                       style={{ width: source?.width }}
                       aria-sort={dir === "asc" ? "ascending" : dir === "desc" ? "descending" : undefined}
                       data-pin={source?.id === pinId ? "" : undefined}

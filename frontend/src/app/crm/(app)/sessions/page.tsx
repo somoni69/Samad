@@ -137,13 +137,20 @@ export default function SessionsPage() {
       cell: (row) => formatDateTime(row.lastSeenAt),
     },
     {
+      // Статус и действие — разные колонки: «Сессия» говорит, чья это вкладка, «Действие» — что с ней можно сделать.
       id: "current",
-      header: "Текущая",
-      width: "180px",
+      header: "Сессия",
+      width: "140px",
       sortValue: (row) => (row.current ? 1 : 0),
+      cell: (row) => (row.current ? <Badge tone="neutral">этот браузер</Badge> : <span className="text-secondary">другой вход</span>),
+    },
+    {
+      id: "action",
+      header: "Действие",
+      width: "140px",
       cell: (row) =>
         row.current ? (
-          <Badge tone="neutral">этот браузер</Badge>
+          <span className="text-[12px] text-muted">Выйти — в меню профиля</span>
         ) : (
           <Button
             variant="danger"

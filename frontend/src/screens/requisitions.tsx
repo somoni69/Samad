@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, type FormEvent } from "react";
+import { useCallback, useMemo, useState, type FormEvent } from "react";
 import {
   findStockRow,
   formatDate,
@@ -89,7 +89,11 @@ export default function RequisitionsPage() {
       : `На складе ${formatQty(picked.quantity)} ${picked.unit}`
     : undefined;
 
-  const selected = state.requisitions.find((row) => row.id === selectedId) ?? state.requisitions[0] ?? null;
+  // Панель деталей — только у записи, видимой в таблице (вкладка и поиск): иначе она показывала отфильтрованную заявку.
+  const [visibleIds, setVisibleIds] = useState<string[] | null>(null);
+  const onVisibleRows = useCallback((rows: { id: string }[]) => setVisibleIds(rows.map((row) => row.id)), []);
+  const visibleRows = visibleIds ? state.requisitions.filter((row) => visibleIds.includes(row.id)) : state.requisitions;
+  const selected = visibleRows.find((row) => row.id === selectedId) ?? visibleRows[0] ?? null;
 
   function printRequisition(row: (typeof state.requisitions)[number]) {
     const fromName = projectById(state, row.fromProjectId)?.name ?? "—";
@@ -374,6 +378,7 @@ export default function RequisitionsPage() {
         rows={tab === "all" ? state.requisitions : state.requisitions.filter((row) => row.status === tab)}
         columns={columns}
         getRowId={(row) => row.id}
+        onVisibleRowsChange={onVisibleRows}
         onRowClick={(row) => {
           setSelectedId(row.id);
           setConfirmDelete(false);
