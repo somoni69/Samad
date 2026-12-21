@@ -1056,6 +1056,30 @@
   /* Заголовок раздела может быть длиннее: «Пример: ЖК Сомон-Парк, блок А» без переноса по дефису. */
   .lp-head h2 { max-width: 24ch; }
 
+  /* ---------- Политика конфиденциальности ---------- */
+  /* Длинное «конфиденциальности» должно вставать в строку на 320px без переноса внутри слова. */
+  .lp-legal-hero h1 { max-width: 18ch; font-size: clamp(1.5rem, 8.2vw, 3.6rem); }
+  @media (min-width: 640px) { .lp-legal-hero h1 { font-size: clamp(2.2rem, 2.4vw + 1.15rem, 3.6rem); } }
+  .lp-legal-date { margin-top: 14px; color: var(--lp-ink-3); font-size: 0.92rem; }
+  .lp-legal { padding-block: clamp(48px, 6vw, 80px); }
+  .lp-legal-text { display: grid; gap: 44px; min-width: 0; max-width: 72ch; }
+  .lp-legal-text section { display: grid; gap: 14px; min-width: 0; }
+  .lp-legal-text h2 { font-size: clamp(1.35rem, 0.7vw + 1.15rem, 1.7rem); line-height: 1.2; letter-spacing: -0.02em; }
+  .lp-legal-text h3 { margin-top: 10px; }
+  .lp-legal-text p,
+  .lp-legal-text li { color: var(--lp-ink-2); line-height: 1.65; text-wrap: pretty; }
+  .lp-legal-text ul,
+  .lp-legal-text ol { display: grid; gap: 10px; padding-left: 22px; }
+  .lp-legal-text ul { list-style: disc; }
+  .lp-legal-text ol { list-style: decimal; }
+  .lp-legal-text li::marker { color: var(--lp-ink-3); }
+  .lp-legal-text b { color: var(--lp-ink); font-weight: 600; }
+  .lp-legal-text p a { color: var(--lp-green-ink); text-decoration: underline; text-underline-offset: 4px; }
+  .lp-choice { display: flex; flex-wrap: wrap; gap: 4px 24px; min-width: 0; margin: 0; padding: 0; border: 0; }
+  .lp-choice legend { padding: 0; color: var(--lp-ink); font-size: 0.93rem; font-weight: 500; }
+  .lp-choice label { display: inline-flex; min-height: 44px; align-items: center; gap: 10px; cursor: pointer; }
+  .lp-choice input { width: 20px; height: 20px; accent-color: var(--lp-green); }
+
   /* ---------- Уменьшить движение ---------- */
   @media (prefers-reduced-motion: reduce) {
     .lp *,

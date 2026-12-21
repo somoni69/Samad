@@ -59,6 +59,9 @@ export function LandingFooter() {
         <div className="lp-footer-line">
           <span>© 2026 Samad · цифры на сайте учебные</span>
           <div className="lp-footer-line-end">
+            <Link href="/privacy" className="lp-top">
+              Политика конфиденциальности
+            </Link>
             <a href="https://www.webrand.tj/" className="lp-studio" aria-label="Продукт студии WeBrand">
               <span>Продукт</span>
               {/* eslint-disable-next-line @next/next/no-img-element -- маленький статичный логотип, оптимизатор не нужен */}

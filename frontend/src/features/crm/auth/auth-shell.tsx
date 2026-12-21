@@ -68,6 +68,12 @@ export function AuthCard({
           >
             На главную
           </Link>
+          <Link
+            href="/privacy"
+            className="inline-flex min-h-11 items-center text-muted transition-colors duration-[120ms] ease-[var(--ease-out)] hover:text-ink md:min-h-0"
+          >
+            Политика конфиденциальности
+          </Link>
         </div>
       </section>
     </AuthFrame>

@@ -19,7 +19,7 @@ const NEXT_STEPS = [
 ];
 
 /** Поле формы: подпись над полем, пометка «необязательно», ошибка под полем и связь через aria-describedby. */
-function FieldBox({
+export function FieldBox({
   id,
   label,
   optional,
@@ -265,6 +265,12 @@ export function ContactPage() {
                   {busy ? "Отправляю…" : "Отправить заявку"}
                   {busy ? null : <ArrowRight />}
                 </button>
+                <p className="lp-form-foot">
+                  Как мы храним данные из заявки:{" "}
+                  <Link href="/privacy" className="lp-link">
+                    политика конфиденциальности
+                  </Link>
+                </p>
                 <p className="lp-form-foot">
                   Уже подключены?{" "}
                   <Link href="/crm/login" className="lp-link">

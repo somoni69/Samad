@@ -26,6 +26,14 @@ export default function LkLayout({ children }: { children: React.ReactNode }) {
         </div>
       </header>
       <div className="mx-auto w-full min-w-0 max-w-6xl px-4 py-6 md:px-8 md:py-10">{children}</div>
+      <footer className="mx-auto flex w-full max-w-6xl flex-wrap gap-x-6 border-t border-line px-4 py-3 text-[13px] text-secondary md:px-8">
+        <Link href="/privacy" className="inline-flex min-h-11 items-center transition-colors duration-[120ms] hover:text-ink">
+          Политика конфиденциальности
+        </Link>
+        <Link href="/privacy#delete" className="inline-flex min-h-11 items-center transition-colors duration-[120ms] hover:text-ink">
+          Удалить аккаунт
+        </Link>
+      </footer>
     </div>
   );
 }
